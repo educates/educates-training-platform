@@ -103,7 +103,7 @@ spec:
     files: github.com/{organization}/{repository}
 ```
 
-This entry is no longer supported, and is replaced with a new format, where a configuration snippet for ``vendir`` is instead supplied.
+This entry is no longer supported, and is replaced with a new format, where a configuration snippet for ``vendir`` is instead supplied. A ``Workshop`` which still sets ``spec.content.files`` is rejected when it is applied, since the property is not in the custom resource definition.
 
 For the case of downloading workshop content hosted on GitHub you now need to use:
 

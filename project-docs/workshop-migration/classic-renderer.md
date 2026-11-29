@@ -4,7 +4,9 @@ Converting a Classic Workshop to Hugo
 
 Workshop instructions are rendered only with Hugo. Educates no longer supports the classic renderer, which a workshop selected by providing a ``workshop/workshop.yaml`` or ``workshop/modules.yaml`` file.
 
-If a workshop is still in the classic format, its workshop session shows a page saying so in place of the workshop instructions. The ``educates cluster workshop serve`` and ``educates workshop render`` commands fail on such a workshop with the same message.
+If a workshop is still in the classic format, or sets ``LOCAL_RENDERER_TYPE`` to ``classic``, its workshop session shows a page saying so in place of the workshop instructions, giving the address of this guide. The same message is written to the setup log, and setup is marked as failed, so the workshop dashboard reports that the setup scripts failed.
+
+The ``educates cluster workshop serve`` and ``educates workshop render`` commands fail on such a workshop with the same message, ``serve`` before it contacts the cluster. The ``educates workshop publish`` command still publishes it, so it can be published for an earlier version of Educates while it is being converted.
 
 Each section below takes a feature of the classic renderer and gives its Hugo equivalent, or says that there is none and what to use instead. For the full description of workshop instructions rendered by Hugo, see [Hugo renderer configuration](hugo-renderer-configuration) and [workshop instructions](workshop-instructions). A workshop created with ``educates workshop new`` shows the layout of a Hugo workshop for comparison.
 
@@ -21,6 +23,9 @@ Converting a classic workshop involves the following steps, each described in a 
 * Moving embedded HTML and scripts into shortcodes.
 * Deleting the ``workshop/workshop.yaml``, ``workshop/modules.yaml`` and ``workshop/config.js`` files.
 * Removing ``WORKSHOP_FILE`` and ``LOCAL_RENDERER_TYPE`` from ``session.env`` in the ``Workshop`` definition.
+* Removing any use of the ``restart-workshop`` command and the ``WORKSHOP_PORT`` environment variable, which served only the classic renderer.
+
+Note that the workshop base image does not hold the Node.js packages only the classic renderer used, such as ``asciidoctor``, ``liquidjs`` and ``marked``.
 
 Page lists and ordering
 -----------------------

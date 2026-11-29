@@ -199,6 +199,7 @@ educates local secrets add ca <name>
 
 To register instead the root CA you used with version 3, together with its key, add the `--cert` and `--key` options.
 
+(migrating-from-v3-command-changes)=
 Command changes
 ---------------
 
@@ -225,16 +226,18 @@ Some version 3 commands and options were removed, as the version 4 install path 
 * `--config` of `educates local config view` - The command shows the configuration of the default local cluster, or with `--local-cluster` of a named one. The `educates admin platform render --config <file>` command shows what a file would deploy.
 * `--domain` of `educates local secrets add ca` and `educates local secrets add tls` - A wildcard certificate serves the domains of its `*.<domain>` DNS names, and a root CA serves every ingress domain, as a deploy mints a CA for the domain from it.
 
+A removed command fails as an unknown command, and a removed option as an unknown flag.
+
 The workshop tooling, such as `educates publish-workshop`, `deploy-workshop` and `browse-workshops`, keeps its commands and options, but publishing a workshop changed in ways which can need action:
 
 * `spec.publish.files` in a workshop definition accepts only `directory` entries. The remote source types, such as `git`, `http` and `image`, were removed, so files fetched from a remote source need to be placed in the workshop directory before publishing. In its patterns, `[!x]` now negates a character class and `dir/**` also matches a file named `dir`. See [publishing of workshop content](publishing-of-workshop-content).
-* The `IMGPKG_*` environment variables are no longer read. Registry credentials come from the `--registry-*` options, or from the Docker configuration that `docker login` writes and the credential helpers it names.
+* The `IMGPKG_*` environment variables, such as `IMGPKG_USERNAME` and `IMGPKG_ENABLE_IAAS_AUTH`, are no longer read by `educates publish-workshop` or `educates package publish`, and nothing is printed when one is set. Registry credentials come from the `--registry-*` options, or from the Docker configuration that `docker login` writes and the credential helpers it names, such as `ecr-login` for Amazon ECR or `gcloud` for Google Artifact Registry.
 * Workshop images are published as OCI images, so the first publish gives a different image digest from a version 3 publish of the same content. The files `.DS_Store` and `._*` are left out, and a symbolic link or a hard-linked file in the published files fails the publish.
 
 Removed in version 4
 --------------------
 
-* The installation path through Carvel and `kapp-controller`. GitOps installs now point at the published Helm chart, as described in [Helm based installation](helm-based-installation).
+* The installation path through Carvel and `kapp-controller`, and the `educates-installer` Carvel bundle it installed from. GitOps installs now point at the published Helm chart, as described in [Helm based installation](helm-based-installation).
 * The provider configurations for `minikube` and `vcluster`. Equivalent installs are possible with `EducatesConfig` or `EducatesInlineConfig`.
 
 Note that installs without certificates, over plain HTTP, are still supported. A version 3 install with `clusterIngress.protocol: http` maps to `ingress.insecure: true` on `EducatesLocalConfig`, which the laptop migration applies automatically. On other kinds, `externalTLSTermination` now installs no certificate in the cluster, and in the `EducatesClusterConfig` the `None` certificates provider serves the same role.

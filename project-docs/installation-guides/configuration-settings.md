@@ -456,7 +456,7 @@ An ``image`` is used exactly as written. No override or registry prefix applies 
 
 The pre-puller pulls the default images first, then each entry in the order listed, and an image already in the list, such as an entry that names a default image, is pulled once. Pulling the base environment first means the JDK and conda environments, which are built on it, then download only their own layers.
 
-To pull only the images you list, set ``includeDefaultImages`` to ``false``:
+To pull only the images you list, set ``includeDefaultImages``, which is ``true`` by default, to ``false``:
 
 ```yaml
 imagePrePuller:
@@ -531,6 +531,7 @@ imageVersions:
 
 In the runtime chart installed without the operator, the helper's image is the ``session-manager.imagePrePuller.image`` value, with ``repository``, ``tag`` and ``pullPolicy`` fields.
 
+(updating-settings)=
 Updating settings
 -----------------
 
@@ -548,7 +549,7 @@ educates admin platform deploy --config config.yaml --diff
 
 It changes nothing, in the cluster or in the local secrets cache, and exits with status 0 whether or not anything would change. It lists the cached secrets a local configuration would sync into the operator namespace, ``educates-installer``, by name and never with their values. It also lists the CRDs, and the operator release with its chart version and a diff of its values.
 
-For each platform custom resource it shows a diff against the resource as the API server would leave it after the deploy, defaults included. A change the API server would refuse, such as one to how a cluster service is provided, shows as refused, with the reason.
+For each platform custom resource it shows a diff against the resource as the API server would leave it after the deploy, defaults included, which it gets from a server-side dry run of the apply. A change the API server would refuse, such as one to how a cluster service is provided, shows as refused, with the reason.
 
 To see the full diffs of the CRDs and of the other objects of the operator release, add ``--verbose``. Note that what the operator then changes in the components and cluster services it installs is not shown.
 

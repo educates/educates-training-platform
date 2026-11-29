@@ -15,6 +15,7 @@ For example, if your ingress domain is ``workshops.example.com``, you would need
 
 When using the GKE or EKS configuration kinds, this DNS configuration is handled for you automatically through ``external-dns``. In other environments, you will need to arrange for this DNS entry to be created, which may require coordinating with your network or operations team.
 
+(certificate-providers)=
 Certificate providers
 ---------------------
 
@@ -47,6 +48,7 @@ This is what a local install with a custom ingress domain uses when no wildcard 
 
 For a local install, ``educates local secrets add ca <name>`` generates or registers a root CA that stays on the laptop. The deploy then mints from it a CA key pair limited to the ingress domain, pushes that key pair and the CA trust secret of the root into the operator namespace, ``educates-installer``, and references them as ``customCA.caKeyPairSecretRef`` and ``customCA.caCertificateSecretRef``.
 
+(serving-an-existing-wildcard-certificate)=
 Serving an existing wildcard certificate
 ----------------------------------------
 
@@ -64,7 +66,7 @@ The operator checks the certificate before serving it or deriving the CA trust t
 * ``WildcardCertificateExpired`` - The certificate has expired.
 * ``WildcardCertificateUntrusted`` - A CA trust secret is named and the chain of the certificate does not verify against it.
 
-The operator copies only ``tls.crt`` and ``tls.key`` into a secret named ``educates-wildcard-tls`` in its own namespace, and publishes that secret as ``status.ingress.wildcardCertificateSecretRef``. It keeps the copy current when the secret you named changes, so renewing the certificate means updating that secret in place. A certificate that expires while Educates runs turns ``CertificatesReady`` to ``False`` without any change on your part.
+The operator copies only ``tls.crt`` and ``tls.key`` into a secret named ``educates-wildcard-tls`` in its own namespace, and publishes that secret as ``status.ingress.wildcardCertificateSecretRef``, leaving ``status.ingress.clusterIssuerRef`` unset. It keeps the copy current when the secret you named changes, so renewing the certificate means updating that secret in place. A certificate that expires while Educates runs turns ``CertificatesReady`` to ``False`` without any change on your part.
 
 A local install selects this provider when exactly one cached wildcard certificate that has not expired covers the ingress domain. The command ``educates local secrets add tls <name>`` caches the certificate, and the deploy pushes it, together with any cached CA certificate its chain verifies against, into the operator namespace, ``educates-installer``, and references them as ``staticCertificate.tlsSecretRef`` and ``staticCertificate.caCertificateSecretRef``. See [the local environment guide](custom-ingress-domain).
 
@@ -77,6 +79,7 @@ The ``ExternalCertManager`` provider is reserved for a cert-manager that already
 
 Until it is supported, you can have your cert-manager issue the wildcard certificate and name the secret it writes with the ``StaticCertificate`` provider, which follows the renewals cert-manager makes to that secret. Alternatively you can use Inline mode.
 
+(no-tls-in-the-cluster)=
 No TLS in the cluster
 ---------------------
 
@@ -117,6 +120,7 @@ The provider is chosen when Educates is installed and cannot be changed afterwar
 
 To switch providers, delete the installation with ``educates admin platform delete`` and deploy again, or install into a new cluster. Deleting the installation removes cert-manager only when the provider is ``BundledCertManager``, so a cert-manager you installed yourself stays in place.
 
+(external-proxies-and-cdns)=
 External proxies and CDNs
 -------------------------
 
@@ -128,7 +132,7 @@ If the proxy forwards plain HTTP to the cluster, as with the Cloudflare "Flexibl
 
 For the GKE and EKS kinds, this selects the ``None`` certificates provider with ``ingress.protocol: https``, so the operator issues no in-cluster certificate while the generated URLs stay ``https``. For the Inline kind, it sets ``inline.ingress.protocol`` to ``https`` and names no wildcard certificate. The same combination is reachable directly through ``EducatesConfig``, or when applying the custom resources yourself.
 
-With the ``None`` provider and ``ingress.protocol: https``, the bundled Contour trusts one proxy in front of Envoy to set the ``X-Forwarded-Proto`` and ``X-Forwarded-For`` headers, where by default it trusts none and overwrites ``X-Forwarded-Proto`` with the scheme it received, ``http``. Workloads in the cluster then see ``X-Forwarded-Proto: https`` for requests the proxy received over HTTPS. Workloads that build absolute URLs from the header rely on this, such as a session registry handing out its upload URLs.
+With the ``None`` provider and ``ingress.protocol: https``, the bundled Contour trusts one proxy in front of Envoy to set the ``X-Forwarded-Proto`` and ``X-Forwarded-For`` headers, where by default it trusts none and overwrites ``X-Forwarded-Proto`` with the scheme it received, ``http``. Workloads in the cluster then see ``X-Forwarded-Proto: https`` for requests the proxy received over HTTPS. Workloads that build absolute URLs from the header rely on this, such as a session registry handing out the upload URLs that ``docker push`` follows.
 
 The proxy must therefore set both headers itself, replacing any a client sent, as load balancers that terminate TLS do. With any other certificates provider, or over plain HTTP, Envoy is the first proxy a request meets and trusts none.
 

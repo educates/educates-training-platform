@@ -2,31 +2,18 @@
 Workshop Instructions
 =====================
 
-Workshop instructions are rendered with [Hugo](https://gohugo.io/), and the
-pages making up the instructions are written in
-[Markdown](https://github.github.com/gfm/). As with when Hugo is used
-separately, pages can be represented by a single file with ``.md`` extension,
-or a page bundle, which is a directory with name corresponding to the page,
-with an ``index.md`` file contained within the directory.
+Workshop instructions are rendered with [Hugo](https://gohugo.io/), and the pages making up the instructions are written in [Markdown](https://github.github.com/gfm/). As with when Hugo is used separately, pages can be represented by a single file with ``.md`` extension, or a page bundle, which is a directory with name corresponding to the page, with an ``index.md`` file contained within the directory.
 
-If using images in pages, and using single files with ``.md`` extension, the
-image files need to be placed in the ``workshop/static`` directory. If using a
-page bundle, image files can also be placed in the page bundle directory if the
-image is only required for that page.
+If using images in pages, and using single files with ``.md`` extension, the image files need to be placed in the ``workshop/static`` directory. If using a page bundle, image files can also be placed in the page bundle directory if the image is only required for that page.
 
-A workshop whose instructions were written for the classic renderer, which was
-removed in Educates 4.0, needs to be converted as described in [converting a
-classic workshop to Hugo](converting-a-classic-workshop).
+If the instructions of a workshop were written for the classic renderer, which Educates no longer supports, they need to be converted as described in [converting a classic workshop to Hugo](converting-a-classic-workshop).
 
 Annotation of executable commands
 ---------------------------------
 
-In conjunction with standard Markdown, additional annotations can be applied
-to code blocks. The annotations are used to indicate that a user can click on
-the code block and have it copied to the terminal and executed.
+In conjunction with standard Markdown, additional annotations can be applied to code blocks. The annotations are used to indicate that a user can click on the code block and have it copied to the terminal and executed.
 
-To annotate a code block so that it will be copied to the terminal and
-executed, use:
+To annotate a code block so that it will be copied to the terminal and executed, use:
 
 ~~~text
 ```execute
@@ -93,9 +80,7 @@ echo "Text to copy and edit."
 ```
 ~~~
 
-For ``copy`` only, if you prefer to mark an inline code section within a
-paragraph of text as copyable when clicked, you can append the ``copy``
-shortcode, ``{{<copy>}}``, immediately after the inline code block.
+For ``copy`` only, if you prefer to mark an inline code section within a paragraph of text as copyable when clicked, you can append the ``copy`` shortcode, ``{{<copy>}}``, immediately after the inline code block.
 
 ```
 Text to ``copy``{{<copy>}}.
@@ -452,7 +437,7 @@ file: ~/exercises/sample.txt
 ```
 ~~~
 
-This is a two-step process: first select the text, then delete it. If there is no current selection, the action is a no-op.
+This is a two-step process, where you first select the text and then delete it. If there is no current selection, the action is a no-op.
 
 To insert lines immediately before the current text selection, use:
 
@@ -506,7 +491,7 @@ replacement: |-
 
 The body of the clickable action shows the ``match`` and ``replacement`` values as two separate blocks of preformatted text, each under a label, so that multi-line values keep their line breaks and indentation. An empty ``replacement``, which deletes the matching text, is shown as ``(empty)``.
 
-As with ``editor:select-matching-text``, you can use regular expressions by setting ``isRegex`` to ``true``, select a specific match group using the ``group`` property, and limit the search range using ``start`` and ``stop`` properties. When ``isRegex`` is ``true``, the label above the ``match`` value says it is a pattern, and if ``group`` also selects a match group other than ``0``, the label above the ``replacement`` value names the group it replaces.
+As with ``editor:select-matching-text``, you can use regular expressions by setting ``isRegex`` to ``true``, select a specific match group using the ``group`` property and limit the search range using ``start`` and ``stop`` properties. When ``isRegex`` is ``true``, the label above the ``match`` value says it is a pattern. If ``group`` also selects a match group other than ``0``, the label above the ``replacement`` value names the group it replaces.
 
 ~~~text
 ```editor:replace-matching-text
@@ -813,8 +798,7 @@ path: spec.template.spec.containers[name=nginx]
 
 If ``path`` is omitted or empty, the entire document contents will be selected.
 
-The YAML path uses dot notation for mapping keys (``spec.template``), bracket notation with integers for sequence indices (``containers[0]``), and bracket notation with key=value for matching sequence items by attribute (``containers[name=nginx]``).  
-For mapping keys that include special characters used by path syntax (such as ``.``), use a quoted key inside square brackets, for example ``data["index.html"]``.
+The YAML path uses dot notation for mapping keys (``spec.template``), bracket notation with integers for sequence indices (``containers[0]``) and bracket notation with key=value for matching sequence items by attribute (``containers[name=nginx]``). For mapping keys that include special characters used by path syntax (such as ``.``), use a quoted key inside square brackets, for example ``data["index.html"]``.
 
 The above YAML clickable actions replace the existing ``editor:insert-value-into-yaml`` clickable action which didn't work correctly except in very specific cases and has now been deprecated.
 
@@ -1178,7 +1162,7 @@ Clicking on this will still mark the action as having been completed, but will n
 Automatically triggering actions
 --------------------------------
 
-Rather than require a workshop user to click on a clickable action, you can have the action triggered automatically as soon as the page is loaded, or when a section it is contained in is expanded, by setting ``autostart`` to ``true``. This can be used with any clickable action that accepts YAML in the body of the action block, including ``terminal:execute``, ``dashboard:reload-dashboard``, ``examiner:execute-test``, ``section:begin``, and others.
+Rather than require a workshop user to click on a clickable action, you can have the action triggered automatically as soon as the page is loaded, or when a section it is contained in is expanded, by setting ``autostart`` to ``true``. This can be used with any clickable action that accepts YAML in the body of the action block, including ``terminal:execute``, ``dashboard:reload-dashboard``, ``examiner:execute-test``, ``section:begin`` and others.
 
 For example, if using the clickable action for examiner tests, you could use:
 
@@ -1291,7 +1275,7 @@ Overriding action cooldown period
 
 For the majority of clickable actions a cooldown period is applied of 3 seconds. This means one is blocked from clicking on the same clickable action a second time until the cooldown period has expired. This is intended to avoid problems caused by accidental double clicks.
 
-This cooldown period can be overridden if it is desired to block a user from using the clickable action again for a longer period of time, by setting the `cooldown` property. The value of the period should be in seconds. One can also use the special value `.INF` or `-1` if wanting to block it from being clicked a second time.
+This cooldown period can be overridden if it is desired to block a user from using the clickable action again for a longer period of time, by setting the ``cooldown`` property. The value of the period should be in seconds. One can also use the special value ``.INF`` or ``-1`` if wanting to block it from being clicked a second time.
 
 ~~~
 ```examiner:execute-test
@@ -1390,9 +1374,7 @@ Note that the description will always be displayed as pre-formatted text style w
 Escaping of code block content
 ------------------------------
 
-If the syntax for Hugo shortcodes conflicts with what you need to display in a
-code block, you need to add C style comments inside of the shortcode
-delimiters.
+If the syntax for Hugo shortcodes conflicts with what you need to display in a code block, you need to add C style comments inside of the shortcode delimiters.
 
 ~~~
 ```
@@ -1414,7 +1396,7 @@ The workshop environment provides the following built-in data variables for use 
 * ``cluster_domain`` - The internal domain used by the Kubernetes cluster, usually ``cluster.local``.
 * ``config_password`` - A unique random password value for use when accessing the workshop session configuration.
 * ``environment_name`` - The name of the workshop environment.
-* ``image_repository`` - The image repository associated with the cluster or training portal for image storage: a registry host, optionally followed by a path.
+* ``image_repository`` - The image repository associated with the cluster or training portal for image storage. This is a registry host, optionally followed by a path.
 * ``ingress_class`` - The ingress class which Educates is configured to use for all ingress.
 * ``ingress_domain`` - The domain which should be used in the any generated hostname of ingress routes for exposing applications.
 * ``ingress_port`` - The port number for the workshop session ingress, usually port 80 or 443, but for docker deployment can be different.
@@ -1445,15 +1427,13 @@ The workshop environment provides the following built-in data variables for use 
 
 Note that ``session_name`` was only added in Educates version 2.6.0. In prior versions ``session_namespace`` was used as a general identifier for the name of the session when in practice it identified the name of the namespace the workshop instance had access to when it was able to make use of the same Kubernetes cluster the workshop instance was deployed to. Since Educates supports configurations where there is no access to a Kubernetes cluster, or a distinct Kubernetes cluster was used with full admin access, the naming made no sense so ``session_name`` was added. As such, if needing an identifier for the name of the session, use ``session_name``. Only use ``session_namespace`` when needing to refer to the actual namespace in a Kubernetes cluster which the session may be associated with. Although the values of each are currently the same, in the future ``session_namespace`` will at some point start to be set to an empty string when there is no associated Kubernetes namespace.
 
-To use a data variable within the page content, use the Hugo ``param``
-shortcode to include the data variable.
+To use a data variable within the page content, use the Hugo ``param`` shortcode to include the data variable.
 
 ```text
 {{< param session_name >}}
 ```
 
-This can be done inside of code blocks, including clickable actions, as well
-as in URLs:
+This can be done inside of code blocks, including clickable actions, as well as in URLs:
 
 ~~~
 ```dashboard:open-url
@@ -1464,10 +1444,7 @@ url: http://myapp-{{< param session_name >}}.{{< param ingress_domain >}}
 Adding custom data variables
 ----------------------------
 
-You can introduce your own data variables by listing them under ``params`` in
-the ``workshop/config.yaml`` file. A data variable is defined as having a
-default value, set by ``value``, but where the value will be overridden if an
-environment variable of the same name is defined.
+You can introduce your own data variables by listing them under ``params`` in the ``workshop/config.yaml`` file. A data variable is defined as having a default value, set by ``value``, but where the value will be overridden if an environment variable of the same name is defined.
 
 ```yaml
 params:
@@ -1475,11 +1452,7 @@ params:
   value: undefined
 ```
 
-Where you want to use a name for a data variable which is different to the
-environment variable name, you can add a list of ``aliases``. When ``aliases``
-is given, the environment variables it lists are checked in order, in place of
-the one named by ``name``, and the first one which is set provides the value.
-If none of them is set, the default value is used.
+Where you want to use a name for a data variable which is different to the environment variable name, you can add a list of ``aliases``. When ``aliases`` is given, the environment variables it lists are checked in order, in place of the one named by ``name``, and the first one which is set provides the value. If none of them is set, the default value is used.
 
 ```yaml
 params:
@@ -1489,9 +1462,7 @@ params:
   - ALIAS
 ```
 
-Data variables can also be nested under the configuration for a specific
-pathway, in which case they are only defined when that pathway is selected,
-and override any data variable of the same name at global scope.
+Data variables can also be nested under the configuration for a specific pathway, in which case they are only defined when that pathway is selected, and override any data variable of the same name at global scope.
 
 ```
 pathways:
@@ -1509,14 +1480,9 @@ pathways:
 Passing of environment variables
 --------------------------------
 
-The passing of environment variables, including remapping of variable names,
-can be achieved by setting your own custom data variables.
+The passing of environment variables, including remapping of variable names, can be achieved by setting your own custom data variables.
 
-Add an entry under ``params`` in the ``workshop/config.yaml`` file with the
-same name as the environment variable.
-The data variable takes its value from the environment variable when it is
-set, and from ``value`` otherwise. The ``value`` field can be left out, in
-which case the default is an empty string.
+To pass an environment variable through to the workshop instructions, add an entry under ``params`` in the ``workshop/config.yaml`` file with the same name as the environment variable. The data variable takes its value from the environment variable when it is set, and from ``value`` otherwise. The ``value`` field can be left out, in which case the default is an empty string.
 
 ```yaml
 params:
@@ -1524,17 +1490,13 @@ params:
   value: "1.33"
 ```
 
-The value of the environment variable can then be displayed in the workshop
-content using the ``param`` shortcode:
+The value of the environment variable can then be displayed in the workshop content using the ``param`` shortcode:
 
 ```text
 {{< param KUBECTL_VERSION >}}
 ```
 
-To give the data variable a different name than the environment variable,
-list the environment variable under ``aliases``. When ``aliases`` is given,
-the environment variables it lists are checked in order, in place of the one
-named by ``name``, and the first one which is set provides the value.
+To give the data variable a different name than the environment variable, list the environment variable under ``aliases``. When ``aliases`` is given, the environment variables it lists are checked in order, in place of the one named by ``name``, and the first one which is set provides the value.
 
 ```yaml
 params:
@@ -1543,42 +1505,28 @@ params:
   - KUBECTL_VERSION
 ```
 
-Workshop instructions are rendered when the workshop session starts, after
-any ``setup.d`` scripts have run, and only environment variables set at that
-point are available when rendering them. These include environment variables
-set on the workshop container through ``session.env`` or ``session.envFrom``
-in the workshop definition, among them [request
-parameters](passing-parameters-to-a-session) injected through
-``session.envFrom``. They also include environment variables which a
-``setup.d`` script sets by writing ``NAME=VALUE`` lines to the file named by
-the ``WORKSHOP_ENV`` environment variable:
+Workshop instructions are rendered when the workshop session starts, after any ``setup.d`` scripts have run, and only environment variables set at that point are available when rendering them. These include environment variables set on the workshop container through ``session.env`` or ``session.envFrom`` in the workshop definition, among them [request parameters](passing-parameters-to-a-session) injected through ``session.envFrom``.
 
-```shell
+They also include environment variables set and exported from ``workshop/profile.d`` scripts. A ``setup.d`` script can in addition set environment variables by writing ``NAME=VALUE`` lines to the file named by the ``WORKSHOP_ENV`` environment variable:
+
+```
 #!/bin/bash
 
 echo "KUBECTL_VERSION=1.33" >> $WORKSHOP_ENV
 ```
 
-See [running steps on container start](running-steps-on-container-start) for
-how to provide a ``setup.d`` script. Any environment variables set in
-``workshop/profile`` are not available, as that file only affects the
-interactive terminal.
+See [running steps on container start](running-steps-on-container-start) for how to provide a ``setup.d`` script. Any environment variables set in ``workshop/profile`` are not available, as that file only affects the interactive terminal.
 
 Handling of embedded URL links
 ------------------------------
 
-URLs can be included in workshop content. This can be the literal URL, or the
-Markdown syntax for including and labelling a URL. What happens when a user
-clicks on a URL, will depend on the specific URL.
+URLs can be included in workshop content. This can be the literal URL, or the Markdown syntax for including and labelling a URL. What happens when a user clicks on a URL, will depend on the specific URL.
 
 In the case of the URL being an external web site, when the URL is clicked, the URL will be opened in a new browser tab or window.
 
 When the URL is a relative page referring to another page which is a part of the workshop content, the page will replace the current workshop page.
 
-You can define a URL where components of the URL are provided by data
-variables. Data variables useful in this content are ``session_name`` and
-``ingress_domain`` as they can be used to create a URL to an application
-deployed from a workshop. This can be done using:
+You can define a URL where components of the URL are provided by data variables. Data variables useful in this content are ``session_name`` and ``ingress_domain`` as they can be used to create a URL to an application deployed from a workshop. This can be done using:
 
 ```text
 https://myapp-{{< param session_name >}}.{{< param ingress_domain >}}
@@ -1595,8 +1543,7 @@ This is necessary as it will be the Educates installation which will dictate whe
 Conditional rendering of content
 --------------------------------
 
-Because Hugo doesn't support a standard way of handling conditionals in page
-content, it is necessary to use shortcodes.
+Because Hugo doesn't support a standard way of handling conditionals in page content, it is necessary to use shortcodes.
 
 To facilitate including conditional content based on the workshop instructions pathway being used, Educates provides a shortcode to select based on the pathway name.
 
@@ -1622,12 +1569,11 @@ The shortcode for selecting based on the pathway is for example implemented as:
 Adding admonitions with shortcodes
 ----------------------------------
 
-A range of custom admonitions is supported. Currently, three types of
-admonitions exist:
+A range of custom admonitions is supported. Currently, three types of admonitions exist:
 
-- **note** - rendered as blue text box
-- **warning** - rendered as yellow text box
-- **danger** - rendered as red text box
+* ``note`` - Rendered as a blue text box.
+* ``warning`` - Rendered as a yellow text box.
+* ``danger`` - Rendered as a red text box.
 
 The shortcodes can be used like this, with the respective admonition name as shortcode:
 
@@ -1654,16 +1600,9 @@ More information on shortcodes can be found in the [Hugo documentation](https://
 Embedding custom HTML content
 -----------------------------
 
-HTML written directly in a Markdown page is left out of the rendered page, so
-custom HTML is embedded in the workshop content using shortcodes. Hugo provides
-as standard various shortcodes for embedding different custom HTML snippets,
-such as embedding videos or images. If you have a custom requirement of your
-own, you will need to provide your own shortcode by placing it in the
-``workshop/layouts/shortcodes`` directory and referencing that in your
-instructions.
+HTML written directly in a Markdown page is left out of the rendered page, so custom HTML is embedded in the workshop content using shortcodes. Hugo provides as standard various shortcodes for embedding different custom HTML snippets, such as embedding videos or images. If you have a custom requirement of your own, you will need to provide your own shortcode by placing it in the ``workshop/layouts/shortcodes`` directory and referencing that in your instructions.
 
-For example, a shortcode in ``workshop/layouts/shortcodes/people-table.html``
-could hold:
+For example, a shortcode in ``workshop/layouts/shortcodes/people-table.html`` could hold:
 
 ```
 <div>
@@ -1697,39 +1636,23 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin justo.
 Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin justo.
 ```
 
-It is recommended that the HTML consist of only a single HTML element. If you
-have more than one, include them all in a ``div`` element. The latter is
-necessary if any of the HTML elements are marked as hidden and the embedded
-HTML will be a part of a collapsible section. If you don't ensure the hidden
-HTML element is placed under the single top level ``div`` element, the hidden
-HTML element will end up being made visible when the collapsible section is
-expanded.
+It is recommended that the HTML consist of only a single HTML element. If you have more than one, include them all in a ``div`` element.
 
-In addition to visual HTML elements, you can also include elements for
-embedded scripts or style sheets.
+The enclosing ``div`` element is necessary if any of the HTML elements are marked as hidden and the embedded HTML will be a part of a collapsible section. If you don't ensure the hidden HTML element is placed under the single top level ``div`` element, the hidden HTML element will end up being made visible when the collapsible section is expanded.
 
-A shortcode can be used from any number of pages, so HTML markup which needs
-to be added to multiple pages only needs to be written once. A shortcode can
-also take arguments, which it can use to expand the HTML content with supplied
-values. See the [Hugo
-documentation](https://gohugo.io/content-management/shortcodes/) for more
-information on shortcodes.
+In addition to visual HTML elements, you can also include elements for embedded scripts or style sheets.
+
+A shortcode can be used from any number of pages, so HTML markup which needs to be added to multiple pages only needs to be written once. A shortcode can also take arguments, which it can use to expand the HTML content with supplied values. See the [Hugo documentation](https://gohugo.io/content-management/shortcodes/) for more information on shortcodes.
 
 (embedding-images-and-static-assets)=
 Embedding images and static assets
 ----------------------------------
 
-If using images in pages, and using single files with ``.md`` extension, the
-image files need to be placed in the ``workshop/static`` directory. If using a
-page bundle, image files can also be placed in the page bundle directory if the
-image is only required for that page.
+If using images in pages, and using single files with ``.md`` extension, the image files need to be placed in the ``workshop/static`` directory. If using a page bundle, image files can also be placed in the page bundle directory if the image is only required for that page.
 
 If a page bundle is used, only the filename of the image need be used.
 
-If images are placed in the ``workshop/static`` directory, you should use the
-``baseurl`` shortcode to access the URL path for where workshop instructions
-are hosted. Any image files (or other assets) in the ``workshop/static``
-directory will exist relative to that URL path.
+If images are placed in the ``workshop/static`` directory, you should use the ``baseurl`` shortcode to access the URL path for where workshop instructions are hosted. Any image files (or other assets) in the ``workshop/static`` directory will exist relative to that URL path.
 
 For example, if the file ``educates.png`` were placed at the location ``workshop/static/educates.png``, the markdown should use:
 
@@ -1751,10 +1674,7 @@ Triggering actions from Javascript
 
 Clickable actions can be embedded in workshop instructions and reduce the manual steps that workhop users need to perform. If further automation is required, a subset of the underlying tasks which can be triggered through clickable actions can be executed from Javascript code embedded within the workshop instructions page. This can be used for tasks such as ensuring that a dashboard tab is made visible immediately a page in the workshop instructions is viewed.
 
-You will need to provide your own shortcode for embedding custom Javascript
-into a page by placing it in the ``workshop/layouts/shortcodes`` directory and
-referencing that in your instructions. For example, a shortcode in
-``workshop/layouts/shortcodes/expose-editor.html`` could hold:
+You will need to provide your own shortcode for embedding custom Javascript into a page by placing it in the ``workshop/layouts/shortcodes`` directory and referencing that in your instructions. For example, a shortcode in ``workshop/layouts/shortcodes/expose-editor.html`` could hold:
 
 ```
 <script>

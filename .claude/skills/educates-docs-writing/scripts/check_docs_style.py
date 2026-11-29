@@ -185,6 +185,7 @@ LIST_MARKER = re.compile(r"^\s*([*+-]|\d+[.)])\s+")
 LIST_ITEM = re.compile(r"^\s*([*+-]|\d+[.)])\s+\S")
 LABEL = re.compile(r"^\([A-Za-z0-9_.:-]+\)=\s*$")
 OPTION = re.compile(r"^\s*:[\w-]+:")
+HTML = re.compile(r"^</?[A-Za-z][\w-]*[\s/>]|^<!")
 OXFORD = re.compile(
     r"[^\s,]+(?: [^\s,]+){0,2}, [^\s,]+(?: [^\s,]+){0,2}, (?:and|or) ")
 CODESPAN = re.compile(r"(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)")
@@ -214,8 +215,9 @@ class Line:
     @property
     def content(self):
         """The text without blockquote, list and ATX heading markers."""
+        if ATX.match(self.text):
+            return re.sub(r"^ {0,3}#{1,6}\s*", "", self.text)
         text = re.sub(r"^\s*(>\s?)+", "", self.text)
-        text = re.sub(r"^ {0,3}#{1,6}\s*", "", text)
         return LIST_MARKER.sub("", text, count=1)
 
     @property
@@ -310,7 +312,7 @@ class Document:
                 line.kind, rst = "rst", True
             elif stripped.startswith(("%", "+++")):
                 line.kind = "comment"
-            elif stripped.startswith("<"):
+            elif HTML.match(stripped):
                 line.kind = "html"
             elif LABEL.match(text):
                 line.kind = "label"

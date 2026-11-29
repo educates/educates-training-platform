@@ -421,6 +421,13 @@ class BannedCharacterTest(CheckerTestCase):
         self.assertEqual(result.rules(), [])
         self.assertEqual(result.status, 0)
 
+    def test_html_is_skipped_but_a_paragraph_opening_on_a_link_is_not(self):
+        self.write(PAGE, "Example Page\n============\n\n"
+                   "<div class=\"note\">Keep this; it is markup.</div>\n\n"
+                   "<https://educates.dev> hosts the docs; read them.\n")
+        result = self.check("--all", PAGE)
+        self.assertEqual(result.rules(), [(PAGE, 6, "banned-character")])
+
 
 if __name__ == "__main__":
     unittest.main()

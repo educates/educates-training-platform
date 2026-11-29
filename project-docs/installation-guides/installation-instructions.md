@@ -54,3 +54,16 @@ If you are trying Educates for the first time it is recommended not to use an ex
 
 * [Quick Start Guide](quick-start-guide) - Quick start guide for installing Educates and deploying a workshop.
 * [Local Environment](local-environment) - More detailed guide for installing a local Educates environment.
+
+(access-to-educates-resources)=
+Access to Educates resources
+----------------------------
+
+The installation creates cluster roles for working with the Educates custom resources, which it does not bind to anyone. If users or automation need to manage or inspect Educates resources, you can grant them the roles for each API group, one granting full access and one granting read access:
+
+* `training.educates.dev` - The `educates:rbac:admin:training` and `educates:rbac:view:training` cluster roles, for resources such as `Workshop` and `TrainingPortal`.
+* `secrets.educates.dev` - The `educates:rbac:admin:secrets` and `educates:rbac:view:secrets` cluster roles, for resources such as `SecretCopier`.
+* `lookup.educates.dev` - The `educates:rbac:admin:lookup` and `educates:rbac:view:lookup` cluster roles, for the lookup service resources, created only when the lookup service is installed.
+* `config.educates.dev` and `platform.educates.dev` - The `educates:rbac:admin:platform` and `educates:rbac:view:platform` cluster roles, for the `EducatesClusterConfig`, `SecretsManager`, `LookupService` and `SessionManager` resources.
+
+The rules of each role are also aggregated into the builtin `admin` and `view` cluster roles. Note that `educates:rbac:view:secrets` grants no access to `SecretExporter` and `SecretImporter` resources, since the shared secret of an exporter is what authorizes the import of its secret.

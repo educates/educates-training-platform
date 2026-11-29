@@ -113,7 +113,7 @@ See [infrastructure providers](infrastructure-providers) for the Google Cloud IA
 EducatesEKSConfig
 -----------------
 
-The ``EducatesEKSConfig`` kind is the equivalent for EKS. It installs the same managed stack, with ACME using the Route53 DNS01 solver and IAM Roles for Service Accounts (IRSA) for authentication.
+The ``EducatesEKSConfig`` kind is the equivalent for EKS. With it, the operator installs the same managed stack, with ACME using the Route53 DNS01 solver and IAM Roles for Service Accounts (IRSA) for authentication.
 
 ```yaml
 apiVersion: cli.educates.dev/v1alpha1

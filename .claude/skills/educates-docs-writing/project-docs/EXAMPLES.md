@@ -5,6 +5,11 @@ Short verbatim passages of the reference for user docs pages, each cited as
 built and how they read, not their subjects. Long lines are as written: each
 paragraph and list item of a page is a single line.
 
+The sections from "A colon joining two clauses" on pair a passage written
+outside the style, cited as `2835a7f1:<path>:<lines>` on `develop`, with the
+same passage as it reads after a rewrite to these rules. Each pair removes
+one construction the reference never uses.
+
 ## A page opening
 
 The title, then two paragraphs saying what the subject is for and how it
@@ -109,4 +114,126 @@ Downloading workshop content
 ----------------------------
 
 Workshop content can be downloaded at the time the workshop instance is created with it being overlayed on a selected workshop base image, or the workshop content can be added into a container image built from a workshop base image.
+~~~
+
+## A colon joining two clauses
+
+The clause after the colon becomes the main clause, and what came before it
+the condition that opens the sentence.
+
+Before, from `2835a7f1:project-docs/custom-resources/secret-copier.md:31`:
+
+~~~markdown
+The source secret need not exist when the ``SecretCopier`` is created: it is copied as soon as it is created.
+~~~
+
+After:
+
+~~~markdown
+If the source secret does not exist when the ``SecretCopier`` is created, it is copied as soon as it is created.
+~~~
+
+## A subject loaded with clauses
+
+The clauses that held up the verb become an "If" condition, and the subject
+that is left is a plain noun phrase.
+
+Before, from `2835a7f1:project-docs/custom-resources/secret-copier.md:76`
+and `:371`:
+
+~~~markdown
+A label which the source secret drops, or which is removed from ``targetSecret.labels``, is removed from the copies.
+
+A copy whose data, or whose labels or annotations set by its rule, are changed by someone else, is restored within seconds.
+~~~
+
+After:
+
+~~~markdown
+If the source secret drops a label, or the label is removed from ``targetSecret.labels``, it is removed from the copies.
+
+If someone else changes the data of a copy, or the labels or annotations its rule sets, the copy is restored within seconds.
+~~~
+
+## A paragraph of four sentences and a colon
+
+The paragraph splits where its topic turns, into what is reported, what the
+copies still hold and the caveat, which becomes a "Note that" sentence.
+
+Before, from `2835a7f1:project-docs/custom-resources/secret-copier.md:122`:
+
+~~~markdown
+A listed key which the source secret does not hold is not copied, and the ``SecretCopier`` reports it: its ``Ready`` condition is ``False``, with reason ``SourceKeysMissing``, and its message names the rule, the source secret and the keys it lacks. The copies still hold the listed keys which the source secret has, and count as in sync, and once the source secret holds every listed key, the ``SecretCopier`` is ``Ready`` again. When ``keys`` is set it must list at least one key, and a ``SecretCopier`` with an empty ``keys`` list is rejected when it is created or updated. To copy every key, leave ``keys`` out.
+~~~
+
+After:
+
+~~~markdown
+If the source secret does not hold a listed key, the key is not copied and the ``SecretCopier`` reports it. Its ``Ready`` condition is ``False`` with reason ``SourceKeysMissing``, and the message of the condition names the rule, the source secret and the keys it lacks.
+
+The copies still hold the listed keys the source secret has, and count as in sync. Once the source secret holds every listed key, the ``SecretCopier`` is ``Ready`` again.
+
+Note that when ``keys`` is set it must list at least one key, and a ``SecretCopier`` with an empty ``keys`` list is rejected when it is created or updated. To copy every key, leave ``keys`` out.
+~~~
+
+## Condition reasons as a loose list
+
+The reasons are values, so they take the field list form, with the list kept
+tight.
+
+Before, from `2835a7f1:project-docs/custom-resources/secret-copier.md:417-421`:
+
+~~~markdown
+* ``InvalidSelector``: a rule's ``targetNamespaces`` is not valid, so the rule selects no namespace.
+
+* ``SourceMissing``: a rule's source secret does not exist, or is in a namespace which is being deleted, so it is not copied.
+
+* ``SourceKeysMissing``: a rule's source secret lacks keys its ``sourceSecret.keys`` lists. The copies hold the listed keys it has, and count as in sync.
+~~~
+
+After:
+
+~~~markdown
+* ``InvalidSelector`` - A rule's ``targetNamespaces`` is not valid, so the rule selects no namespace.
+* ``SourceMissing`` - A rule's source secret does not exist, or is in a namespace which is being deleted, so it is not copied.
+* ``SourceKeysMissing`` - A rule's source secret lacks keys its ``sourceSecret.keys`` lists. The copies hold the listed keys it has, and count as in sync.
+~~~
+
+## A command in a bare instruction
+
+The command moves into its own fence after "To ..., run:", and the Kubernetes
+kind named as a thing goes to lower case.
+
+Before, from `2835a7f1:project-docs/custom-resources/secret-copier.md:469`:
+
+~~~markdown
+As a ``SecretCopier`` has no namespace, its Events are recorded in the ``default`` namespace. Run ``kubectl describe secretcopier <name>`` to see them.
+~~~
+
+After:
+
+~~~markdown
+As a ``SecretCopier`` has no namespace, its events are recorded in the ``default`` namespace. To see them, run:
+
+```
+kubectl describe secretcopier <name>
+```
+~~~
+
+## A participle after its noun
+
+"The secret exported" reads as a subject and its verb when a clause follows
+it. The participle moves before the noun, and the page uses that name
+throughout.
+
+Before, from `2835a7f1:project-docs/custom-resources/secret-exporter.md:419`:
+
+~~~markdown
+The ``resourceVersion`` of the secret exported the copy was last written from is recorded using the annotation:
+~~~
+
+After:
+
+~~~markdown
+The ``resourceVersion`` of the exported secret the copy was last written from is recorded using the annotation:
 ~~~

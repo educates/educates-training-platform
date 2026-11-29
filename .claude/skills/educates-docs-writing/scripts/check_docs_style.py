@@ -212,8 +212,11 @@ ADMONITION_LABELS = ["Note", "Warning", "Important", "Tip", "Caution"]
 # Matched without regard to case.
 SPELLINGS = [
     (r"\bbehavior", "behaviour"),
-    # "OCI artifact" is the OCI specification's term and keeps its spelling.
-    (r"(?<!oci )(?<!oci image )\bartifact", "artefact"),
+    # Terms owned elsewhere keep their spelling: the OCI specification's
+    # "OCI artifact", and the product names Artifact Registry, Artifactory
+    # and the artifact cache of Azure Container Registry.
+    (r"(?<!oci )(?<!oci image )\bartifact(?!ory|\s+registry|\s+cache)",
+     "artefact"),
     (r"\bfavor", "favour"),
     (r"\bwebsites?\b", "web site"),
     (r"\bsidecars?\b", "side car"),

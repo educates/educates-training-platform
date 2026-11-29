@@ -561,6 +561,16 @@ class WordListTest(CheckerTestCase):
         self.assertEqual([n for n, _ in reported.get("spelling", [])],
                          numbers[2:])
 
+    def test_product_names_keep_their_spelling(self):
+        numbers, reported = self.probe([
+            "Mirror the images to Google Artifact Registry.",
+            "A JFrog Artifactory virtual repository works too.",
+            "Turn on the artifact cache of Azure Container Registry.",
+            "The artifact store is a build artifact.",
+        ])
+        self.assertEqual([n for n, _ in reported.get("spelling", [])],
+                         [numbers[3], numbers[3]])
+
     def test_shell_fence_tags(self):
         text = bullet("project-docs/STYLE.md", "Fence code with backticks.")
         listed = literals(re.search(r"untagged \(not ([^)]*)\)",

@@ -65,7 +65,8 @@ Then, gated:
 2. [confirm] `gh pr create --base support/3.7.x --head hotfix/3.7.1 --title "Fix ... (3.7.1)"`
 
 Stop; human reviews and merges in the UI. Merges to `support/*` go through PRs, the
-same as `main` and `develop`. Then tag the patch release (see "Tag the patch release").
+same as `main` and `develop`. Then tag the patch release and copy its notes onto
+`develop` (see "Tag the patch release").
 
 ## Path B — stabilized patch release
 
@@ -122,8 +123,8 @@ is the support branch, not `main`:
    The `--base` is the **support branch**, not `main` and not `develop`. Double-check
    it; this is the classic slip. Stop; a human reviews and merges in the UI.
 
-After the PR merges, tag the final release on the support branch (see "Tag the patch
-release"), then, gated:
+After the PR merges, tag the final release on the support branch and copy its notes
+onto `develop` (see "Tag the patch release"), then, gated:
 
 2. [confirm] `git push origin --delete release/3.7.3`
 
@@ -134,7 +135,9 @@ release"), then, gated:
 support-line release does not. develop is a separate, later line, so propagation to it
 (and to other maintained lines) is handled deliberately via
 `references/propagate-fixes.md`, not by merging the support branch. In the common case
-the changes were back-ported *from* develop and are already there.
+the changes were back-ported *from* develop and are already there. The release's notes
+file is the one thing that always goes to develop, by the copy in "Tag the patch
+release".
 
 ## Tag the patch release
 
@@ -155,6 +158,37 @@ git tag 3.7.1
 
 Placement check applies: a final-format tag on a support branch must sit on that
 support branch. The pushed tag triggers the same CI release build as any release.
+
+### Copy the release notes onto develop
+
+The support branch is never merged into `develop`, so the release's notes reach the
+`latest` docs, which are built from `develop`, only by this copy. Once the tag is
+pushed, take the notes file as tagged onto a `bugfix/*` branch off `develop`:
+
+```
+git switch develop
+git pull --ff-only
+git switch -c bugfix/release-notes-3.7.1
+git show 3.7.1:project-docs/release-notes/version-3.7.1.md > project-docs/release-notes/version-3.7.1.md
+```
+
+List `release-notes/version-3.7.1` in the Release Notes toctree of `develop`'s
+`project-docs/index.rst`, in version order, newest first, as the list already runs.
+Commit both files. The copy is verbatim when
+`git rev-parse 3.7.1:project-docs/release-notes/version-3.7.1.md` and
+`git rev-parse HEAD:project-docs/release-notes/version-3.7.1.md` print the same blob
+hash.
+
+The copy is the record of what was released, so it stays byte for byte as tagged: the
+`educates-docs-writing` skill and its checker have no part in this step, even where the
+file falls short of that skill's rules.
+
+Then, gated:
+
+1. [confirm] `git push -u origin bugfix/release-notes-3.7.1`
+2. [confirm] `gh pr create --base develop --head bugfix/release-notes-3.7.1 --title "Add the 3.7.1 release notes"`
+
+Stop; a human reviews and merges in the UI.
 
 ## Back-porting changes that carry newer-version release notes
 

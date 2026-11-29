@@ -60,7 +60,7 @@ New Features
   the runtime chart without the
   operator](helm-based-installation-runtime-chart).
 
-* The CLI configuration file now holds one of a set of kinds under
+* Added configuration kinds for the CLI configuration file, under
   `cli.educates.dev/v1alpha1`. `EducatesLocalConfig` is for the local
   environment, `EducatesGKEConfig`, `EducatesEKSConfig` and
   `EducatesInlineConfig` are for GKE, EKS and clusters with their own cluster
@@ -240,12 +240,12 @@ New Features
   `PATHWAY_NAME` set to it would, without editing the workshop definition. For
   more details see [Hugo renderer configuration](hugo-renderer-configuration).
 
-* The image pre-puller can now pull images beyond the training portal and
-  workshop base environment images, listed in `imagePrePuller.images` of the
-  `SessionManager` by their name in the Educates image inventory or by full
-  reference, and `includeDefaultImages` set to `false` drops the default images.
-  Its progress is reported on the `ImagesPrePulled` condition. For more details
-  see [Pre-pulling workshop images](pre-pulling-workshop-images).
+* It is now possible for the image pre-puller to pull images beyond the training
+  portal and workshop base environment images, listed in `imagePrePuller.images`
+  of the `SessionManager` by their name in the Educates image inventory or by
+  full reference, and `includeDefaultImages` set to `false` drops the default
+  images. Its progress is reported on the `ImagesPrePulled` condition. For more
+  details see [Pre-pulling workshop images](pre-pulling-workshop-images).
 
 * Added a button at the start of the workshop dashboard tabs for collapsing the
   panel holding the workshop instructions out of the way, and for expanding it
@@ -270,9 +270,9 @@ New Features
   `educates admin platform config` and `values` in version 3. For more details
   see [Updating settings](updating-settings).
 
-* Each deploy by `educates admin platform deploy` or
-  `educates local cluster create` is now recorded in the deploy history of the
-  cluster, which `educates admin platform history` lists, and
+* Added a deploy history to each cluster, recording every deploy by
+  `educates admin platform deploy` or `educates local cluster create`, which
+  `educates admin platform history` lists, and
   `educates admin platform export --revision` shows what a recorded deploy
   applied. For more details see [Updating settings](updating-settings).
 

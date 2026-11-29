@@ -12,9 +12,9 @@ The Educates GitHub Actions repository holds GitHub actions to assist in publish
 
 If wanting to contribute to Educates, you can build and deploy a local copy of Educates by following the [build instructions](build-instructions.md).
 
-To check a change by hand in real workshop sessions, on a local cluster of its own built from your change, use the harnesses described in [hack/harnesses](../hack/harnesses/README.md). They cover the runtime components with few automated tests, such as session-manager, the training portal and tunnel-manager.
+If you need to check a change by hand in real workshop sessions, on a local cluster of its own built from your change, you can use the [harnesses](../hack/harnesses/README.md), which cover the runtime components with few automated tests, such as session-manager, the training portal and tunnel-manager.
 
-To look at a component's states by hand, such as every failing state of the secrets-manager's resources, use the validation kits described in [hack/kits](../hack/kits/README.md). A kit leaves its states in an existing cluster for you to inspect, checks that the cluster shows them as described, and removes them when asked.
+If you want to look at a component's states by hand, such as every failing state of the secrets-manager's resources, you can use the [validation kits](../hack/kits/README.md), which leave the states in an existing cluster for you to inspect, check that the cluster shows them as described and remove them when asked.
 
 For how Git branches and version tags are managed, and the workflow for contributing features and fixes, see the [branching strategy](branching-strategy.md).
 

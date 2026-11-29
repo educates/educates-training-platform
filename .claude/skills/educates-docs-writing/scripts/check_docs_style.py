@@ -104,11 +104,12 @@ PAGE_RULES = {
     "resource-page-opening": ERROR,
 }
 
-DEVELOPER_DOCS_RULES = {
+# Developer docs and READMEs are plain GitHub Markdown, read on GitHub. They
+# share these rules and differ in how they wrap.
+GITHUB_MARKDOWN_RULES = {
     "heading-syntax": ERROR,
     "heading-level": ERROR,
     "heading-underline": ERROR,
-    "one-line-paragraph": ERROR,
     "bullet-marker": ERROR,
     # The reference holds one numbered list, for a strict ordered procedure.
     "numbered-list": WARNING,
@@ -118,19 +119,24 @@ DEVELOPER_DOCS_RULES = {
     "yaml-sequence": ERROR,
 }
 
+DEVELOPER_DOCS_RULES = dict(GITHUB_MARKDOWN_RULES,
+                            **{"one-line-paragraph": ERROR})
+
+README_RULES = dict(GITHUB_MARKDOWN_RULES, **{"line-length": ERROR})
+
 TYPES = {
     "project-docs": dict(SHARED_RULES, **PAGE_RULES),
     "release-notes": dict(SHARED_RULES),
     "developer-docs": dict(SHARED_RULES, **DEVELOPER_DOCS_RULES),
-    "readmes": dict(SHARED_RULES),
+    "readmes": dict(SHARED_RULES, **README_RULES),
 }
 
 # Markup the reference keeps the same across a whole type. A type these
 # lists leave out takes the user docs pages' behaviour: a page keeps the
 # literal style it was written in, and a YAML fence is tagged 'yaml'.
-TYPE_NAMES = {"developer-docs": "developer docs"}
-SINGLE_BACKTICKS = ["developer-docs"]
-UNTAGGED_FENCES = ["developer-docs"]
+TYPE_NAMES = {"developer-docs": "developer docs", "readmes": "READMEs"}
+SINGLE_BACKTICKS = ["developer-docs", "readmes"]
+UNTAGGED_FENCES = ["developer-docs", "readmes"]
 
 # ---------------------------------------------------------------------------
 # Word and character lists. The style files state the same lists.
@@ -513,6 +519,22 @@ def check_one_line_paragraphs(doc):
                           "each paragraph and list item on one line")
 
 
+# The column a hard-wrapped type wraps its prose at.
+WRAP_COLUMN = 80
+
+
+def check_line_length(doc):
+    """Report a prose line that runs past the wrap column, unless it is a
+    single word, such as a long URL, which no wrapping can shorten."""
+    for line in doc.lines:
+        length = len(line.text.rstrip())
+        if line.kind == "prose" and length > WRAP_COLUMN and \
+                len(line.content.split()) > 1:
+            yield Finding(line.n, "line-length",
+                          "line is %d characters, wrap prose at %d columns"
+                          % (length, WRAP_COLUMN))
+
+
 def check_literal_style(doc):
     spans = []
     for line in doc.prose_lines():
@@ -640,8 +662,8 @@ def check_resource_page_opening(doc):
 CHECKS = [check_banned_characters, check_banned_words, check_banned_headings,
           check_emphasis, check_admonitions, check_oxford_commas,
           check_headings, check_lists, check_one_line_paragraphs,
-          check_literal_style, check_fences, check_field_lists,
-          check_resource_page_opening]
+          check_line_length, check_literal_style, check_fences,
+          check_field_lists, check_resource_page_opening]
 
 
 def check_file(path, kind, text, changed=None):

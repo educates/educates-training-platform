@@ -100,6 +100,7 @@ To see the values the chart was installed with, run:
 helm -n educates-installer get values educates-installer
 ```
 
+(installing-the-cluster-services)=
 Installing the cluster services
 -------------------------------
 
@@ -198,6 +199,16 @@ To see the releases and the values the operator computed for one of them, you ca
 helm -n educates list                              # one release per component
 helm -n educates get values session-manager       # the merged values the operator computed
 ```
+
+(failed-helm-releases)=
+Releases which fail to install
+------------------------------
+
+When the Helm release of a cluster service or a runtime component fails to install or upgrade, the operator reports the failure on the resource which owns the release, rather than reporting `Ready` off a partial install. The condition of the release is `False` with the reason `ReleaseFailed` and the error Helm reported, and the phase of the resource becomes `Degraded`.
+
+The operator recovers on its own once the cause is resolved, such as by applying an updated operator image or chart. A failed first install is uninstalled and installed again, and a failed release with an earlier working revision is upgraded in place. A release left part way through an operation is rolled back to its last working revision, reported with the reason `RepairingRelease`, and then upgraded.
+
+Note that a failed release whose chart and values have not changed since it failed is left as it is, since installing it again would fail the same way.
 
 Configuring the runtime
 -----------------------

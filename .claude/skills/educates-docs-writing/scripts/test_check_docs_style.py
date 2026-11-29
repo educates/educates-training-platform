@@ -145,6 +145,7 @@ NOTES_RULE_FIXTURES = [
     ("fence-tag.md", "fence-tag", 9, "error"),
     ("prompt.md", "prompt", 10, "error"),
     ("yaml-sequence.md", "yaml-sequence", 13, "error"),
+    ("clause-colon.md", "clause-colon", 8, "error"),
 ]
 
 DEVELOPER_DOCS_RULE_FIXTURES = [

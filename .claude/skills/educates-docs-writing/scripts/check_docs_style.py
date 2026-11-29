@@ -122,6 +122,7 @@ NOTES_RULES = {
     "line-length": ERROR,
     "hanging-indent": ERROR,
     "bullet-spacing": ERROR,
+    "clause-colon": ERROR,
     "entry-length": WARNING,
 }
 

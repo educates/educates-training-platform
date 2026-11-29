@@ -104,12 +104,33 @@ PAGE_RULES = {
     "resource-page-opening": ERROR,
 }
 
+DEVELOPER_DOCS_RULES = {
+    "heading-syntax": ERROR,
+    "heading-level": ERROR,
+    "heading-underline": ERROR,
+    "one-line-paragraph": ERROR,
+    "bullet-marker": ERROR,
+    # The reference holds one numbered list, for a strict ordered procedure.
+    "numbered-list": WARNING,
+    "literal-style": ERROR,
+    "fence-tag": ERROR,
+    "prompt": ERROR,
+    "yaml-sequence": ERROR,
+}
+
 TYPES = {
     "project-docs": dict(SHARED_RULES, **PAGE_RULES),
     "release-notes": dict(SHARED_RULES),
-    "developer-docs": dict(SHARED_RULES),
+    "developer-docs": dict(SHARED_RULES, **DEVELOPER_DOCS_RULES),
     "readmes": dict(SHARED_RULES),
 }
+
+# Markup the reference keeps the same across a whole type. A type these
+# lists leave out takes the user docs pages' behaviour: a page keeps the
+# literal style it was written in, and a YAML fence is tagged 'yaml'.
+TYPE_NAMES = {"developer-docs": "developer docs"}
+SINGLE_BACKTICKS = ["developer-docs"]
+UNTAGGED_FENCES = ["developer-docs"]
 
 # ---------------------------------------------------------------------------
 # Word and character lists. The style files state the same lists.
@@ -502,7 +523,9 @@ def check_literal_style(doc):
                 spans.append((line.n, len(m.group(1))))
     single = sum(1 for n, k in spans if k == 1 and n in doc.context)
     double = sum(1 for n, k in spans if k == 2 and n in doc.context)
-    if single or double:
+    if doc.kind in SINGLE_BACKTICKS:
+        style, why = 1, "%s use single backticks" % TYPE_NAMES[doc.kind]
+    elif single or double:
         style = 1 if single > double else 2
         why = "this page uses %s backticks" % ("single" if style == 1
                                                else "double")
@@ -530,7 +553,12 @@ def looks_like_yaml(fence):
 def check_fences(doc):
     for line, fence in doc.code_fences():
         tag = fence.language
-        if tag in SHELL_TAGS:
+        if doc.kind in UNTAGGED_FENCES:
+            if fence.info:
+                yield Finding(line.n, "fence-tag",
+                              "'%s' fence, %s leave every fence untagged"
+                              % (fence.info, TYPE_NAMES[doc.kind]))
+        elif tag in SHELL_TAGS:
             yield Finding(line.n, "fence-tag",
                           "'%s' fence, leave command fences untagged" % tag)
         elif tag == "yml":
@@ -544,7 +572,8 @@ def check_fences(doc):
                 if re.match(r"^\s*\$ ", code.text):
                     yield Finding(code.n, "prompt",
                                   "'$ ' prompt, give the command alone")
-        if tag == "yaml":
+        if tag == "yaml" or (doc.kind in UNTAGGED_FENCES and not fence.info
+                             and looks_like_yaml(fence)):
             for finding in check_yaml_sequences(fence):
                 yield finding
 

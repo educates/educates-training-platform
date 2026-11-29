@@ -6,9 +6,9 @@ Run from the repository root with:
 
 Each test lays files out in a temporary directory shaped like the
 repository, runs the checker on them as a program and looks only at what it
-prints and the status it exits with. The one exception, WordListTest, also
-reads the checker's word lists to prove they are the lists SKILL.md and the
-style files state.
+prints and the status it exits with. The two exceptions, WordListTest and
+RoutingTableTest, also read the checker's word lists and routing to prove
+they are the ones SKILL.md and the style files state.
 """
 import os
 import re
@@ -482,6 +482,26 @@ class WordListTest(CheckerTestCase):
         numbers, reported = self.probe(
             ["```%s\nkubectl get pods\n```" % tag for tag in listed])
         self.assertEqual([n for n, _ in reported["fence-tag"]], numbers)
+
+
+class RoutingTableTest(unittest.TestCase):
+    """The checker routes a path as SKILL.md's routing table does, the type
+    id being the name of the type's folder."""
+
+    def test_each_row_routes_to_its_folder(self):
+        sys.path.insert(0, HERE)
+        self.addCleanup(sys.path.remove, HERE)
+        import check_docs_style
+        with open(os.path.join(SKILL, "SKILL.md"), encoding="utf-8") as f:
+            rows = re.findall(r"^\| (`.*?) \|[^|]*\|([^|]*)\|$", f.read(),
+                              re.M)
+        self.assertTrue(rows)
+        for paths, folder in rows:
+            kind = folder.strip(" `/") or None
+            for pattern in literals(paths):
+                path = pattern.replace("**/", "a/").replace("*", "example")
+                with self.subTest(path=path):
+                    self.assertEqual(check_docs_style.route(path), kind)
 
 
 class UsageTest(CheckerTestCase):

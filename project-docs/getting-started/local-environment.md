@@ -73,7 +73,7 @@ A cluster has no host address of its own, so its configuration has no `cluster.l
 Requests through the router
 ---------------------------
 
-The router sends a plain HTTP request on port 80 to the cluster whose domain matches the request's `Host` header, without its port, or one of whose `resolver.extraDomains` matches it. A domain matches itself and every name under it, so `workshop.educates.test` reaches the cluster on `educates.test`. Websocket connections, such as a workshop terminal's, pass through and may stay idle for an hour.
+The router sends a plain HTTP request on port 80 by its `Host` header, without the port, to the cluster whose domain matches it or one of whose `resolver.extraDomains` does. A domain matches itself and every name under it, so `workshop.educates.test` reaches the cluster on `educates.test`. Websocket connections, such as a workshop terminal's, pass through and may stay idle for an hour.
 
 The router never redirects plain HTTP to HTTPS. A request reaches the router only for a name that resolves to the router address, and the local DNS resolver points only the domains of local clusters there. A name under a cluster's domain that the cluster has no ingress for, such as a training portal deployed on another cluster, therefore reaches that cluster, and its ingress controller answers with its own `404` response.
 
@@ -170,7 +170,7 @@ To move the router to another address, such as an alias added to a network inter
 educates local router update --address 10.10.10.1
 ```
 
-The address is checked first, by the rules of the [router address](local-router-address). If it is a loopback address, `0.0.0.0` or `::`, or an address no network interface of your host has, it is refused with the reason and nothing changes.
+The address is checked first, by the rules of the [router address](local-router-address). If it is a loopback address, `0.0.0.0`, `::` or an address no network interface of your host has, it is refused with the reason and nothing changes.
 
 Otherwise the command sets `address` in `router.yaml`, keeping the file's comments, and re-creates the router on the new address. When the local DNS resolver is deployed, the command also points every local cluster's names at the new address there. The clusters keep running.
 
@@ -886,7 +886,11 @@ If `mirrors.yaml` does not load, the command fails, naming the file and why.
 Running several local clusters
 ------------------------------
 
-The cluster `educates local cluster create` makes is the default local cluster. Next to it you can run any number of named local clusters, for example to test two builds of Educates side by side, or one workshop against both. Each named cluster is a Kind cluster of its own, `educates-<name>`, with the kube context `kind-educates-<name>` and its own configuration. It needs no host address of its own: the router serves every cluster on the one [router address](local-router-address), each at its own domain, so a named cluster takes a name, and optionally a domain, and nothing else. Every cluster shares the local image registry on `localhost:5001`, so an image you push there once can be pulled by any of them, and every registry mirror is linked into every cluster, since `mirrors.yaml` in the data home declares the mirrors once for all of them.
+The cluster `educates local cluster create` makes is the default local cluster. Next to it you can run any number of named local clusters, for example to test two builds of Educates side by side, or one workshop against both. Each named cluster is a Kind cluster of its own, `educates-<name>`, with the kube context `kind-educates-<name>` and its own configuration.
+
+A named cluster needs no host address of its own, since the router serves every cluster on the one [router address](local-router-address), each at its own domain. A named cluster therefore takes a name, and optionally a domain, and nothing else.
+
+Every cluster shares the local image registry on `localhost:5001`, so an image you push there once can be pulled by any of them. Every registry mirror is linked into every cluster too, since `mirrors.yaml` in the data home declares the mirrors once for all of them.
 
 To create a named cluster called `test2`, run:
 
@@ -894,7 +898,11 @@ To create a named cluster called `test2`, run:
 educates local cluster create --local-cluster test2
 ```
 
-When the named cluster has no configuration yet, this writes one to `clusters/test2/config.yaml` in the data home, which declares nothing but, when you add `--domain`, `ingress.domain`. It then creates the Kind cluster `educates-test2` and installs Educates into it, while the default cluster keeps running, and the router serves it at `test2.<router address with dashes>.nip.io`, as described in [the ingress domain](multiple-local-clusters-ingress-domain) below. The install always targets the cluster just created, through its own kube context, whatever `KUBECONFIG` or the current kube context say. A `--domain` that disagrees with an existing configuration fails: the option only writes a missing configuration, and never changes one. The `--listen-address` option of earlier releases is gone, since every cluster is served on the router address. You can also supply the configuration with `--config`, in which case the file supplies the configuration and `--local-cluster` the name of the cluster. The command then makes the cluster's folder `clusters/test2/` in the data home, so the cluster counts as a local cluster, without copying the file into it.
+When the named cluster has no configuration yet, this writes one to `clusters/test2/config.yaml` in the data home, which declares nothing but `ingress.domain` when you add `--domain`. It then creates the Kind cluster `educates-test2` and installs Educates into it, while the default cluster keeps running. The router serves the new cluster at `test2.<router address with dashes>.nip.io`, as described in [ingress domain of a named cluster](multiple-local-clusters-ingress-domain) below.
+
+The install always targets the cluster just created, through its own kube context, whatever `KUBECONFIG` or the current kube context say. A `--domain` that disagrees with an existing configuration fails, since the option only writes a missing configuration and never changes one.
+
+You can also supply the configuration with `--config`, in which case the file supplies the configuration and `--local-cluster` the name of the cluster. The command then makes the cluster's folder `clusters/test2/` in the data home, so the cluster counts as a local cluster, without copying the file into it.
 
 The `educates local cluster create`, `delete`, `start`, `stop` and `status` commands act on the cluster `--local-cluster` names. To act on one cluster for every command in a terminal, set the `EDUCATES_LOCAL_CLUSTER` environment variable instead:
 
@@ -903,14 +911,17 @@ export EDUCATES_LOCAL_CLUSTER=test2
 educates local cluster status
 ```
 
-The `--local-cluster` option takes precedence over the environment variable, and an empty value, as in `--local-cluster=`, selects the default cluster even when the variable is set. With neither, the commands act on the default cluster, as they always have. A cluster name is a lowercase DNS label of at most 31 characters.
+The `--local-cluster` option takes precedence over the environment variable, and an empty value, as in `--local-cluster=`, selects the default cluster even when the variable is set. With neither, the commands act on the default cluster. A cluster name is a lowercase DNS label of at most 31 characters.
 
-Deleting a named cluster with `educates local cluster delete --local-cluster test2` deletes its Kind cluster and keeps its configuration, so you can create it again with just `--local-cluster test2`. It also removes the CA key pair of the cluster's ingress domain from the local secrets cache, unless another local cluster, running or stopped, uses it. The `--all` option also deletes the local image registry, the DNS resolver, the registry mirrors and the router that every cluster shares, but only once no other local cluster remains, running or stopped. While another one does, `--all` deletes the selected cluster, keeps the shared containers and names the clusters still using them, so the containers go with the last cluster you delete with `--all`.
+Deleting a named cluster with `educates local cluster delete --local-cluster test2` deletes its Kind cluster and keeps its configuration, so you can create it again with just `--local-cluster test2`. It also removes the CA key pair of the cluster's ingress domain from the local secrets cache, unless another local cluster, running or stopped, uses it.
+
+The `--all` option also deletes the local image registry, the DNS resolver, the registry mirrors and the router that every cluster shares, but only once no other local cluster remains, running or stopped. While another one does, `--all` deletes the selected cluster, keeps the shared containers and names the clusters still using them, so the containers go with the last cluster you delete with `--all`.
 
 Selecting a cluster also decides which cluster the `educates cluster` and `educates admin` commands act on, as [commands that follow the selected cluster](local-cluster-kube-context) describes.
 
 (multiple-local-clusters-ingress-domain)=
-### The ingress domain
+Ingress domain of a named cluster
+---------------------------------
 
 With no `ingress.domain` in its configuration, a named cluster takes its name under the `nip.io` name of the [router address](local-router-address), with dashes, such as `test2.10-10-10-1.nip.io` for the cluster `test2` and the router address `10.10.10.1`, under the default cluster's `10-10-10-1.nip.io`. `ingress.insecure` defaults to true, so the cluster is served over plain HTTP with no certificate authority to manage. As `nip.io` names only IPv4 addresses, a router address that is an IPv6 address leaves every cluster needing an `ingress.domain` of its own.
 
@@ -922,22 +933,32 @@ educates local cluster create --local-cluster test2 --domain test2.educates.test
 
 As for the default cluster, a domain of your own is served over HTTPS and needs a CA in the local secrets cache, as described in [custom ingress domain](custom-ingress-domain).
 
-The router sends every name under a cluster's domain, and under each of its `resolver.extraDomains`, to that cluster, and when several domains match a name, the most specific one wins, as it does for the DNS resolver. With the default cluster on `educates.test` and `test2` on `test2.educates.test`, `workshop.test2.educates.test` reaches `test2`, and `workshop.educates.test` the default cluster.
+The router sends every name under a cluster's domain, and under each of its `resolver.extraDomains`, to that cluster. When several domains match a name, the most specific one wins, as it does for the DNS resolver. With the default cluster on `educates.test` and `test2` on `test2.educates.test`, `workshop.test2.educates.test` reaches `test2`, and `workshop.educates.test` the default cluster.
 
-An `EducatesConfig` with `target.provider: kind` can also serve as a named cluster's configuration. It gets no `nip.io` fallback: its domain is the one its custom resources declare.
+An `EducatesConfig` with `target.provider: kind` can also serve as a named cluster's configuration. It gets no `nip.io` fallback, and its domain is the one its custom resources declare.
 
 (multiple-local-clusters-domain-clash)=
-### Domains that clash
+Domains that clash
+------------------
 
-Local clusters don't clash on addresses: every cluster is served through the router, on the router address, and Kind nodes publish no ports on your host. The only thing two clusters can clash on is a domain, since a name leads to one cluster only. `educates local cluster create` and `educates local cluster start` refuse, before they touch the Kind cluster, to create or start a cluster whose ingress domain, or one of whose `resolver.extraDomains`, another local cluster, running or stopped, already claims, and name that cluster. A subdomain of another cluster's domain is no clash.
+Local clusters don't clash on addresses, since every cluster is served through the router, on the router address, and Kind nodes publish no ports on your host. The only thing two clusters can clash on is a domain, since a name leads to one cluster only.
+
+If another local cluster, running or stopped, already claims the ingress domain of a cluster, or one of its `resolver.extraDomains`, `educates local cluster create` and `educates local cluster start` refuse to create or start the cluster, and name the other cluster. They refuse before they touch the Kind cluster. A subdomain of another cluster's domain is no clash.
 
 A cluster created by an earlier release of the command line tool still publishes ports 80 and 443 from its node, and creating the router fails while one exists, naming it, so delete such a cluster and create it again.
 
-### The DNS resolver
+DNS resolver for several clusters
+---------------------------------
 
-One local DNS resolver serves every local cluster, and it has no settings of its own. Each cluster contributes its names, its ingress domain and its `resolver.extraDomains`, which resolve to the router address, as described in [Local DNS resolver](local-dns-resolver). Names that resolve to anything other than a local cluster, such as a virtual machine, go in files of your own in the data home's `dnsmasq.d` folder, as described in [names of your own](local-dns-resolver-own-names). The `educates local resolver deploy`, `update` and `view` commands always cover every cluster, and take no `--local-cluster` option. The `--domain` option of `educates local resolver deploy` overrides the domain of the default cluster only.
+One local DNS resolver serves every local cluster, and it has no settings of its own. Each cluster contributes its names, its ingress domain and its `resolver.extraDomains`, which resolve to the router address, as described in [Local DNS resolver](local-dns-resolver). Names that resolve to anything other than a local cluster, such as a virtual machine, go in files of your own in the data home's `dnsmasq.d` folder, as described in [names of your own](local-dns-resolver-own-names).
 
-To see what the resolver serves, run `educates local resolver view`. Its first table has a row for each cluster, with the address its names resolve to, the router address, and the cluster's configuration file. Its second table has a row for each name, with its cluster and where it comes from: `ingress.domain`, the `nip.io` name of the router address, a named cluster's name under it included, `resolver.extraDomains`, or one of your files. Its notes say when a name is covered by a broader name of the same cluster, and when it wins over another cluster's broader name, as `test2.educates.test` does over `educates.test`. In the resolver's configuration file, `dnsmasq.conf` in the data home, each cluster's entries start with a comment naming the cluster, its configuration file and the router address its names resolve to:
+The `educates local resolver deploy`, `update` and `view` commands always cover every cluster, and take no `--local-cluster` option. The `--domain` option of `educates local resolver deploy` overrides the domain of the default cluster only.
+
+To see what the resolver serves, run `educates local resolver view`. Its first table has a row for each cluster, with the address its names resolve to, which is the router address, and the cluster's configuration file.
+
+Its second table has a row for each name, with its cluster and where the name comes from. That is `ingress.domain`, the `nip.io` name of the router address, including a named cluster's name under it, `resolver.extraDomains` or one of your files. Its notes say when a name is covered by a broader name of the same cluster, and when it wins over another cluster's broader name, as `test2.educates.test` does over `educates.test`.
+
+In the resolver's configuration file, `dnsmasq.conf` in the data home, each cluster's entries start with a comment naming the cluster, its configuration file and the router address its names resolve to:
 
 ```
 # Default local cluster (config.yaml): 10.10.10.1, the router address
@@ -950,25 +971,41 @@ address=/test2.educates.test/10.10.10.1
 conf-dir=/etc/dnsmasq.d/,*.conf
 ```
 
-A named cluster is served while its Kind cluster exists. Creating or deleting a cluster refreshes a resolver that is already running, adding or removing that cluster's domains, so you don't need to run `educates local resolver update` yourself. When the resolver can't be refreshed, the command warns and still succeeds, since the cluster has been created or deleted by then: fix the cause the warning names and run `educates local resolver update`.
+A named cluster is served while its Kind cluster exists. Creating or deleting a cluster refreshes a resolver that is already running, adding or removing that cluster's domains, so you don't need to run `educates local resolver update` yourself.
 
-Another cluster's configuration that does not load, such as a named cluster's configuration you edited to declare two control-plane nodes, or that the resolver can't use, is left out with a warning naming its file. It does not stop `educates local cluster create` from creating a different cluster, nor the resolver commands and the refreshes from serving every other cluster. The configuration of the cluster being created, and the default cluster's configuration given to the resolver commands, still fail the command as before.
+If the resolver can't be refreshed, the command warns and still succeeds, since the cluster has been created or deleted by then. In that case, fix the cause the warning names and run `educates local resolver update`.
 
-The resolver answers a name from the most specific domain it serves, so a named cluster can use a subdomain of the default cluster's domain. With the default cluster on `educates.test` and the named cluster `test2` created with `--domain test2.educates.test`, names under `test2.educates.test` reach `test2`, and every other name under `educates.test` still reaches the default cluster, through the resolver and the router alike. Two clusters claiming the same domain is an error that names both. The resolver commands report it, and `educates local cluster create` and `start` refuse it before they touch the Kind cluster, as described in [domains that clash](multiple-local-clusters-domain-clash) above.
+If another cluster's configuration does not load, such as a named cluster's configuration you edited to declare two control-plane nodes, or the resolver can't use it, it is left out with a warning naming its file. It does not stop `educates local cluster create` from creating a different cluster, nor the resolver commands and the refreshes from serving every other cluster. If the configuration of the cluster being created does not load, or that of the default cluster for the resolver commands, the command still fails.
+
+The resolver answers a name from the most specific domain it serves, so a named cluster can use a subdomain of the default cluster's domain. With the default cluster on `educates.test` and the named cluster `test2` created with `--domain test2.educates.test`, names under `test2.educates.test` reach `test2`, and every other name under `educates.test` still reaches the default cluster, through the resolver and the router alike.
+
+Two clusters claiming the same domain is an error that names both. The resolver commands report it, and `educates local cluster create` and `start` refuse it before they touch the Kind cluster, as described in [domains that clash](multiple-local-clusters-domain-clash) above.
 
 On macOS, the file `/etc/resolver/educates.test` you created for the default cluster's domain also covers its subdomains, so a named cluster on `test2.educates.test` needs no new file. A named cluster on a domain outside the ones you already resolve, such as `workshops.example.test`, needs a file of its own, `/etc/resolver/workshops.example.test`, with the same `nameserver 127.0.0.1` entry. A cluster on its `nip.io` domain needs neither, since `nip.io` names resolve through public DNS.
 
-### The shared registry and mirrors
+Registry and mirrors shared by every cluster
+--------------------------------------------
 
-Every local cluster pulls from the one local image registry and the one set of registry mirror containers, so the commands which manage them take no `--local-cluster` option and act on every local cluster. `educates local registry deploy` configures every node of every cluster to pull from the registry, and inside each cluster, through its own kube context, points the `registry` Service and the `local-registry-hosting` ConfigMap at it. `educates local mirror deploy` records the mirror in `mirrors.yaml` and links it into every node of every running local cluster, and `educates local mirror delete` removes it from `mirrors.yaml` and unlinks it from every one of them. A node which is not running can't be configured, and the deploy commands warn about it. Run `educates local registry deploy` again once its cluster runs. A mirror needs nothing more, since starting the cluster links it.
+Every local cluster pulls from the one local image registry and the one set of registry mirror containers, so the commands which manage them take no `--local-cluster` option and act on every local cluster. `educates local registry deploy` configures every node of every cluster to pull from the registry, and inside each cluster, through its own kube context, points the `registry` Service and the `local-registry-hosting` ConfigMap at it.
 
-Every registry mirror container which exists is linked into every local cluster, whether `mirrors.yaml` declares it or not. `educates local cluster create` and `educates local cluster start` link every one of them into every node of the cluster, so a mirror reaches a cluster created later, and a cluster which was stopped when the mirror was deployed gets it when it starts. Linking a mirror which a node already has writes the same configuration again. A mirror which can't be linked into a node is a warning, and that node pulls from the registry directly. A node which has a mirror's configuration tries the mirror first and then the registry the image names, so it still pulls when the mirror's container is stopped or deleted.
+`educates local mirror deploy` records the mirror in `mirrors.yaml` and links it into every node of every running local cluster, and `educates local mirror delete` removes it from `mirrors.yaml` and unlinks it from every one of them.
 
-Every local cluster needs the mirrors [`mirrors.yaml`](local-mirrors-file) declares. When a declared mirror's container doesn't exist yet, `educates local cluster create` and `educates local cluster start` create it first. When an earlier create or start, or `educates local mirror deploy`, already created it, they reuse that container. The container keeps the URL and username it was created with, so once you edit the mirror in `mirrors.yaml` by hand to another `url` or `username`, `educates local cluster create` fails before the Kind cluster is created, and `educates local cluster start` before the nodes start. The error names `mirrors.yaml`, the mirror, the values its container has, and the values the file declares. Either declare the mirror as its container has it, or delete the mirror with `educates local mirror delete`, which unlinks it from every cluster and removes it from `mirrors.yaml`, then deploy it with the new values with `educates local mirror deploy`. A different `password` can't be seen on the container, so it is not detected, and the mirror keeps the password it was created with until you delete it.
+A node which is not running can't be configured, and the deploy commands warn about it. Run `educates local registry deploy` again once its cluster runs. A mirror needs nothing more, since starting the cluster links it.
 
-Since `educates local mirror delete` removes the mirror from `mirrors.yaml` as well as its container, a deleted mirror stays deleted: no local cluster created or started later deploys it again, as [deleting a local registry mirror](local-mirror-delete) describes.
+Every registry mirror container which exists is linked into every local cluster, whether `mirrors.yaml` declares it or not. `educates local cluster create` and `educates local cluster start` link every one of them into every node of the cluster, so a mirror reaches a cluster created later, and a cluster which was stopped when the mirror was deployed gets it when it starts.
 
-### Listing the clusters
+Linking a mirror which a node already has writes the same configuration again. If a mirror can't be linked into a node, a warning is shown and that node pulls from the registry directly. A node which has a mirror's configuration tries the mirror first and then the registry the image names, so it still pulls when the mirror's container is stopped or deleted.
+
+Every local cluster needs the mirrors [`mirrors.yaml`](local-mirrors-file) declares. When a declared mirror's container doesn't exist yet, `educates local cluster create` and `educates local cluster start` create it first. When an earlier create or start, or `educates local mirror deploy`, already created it, they reuse that container.
+
+The container keeps the URL and username it was created with. If you then edit the mirror in `mirrors.yaml` by hand to another `url` or `username`, `educates local cluster create` fails before the Kind cluster is created, and `educates local cluster start` before the nodes start. The error names `mirrors.yaml`, the mirror, the values its container has and the values the file declares.
+
+Either declare the mirror as its container has it, or delete the mirror with `educates local mirror delete`, which unlinks it from every cluster and removes it from `mirrors.yaml`, then deploy it with the new values with `educates local mirror deploy`. Note that a different `password` can't be seen on the container, so it is not detected, and the mirror keeps the password it was created with until you delete it.
+
+Since `educates local mirror delete` removes the mirror from `mirrors.yaml` as well as its container, a deleted mirror stays deleted, and no local cluster created or started later deploys it again, as [deleting a local registry mirror](local-mirror-delete) describes.
+
+Listing the local clusters
+--------------------------
 
 To see every local cluster, run:
 
@@ -976,11 +1013,22 @@ To see every local cluster, run:
 educates local cluster list
 ```
 
-It lists the default cluster, shown as `(default)`, and every named cluster, whatever `--local-cluster` or `EDUCATES_LOCAL_CLUSTER` select. The [router address](local-router-address), where every local cluster is reached, comes first, once, above the table. Each row has the cluster's state, its number of nodes, its Kubernetes version, its ingress domain and its kube context. The state is `running`, `stopped`, or `partly running` when only some nodes of a multi-node cluster run. The number of nodes counts the cluster's control-plane and worker nodes, running or not, the nodes `kubectl get nodes` lists, and `educates local cluster status --local-cluster <name>` shows each one with its labels and taints. The Kubernetes version, such as `v1.36.4`, is the one the cluster's node image holds, chosen with `--kubernetes-version` or `--kind-cluster-image` when the cluster was created. Like the other columns, it is shown for a stopped cluster too, and it shows as `-` when it can't be read from the cluster's control-plane node. The domain is the one the DNS resolver serves for the cluster: the domain its configuration declares, or else its `nip.io` name of the router address. It shows as `-` when the cluster has none, as for an `EducatesConfig` whose custom resources declare no domain. A configuration that does not load, such as one declaring two control-plane nodes, leaves the domain as `-` and is reported in a warning after the list.
+This lists the default cluster, shown as `(default)`, and every named cluster, whatever `--local-cluster` or `EDUCATES_LOCAL_CLUSTER` select. The [router address](local-router-address), where every local cluster is reached, comes first, once, above the table.
 
-Only the Kind clusters the command line tool manages are local clusters: the Kind cluster `educates`, and a Kind cluster `educates-<name>` whose folder `clusters/<name>/` exists in the data home. A Kind cluster you created yourself is left out of the list and ignored by every check, even when its name starts with `educates-`. The `educates local cluster delete`, `start`, `stop` and `status` commands also leave it alone: given the name of a cluster whose folder the data home does not hold, such as `--local-cluster foo` beside a Kind cluster `educates-foo` you created, they refuse with an error saying so.
+Each row has the cluster's state, its number of nodes, its Kubernetes version, its ingress domain and its kube context. The state is `running`, `stopped` or `partly running` when only some nodes of a multi-node cluster run.
 
-### A named cluster's configuration
+The number of nodes counts the cluster's control-plane and worker nodes, running or not, the nodes `kubectl get nodes` lists. `educates local cluster status --local-cluster <name>` shows each one with its labels and taints.
+
+The Kubernetes version, such as `v1.36.4`, is the one the cluster's node image holds, chosen with `--kubernetes-version` or `--kind-cluster-image` when the cluster was created. Like the other columns, it is shown for a stopped cluster too, and it shows as `-` when it can't be read from the cluster's control-plane node.
+
+The domain is the one the DNS resolver serves for the cluster, which is the domain its configuration declares, or else its `nip.io` name of the router address. It shows as `-` when the cluster has none, as for an `EducatesConfig` whose custom resources declare no domain. A configuration that does not load, such as one declaring two control-plane nodes, leaves the domain as `-` and is reported in a warning after the list.
+
+Only the Kind clusters the command line tool manages are local clusters. These are the Kind cluster `educates`, and a Kind cluster `educates-<name>` whose folder `clusters/<name>/` exists in the data home. A Kind cluster you created yourself is left out of the list and ignored by every check, even when its name starts with `educates-`.
+
+The `educates local cluster delete`, `start`, `stop` and `status` commands also leave such a cluster alone. Given the name of a cluster whose folder the data home does not hold, such as `--local-cluster foo` beside a Kind cluster `educates-foo` you created, they refuse with an error saying so.
+
+Configuration of a named cluster
+--------------------------------
 
 To write a named cluster's configuration without creating the cluster, for example to change it before you first create the cluster, run `educates local config init` with the same options:
 
@@ -1008,14 +1056,15 @@ educates local config delete --local-cluster test2
 `educates local config delete` removes the folder `clusters/test2` of the data home, which holds the cluster's configuration and its Kind configuration file. It refuses while the Kind cluster `educates-test2` exists, and it never deletes the default cluster's configuration.
 
 (local-cluster-kube-context)=
-### Commands that follow the selected cluster
+Commands that follow the selected cluster
+-----------------------------------------
 
-Kind makes the cluster it created last the current context of your kubeconfig. Without a cluster selected, the commands that act on a cluster through a kube context use the current context, as they always have, so they follow whichever cluster was created last, or whichever context you last switched to with `kubectl config use-context`.
+Kind makes the cluster it created last the current context of your kubeconfig. Without a cluster selected, the commands that act on a cluster through a kube context use the current context, so they follow whichever cluster was created last, or whichever context you last switched to with `kubectl config use-context`.
 
 When you select a cluster with `--local-cluster` or `EDUCATES_LOCAL_CLUSTER`, these commands act on that cluster's kube context instead, `kind-educates` for the default cluster and `kind-educates-<name>` for a named one:
 
-* the `educates cluster workshop`, `educates cluster portal` and `educates cluster session` commands, and their aliases such as `educates deploy-workshop` and `educates serve-workshop`;
-* `educates admin platform deploy`, `educates admin platform delete`, `educates admin diagnostics collect` and `educates admin lookup kubeconfig`;
+* The `educates cluster workshop`, `educates cluster portal` and `educates cluster session` commands, and their aliases such as `educates deploy-workshop` and `educates serve-workshop`.
+* `educates admin platform deploy`, `educates admin platform delete`, `educates admin diagnostics collect` and `educates admin lookup kubeconfig`.
 * `educates local secrets sync`.
 
 So a terminal set to one cluster stays on it, whichever cluster Kind created last. In a terminal where you ran:
@@ -1027,11 +1076,13 @@ educates cluster workshop deploy
 
 the workshop is deployed to the cluster `educates-test2`, while in a terminal without the variable the same command deploys it to the current context.
 
-The `--context` option takes precedence over both `--local-cluster` and `EDUCATES_LOCAL_CLUSTER`: a command given `--context` acts on the context it names. Selecting a cluster never changes the current context of your kubeconfig, which `kubectl` keeps using.
+The `--context` option takes precedence over both `--local-cluster` and `EDUCATES_LOCAL_CLUSTER`, so a command given `--context` acts on the context it names. Selecting a cluster never changes the current context of your kubeconfig, which `kubectl` keeps using.
 
-The context of a selected cluster is looked up in the kubeconfig file `educates local cluster create` writes it into: the file `--kubeconfig` names, and otherwise `~/.kube/config`, whatever the `KUBECONFIG` environment variable says. A terminal whose `KUBECONFIG` leaves out `~/.kube/config` therefore still reaches a selected local cluster. Without a cluster selected, the commands read `KUBECONFIG` as before.
+The context of a selected cluster is looked up in the kubeconfig file `educates local cluster create` writes it into. That is the file `--kubeconfig` names, and otherwise `~/.kube/config`, whatever the `KUBECONFIG` environment variable says.
 
-With `--local-config`, `educates admin platform deploy` and `educates admin platform render` read the configuration of the selected cluster: `config.yaml` in the data home for the default cluster, and `clusters/<name>/config.yaml` for a named one. So you can redeploy one cluster from its configuration without touching the others:
+A terminal whose `KUBECONFIG` leaves out `~/.kube/config` therefore still reaches a selected local cluster. Without a cluster selected, the commands read `KUBECONFIG`.
+
+With `--local-config`, `educates admin platform deploy` and `educates admin platform render` read the configuration of the selected cluster, which is `config.yaml` in the data home for the default cluster and `clusters/<name>/config.yaml` for a named one. This lets you redeploy one cluster from its configuration without touching the others:
 
 ```
 educates admin platform deploy --local-config --local-cluster test2
@@ -1039,11 +1090,14 @@ educates admin platform deploy --local-config --local-cluster test2
 
 With `--config`, `educates admin platform deploy` installs the file you name into the selected cluster. `educates admin platform render` talks to no cluster, so `--local-cluster` only selects the configuration it renders, and cannot be combined with `--config`. `educates admin platform delete` reads no configuration, so for it `--local-cluster` only selects the cluster to remove Educates from.
 
-`educates local secrets sync` copies into the selected cluster the cached secrets its configuration needs: the CA key pair for its ingress domain when the cluster is served over HTTPS, and no CA key pair for a named cluster on its name under the `nip.io` name of the router address, which is served over plain HTTP. Without a cluster selected, it reads the default cluster's configuration and copies into the current context, as before.
+`educates local secrets sync` copies into the selected cluster the cached secrets its configuration needs. It copies the CA key pair for its ingress domain when the cluster is served over HTTPS, and no CA key pair for a named cluster on its name under the `nip.io` name of the router address, which is served over plain HTTP. Without a cluster selected, it reads the default cluster's configuration and copies into the current context.
 
-### Serving a workshop to several clusters
+Serving a workshop to several clusters
+--------------------------------------
 
-`educates cluster workshop serve` serves a workshop's instructions from your local system to the workshop sessions of a cluster, so that an edit shows in the sessions as you make it. It serves the local cluster you select with `--local-cluster` or `EDUCATES_LOCAL_CLUSTER`, and with none selected, the local cluster whose kube context it reaches its cluster through: the context `--context` names, or else the current context. `kind-educates` is the default cluster's context, and `kind-educates-<name>` the context of the named cluster `<name>`. To serve one workshop to two clusters at once, run the command in two terminals, selecting a cluster in each, the default cluster with an empty `--local-cluster=`:
+`educates cluster workshop serve` serves a workshop's instructions from your local system to the workshop sessions of a cluster, so that an edit shows in the sessions as you make it. It serves the local cluster you select with `--local-cluster` or `EDUCATES_LOCAL_CLUSTER`. With none selected, it serves the local cluster whose kube context it reaches its cluster through, which is the context `--context` names, or else the current context.
+
+`kind-educates` is the default cluster's context, and `kind-educates-<name>` the context of the named cluster `<name>`. To serve one workshop to two clusters at once, run the command in two terminals, selecting a cluster in each, the default cluster with an empty `--local-cluster=`:
 
 ```
 educates cluster workshop serve --patch-workshop --local-cluster=
@@ -1053,19 +1107,21 @@ educates cluster workshop serve --patch-workshop --local-cluster=
 educates cluster workshop serve --patch-workshop --local-cluster test2
 ```
 
-When the command serves a local cluster, its defaults change, so that two serves do not compete for the same ports:
+When the command serves a local cluster, its defaults change, so that two serves do not compete for the same ports. The proxy that workshop sessions connect to listens on the [router address](local-router-address), such as `10.10.10.1`, instead of on `0.0.0.0`, every host address. This is because a cluster's sessions reach your host through a loopback service under the cluster's ingress domain, `localhost.<domain>`, which resolves to the router address.
 
-* The proxy that workshop sessions connect to listens on the [router address](local-router-address), such as `10.10.10.1`, instead of on `0.0.0.0`, every host address, since a cluster's sessions reach your host through a loopback service under the cluster's ingress domain, `localhost.<domain>`, which resolves to the router address. As every local cluster shares that address, the proxy listens on a port that is free on the router address, chosen for each run, instead of on port 10081, and `--patch-workshop` patches the workshop with that port. The command prints the address and port the proxy listens on.
-* The Hugo server, which renders the instructions, listens on a free port the operating system picks, instead of on port 1313.
+As every local cluster shares that address, the proxy listens on a port that is free on the router address, chosen for each run, instead of on port 10081, and `--patch-workshop` patches the workshop with that port. The command prints the address and port the proxy listens on. The Hugo server, which renders the instructions, listens on a free port the operating system picks, instead of on port 1313.
 
-The `--local-host`, `--local-port`, `--proxy-port` and `--hugo-port` options still take precedence when you give them. A workshop is patched with the `--local-port` you give, unless you also give `--proxy-port`, and a workshop definition you configured yourself to reach the proxy on port 10081 needs `--local-port 10081`. With `--patch-workshop`, both commands use the access token the command line tool keeps in the data home. When the command serves no local cluster, as for a remote cluster or a Kind cluster you created yourself, it listens on `0.0.0.0` and port 10081, with the Hugo server on port 1313, as it always has.
+The `--local-host`, `--local-port`, `--proxy-port` and `--hugo-port` options still take precedence when you give them. A workshop is patched with the `--local-port` you give, unless you also give `--proxy-port`, and a workshop definition you configured yourself to reach the proxy on port 10081 needs `--local-port 10081`. With `--patch-workshop`, both commands use the access token the command line tool keeps in the data home.
 
-### A second data home is not a second cluster
+When the command serves no local cluster, as for a remote cluster or a Kind cluster you created yourself, it listens on `0.0.0.0` and port 10081, with the Hugo server on port 1313.
 
-The `EDUCATES_CLI_DATA_HOME` environment variable moves the data home, where the command line tool keeps its configuration and local secrets cache, but it is not a way to run several local clusters. A second data home still creates the Kind cluster `educates`, binds the same host ports, and manages the same registry, resolver and mirror containers as the first, so the two collide. Use named clusters instead, which share one data home.
+Using a second data home
+------------------------
 
-Customize local pod and service CIDRs
--------------------------------------
+The `EDUCATES_CLI_DATA_HOME` environment variable moves the data home, where the command line tool keeps its configuration and local secrets cache, but it is not a way to run several local clusters. A second data home still creates the Kind cluster `educates`, binds the same host ports and manages the same registry, resolver and mirror containers as the first, so the two collide. Use named clusters instead, which share one data home.
+
+Customizing local pod and service CIDRs
+---------------------------------------
 
 If you need to modify the pod and service CIDRs for the local Kind cluster, you can do so by editing the local cluster configuration using the command `educates local config edit` and adding the following configuration:
 

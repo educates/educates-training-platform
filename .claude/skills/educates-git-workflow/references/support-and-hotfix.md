@@ -104,7 +104,8 @@ Assemble the patch here as ordinary stabilization work:
   `references/propagate-fixes.md`. If a cherry-pick carries a newer version's
   release-notes file, see "Back-porting changes that carry newer-version release
   notes" below.
-- Add the `version-X.Y.Z.md` release notes and the `project-docs/index.rst` entry.
+- Add the `version-X.Y.Z.md` release notes, written with the
+  `educates-docs-writing` skill, and the `project-docs/index.rst` entry.
 
 rc builds are tagged on this `release/X.Y.Z` branch via `references/tag-prerelease.md`.
 No change to the tag-placement rule is needed: the rc sits on a `release/*` branch,
@@ -141,8 +142,8 @@ Used by both paths, after the fix/PR is merged into `support/X.Y.x`. Patch relea
 release notes like any other release, so before tagging, check
 `git show origin/support/3.7.x:project-docs/release-notes/version-3.7.1.md` succeeds
 and `project-docs/index.rst` on that branch references `release-notes/version-3.7.1`.
-If missing, stop; add the notes through the hotfix/PR (Path A) or release-branch
-(Path B) flow first.
+If missing, stop; add the notes, written with the `educates-docs-writing` skill,
+through the hotfix/PR (Path A) or release-branch (Path B) flow first.
 
 ```
 git switch support/3.7.x
@@ -189,7 +190,8 @@ Separate the code change from the notes:
 Only apply this to commits that actually touch a notes file; cherry-pick the rest
 normally.
 
-Adapting the note for `X.Y.Z`:
+Adapting the note for `X.Y.Z`, written with the `educates-docs-writing` skill like
+any release-notes entry:
 
 - Write it as a **first-class change in the release being shipped**, not as a
   back-port. Release notes describe what changed for the reader; provenance (that it

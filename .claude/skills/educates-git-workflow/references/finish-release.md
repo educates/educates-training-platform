@@ -29,7 +29,8 @@ After the universal pre-flight:
   `git show origin/release/4.1.0:project-docs/index.rst` contains
   `release-notes/version-4.1.0`. If either is missing, stop: the release is not ready
   to ship. The fix is a normal stabilization commit on the `release/` branch adding
-  the notes file and the index entry (release documentation counts as stabilization
+  the notes file, written with the `educates-docs-writing` skill, and the index
+  entry (release documentation counts as stabilization
   work); it then reaches `develop` through the back-merge like any other fix.
 - The version bump is committed on the release branch: the chart version there equals
   the target. Check `git show origin/release/4.1.0:installer/charts/educates-installer/Chart.yaml`

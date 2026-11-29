@@ -198,8 +198,8 @@ any release-notes entry:
   was back-ported, and from where) belongs in the commit message and PR, not the notes.
 - **Do not forward-reference.** Strip wording tied to the newer version — feature
   names, "new in X.Y", or a version number the reader of the older line is not running.
-- **Keep shared identifiers.** Carry over issue or CVE references (e.g. `#1073`, an
-  advisory ID); they let users correlate the same fix across lines.
+- **Keep shared identifiers.** Carry over CVE references (e.g. an advisory ID); they
+  let users correlate the same fix across lines.
 - **Keep wording consistent across lines.** When the same fix ships on several
   maintained lines and develop, phrase each line's note the same way so readers
   recognize it as the same underlying fix — this does the job "back-ported" would,

@@ -493,77 +493,41 @@ spec:
 
 The ``alias`` property needs to be set to different values for each workshop in this case as the ``name`` property otherwise would need to be unique for each across all workshop necessitating two separate copies of the ``Workshop`` definition.
 
-The values of environment variables set in ``env`` are not secret. They are
-held in the ``TrainingPortal`` resource and copied into the ``WorkshopSession``
-resource of every workshop session created from it, so anyone permitted to
-read those resources can read them, and every training portal on the cluster
-can read them. Do not use ``env`` to pass a password, token or other
-credential to a workshop.
+Note that the values of environment variables set in ``env`` are not secret. This is because they are held in the ``TrainingPortal`` resource and copied into the ``WorkshopSession`` resource of every workshop session created from it, so anyone permitted to read those resources can read them, and so can every training portal on the cluster. You should not use ``env`` to pass a password, token or other credential to a workshop.
 
 Overriding portal credentials
 -----------------------------
 
-Each training portal has its own credentials. The portal admin credentials,
-a username and password, log in to the admin pages of the training portal.
-The portal robot credentials, a username and password together with an OAuth
-client id and client secret, are what a client of the portal REST API logs in
-with.
+Each training portal has its own credentials. The portal admin credentials, a username and password, log in to the admin pages of the training portal. The portal robot credentials, a username and password together with an OAuth client id and client secret, are what a client of the portal REST API logs in with.
 
-When a training portal is created, it is given credentials of its own, which
-no other training portal shares. The admin account's username is
-``educates`` and the robot account's username is ``robot@educates``. The
-passwords of both accounts, and the robot account's OAuth client id and
-client secret, are random 32 character values generated for that training
-portal alone. They are generated once, when the training portal is created,
-and do not change for as long as it exists.
+When a training portal is created, it is given credentials of its own, which no other training portal shares. The admin account's username is ``educates`` and the robot account's username is ``robot@educates``.
 
-The credentials are kept in two secrets in the namespace of the training
-portal, ``<portal-name>-ui``:
+The passwords of both accounts, and the robot account's OAuth client id and client secret, are random 32 character values generated for that training portal alone. They are generated once, when the training portal is created, and do not change for as long as it exists.
 
-* ``training-portal-admin-credentials``, holding the admin credentials under
-  the keys ``username`` and ``password``.
-* ``training-portal-robot-credentials``, holding the robot credentials under
-  the keys ``username``, ``password``, ``client-id`` and ``client-secret``.
+The credentials are kept in two secrets in the namespace of the training portal, ``<portal-name>-ui``:
 
-The status of the training portal names these secrets under
-``status.educates.credentialSecrets.admin`` and
-``status.educates.credentialSecrets.robot``, and the namespace they are in
-under ``status.educates.namespace``. Neither the status nor the columns
-``kubectl get trainingportals`` shows hold the credentials themselves, so
-being able to read ``TrainingPortal`` resources, as the built-in ``view``
-role allows, does not give access to them. To read the admin password of the
-training portal ``lab-markdown-sample``, for example, you can run:
+* ``training-portal-admin-credentials`` - Holds the admin credentials under the keys ``username`` and ``password``.
+* ``training-portal-robot-credentials`` - Holds the robot credentials under the keys ``username``, ``password``, ``client-id`` and ``client-secret``.
+
+The status of the training portal names these secrets under ``status.educates.credentialSecrets.admin`` and ``status.educates.credentialSecrets.robot``, and the namespace they are in under ``status.educates.namespace``. Neither the status nor the columns shown by ``kubectl get trainingportals`` hold the credentials themselves, so being able to read ``TrainingPortal`` resources, as the builtin ``view`` role allows, does not give access to them. To read the admin password of the training portal ``lab-markdown-sample``, for example, you can run:
 
 ```
 kubectl get secret training-portal-admin-credentials -n lab-markdown-sample-ui -o jsonpath='{.data.password}' | base64 --decode
 ```
 
-The ``educates`` command line tool prints the admin credentials, read from
-the same secret, when you run:
+The ``educates`` command line tool prints the admin credentials, read from the same secret, when you run:
 
 ```
 educates cluster portal password --admin --portal lab-markdown-sample
 ```
 
-Reading the secrets, with ``kubectl`` or the ``educates`` command line tool,
-needs ``get`` access on secrets in the namespace of the training portal.
+Reading the secrets, with ``kubectl`` or the ``educates`` command line tool, needs ``get`` access on secrets in the namespace of the training portal.
 
-The lookup service logs in to the REST API of a training portal with its
-robot credentials, which it reads as the ``remote-access`` service account in
-the ``educates`` namespace. When a training portal is created, a ``Role`` and
-``RoleBinding`` named ``educates-remote-access`` are created in its namespace,
-letting that service account get the robot credentials secret and no other
-secret, so it can never read the admin credentials. See
-[Cluster Monitoring](../lookup-service/cluster-monitoring) for the access the
-lookup service needs.
+The lookup service logs in to the REST API of a training portal with its robot credentials, which it reads as the ``remote-access`` service account in the ``educates`` namespace. When a training portal is created, a role and role binding named ``educates-remote-access`` are created in its namespace, letting that service account get the robot credentials secret and no other secret, so it can never read the admin credentials. See [Cluster Monitoring](../lookup-service/cluster-monitoring) for the access the lookup service needs.
 
-The training portal itself receives its credentials from these secrets, so
-its deployment does not hold them in clear.
+The training portal itself receives its credentials from these secrets, so its deployment does not hold them in clear.
 
-If you wish to set the credentials to pre-determined values, for example so
-that a training portal you manage with GitOps keeps known credentials when it
-is created again, create secrets holding them and reference those secrets in
-the training portal specification under ``credentialSecrets``:
+If you wish to set the credentials to pre-determined values, for example so that a training portal you manage with GitOps keeps known credentials when it is created again, you can create secrets holding them and reference those secrets in the training portal specification under ``credentialSecrets``:
 
 ```yaml
 spec:
@@ -577,13 +541,9 @@ spec:
         namespace: portal-credentials
 ```
 
-Each reference gives the ``name`` and ``namespace`` of a secret holding the
-same keys as the training portal's own secret: ``username`` and ``password``
-for the admin credentials, and ``username``, ``password``, ``client-id`` and
-``client-secret`` for the robot credentials. Any other key is ignored. You
-can reference a secret for the admin credentials, for the robot credentials,
-or for both, and credentials you do not reference are generated as described
-above. To create the two secrets referenced above, you could run:
+Each reference gives the ``name`` and ``namespace`` of a secret holding the same keys as the training portal's own secret. These are ``username`` and ``password`` for the admin credentials, and ``username``, ``password``, ``client-id`` and ``client-secret`` for the robot credentials. Any other key is ignored.
+
+You can reference a secret for the admin credentials, the robot credentials or both, and credentials you do not reference are generated as described above. To create the two secrets referenced above, you could run:
 
 ```
 kubectl create secret generic lab-markdown-sample-admin -n portal-credentials \
@@ -593,37 +553,21 @@ kubectl create secret generic lab-markdown-sample-robot -n portal-credentials \
   --from-literal=client-id=<client-id> --from-literal=client-secret=<client-secret>
 ```
 
-The values are copied into the training portal's own credentials secrets when
-the training portal is created. Changing or deleting a referenced secret
-after that has no effect on the training portal. If a referenced secret does
-not exist when the training portal is created, or has no value for one of its
-keys, the training portal waits for it, checking the secret again every 30
-seconds. While it waits, its status phase is ``Pending`` and its status
-message names the secret, its namespace and what is missing, which
-``kubectl get trainingportals`` shows in its ``Status`` and ``Message``
-columns. If the secret is still missing or incomplete after five minutes, the
-training portal is marked as ``Failed``, which the ``Status`` column then
-shows, with the same message in the ``Message`` column, and you need to delete
-it and create it again once the secret is in place.
+The values are copied into the training portal's own credentials secrets when the training portal is created. Changing or deleting a referenced secret after that has no effect on the training portal.
 
-The credentials can also be set inline in the training portal specification,
-in ``credentials`` and ``clients`` sections. These sections are deprecated
-and will be removed in a future release, as their values can be read by
-anyone able to read ``TrainingPortal`` resources, which includes every
-training portal and any user bound to the built-in ``view`` role. Use
-``credentialSecrets`` instead. They still work: a value set there is used in
-place of the generated one when the training portal is created, and changing
-it after the training portal has been created has no effect. An empty value
-counts as not set. Creating or updating a training portal which sets a value
-that is not empty in either section returns a warning, which
-``kubectl apply`` prints as:
+If a referenced secret does not exist when the training portal is created, or has no value for one of its keys, the training portal waits for it, checking the secret again every 30 seconds. While it waits, its status phase is ``Pending`` and its status message names the secret, its namespace and what is missing, which ``kubectl get trainingportals`` shows in its ``Status`` and ``Message`` columns. If the secret is still missing or incomplete after five minutes, the training portal is marked as ``Failed``, which the ``Status`` column then shows, with the same message in the ``Message`` column, and you need to delete it and create it again once the secret is in place.
+
+The credentials can also be set inline in the training portal specification, in ``credentials`` and ``clients`` sections. These sections are deprecated and will be removed in a future release, as their values can be read by anyone able to read ``TrainingPortal`` resources, which includes every training portal and any user bound to the builtin ``view`` role. You should use ``credentialSecrets`` instead.
+
+The deprecated sections still work. A value set in them is used in place of the generated one when the training portal is created, and changing it after the training portal has been created has no effect. An empty value counts as not set.
+
+If a training portal sets a value that is not empty in either section, creating or updating it returns a warning, which ``kubectl apply`` prints as:
 
 ```
 Warning: Validation failed for ValidatingAdmissionPolicy 'educates-training-portal-inline-credentials' with binding 'educates-training-portal-inline-credentials': spec.portal.credentials and spec.portal.clients are deprecated and will be removed in a future release: reference Secrets holding the credentials with spec.portal.credentialSecrets.admin and spec.portal.credentialSecrets.robot instead
 ```
 
-The deprecated sections set the credentials for the admin and robot accounts
-as:
+The deprecated sections set the credentials for the admin and robot accounts as:
 
 ```yaml
 spec:
@@ -637,7 +581,7 @@ spec:
         password: top-secret
 ```
 
-and the application client details for OAuth access by the robot account as:
+The application client details for OAuth access by the robot account are set as:
 
 ```yaml
 spec:
@@ -648,13 +592,7 @@ spec:
         secret: top-secret
 ```
 
-The same credentials can not be set both inline and by a secret reference. A
-training portal which sets ``credentials.admin`` together with
-``credentialSecrets.admin``, or ``credentials.robot`` or ``clients.robot``
-together with ``credentialSecrets.robot``, is rejected when it is created or
-updated. Setting the admin credentials inline and referencing a secret for the
-robot credentials, or the other way round, is allowed, as is an empty inline
-value beside a secret reference, since an empty value counts as not set.
+The same credentials can not be set both inline and by a secret reference. If a training portal sets ``credentials.admin`` together with ``credentialSecrets.admin``, or ``credentials.robot`` or ``clients.robot`` together with ``credentialSecrets.robot``, it is rejected when it is created or updated. Setting the admin credentials inline and referencing a secret for the robot credentials, or the other way round, is allowed, as is an empty inline value beside a secret reference, since an empty value counts as not set.
 
 Controlling registration type
 -----------------------------

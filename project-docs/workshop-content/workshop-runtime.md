@@ -38,8 +38,7 @@ kubectl get all -n {{< param session_namespace >}}
 ```
 ~~~
 
-with the value of the session namespace filled out when the page is rendered,
-you could use:
+with the value of the session namespace filled out when the page is rendered, you could use:
 
 ~~~text
 ```execute
@@ -109,46 +108,23 @@ If you need to restart or shutdown the application within the workshop interacti
 Copying and pasting in terminals
 --------------------------------
 
-Workshop users can copy text from the terminals of the workshop dashboard,
-and paste text into them, with the keyboard shortcuts their platform's own
-terminals use. This holds for the terminals in the dashboard's tabs and for
-a terminal opened on a page of its own, but not for the terminal of the
-embedded editor, which has key bindings of its own.
+A workshop user can copy text from the terminals of the workshop dashboard, and paste text into them, with the keyboard shortcuts their platform's own terminals use. This holds for the terminals in the dashboard's tabs and for a terminal opened on a page of its own, but not for the terminal of the embedded editor, which has key bindings of its own.
 
-On macOS, and on an iPad with a keyboard, ``Cmd+C`` copies the text selected
-in a terminal and ``Cmd+V`` pastes. ``Ctrl+C`` and ``Ctrl+V`` are sent to the
-shell, so that ``Ctrl+C`` interrupts the running command.
+On macOS, and on an iPad with a keyboard, ``Cmd+C`` copies the text selected in a terminal and ``Cmd+V`` pastes. ``Ctrl+C`` and ``Ctrl+V`` are sent to the shell, so that ``Ctrl+C`` interrupts the running command.
 
-On Linux and other platforms, ``Ctrl+Shift+C`` copies the text selected in a
-terminal and leaves it selected, and does nothing when no text is selected.
-``Ctrl+Shift+V`` pastes. ``Ctrl+C`` and ``Ctrl+V`` are sent to the shell, so
-that ``Ctrl+C`` interrupts the running command. While a terminal has focus,
-``Ctrl+Shift+C`` doesn't open the browser's element inspector, as it does
-elsewhere in the browser. ``F12`` and ``Ctrl+Shift+I`` still open the
-browser's developer tools.
+On Linux and other platforms, ``Ctrl+Shift+C`` copies the text selected in a terminal and leaves it selected, and does nothing when no text is selected. ``Ctrl+Shift+V`` pastes, while ``Ctrl+C`` and ``Ctrl+V`` are sent to the shell, so that ``Ctrl+C`` interrupts the running command.
 
-On Windows, ``Ctrl+C`` copies the text selected in a terminal and then clears
-the selection, so that pressing ``Ctrl+C`` again interrupts the running
-command. When no text is selected, ``Ctrl+C`` is sent to the shell and
-interrupts the running command. ``Ctrl+V`` pastes. ``Ctrl+Shift+C`` and
-``Ctrl+Shift+V`` also copy and paste, as they do on Linux. Because ``Ctrl+V``
-pastes, it isn't sent to the shell on Windows, so a program in the terminal
-that reads ``Ctrl+V`` as a key of its own doesn't receive it. In ``vim``, use
-``Ctrl+Q`` instead of ``Ctrl+V`` to start visual block mode.
+Note that while a terminal has focus, ``Ctrl+Shift+C`` doesn't open the browser's element inspector, as it does elsewhere in the browser. The ``F12`` and ``Ctrl+Shift+I`` shortcuts still open the browser's developer tools.
 
-On every platform, the browser's right-click menu in a terminal also offers
-Copy and Paste.
+On Windows, ``Ctrl+C`` copies the text selected in a terminal and then clears the selection, so that pressing ``Ctrl+C`` again interrupts the running command. When no text is selected, ``Ctrl+C`` is sent to the shell and interrupts the running command. ``Ctrl+V`` pastes, while ``Ctrl+Shift+C`` and ``Ctrl+Shift+V`` also copy and paste, as they do on Linux.
 
-To copy text from the workshop instructions into a terminal, select it and
-copy it with the browser's usual shortcut, ``Ctrl+C``, or ``Cmd+C`` on macOS,
-then paste it into the terminal with the paste shortcut for your platform.
-The workshop instructions are an ordinary web page, so the terminal shortcuts
-don't apply there: on Linux and Windows, ``Ctrl+Shift+C`` in the
-instructions opens the browser's element inspector, as on any web page.
+Note that because ``Ctrl+V`` pastes, it isn't sent to the shell on Windows, so a program in the terminal that reads ``Ctrl+V`` as a key of its own doesn't receive it. To start visual block mode in ``vim``, use ``Ctrl+Q`` instead of ``Ctrl+V``.
 
-The shortcuts work whether the workshop session is served over HTTPS or
-plain HTTP, including when the dashboard is shown inside the training
-portal, and the browser doesn't ask for permission to use the clipboard.
+On every platform, the browser's right-click menu in a terminal also offers Copy and Paste.
+
+To copy text from the workshop instructions into a terminal, select it and copy it with the browser's usual shortcut, which is ``Cmd+C`` on macOS and ``Ctrl+C`` elsewhere, then paste it into the terminal with the paste shortcut for your platform. Note that the workshop instructions are an ordinary web page, so the terminal shortcuts don't apply there. On Linux and Windows, ``Ctrl+Shift+C`` in the instructions opens the browser's element inspector, as on any web page.
+
+The shortcuts work whether the workshop session is served over HTTPS or plain HTTP, including when the dashboard is shown inside the training portal, and the browser doesn't ask for permission to use the clipboard.
 
 Terminal user shell environment
 -------------------------------

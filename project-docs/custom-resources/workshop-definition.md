@@ -90,7 +90,7 @@ Session data variables are the set of data variables which can be used in config
 * ``cluster_domain`` - The internal domain used by the Kubernetes cluster, usually ``cluster.local``.
 * ``config_password`` - A unique random password value for use when accessing the workshop session configuration.
 * ``environment_name`` - The name of the workshop environment.
-* ``image_repository`` - The image repository associated with the cluster or training portal for image storage: a registry host, optionally followed by a path.
+* ``image_repository`` - The image repository associated with the cluster or training portal for image storage, given as a registry host optionally followed by a path.
 * ``ingress_class`` - The ingress class which Educates is configured to use for all ingress.
 * ``ingress_domain`` - The domain which should be used in the any generated hostname of ingress routes for exposing applications.
 * ``ingress_port`` - The port number for the workshop session ingress, usually port 80 or 443, but for docker deployment can be different.
@@ -242,21 +242,13 @@ For more details and other options see the ``vendir`` [documentation](https://ca
 Publishing of workshop content
 ------------------------------
 
-When using an OCI image artefact to hold workshop content, it can be created
-with the ``educates`` CLI using the ``educates publish-workshop`` command, or
-indirectly using the Educates GitHub action for publishing workshops.
+When using an OCI image artefact to hold workshop content, it can be created with the ``educates`` CLI using the ``educates publish-workshop`` command, or indirectly using the Educates GitHub action for publishing workshops.
 
-The ``educates publish-workshop`` command publishes one OCI image, never an
-image index, whose single layer holds the workshop files at its root. By
-default the whole workshop directory is included, except for a ``.git``
-directory at the top of it. ``.DS_Store`` files and ``._*`` AppleDouble files
-are left out wherever they are, and publishing fails if the files include a
-symbolic link or a hard-linked file, naming every one it found. In the image,
-a file with any execute bit set, such as a script in ``workshop/setup.d``, is
-executable by everyone and any other file is readable by everyone. Every file
-carries the same timestamp, which is the time given by the
-``SOURCE_DATE_EPOCH`` environment variable when it is set, so publishing
-unchanged content again gives the same image digest.
+The ``educates publish-workshop`` command publishes one OCI image, never an image index, whose single layer holds the workshop files at its root. By default the whole workshop directory is included, except for a ``.git`` directory at the top of it.
+
+Any ``.DS_Store`` files and ``._*`` AppleDouble files are left out wherever they are. If the files include a symbolic link or a hard-linked file, publishing fails with an error naming every one it found.
+
+In the image, a file with any execute bit set, such as a script in ``workshop/setup.d``, is executable by everyone and any other file is readable by everyone. Every file carries the same timestamp, which is the time given by the ``SOURCE_DATE_EPOCH`` environment variable when it is set, so publishing unchanged content again gives the same image digest.
 
 When using the ``educates publish-workshop`` command it is possible to customize what is included in the OCI artefact image by providing a specification of what to include in the workshop definition. At the minimum this must include ``publish.image``, which defines where the image is to be published.
 
@@ -268,11 +260,7 @@ spec:
 
 In this case the ``$(image_repository)`` and ``$(workshop_version)`` data variables references are special to the workflow for working on and publishing workshop content using the ``educates`` CLI. However, even if not using the local image registry this format should still be used. The values can be overridden using command line options when using ``educates publish-workshop``.
 
-To customize what is included in the OCI artefact image, a ``publish.files``
-section should be provided. It is a list of entries, each naming a directory
-on the local file system to take files from, which of its files to take, and
-where to place them in the image. The equivalent for the default behaviour of
-packaging up the whole workshop directory would be:
+To customize what is included in the OCI artefact image, a ``publish.files`` section should be provided. It is a list of entries, each naming a directory on the local file system to take files from, which of its files to take and where to place them in the image. The equivalent for the default behaviour of packaging up the whole workshop directory would be:
 
 ```yaml
 spec:
@@ -300,78 +288,33 @@ spec:
 
 Each entry in ``publish.files`` can have the following properties:
 
-* ``directory.path`` - The directory to take files from. A relative path is
-  taken from the workshop directory, whatever directory the command is run
-  from, and an absolute path is used as it is. The directory can lie outside
-  of the workshop directory, so content shared by several workshops can be
-  kept elsewhere, and it can be named through a symbolic link. This property
-  is required.
-* ``path`` - Where to place the files in the image, relative to the root of
-  the image. A leading ``/`` also stands for the root of the image. When it
-  is not given, the files are placed at the root of the image. A path which
-  leads outside of the image, such as ``../files``, is an error.
-* ``includePaths`` - Patterns for the files to include. When it is not given,
-  every file is included.
-* ``excludePaths`` - Patterns for the files to leave out, even when they
-  match ``includePaths``.
-* ``legalPaths`` - Patterns for files to include whatever ``includePaths``
-  and ``excludePaths`` say. When it is not given, any of the files
-  ``LICENSE``, ``LICENCE``, ``License``, ``Licence``, ``COPYRIGHT``,
-  ``Copyright``, ``NOTICE`` and ``Notice``, with no extension or with a
-  ``.md``, ``.txt`` or ``.rst`` extension, found at the top of the directory
-  is included in this way. Set ``legalPaths`` to an empty list, ``[]``, to
-  include no file in this way.
-* ``newRootPath`` - A directory, relative to the top of the directory the
-  files are taken from, to use as the top of the files once ``includePaths``,
-  ``excludePaths`` and ``legalPaths`` have selected them. Only the selected
-  files under it are kept, legal files included, and they are placed in the
-  image relative to it. The directory must exist and cannot lead outside of
-  the directory the files are taken from.
+* ``directory.path`` - The directory to take files from. A relative path is taken from the workshop directory, whatever directory the command is run from, and an absolute path is used as it is. The directory can lie outside of the workshop directory, so content shared by several workshops can be kept elsewhere, and it can be named through a symbolic link. This property is required.
+* ``path`` - Where to place the files in the image, relative to the root of the image. A leading ``/`` also stands for the root of the image. When it is not given, the files are placed at the root of the image. A path which leads outside of the image, such as ``../files``, is an error.
+* ``includePaths`` - Patterns for the files to include. When it is not given, every file is included.
+* ``excludePaths`` - Patterns for the files to leave out, even when they match ``includePaths``.
+* ``legalPaths`` - Patterns for files to include whatever ``includePaths`` and ``excludePaths`` say. When it is not given, any of the files ``LICENSE``, ``LICENCE``, ``License``, ``Licence``, ``COPYRIGHT``, ``Copyright``, ``NOTICE`` and ``Notice``, with no extension or with a ``.md``, ``.txt`` or ``.rst`` extension, found at the top of the directory is included in this way. To include no file in this way, set ``legalPaths`` to an empty list, ``[]``.
+* ``newRootPath`` - A directory, relative to the top of the directory the files are taken from, to use as the top of the files once ``includePaths``, ``excludePaths`` and ``legalPaths`` have selected them. Only the selected files under it, legal files included, are kept and placed in the image relative to it. The directory must exist and cannot lead outside of the directory the files are taken from.
 
-Any other property of an entry is ignored, including ``lazy``,
-``ignorePaths`` and ``permissions``.
+Any other property of an entry is ignored, including ``lazy``, ``ignorePaths`` and ``permissions``.
 
-Patterns are matched against the path of each file relative to the top of the
-directory the files are taken from, using ``/`` to separate directories on
-every platform. A leading ``/`` stands for the top of the directory, and a
-trailing ``/`` is ignored. Patterns are matched against files only, never
-against directories, so a pattern naming a directory matches nothing by
-itself, and ``/workshop/**`` is the way to include the files under the
-``workshop`` directory. Patterns are case sensitive, and names starting with
-``.`` are matched like any other name. A pattern can use:
+Patterns are matched against the path of each file relative to the top of the directory the files are taken from, using ``/`` to separate directories on every platform. A leading ``/`` stands for the top of the directory, and a trailing ``/`` is ignored.
 
-* ``*`` - Matches any sequence of characters other than ``/``, so ``*.md``
-  matches only the Markdown files at the top of the directory.
-* ``**`` - Matches zero or more directories when it makes up a whole part of
-  the path, as in ``**/*.md`` or ``/workshop/**``. A pattern ending in
-  ``/**``, such as ``/exercises/**``, also matches a file which has the name
-  of the directory, here a file named ``exercises``. Within a part of the
-  path, as in ``**.md``, it acts as ``*``.
+Patterns are matched against files only, never against directories, so a pattern naming a directory matches nothing by itself. To include the files under the ``workshop`` directory, use ``/workshop/**``. Patterns are case sensitive, and names starting with ``.`` are matched like any other name.
+
+A pattern can use:
+
+* ``*`` - Matches any sequence of characters other than ``/``, so ``*.md`` matches only the Markdown files at the top of the directory.
+* ``**`` - Matches zero or more directories when it makes up a whole part of the path, as in ``**/*.md`` or ``/workshop/**``. A pattern ending in ``/**``, such as ``/exercises/**``, also matches a file which has the name of the directory, here a file named ``exercises``. Within a part of the path, as in ``**.md``, it acts as ``*``.
 * ``?`` - Matches any single character other than ``/``.
-* ``[...]`` - Matches any single character in the class, which can list
-  characters and ranges of characters, as in ``[a-z0-9_]``. A class starting
-  with ``^`` or ``!``, as in ``[^0-9]`` or ``[!0-9]``, matches any single
-  character other than ``/`` which is not in the class.
-* ``{a,b}`` - Matches any one of the comma separated alternatives, each of
-  which can itself be a pattern, as in ``/{workshop,exercises}/**``.
-  Alternatives can be nested, and an alternative can be empty, so
-  ``README{.md,}`` matches both ``README.md`` and ``README``.
-* ``\`` - Makes the character after it match only itself, as in ``\*`` or
-  ``\[``.
+* ``[...]`` - Matches any single character in the class, which can list characters and ranges of characters, as in ``[a-z0-9_]``. A class starting with ``^`` or ``!``, as in ``[^0-9]`` or ``[!0-9]``, matches any single character other than ``/`` which is not in the class.
+* ``{a,b}`` - Matches any one of the comma separated alternatives, each of which can itself be a pattern, as in ``/{workshop,exercises}/**``. Alternatives can be nested, and an alternative can be empty, so ``README{.md,}`` matches both ``README.md`` and ``README``.
+* ``\`` - Makes the character after it match only itself, as in ``\*`` or ``\[``.
 
-Entries are applied in order. Each entry first removes whatever earlier
-entries placed at or under its ``path``, then adds its own files. A later
-entry can therefore replace a directory within what an earlier entry placed,
-an entry whose ``path`` is above what earlier entries placed replaces all of
-it, and of two entries with the same ``path`` the last one wins. An entry
-whose ``path`` lies under a file an earlier entry placed is an error. A
-directory which ends up holding no files is not included in the image, and an
-entry which selects no files is an error, so that a mistyped pattern does not
-publish an incomplete workshop.
+Entries are applied in order, each first removing whatever earlier entries placed at or under its ``path`` and then adding its own files. A later entry can therefore replace a directory within what an earlier entry placed, and an entry whose ``path`` is above what earlier entries placed replaces all of it. Of two entries with the same ``path``, the last one wins.
 
-For example, to publish the usual workshop files together with exercises kept
-in a directory beside the workshop directory, placed under
-``exercises/shared`` in the image:
+An entry which selects no files is an error, so that a mistyped pattern does not publish an incomplete workshop. An entry whose ``path`` lies under a file an earlier entry placed is also an error. A directory which ends up holding no files is not included in the image.
+
+For example, to publish the usual workshop files together with exercises kept in a directory beside the workshop directory, placing the exercises under ``exercises/shared`` in the image, use:
 
 ```yaml
 spec:
@@ -389,22 +332,13 @@ spec:
         path: ../shared-exercises
 ```
 
-A ``.git`` directory at the root of the image is never included. Files are
-read from where they are, and the rules for the whole workshop directory
-apply to them as well: ``.DS_Store`` and ``._*`` files are left out, and
-publishing fails if the selected files include a symbolic link or a
-hard-linked file, naming every one it found. Files which are not selected are
-not checked.
+A ``.git`` directory at the root of the image is never included. Files are read from where they are, and the same rules apply to them as to the whole workshop directory.
 
-Only ``directory`` entries are supported. The remote source types, ``git``,
-``hg``, ``http``, ``image``, ``imgpkgBundle``, ``githubRelease``,
-``helmChart``, ``manual`` and ``inline``, were removed from ``publish.files``
-in Educates 4.0.0, and an entry using one fails the publish with an error
-naming the entry. Place files which were downloaded from a remote source in
-the workshop directory, or in another local directory named by a
-``directory`` entry, before publishing. This does not affect
-``workshop.files``, which still downloads workshop content from remote
-sources when a workshop session starts.
+Any ``.DS_Store`` and ``._*`` files are left out. If the selected files include a symbolic link or a hard-linked file, publishing fails with an error naming every one it found, but files which are not selected are not checked.
+
+Only ``directory`` entries are supported. An entry using one of the remote source types ``git``, ``hg``, ``http``, ``image``, ``imgpkgBundle``, ``githubRelease``, ``helmChart``, ``manual`` or ``inline`` fails the publish with an error naming the entry.
+
+If files are needed from a remote source, you should download them into the workshop directory, or into another local directory named by a ``directory`` entry, before publishing. This does not affect ``workshop.files``, which can download workshop content from remote sources when a workshop session starts.
 
 When running ``educates publish-workshop``, if the ``--export-workshop`` option is provided along with an output file name, a modified version of the workshop definition be output which has been rewritten to use the location to which the workshop has been published. This modified version of the workshop definition can then be used to deploy the workshop from its published location.
 
@@ -499,12 +433,7 @@ spec:
 
 Note that if you use any of the version tags ``:main``, ``:master``, ``:develop`` and ``:latest``, the Educates operator will set the image pull policy to ``Always`` to ensure that a newer version is always pulled if available, otherwise the image will be cached on the Kubernetes nodes and only pulled when it is initially not present. Any other version tags will always be assumed to be unique and never updated. Do though be aware of image registries which use a CDN as front end. When using these image tags the CDN can still always regard them as unique and they will not do pull through requests to update an image even if it uses a tag of ``:latest``.
 
-The same rule applies when a workshop is deployed locally with ``educates
-docker workshop deploy``. A workshop image using one of these tags, or no tag
-at all, is pulled each time the workshop is deployed, so a newer version pushed
-under the same tag is picked up. If the pull fails but a copy of the image is
-already held by the local Docker daemon, a warning is printed and that copy is
-used, so the workshop can still be deployed without access to the registry.
+The same rule applies when a workshop is deployed locally with ``educates docker workshop deploy``. A workshop image using one of these tags, or no tag at all, is pulled each time the workshop is deployed, so a newer version pushed under the same tag is picked up. If the pull fails but a copy of the image is already held by the local Docker daemon, a warning is printed and that copy is used, so the workshop can still be deployed without access to the registry.
 
 Where special custom workshop base images are available as part of the Educates project, instead of specifying the full location for the image, including the image registry, you can specify a short name. The Educates operator will then fill in the rest of the details.
 
@@ -527,7 +456,7 @@ The short versions of the names which are recognised are:
 * ``jdk8-environment:*`` - A tagged version of the ``jdk8-environment`` workshop image which has been matched with the current version of the Educates operator.
 * ``jdk11-environment:*`` - A tagged version of the ``jdk11-environment`` workshop image which has been matched with the current version of the Educates operator.
 * ``jdk17-environment:*`` - A tagged version of the ``jdk17-environment`` workshop image which has been matched with the current version of the Educates operator.
-* ``jdk21-environment:*`` - A tagged version of the ``jdk121-environment`` workshop image which has been matched with the current version of the Educates operator.
+* ``jdk21-environment:*`` - A tagged version of the ``jdk21-environment`` workshop image which has been matched with the current version of the Educates operator.
 * ``conda-environment:*`` - A tagged version of the ``conda-environment`` workshop image which has been matched with the current version of the Educates operator.
 
 The JDK workshop images are intended for workshops requiring Java. The Conda workshop image is intended for workshops which would benefit from the Anaconda distribution of Python, rather than the standard Python distribution supplied with the operating system image.
@@ -560,7 +489,11 @@ spec:
 
 When a package is installed it is placed under a sub directory of ``/opt/packages`` with name corresponding to the ``name`` field in the ``packages`` configuration. Any setup scripts contained in the ``setup.d`` directory of the installed package will be run when the workshop session starts, and can set environment variables for the session by writing them to the file named by the ``WORKSHOP_ENV`` environment variable. Scripts in a ``profile.d`` directory of the installed package are still sourced into the shell environment, but ``profile.d`` scripts are deprecated and will be removed in a future version.
 
-If the installed package contains a ``bin`` directory, the ``bin`` directory is added to the application search path defined by the ``PATH`` environment variable, so a program the package ships can be run by name. This applies to a package declared either way. Packages are set up in the alphabetical order of their names, and a package's ``bin`` directory is added just before its own setup scripts run, after which it stays on the search path, so a setup script can run programs from its own package and from packages set up before it, but never from a package not yet set up. Each ``bin`` directory is added at the front of the search path, so where two packages ship a program of the same name, the one from the package whose name sorts last is found. The ``bin`` directory has to exist when the package's turn comes, so a package which only creates it from one of its setup scripts puts it on the search path itself. See [what a package can provide](what-an-extension-package-can-provide) for how such a package sets ``PATH``.
+If the installed package contains a ``bin`` directory, the ``bin`` directory is added to the application search path defined by the ``PATH`` environment variable, so a program the package ships can be run by name. This applies to a package declared either way.
+
+Packages are set up in the alphabetical order of their names, and a package's ``bin`` directory is added just before its own setup scripts run, after which it stays on the search path. A setup script can therefore run programs from its own package and from packages set up before it, but never from a package not yet set up. Each ``bin`` directory is added at the front of the search path, so where two packages ship a program of the same name, the one from the package whose name sorts last is found.
+
+The ``bin`` directory has to exist when the package's turn comes, so a package which only creates it from one of its setup scripts needs to put it on the search path itself. For more details on how such a package sets ``PATH`` see [what a package can provide](what-an-extension-package-can-provide).
 
 In this example ``vendir`` was being used to download an OCI image artefact, but other mechanisms ``vendir`` provides can also be used when downloading remote files. This includes from Git repositories and HTTP web servers. Any configuration for ``vendir`` should be included under ``spec.packages.files``. The format of configuration supplied needs to match the [configuration](https://carvel.dev/vendir/docs/v0.25.0/vendir-spec/) that can be supplied under ``directories.contents`` of the ``Config`` resource used by ``vendir``.
 
@@ -572,8 +505,7 @@ If credentials are required to access any remote server, these can be supplied v
 Declaring an extension package as an image
 ------------------------------------------
 
-Where an extension package is published as an image built for the purpose, it
-can be declared directly, rather than as a ``vendir`` download:
+Where an extension package is published as an image built for the purpose, it can be declared directly, rather than as a ``vendir`` download:
 
 ```yaml
 spec:
@@ -583,31 +515,17 @@ spec:
       image: ghcr.io/educates/educates-extension-packages/argocd:v2.10.6
 ```
 
-This is the preferred form for a published package. The ``files`` property
-remains the way to bring in a package from a Git repository or a web server,
-and the way to work on a package locally.
+This is the preferred form for a published package. The ``files`` property remains the way to bring in a package from a Git repository or a web server, and the way to work on a package locally.
 
-A package declares either ``image`` or ``files``, never both, and no subset of
-the image can be selected: the whole image is the package. The name of the
-package must be a valid DNS label, because it is used when the package is
-delivered to the workshop session.
+A package declares either ``image`` or ``files``, never both. No subset of the image can be selected, as the whole image is the package. The name of the package must be a valid DNS label, because it is used when the package is delivered to the workshop session.
 
-The image reference must carry a tag and cannot be a digest. The
-``$(image_repository)``, ``$(workshop_name)`` and ``$(workshop_version)``
-variables can be used in the reference, and are the only variables expanded
-in it. The ``$(platform_arch)`` and ``$(oci_image_cache)`` variables are
-rejected: a package image is an image index carrying one child per
-architecture, so the right child is selected when the package is delivered
-and there is no per-architecture reference to construct.
+The image reference must carry a tag and cannot be a digest. The ``$(image_repository)``, ``$(workshop_name)`` and ``$(workshop_version)`` variables can be used in the reference. No other variable should be used in it, as these three are the only ones expanded when the workshop is deployed locally with ``educates docker workshop deploy``.
 
-The platform decides how the package reaches a workshop session, either by
-mounting the image read only or by fetching its contents, according to what
-the cluster supports. The workshop definition is the same either way. See
-[delivery of extension packages](delivery-of-extension-packages) for the
-cluster setting which governs this.
+The ``$(platform_arch)`` and ``$(oci_image_cache)`` variables are rejected. This is because a package image is an image index carrying one child per architecture, so the right child is selected when the package is delivered and there is no per-architecture reference to construct.
 
-An optional ``imagePullPolicy`` can be set alongside ``image``, accepting
-``Always``, ``Never`` or ``IfNotPresent``:
+The platform decides how the package reaches a workshop session, either by mounting the image read only or by fetching its contents, according to what the cluster supports. The workshop definition is the same either way. For more details on the cluster setting which governs this see [delivery of extension packages](delivery-of-extension-packages).
+
+If you want to control when the package image is pulled, you can set ``imagePullPolicy`` alongside ``image`` to ``Always``, ``Never`` or ``IfNotPresent``.
 
 ```yaml
 spec:
@@ -618,19 +536,11 @@ spec:
       imagePullPolicy: IfNotPresent
 ```
 
-A package which declares no ``imagePullPolicy`` is given the same pull policy
-as the workshop image. An image with the ``:main``, ``:master``, ``:develop``
-or ``:latest`` tag is pulled with ``Always``, so a newer version pushed under
-the same tag is used when a workshop session starts, and an image with any
-other tag is pulled with ``IfNotPresent``, so a copy already held on the node
-is used. The pull policy applies where the package image is mounted. Where the
-package contents are fetched instead, the pull policy is ignored.
+A package which declares no ``imagePullPolicy`` is given the same pull policy as the workshop image. An image with the ``:main``, ``:master``, ``:develop`` or ``:latest`` tag is pulled with ``Always``, so a newer version pushed under the same tag is used when a workshop session starts. An image with any other tag is pulled with ``IfNotPresent``, so a copy already held on the node is used.
 
-Where the image is held in a registry requiring credentials, an optional
-``pullSecretRef`` names a secret which must also be listed under
-``spec.environment.secrets`` so that it is copied into the workshop namespace.
-The operator copies the image pull secrets of the cluster's configuration into
-the ``educates`` namespace, so a workshop can copy one of them from there:
+Note that the pull policy applies only where the package image is mounted, and is ignored where the package contents are fetched instead.
+
+If the image is held in a registry requiring credentials, you can set ``pullSecretRef`` to name a secret holding them. The secret must also be listed under ``spec.environment.secrets``, so that it is copied into the workshop namespace. As the operator copies the image pull secrets of the cluster's configuration into the ``educates`` namespace, a workshop can copy one of them from there:
 
 ```yaml
 spec:
@@ -646,21 +556,11 @@ spec:
       name: registry-credentials
 ```
 
-Name the secret with ``pullSecretRef`` even where the platform is configured
-with image registry credentials of its own. Those apply when the package image
-is mounted, because the mount is pulled by the cluster the way any other image
-is, but not when the package contents are fetched, because the fetch uses only
-the secret the package names. A package which names its secret works under
-either delivery.
+You should name the secret with ``pullSecretRef`` even where the platform is configured with image registry credentials of its own. This is because those credentials apply when the package image is mounted, as the mount is pulled by the cluster the way any other image is, but not when the package contents are fetched, as the fetch uses only the secret the package names. A package which names its secret works under either delivery.
 
-Only an image built to the extension package layout may be declared this way.
-An ordinary application image is not an extension package and will not work.
-See [creating extension packages](creating-extension-packages) for how to
-build and publish one.
+Only an image built to the extension package layout may be declared this way. An ordinary application image is not an extension package and will not work. For more details on how to build and publish one see [creating extension packages](creating-extension-packages).
 
-An extension package image carries a package manifest named ``package.yaml``
-at its root, alongside the ``setup.d`` and ``bin`` directories
-the package provides. The manifest names the package and its version:
+An extension package image carries a package manifest named ``package.yaml`` at its root, alongside the ``setup.d`` and ``bin`` directories the package provides. The manifest names the package and its version:
 
 ```yaml
 apiVersion: packages.educates.dev/v1alpha1
@@ -670,55 +570,25 @@ version: 2.10.6
 description: The Argo CD command line client.
 ```
 
-The manifest is what a workshop session looks for to confirm that the package
-arrived. When a workshop session starts, each package declared as an image is
-checked for its manifest, and one line per package is written to
-``download-workshop.log`` naming the package and how it was delivered. A
-package whose manifest is missing is reported there and an error dialog is
-shown on the workshop session dashboard, rather than the session starting
-without the package. This is what an image which is not an extension package
-looks like when it is declared as one.
+The manifest is what a workshop session looks for to confirm that the package arrived. When a workshop session starts, each package declared as an image is checked for its manifest, and one line per package is written to ``download-workshop.log`` naming the package and how it was delivered.
 
-Such an image is built with the ``educates package publish`` command, which
-takes a package source directory holding the manifest beside the reserved
-``common``, ``linux-amd64`` and ``linux-arm64`` directories, and publishes one
-child image per platform. Files common to every platform go in ``common``, and
-a platform directory overlays it, which is how a package ships a different
-binary per architecture under the same image reference.
+If the manifest of a package is missing, the package is reported in ``download-workshop.log`` and an error dialog is shown on the workshop session dashboard, rather than the session starting without the package. This is what happens when an image which is not an extension package is declared as one.
 
-A package declared as an image is delivered when deploying a workshop locally
-with ``educates docker workshop deploy`` as well as to a cluster. It is
-mounted into the session read only where the local Docker daemon supports it,
-which requires Docker Engine 28.0 or newer, Docker Compose 2.35 or newer and
-the containerd image store, and its contents are fetched where it does not. A
-current Docker Desktop meets all three. Note that a daemon upgraded in place
-from an older release may still be using the earlier image store, in which
-case it cannot mount however recent its version. The chosen delivery is
-printed when the workshop is deployed, with the reason when it falls back.
+Such an image is built with the ``educates package publish`` command, which takes a package source directory holding the manifest beside the reserved ``common``, ``linux-amd64`` and ``linux-arm64`` directories, and publishes one child image per platform. Files common to every platform go in ``common``, and a platform directory overlays it, which is how a package ships a different binary per architecture under the same image reference.
 
-Pass ``--package-delivery`` with ``image-mount`` or ``fetch`` to force either
-delivery rather than letting the daemon decide, for example to reproduce how
-a package behaves on a cluster which cannot mount. Asking for a mount on a
-daemon which cannot do it reports what is missing rather than deploying.
+A package declared as an image is delivered when deploying a workshop locally with ``educates docker workshop deploy`` as well as to a cluster. It is mounted into the session read only where the local Docker daemon supports it, and its contents are fetched where it does not. The chosen delivery is printed when the workshop is deployed, with the reason when it falls back.
 
-Where the package is mounted, ``imagePullPolicy`` applies: ``Always`` pulls
-the image before deploying, which is what you want when republishing the same
-tag while working on a package, and ``Never`` reports an error when the image
-is not already held locally. A package which declares no ``imagePullPolicy``
-is given the same default as on a cluster, which is ``Always`` for an image
-with the ``:main``, ``:master``, ``:develop`` or ``:latest`` tag, and
-``IfNotPresent`` otherwise. If a pull fails but a copy of the image is already
-held locally, a warning is printed and that copy is used. Where the contents
-are fetched instead, the policy is ignored.
+Mounting requires Docker Engine 28.0 or newer, Docker Compose 2.35 or newer and the containerd image store, all of which a current Docker Desktop meets. Note that a daemon upgraded in place from an older release may still be using the earlier image store, in which case it cannot mount however recent its version.
 
-``pullSecretRef`` is ignored when deploying with Docker, since a local deploy
-has no access to cluster secrets. An image held in a registry requiring
-authentication needs ``docker login`` for that registry first.
+To force either delivery rather than letting the daemon decide, for example to reproduce how a package behaves on a cluster which cannot mount, pass ``--package-delivery`` with ``image-mount`` or ``fetch``. If a mount is asked for on a daemon which cannot do it, the command reports what is missing and does not deploy the workshop.
 
-When using Podman rather than Docker, the package is mounted only when its
-image is already held locally, because Podman does not pull the image behind
-a volume. Otherwise the contents are fetched, so the deploy succeeds either
-way.
+Where the package is mounted, ``imagePullPolicy`` applies. With ``Always`` the image is pulled before deploying, which is what you want when republishing the same tag while working on a package, and with ``Never`` an error is reported when the image is not already held locally. Where the contents are fetched instead, the policy is ignored.
+
+A package which declares no ``imagePullPolicy`` is given the same default as on a cluster, which is ``Always`` for an image with the ``:main``, ``:master``, ``:develop`` or ``:latest`` tag and ``IfNotPresent`` for any other tag. If a pull fails but a copy of the image is already held locally, a warning is printed and that copy is used.
+
+Note that ``pullSecretRef`` is ignored when deploying with Docker, since a local deploy has no access to cluster secrets. If an image is held in a registry requiring authentication, you need to run ``docker login`` for that registry first.
+
+When using Podman rather than Docker, the package is mounted only when its image is already held locally, because Podman does not pull the image behind a volume. Otherwise the contents are fetched, so the deploy succeeds either way.
 
 For a number of extension packages being maintained by the Educates team see:
 
@@ -770,11 +640,7 @@ spec:
 
 Note that the ability to override environment variables using this field should be limited to cases where they are required for the workshop. If you want to set or override an environment for a specific workshop environment, use the ability to set environment variables in the ``WorkshopEnvironment`` custom resource for the workshop environment instead.
 
-The values of environment variables set with ``value`` are not secret. They
-are held in the ``Workshop`` resource, which anyone permitted to read
-workshops can read, and every training portal on the cluster can read. Do not
-use ``value`` to pass a password, token or other credential to a workshop
-session. Use ``valueFrom`` to take it from a secret instead.
+Note that the values of environment variables set with ``value`` are not secret. This is because they are held in the ``Workshop`` resource, which anyone permitted to read workshops can read, as can every training portal on the cluster. To pass a password, token or other credential to a workshop session, use ``valueFrom`` to take it from a secret rather than setting it with ``value``.
 
 (overriding-the-memory-available)=
 Overriding the memory available
@@ -1181,7 +1047,11 @@ spec:
 
 Setting ``session.namespaces.role`` to ``custom`` gives the service account no role in the namespace, leaving the workshop to grant what it needs through the ``session.objects`` field described previously.
 
-Whatever the role, the service account can always get its own session namespace, so ``kubectl get namespace $SESSION_NAMESPACE`` works in the workshop terminal, and with a ``custom`` role the terminal and the console still use the session namespace as their default namespace. The service account cannot list the namespaces of the cluster, which would show the other workshops and tenants sharing it, so ``kubectl get namespaces`` is forbidden. Instructions which need to show a namespace should name it, as ``kubectl get namespace $SESSION_NAMESPACE`` does. A workshop whose users must list every namespace can grant it with a ``ClusterRole`` and ``ClusterRoleBinding`` in ``session.objects``, in the same way as for ``cluster-admin`` below, accepting that its users then see every namespace in the cluster. None of this applies to a workshop session using a virtual cluster, where ``kubectl`` talks to the virtual cluster.
+Whatever the role, the service account can always get its own session namespace, so ``kubectl get namespace $SESSION_NAMESPACE`` works in the workshop terminal, and with a ``custom`` role the terminal and the console still use the session namespace as their default namespace. The service account cannot list the namespaces of the cluster, which would show the other workshops and tenants sharing it, so ``kubectl get namespaces`` is forbidden. Instructions which need to show a namespace should name it, as ``kubectl get namespace $SESSION_NAMESPACE`` does.
+
+If the users of a workshop must be able to list every namespace, the workshop can grant it with a ``ClusterRole`` and ``ClusterRoleBinding`` in ``session.objects``, in the same way as for ``cluster-admin`` below, accepting that its users then see every namespace in the cluster.
+
+Note that none of the above applies to a workshop session using a virtual cluster, where ``kubectl`` talks to the virtual cluster.
 
 If you need to add additional roles to the service account, such as the ability to work with custom resource types which have been added to the cluster, you can add the appropriate ``Role`` and ``RoleBinding`` definitions to the ``session.objects`` field described previously.
 
@@ -1519,7 +1389,7 @@ Although in the case of deploying applications to Kubernetes the container image
 
 In order to reduce the amount of remote network traffic and make downloads of container images quicker, an OCI image registry can be enabled to act as a cache for any OCI container images that a workshop requires.
 
-This OCI image caching functionality makes use of the [Zot Registry](https://zotregistry.dev/), with a set of synchronization rules being able to be supplied. These rules can setup an automatic mirroring of specified OCI container images so they are cached, or on demand pulling of images can be performed, with them then being cached for subsequent requests. Do note though that automatic mirroring will only work where the remote image registry supports accessing the image catalog.
+This OCI image caching functionality makes use of the [Zot Registry](https://zotregistry.dev/), with a set of synchronization rules being able to be supplied. These rules can setup an automatic mirroring of specified OCI container images so they are cached, or on demand pulling of images can be performed, with them then being cached for subsequent requests. Note that automatic mirroring will only work where the remote image registry supports accessing the image catalog.
 
 As example, the following uses the OCI image cache to cache the OCI image holding the workshop files, with them then being source from the image cache for each session.
 
@@ -1996,7 +1866,9 @@ This means an array doesn't outright replace an existing array, but a more intel
 Workshop instructions layout
 ----------------------------
 
-Workshop instructions will by default be displayed in a panel on the left hand side of the workshop dashboard. A workshop user can collapse this panel out of the way by clicking on the button at the start of the dashboard tabs. The button then changes to show that clicking on it again expands the panel, restoring the width the panel had before it was collapsed. Double clicking on the divider between the panel and the dashboard tabs also collapses or expands the panel, and the divider can be dragged to change the width of the panel.
+Workshop instructions will by default be displayed in a panel on the left hand side of the workshop dashboard. A workshop user can collapse this panel out of the way by clicking on the button at the start of the dashboard tabs.
+
+The button then changes to show that clicking on it again expands the panel, restoring the width the panel had before it was collapsed. Double clicking on the divider between the panel and the dashboard tabs also collapses or expands the panel, and the divider can be dragged to change the width of the panel.
 
 If you instead want the workshop instructions to be displayed in a tab of the workshop dashboard, with no left hand side panel, you can override the layout for the workshop instructions using:
 
@@ -2214,11 +2086,13 @@ spec:
 
 The Kubernetes dashboard provided by the Kubernetes project will be used. It is the only console which is available.
 
-The console runs with the same access as the workshop terminal, so it cannot list the namespaces of the cluster. It opens on the session namespace, and its namespace selector offers the session namespace, followed by any secondary namespaces listed under ``session.namespaces.secondary``, and then any namespaces created through ``session.objects``. As the console is refused requests outside of what the session can access, its notifications of access denied errors are turned off. In a workshop session using a virtual cluster, the console works against the virtual cluster instead.
+The console runs with the same access as the workshop terminal, so it cannot list the namespaces of the cluster. It opens on the session namespace, and its namespace selector offers the session namespace, followed by any secondary namespaces listed under ``session.namespaces.secondary``, and then any namespaces created through ``session.objects``.
+
+As the console is refused requests outside of what the session can access, its notifications of access denied errors are turned off. In a workshop session using a virtual cluster, the console works against the virtual cluster instead.
 
 The console works whatever role ``session.namespaces.role`` sets, ``view`` and ``custom`` included, without workshop users being able to create or update secrets. The console keeps a CSRF key and an encryption key in the ``kubernetes-dashboard-csrf`` and ``kubernetes-dashboard-key-holder`` secrets of the session namespace, and its settings in the ``kubernetes-dashboard-settings`` config map. These are created with their keys and settings when the workshop session is created, and the service account of the workshop session can always get those three by name, so the console only reads them.
 
-The ``vendor`` property is deprecated. It is still accepted so that existing workshop definitions remain valid, but the only value it can be given is ``kubernetes``. Any other value, including the ``octant`` value which was accepted in prior versions, is ignored and the Kubernetes dashboard is used in its place, with a warning being logged against the workshop session. The ``vendor`` property will be removed in a future version.
+The ``vendor`` property is deprecated and will be removed in a future version. It is still accepted so that existing workshop definitions remain valid, but the only value it can be given is ``kubernetes``. Any other value, such as ``octant``, is ignored and the Kubernetes dashboard is used in its place, with a warning being logged against the workshop session.
 
 Enabling the integrated editor
 ------------------------------
@@ -2301,7 +2175,7 @@ spec:
 
 The selected resource budget needs to accomodate that CoreDNS will always be deployed in the virtual cluster. It sets it's own explicit resource requests so default limit ranges do not get applied in that case.
 
-Other control plane services for the virtual cluster are deployed in a separate namespace of the underlying host Kubernetes cluster so don't count in the resource budget. Those control plane services do reserve significant resources which may in many cases be more than what is required. The default is ``1Gi`` for the virtual cluster syncer application. To override these values to reduce memory reserved, or increase it, add a ``session.applications.vcluster.resources`` section. 
+Other control plane services for the virtual cluster are deployed in a separate namespace of the underlying host Kubernetes cluster so don't count in the resource budget. Those control plane services do reserve significant resources which may in many cases be more than what is required, the default being ``1Gi`` for the virtual cluster syncer application. To override this value to reduce memory reserved, or increase it, add a ``session.applications.vcluster.resources`` section.
 
 ```yaml
 spec:
@@ -2951,7 +2825,7 @@ Host *.educates-local-dev.xyz
 
 The ``Host`` header should be the wildcard domain corresponding to the ingress domain used for Educates.
 
-The ``wss`` scheme of the URL is for an Educates installation that serves its ingress over HTTPS. When it serves its ingress over plain HTTP, as the default local install on a ``nip.io`` domain does, use ``ws`` instead, as in ``--url ws://%h/tunnel/``, since no TLS connection can be made to it. Inside a workshop session, the ``ingress_protocol`` data variable says which one applies: ``https`` for ``wss``, ``http`` for ``ws``.
+The ``wss`` scheme of the URL is for an Educates installation that serves its ingress over HTTPS. If it serves its ingress over plain HTTP, as the default local install on a ``nip.io`` domain does, you should use ``ws`` instead, as in ``--url ws://%h/tunnel/``, since no TLS connection can be made to it. Inside a workshop session, the ``ingress_protocol`` data variable says which one applies, with ``https`` calling for ``wss`` and ``http`` for ``ws``.
 
 The SSH private key for the workshop is still required by the remote client. This could be downloaded by a workshop user as part of the workshop instructions using the clickable action for file download:
 
@@ -2998,9 +2872,7 @@ The result of this will be that a WebDAV server will be run within the workshop 
 * ``WEBDAV_USERNAME`` - Contains the username which needs to be used when authenticating over WebDAV.
 * ``WEBDAV_PASSWORD`` - Contains the password which needs to be used authenticating over WebDAV.
 
-If you need to use any of the environment variables related to WebDAV access
-as data variables in workshop content, you will need to declare them under
-``params`` in the ``workshop/config.yaml`` file.
+If you need to use any of the environment variables related to WebDAV access as data variables in workshop content, you will need to declare them under ``params`` in the ``workshop/config.yaml`` file.
 
 ```yaml
 params:

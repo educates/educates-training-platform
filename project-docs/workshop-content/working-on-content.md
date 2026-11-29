@@ -42,13 +42,9 @@ educates deploy-workshop
 
 to deploy the workshop to the local Kubernetes cluster, when evaluating `workshop.files.image.url`, the value of `$(image_repository)` will be replaced with `registry.default.svc.cluster.local`, which is the internal hostname for the local registry when accessed from inside of the Kubernetes cluster.
 
-When publishing, the `educates` CLI uses plain HTTP for a registry which does
-not offer HTTPS if it reaches the registry as `localhost`, on a loopback
-address or on a private network address, which covers the local registry at
-`localhost:5001`. Any other registry served over plain HTTP needs the
-`--registry-insecure` option. Other tools may require you to tell them to
-access the local registry in an insecure way, which may be the case when
-accessing it as `localhost:5001` from your local system.
+When publishing, if the `educates` CLI reaches a registry as `localhost`, on a loopback address or on a private network address, it uses plain HTTP when the registry does not offer HTTPS. This covers the local registry at `localhost:5001`, while any other registry served over plain HTTP needs the `--registry-insecure` option.
+
+Other tools may require you to tell them to access the local registry in an insecure way, which may be the case when accessing it as `localhost:5001` from your local system.
 
 If working against a remote Kubernetes cluster it will not have access to the local registry so you can instead use a remote registry to host public workshops instead.
 
@@ -58,16 +54,9 @@ To publish to a remote registry you can use a command like:
 educates publish-workshop --image-repository docker.io/username
 ```
 
-To authenticate to the remote registry, either log in first using
-`docker login`, or supply credentials on the command line to
-`educates publish-workshop` with the `--registry-username` and
-`--registry-password` options, or with `--registry-token`. When no
-credentials are supplied on the command line, those `docker login` stored for
-the registry are used, including those from a credential helper named in the
-Docker configuration. Use `--registry-anon` to publish without sending any
-credentials. A registry using a private certificate authority is reached by
-passing the certificate authority with `--registry-ca-cert-path`, which can
-be given more than once.
+To authenticate to the remote registry, either log in first using `docker login`, or supply credentials on the command line to `educates publish-workshop` with the `--registry-username` and `--registry-password` options, or with `--registry-token`. When no credentials are supplied on the command line, those `docker login` stored for the registry are used, including those from a credential helper named in the Docker configuration.
+
+To publish without sending any credentials, use `--registry-anon`. A registry using a private certificate authority is reached by passing the certificate authority with `--registry-ca-cert-path`, which can be given more than once.
 
 With the workshop published to the registry, if the registry was publicly accessible and you wanted someone else to be able to deploy the workshop, you could run:
 
@@ -75,11 +64,7 @@ With the workshop published to the registry, if the registry was publicly access
 educates publish-workshop --image-repository docker.io/username --workshop-version 1.0 --export-workshop published-workshop.yaml
 ```
 
-When this is done a modified version of the workshop definition will be
-written to the file ``published-workshop.yaml`` with any references to
-``$(image_repository)`` being replaced with the remote registry address.
-Supplying ``--workshop-version`` allows you to specify a specific version for
-the published workshop rather than ``latest``.
+When this is done a modified version of the workshop definition will be written to the file `published-workshop.yaml` with any references to `$(image_repository)` being replaced with the remote registry address. Supplying `--workshop-version` allows you to specify a specific version for the published workshop rather than `latest`.
 
 If you need to generate the modified workshop definition separate to publishing it, you can run:
 
@@ -145,7 +130,7 @@ Note that there can be a slight delay in being able to create a new workshop as 
 Accessing workshop error logs
 -----------------------------
 
-If workshop content is not able to be downloaded due to an error, an extension package does not arrive, a setup script included with the workshop content fails, or workshop instructions cannot be rendered when using the Hugo renderer, an error dialog will be displayed when the workshop session dashboard is displayed. The dialog says what failed, but not why, and the details are in the error logs. You have two options for finding details of the errors in these cases.
+If workshop content is not able to be downloaded due to an error, an extension package does not arrive, a setup script included with the workshop content fails or workshop instructions cannot be rendered when using the Hugo renderer, an error dialog will be displayed when the workshop session dashboard is displayed. The dialog says what failed but not why, and the details are in the error logs. You have two options for finding details of the errors in these cases.
 
 The first way is to determine the name of the deployment for the workshop session and which namespace it is in, and use the ``kubectl logs`` command to access the logs. 
 
@@ -158,7 +143,7 @@ The two main log files are:
 
 You can tell in which phase the error occurred, as there will be a corresponding marker file in the same directory, with same basename, but with ``.failed`` extension.
 
-Extension packages are reported in ``download-workshop.log`` along with the workshop content, whether they were downloaded or mounted into the session. Each extension package declared as an image contributes one line naming the package and how it arrived, and a package which did not arrive is named on a line of its own saying that its package manifest is missing. The most common cause is an image reference which points at an ordinary application image rather than an image built as an extension package.
+Extension packages are reported in `download-workshop.log` along with the workshop content, whether they were downloaded or mounted into the session. Each extension package declared as an image contributes one line naming the package and how it arrived, and a package which did not arrive is named on a line of its own saying that its package manifest is missing. The most common cause is an image reference which points at an ordinary application image rather than an image built as an extension package.
 
 Live updates to the content
 ---------------------------
@@ -177,11 +162,7 @@ When running this command, any errors which occur in downloading the workshop co
 
 So long as you hadn't renamed or deleted the current page you are viewing, you can trigger a reload of the current page. If you have eliminated the current page by deleting it or renaming it, click on the home icon or refresh the whole browser window.
 
-If action blocks within the workshop instructions are broken and you wanted to
-make a change to the workshop instructions within the live workshop session to
-test, edits can be made to the appropriate page under
-``/opt/workshop/content``. As the workshop instructions are generated as static
-HTML files, regenerate them by running:
+If action blocks within the workshop instructions are broken and you wanted to make a change to the workshop instructions within the live workshop session to test, edits can be made to the appropriate page under `/opt/workshop/content`. As the workshop instructions are generated as static HTML files, you then need to regenerate them by running:
 
 ```
 rebuild-content
@@ -271,24 +252,13 @@ The `educates` CLI provides a way to serve workshop instructions from your local
 educates serve-workshop --patch-workshop
 ```
 
-**NOTE**: For this to work, you need [hugo](https://gohugo.io/) to be available on your development machine.
+Note that for this to work, you need [Hugo](https://gohugo.io/) to be available on your development machine.
 
-The command renders the instructions with the values of each workshop
-session's variables, which it fetches from the session using the session's
-config password. For a session created by a training portal, it reads that
-password from a secret in the namespace of the session's workshop
-environment, so the identity of the kube context the command runs with needs
-``get`` access on secrets in that namespace, on a local cluster or a hosted
-one alike. Without it, the command reports the secret and the namespace it
-could not read.
+The command renders the instructions with the values of each workshop session's variables, which it fetches from the session using the session's config password. For a session created by a training portal, it reads that password from a secret in the namespace of the session's workshop environment, so the identity of the kube context the command runs with needs `get` access on secrets in that namespace, on a local cluster or a hosted one alike. Without it, the command reports the secret and the namespace it could not read.
 
 The `--patch-workshop` command in this case will cause the workshop definition for the workshop to be patched so that workshop instructions will be sourced from a HTTP server run by the `educates serve-workshop` command.
 
-When you stop the command, it removes the patch by applying the workshop
-definition from your local files again. If that fails, it says so, and
-`educates cluster workshop update`, run with the same options, applies the
-definition again. Without `--patch-workshop`, the command leaves the
-workshop definition in the cluster as it is.
+When you stop the command, it removes the patch by applying the workshop definition from your local files again. If that fails, it says so, and you can apply the definition again by running `educates cluster workshop update` with the same options. Without `--patch-workshop`, the command leaves the workshop definition in the cluster as it is.
 
 Under the covers what the `--patch-workshop` command is doing is injecting the following configuration into the workshop definition.
 
@@ -312,7 +282,7 @@ Rather than relying on the `--patch-workshop` option, you could instead add this
 educates serve-workshop
 ```
 
-When the command serves a local cluster, its proxy listens on a free port chosen for each run, as described in [Running several local clusters](multiple-local-clusters), so with a workshop definition you configured yourself, give the port it names, as in `educates serve-workshop --local-port 10081`.
+When the command serves a local cluster, its proxy listens on a free port chosen for each run, as described in [Running several local clusters](multiple-local-clusters). If you configured the workshop definition yourself, you therefore need to give the port it names, as in `educates serve-workshop --local-port 10081`.
 
 Note that when the `--patch-workshop` is used, in addition to the above configuration, it is also automatically configuring a shared secret token so that access from the workshop session is trusted. This will not be present if you inject this specific configuration yourself and anyone could access the local workshop instructions.
 

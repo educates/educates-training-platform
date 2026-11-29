@@ -28,7 +28,7 @@ spec:
 
 Secrets will never be copied into the same namespace they originated from.
 
-A copy is created within seconds of the ``SecretCopier`` being created, and is updated within seconds of its source secret changing. The source secret need not exist when the ``SecretCopier`` is created: it is copied as soon as it is created. A source secret in a namespace which is being deleted is not copied, so no copy is created or updated from it while its namespace is deleted.
+A copy is created within seconds of the ``SecretCopier`` being created, and is updated within seconds of its source secret changing. If the source secret does not exist when the ``SecretCopier`` is created, it is copied as soon as it is created. A source secret in a namespace which is being deleted is not copied, so no copy is created or updated from it while its namespace is deleted.
 
 Changing the target secret name
 -------------------------------
@@ -73,7 +73,7 @@ spec:
 
 Where ``targetSecret.labels`` and the source secret give a label with the same key, the value from ``targetSecret.labels`` is used. A copy has these labels from the moment it is created.
 
-A label which the source secret drops, or which is removed from ``targetSecret.labels``, is removed from the copies. Labels which other tools, such as admission webhooks, add to a copy are left alone. A label which another tool also sets on a copy using server-side apply is shared with that tool, and stays on the copy when the rule no longer sets it.
+If the source secret drops a label, or the label is removed from ``targetSecret.labels``, it is removed from the copies. Labels which other tools, such as admission webhooks, add to a copy are left alone. A label which another tool also sets on a copy using server-side apply is shared with that tool, and stays on the copy when the rule no longer sets it.
 
 Adding annotations to the target secret
 ---------------------------------------
@@ -119,9 +119,13 @@ spec:
       - password
 ```
 
-A listed key which the source secret does not hold is not copied, and the ``SecretCopier`` reports it: its ``Ready`` condition is ``False``, with reason ``SourceKeysMissing``, and its message names the rule, the source secret and the keys it lacks. The copies still hold the listed keys which the source secret has, and count as in sync, and once the source secret holds every listed key, the ``SecretCopier`` is ``Ready`` again. When ``keys`` is set it must list at least one key, and a ``SecretCopier`` with an empty ``keys`` list is rejected when it is created or updated. To copy every key, leave ``keys`` out.
+If the source secret does not hold a listed key, the key is not copied and the ``SecretCopier`` reports it. Its ``Ready`` condition is ``False`` with reason ``SourceKeysMissing``, and the message of the condition names the rule, the source secret and the keys it lacks.
 
-The data of a copy always equals what the rule selects from its source secret. A key which the source secret drops, or which is no longer listed, is removed from the copies, and so is a key which anything else adds to a copy.
+The copies still hold the listed keys the source secret has, and count as in sync. Once the source secret holds every listed key, the ``SecretCopier`` is ``Ready`` again.
+
+Note that when ``keys`` is set it must list at least one key, and a ``SecretCopier`` with an empty ``keys`` list is rejected when it is created or updated. To copy every key, leave ``keys`` out.
+
+The data of a copy always equals what the rule selects from its source secret. If the source secret drops a key, or the key is no longer listed, it is removed from the copies, as is any key which something else adds to a copy.
 
 The type of a copy is that of its source secret, and Kubernetes requires a secret of some types to hold certain keys. A copy of a ``kubernetes.io/tls`` secret must keep both ``tls.crt`` and ``tls.key``, so ``keys`` must list both for such a source secret, beside any other key wanted, such as ``ca.crt``. Where the keys selected leave out a key the type requires, Kubernetes rejects the copy, and the ``SecretCopier`` reports the failure for each namespace the copy could not be written to.
 
@@ -165,7 +169,9 @@ spec:
         - example-*
 ```
 
-In a glob expression ``*`` matches any sequence of characters, ``?`` any single character, and ``[seq]`` any character in ``seq``. A name or glob expression with a leading ``!`` excludes the namespaces it matches. A namespace is selected when it matches one of the entries without a leading ``!``, or when every entry has one, and matches none of the entries with a leading ``!``. As YAML reads a value starting with ``!`` as a tag, such an entry must be quoted, as in ``- "!kube-*"``.
+In a glob expression ``*`` matches any sequence of characters, ``?`` any single character and ``[seq]`` any character in ``seq``. A name or glob expression with a leading ``!`` excludes the namespaces it matches.
+
+A namespace is selected when it matches one of the entries without a leading ``!``, or when every entry has one, and matches none of the entries with a leading ``!``. Note that as YAML reads a value starting with ``!`` as a tag, such an entry must be quoted, as in ``- "!kube-*"``.
 
 Alternatively, you can match on labels on the namespace by setting a ``targetNamespaces.labelSelector.matchLabels``.
 
@@ -206,7 +212,9 @@ spec:
           - ""
 ```
 
-A ``labelSelector`` behaves as a Kubernetes label selector does. For an expression the list of operators is ``In``, ``NotIn``, ``Exists`` and ``DoesNotExist``. For ``In`` and ``NotIn`` a non empty list of values must be supplied, and ``Exists`` and ``DoesNotExist``, which only pertain to the existence of the label key, take no values. A rule whose ``labelSelector`` Kubernetes would not accept as a label selector, such as one with an ``In`` expression without values, an ``Exists`` expression with values, or a label key or value which is not valid, selects no namespace, and the ``SecretCopier`` reports ``InvalidSelector`` in its status.
+A ``labelSelector`` behaves as a Kubernetes label selector does. For an expression the list of operators is ``In``, ``NotIn``, ``Exists`` and ``DoesNotExist``. For ``In`` and ``NotIn`` a non empty list of values must be supplied, and ``Exists`` and ``DoesNotExist``, which only pertain to the existence of the label key, take no values.
+
+If Kubernetes would not accept the ``labelSelector`` of a rule as a label selector, such as one with an ``In`` expression without values, an ``Exists`` expression with values or an invalid label key or value, the rule selects no namespace and the ``SecretCopier`` reports ``InvalidSelector`` in its status.
 
 When targeting a specific namespace and the namespace is deleted, then recreated, the rule will still match the new instance of the namespace if selectors match the new instance of the namespace, even though it may notionally be used for a different purpose and the secret shouldn't be copied there.
 
@@ -253,7 +261,7 @@ spec:
 
 A namespace matches when one of its owner references has the ``apiVersion``, ``kind``, ``name`` and ``uid`` of one of the owners listed.
 
-Only namespaces which are active are targeted, so a namespace which is being deleted receives no copy. A namespace created after the ``SecretCopier``, or whose labels or owners change so that a rule selects it, receives its copy within seconds.
+Only namespaces which are active are targeted, so a namespace which is being deleted receives no copy. When a namespace is created after the ``SecretCopier``, or its labels or owners change so that a rule selects it, it receives its copy within seconds.
 
 Kubernetes reserved namespaces
 ------------------------------
@@ -329,15 +337,23 @@ The ``rules`` property is a list, so rules related to more than one secret or se
 Overlapping rules for target secret
 -----------------------------------
 
-A copy is managed by the rule which created it, or took it over, which records itself in the copy's tracking annotations, described below. When rules of several ``SecretCopier`` or ``SecretExporter`` resources, or several rules of the same one, target the same secret name in a namespace:
+A copy is managed by the rule which created it or took it over, and that rule records itself in the tracking annotations of the copy, described below. Rules of several ``SecretCopier`` or ``SecretExporter`` resources, or several rules of the same one, can target the same secret name in a namespace.
 
-* Rules which copy the same source secret agree, whatever keys they select. The resource whose rule created the copy keeps it, and the ``targetSecret`` labels and annotations and the ``sourceSecret`` keys of that rule decide what the copy holds, even where those of the other rules differ. Where several rules of that resource copy the source secret under the name, the first of them in ``spec.rules`` decides. The other rules count the copy as in sync and write nothing.
+Rules which copy the same source secret agree, whatever keys they select. The resource whose rule created the copy keeps it, and the ``targetSecret`` labels and annotations and the ``sourceSecret`` keys of that rule decide what the copy holds, even where those of the other rules differ. Where several rules of that resource copy the source secret under the name, the first of them in ``spec.rules`` decides.
 
-* A rule which copies a different source secret leaves the copy untouched, and reports a ``Conflict`` for that namespace.
+The other rules which copy that source secret count the copy as in sync and write nothing. A rule which copies a different source secret leaves the copy untouched, and reports a ``Conflict`` for that namespace.
 
-A secret which the secrets manager did not create, being one without the ``secrets.educates.dev/copier-rule`` annotation, is never changed, even when it has the name a rule gives its copies. The rule leaves the secret untouched and reports a ``Conflict`` for that namespace. So does a secret whose ``secrets.educates.dev/copier-rule`` annotation does not name a ``SecretCopier`` or ``SecretExporter``. If you meant the rule to manage that secret, delete the secret, and the rule creates its copy in its place.
+The secrets manager never changes a secret it did not create, being one without the ``secrets.educates.dev/copier-rule`` annotation, even when it has the name a rule gives its copies. The rule leaves the secret untouched and reports a ``Conflict`` for that namespace. The same applies to a secret whose ``secrets.educates.dev/copier-rule`` annotation does not name a ``SecretCopier`` or ``SecretExporter``.
 
-A copy stays with the resource whose rule created it or took it over for as long as one of that resource's rules still targets the copy: a rule which selects the namespace of the copy, gives its copies the name of the copy, and copies the source secret its ``secrets.educates.dev/secret-name`` annotation names. A rule which the ``SecretImporter`` named after the copy refuses, or a rule with ``copyAuthorization`` where there is no such ``SecretImporter``, does not target the copy, and no rule of a resource which is being deleted does. Once none does, because the rule no longer selects the namespace, copies another source secret, gives its copies another name, was removed, or is no longer accepted by the ``SecretImporter``, the copy is left in place, and within seconds another rule which targets the copy takes it over and updates it from its own source secret, clearing the ``Conflict`` it reported if its source secret differs. When that resource is deleted, the copy is deleted or left in place as the reclaim policy of its rule says, described below, and within seconds another rule which targets the copy creates it again, or takes over the copy left in place in the same way.
+If you want the rule to manage such a secret, delete the secret and the rule will create its copy in its place.
+
+A copy stays with the resource whose rule created it or took it over for as long as one of the rules of that resource still targets the copy. A rule targets the copy when it selects the namespace of the copy, gives its copies the name of the copy and copies the source secret named by the ``secrets.educates.dev/secret-name`` annotation of the copy.
+
+A rule does not target the copy when the ``SecretImporter`` named after the copy refuses it, or when the rule has ``copyAuthorization`` and there is no such ``SecretImporter``. No rule of a resource which is being deleted targets the copy either.
+
+Once no rule of the resource targets the copy, the copy is left in place. This happens when the rule no longer selects the namespace, copies another source secret, gives its copies another name, was removed or is no longer accepted by the ``SecretImporter``. Within seconds another rule which targets the copy takes it over and updates it from its own source secret, clearing the ``Conflict`` it reported if its source secret differs.
+
+When the resource is deleted, the copy is deleted or left in place as the reclaim policy of its rule says, described below. Within seconds another rule which targets the copy then creates it again, or takes over the copy left in place in the same way.
 
 Deletion of the secret copier
 -----------------------------
@@ -368,11 +384,13 @@ The secrets manager adds no finalizer to a ``SecretCopier``, so deleting a ``Sec
 Changes to a copy
 -----------------
 
-A copy which is deleted is created again within seconds. A copy whose data, or whose labels or annotations set by its rule, are changed by someone else, is restored within seconds.
+A copy which is deleted is created again within seconds. If someone else changes the data of a copy, or the labels or annotations its rule sets, the copy is restored within seconds.
 
 When the source secret is replaced by one of a different ``type``, its copies are deleted and created again with the new type, since Kubernetes does not let the type of a secret change. A copy is deleted only once Kubernetes has said it would accept the new one. Where it would not, such as when ``sourceSecret.keys`` leaves out a key the new type requires, the copy is kept as it is and the rule reports a failure for that namespace.
 
-A copy which someone else has marked with ``immutable: true`` is never deleted. When its data or type must change to follow its source secret, the rule reports a failure for that namespace, retried until someone deletes the copy, as Kubernetes never lets the data of an immutable secret change, and the rule then creates it again. The message of the ``Ready`` condition says that the copy is immutable and was not updated, and the secrets manager records a ``Warning`` Event with reason ``CopyNotUpdated``, described below.
+A copy which someone else has marked with ``immutable: true`` is never deleted. When the data or type of such a copy must change to follow its source secret, the rule reports a failure for that namespace, since Kubernetes never lets the data of an immutable secret change. The rule retries until someone deletes the copy, and then creates it again.
+
+The message of the ``Ready`` condition then says that the copy is immutable and was not updated, and the secrets manager records a ``Warning`` event with reason ``CopyNotUpdated``, described below.
 
 Tracking the source of a secret
 -------------------------------
@@ -395,14 +413,14 @@ The ``resourceVersion`` of the source secret the copy was last written from is r
 secrets.educates.dev/source-version: "123456"
 ```
 
-A copy is written only when what it should hold changes. A change to the source secret which alters nothing the copy holds, such as an annotation added to the source secret, leaves the copy as it is, recording an earlier version of the source secret.
+A copy is written only when what it should hold changes. If a change to the source secret alters nothing the copy holds, such as an annotation added to the source secret, the copy is left as it is, and still records an earlier version of the source secret.
 
 Status of the secret copier
 ---------------------------
 
-The status of a ``SecretCopier`` says whether every copy its rules make is in sync with its source secret, and why not. Listing ``SecretCopier`` resources shows the ``Ready`` condition, its reason, and how many of the target namespaces selected hold a copy which is in sync:
+The status of a ``SecretCopier`` says whether every copy its rules make is in sync with its source secret, and why not. Listing ``SecretCopier`` resources shows the ``Ready`` condition, its reason and how many of the selected target namespaces hold a copy which is in sync:
 
-```shell
+```
 kubectl get secretcopiers
 ```
 
@@ -412,21 +430,20 @@ registry-credentials   True    InSync          4/4       5m
 theme-credentials      False   SourceMissing   0/2       30s
 ```
 
-The ``Ready`` condition is ``True``, with reason ``InSync``, when every target namespace each rule selects holds a copy in sync with its source secret, or a copy another rule copying the same source secret keeps, and each source secret holds every key its rule lists. Otherwise it is ``False``, with the reason of the first of these problems which applies:
+The ``Ready`` condition is ``True``, with reason ``InSync``, when every target namespace each rule selects holds a copy in sync with its source secret, and each source secret holds every key its rule lists. A copy kept by another rule which copies the same source secret also counts as in sync. Otherwise the condition is ``False``, with the reason of the first of these problems which applies:
 
-* ``InvalidSelector``: a rule's ``targetNamespaces`` is not valid, so the rule selects no namespace.
+* ``InvalidSelector`` - A rule's ``targetNamespaces`` is not valid, so the rule selects no namespace.
+* ``SourceMissing`` - A rule's source secret does not exist, or is in a namespace which is being deleted, so it is not copied.
+* ``SourceKeysMissing`` - A rule's source secret lacks keys its ``sourceSecret.keys`` lists. The copies hold the listed keys it has, and count as in sync.
+* ``TargetErrors`` - A copy could not be written in some namespaces, and is retried.
+* ``Conflict`` - In some namespaces a secret with the name of the copy exists which the secrets manager did not create, or which another rule copies from another source secret. That secret is left untouched.
+* ``AwaitingAuthorization`` - In some namespaces no ``SecretImporter`` accepts the copy. Either a rule with ``copyAuthorization`` finds no ``SecretImporter`` there holding its shared secret, or the ``SecretImporter`` named after the copy does not admit the namespace of the source secret.
 
-* ``SourceMissing``: a rule's source secret does not exist, or is in a namespace which is being deleted, so it is not copied.
+The message of the condition names up to five of the namespaces affected, what failed where a copy could not be written and the keys a source secret lacks.
 
-* ``SourceKeysMissing``: a rule's source secret lacks keys its ``sourceSecret.keys`` lists. The copies hold the listed keys it has, and count as in sync.
+The ``status.summary`` counts, for all the rules together, the ``targetNamespaces`` selected and, of them, those whose copy is ``inSync``, those in ``conflicts``, those ``awaitingAuthorization`` and the ``failures``. Its ``inSyncRatio`` is the ``In Sync`` column.
 
-* ``TargetErrors``: a copy could not be written in some namespaces, and is retried.
-
-* ``Conflict``: in some namespaces a secret with the name of the copy exists which the secrets manager did not create, or which another rule copies from another source secret, and it is left untouched.
-
-* ``AwaitingAuthorization``: in some namespaces no ``SecretImporter`` accepts the copy. Either a rule with ``copyAuthorization`` finds no ``SecretImporter`` there holding its shared secret, or the ``SecretImporter`` named after the copy does not admit the namespace of the source secret.
-
-The message of the condition names up to five of the namespaces affected, what failed where a copy could not be written, and the keys a source secret lacks. The ``status.summary`` counts, for all the rules together, the ``targetNamespaces`` selected and, of them, those whose copy is ``inSync``, those in ``conflicts``, those ``awaitingAuthorization`` and the ``failures``. Its ``inSyncRatio`` is the ``In Sync`` column. The ``status.rules`` list gives the same counts for each rule, in the order of ``spec.rules``, with the name and namespace of its source secret, as ``sourceSecret``, and whether that secret exists, as ``sourceExists``.
+The ``status.rules`` list gives the same counts for each rule, in the order of ``spec.rules``. Each entry also gives the name and namespace of the source secret of its rule as ``sourceSecret``, and whether that secret exists as ``sourceExists``.
 
 ```yaml
 status:
@@ -462,13 +479,23 @@ A copy which cannot be written in one namespace never stops copies into the othe
 Events of the secret copier
 ---------------------------
 
-When a ``SecretCopier`` has not been ``Ready`` for a minute, the secrets manager records a ``Warning`` Event with reason ``NotReady``, giving the reason and message of the ``Ready`` condition. When a ``SecretCopier`` which got that Event is ``Ready`` again, it records a ``Normal`` Event with reason ``Recovered``. No Event is recorded for a ``SecretCopier`` which is ``Ready`` again within a minute, such as one created moments before its source secret, while its status shows the problem at once. When the secrets manager restarts, or another of its replicas takes over, it records the ``NotReady`` Event again for a resource which has still not been ``Ready`` for a minute, and the ``Recovered`` Event only follows a ``NotReady`` Event the running secrets manager recorded.
+When a ``SecretCopier`` has not been ``Ready`` for a minute, the secrets manager records a ``Warning`` event with reason ``NotReady``, giving the reason and message of the ``Ready`` condition. When a ``SecretCopier`` which got that event is ``Ready`` again, the secrets manager records a ``Normal`` event with reason ``Recovered``.
 
-When a copy which someone else has marked with ``immutable: true`` cannot follow a change of its source secret, the secrets manager records a ``Warning`` Event with reason ``CopyNotUpdated``, naming the copy, as ``namespace/name``, its source secret, and whether the data or the type of the source secret changed. The Event is recorded once for each change of the source secret the copy cannot follow, not each time the copy is retried, nor when the change alters nothing the copy would hold, and once more after the secrets manager restarts.
+No event is recorded for a ``SecretCopier`` which is ``Ready`` again within a minute, such as one created moments before its source secret, but its status shows the problem at once.
 
-As a ``SecretCopier`` has no namespace, its Events are recorded in the ``default`` namespace. Run ``kubectl describe secretcopier <name>`` to see them.
+When the secrets manager restarts, or another of its replicas takes over, it records the ``NotReady`` event again for a resource which has still not been ``Ready`` for a minute. The ``Recovered`` event only follows a ``NotReady`` event which the running secrets manager recorded.
+
+When a copy which someone else has marked with ``immutable: true`` cannot follow a change of its source secret, the secrets manager records a ``Warning`` event with reason ``CopyNotUpdated``. The event names the copy, as ``namespace/name``, its source secret and whether the data or the type of the source secret changed.
+
+The event is recorded once for each change of the source secret the copy cannot follow, and once more after the secrets manager restarts. It is not recorded each time the copy is retried, nor when the change alters nothing the copy would hold.
+
+As a ``SecretCopier`` has no namespace, its events are recorded in the ``default`` namespace. To see them, run:
+
+```
+kubectl describe secretcopier <name>
+```
 
 Access to secret copiers
 ------------------------
 
-The ``educates:rbac:admin:secrets`` cluster role grants full access to ``SecretCopier`` resources, and the ``educates:rbac:view:secrets`` cluster role grants read access to them. Their rules are also aggregated into the built-in ``admin`` and ``view`` cluster roles.
+The ``educates:rbac:admin:secrets`` cluster role grants full access to ``SecretCopier`` resources, and the ``educates:rbac:view:secrets`` cluster role grants read access to them. Their rules are also aggregated into the builtin ``admin`` and ``view`` cluster roles.

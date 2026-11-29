@@ -39,11 +39,28 @@ reference following them.
 ## Paragraphs and lists
 
 * Write each paragraph, and each list item, on one line, however long it runs.
+  When a paragraph runs past three sentences, which the checker warns on,
+  split it where its topic turns.
 * Start every bullet with `*`, and keep a list tight, with no blank line
   between its items. Write steps as prose, or as `*` bullets when they are an
-  enumeration, never as a numbered list.
-* Write a field or variable list as "* ``name`` - Description.", with a
-  spaced hyphen after the literal.
+  enumeration, never as a numbered list. Cases that each need a few sentences
+  of their own, such as what happens when two rules overlap, read better as
+  paragraphs.
+* Write a list of fields, variables or values, such as the reasons a status
+  condition can give, as "* ``name`` - Description.", with a spaced hyphen
+  after the literal.
+
+## Sentences
+
+* Use a colon only at the end of a sentence, to introduce the block or list
+  that follows. Where two clauses meet, write two sentences or join them with
+  a conjunction: "The source secret need not exist when the ``SecretCopier``
+  is created. It is copied as soon as it is created."
+* Open a sentence with its condition, "If ..." or "When ...", and keep its
+  subject a plain noun phrase: "If the source secret drops a label, the label
+  is removed from the copies."
+* Call each thing by one name throughout a page, with any participle before
+  its noun: "the exported secret", "the selected service accounts".
 
 ## Literals
 
@@ -51,8 +68,10 @@ reference following them.
   most pages, single (`x`) in the pages begun with them. A new page uses
   double backticks.
 * Put in a literal each field path, value, command, file path, resource kind,
-  data variable and environment variable. The concept stays a plain word:
-  ``TrainingPortal`` is the resource, a training portal is the concept.
+  data variable and environment variable. The concept stays a plain word in
+  lower case: ``TrainingPortal`` is the resource, a training portal is the
+  concept. A Kubernetes kind follows the same rule: a ``Warning`` event, a
+  secret, a service account.
 
 ## Code blocks
 

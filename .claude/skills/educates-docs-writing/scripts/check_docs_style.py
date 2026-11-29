@@ -102,6 +102,9 @@ PAGE_RULES = {
     "yaml-sequence": ERROR,
     "field-list": ERROR,
     "resource-page-opening": ERROR,
+    "clause-colon": ERROR,
+    "loose-list": ERROR,
+    "paragraph-length": WARNING,
 }
 
 # Release notes are built with the user docs pages, but wrapped at 80
@@ -542,6 +545,25 @@ def check_lists(doc):
                           "bullets")
 
 
+def check_loose_lists(doc):
+    """Report a list item parted from the item before it by blank lines
+    alone."""
+    item, blank = None, False
+    for line in doc.lines:
+        if line.kind == "blank":
+            blank = item is not None
+            continue
+        if line.kind == "prose" and line.item and not line.quote:
+            indent = len(line.text) - len(line.text.lstrip())
+            if item is not None and blank and item == indent:
+                yield Finding(line.n, "loose-list",
+                              "blank line between list items, keep a list "
+                              "tight")
+            item, blank = indent, False
+            continue
+        item, blank = None, False
+
+
 def check_one_line_paragraphs(doc):
     for i, line in enumerate(doc.lines):
         if i == 0 or line.kind != "prose" or line.item or line.quote:
@@ -669,6 +691,40 @@ def check_field_lists(doc):
                           "write a field as '* ``name`` - Description.'")
 
 
+# A colon inside a sentence with a clause after it, as opposed to one that
+# ends a sentence to introduce a block or a list.
+CLAUSE_COLON = re.compile(r"[\w)'\"]: [a-z]")
+
+
+def check_clause_colons(doc):
+    for line in doc.prose_lines():
+        text = line.prose
+        if line.item and re.match(r"^CODE\s*:", text):
+            continue    # a field written with a colon, which field-list reports
+        if CLAUSE_COLON.search(text):
+            yield Finding(line.n, "clause-colon",
+                          "colon joining two clauses, write two sentences")
+
+
+# The most sentences a paragraph holds, and where one sentence ends and the
+# next starts in masked prose.
+MAX_SENTENCES = 3
+SENTENCE_END = re.compile(r"[.!?][\"')]*\s+(?=[\"'(]*[A-Z])")
+
+
+def check_paragraph_lengths(doc):
+    """Report a paragraph of a page, which is a single line, holding more
+    sentences than MAX_SENTENCES."""
+    for line in doc.lines:
+        if line.kind != "prose" or line.item or line.quote:
+            continue
+        sentences = len(SENTENCE_END.findall(line.prose.strip())) + 1
+        if sentences > MAX_SENTENCES:
+            yield Finding(line.n, "paragraph-length",
+                          "paragraph of %d sentences, keep to %d"
+                          % (sentences, MAX_SENTENCES))
+
+
 def check_resource_page_opening(doc):
     if not fnmatch.fnmatchcase(doc.path, "project-docs/custom-resources/*"):
         return
@@ -770,10 +826,12 @@ def check_entry_length(doc):
 
 CHECKS = [check_banned_characters, check_banned_words, check_banned_headings,
           check_emphasis, check_admonitions, check_oxford_commas,
-          check_headings, check_lists, check_one_line_paragraphs,
-          check_line_length, check_literal_style, check_fences,
-          check_field_lists, check_resource_page_opening,
-          check_hanging_indent, check_bullet_spacing, check_entry_length]
+          check_headings, check_lists, check_loose_lists,
+          check_one_line_paragraphs, check_line_length,
+          check_literal_style, check_fences, check_field_lists,
+          check_resource_page_opening, check_clause_colons,
+          check_paragraph_lengths, check_hanging_indent,
+          check_bullet_spacing, check_entry_length]
 
 
 def check_file(path, kind, text, changed=None):

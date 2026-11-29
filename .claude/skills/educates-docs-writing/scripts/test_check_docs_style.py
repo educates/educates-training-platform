@@ -9,6 +9,7 @@ repository, runs the checker on them as a program and looks only at what it
 prints and the status it exits with.
 """
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -47,8 +48,13 @@ class CheckerTestCase(unittest.TestCase):
             f.write(text)
 
     def copy(self, fixture, path):
+        """Copy a fixture into place. A fixture writes a character the
+        style bans, such as an em dash, as {U+2014}, so that the files
+        beside the checker stay free of them."""
         with open(os.path.join(TESTDATA, fixture), encoding="utf-8") as f:
-            self.write(path, f.read())
+            text = re.sub(r"\{U\+([0-9A-F]{4})\}",
+                          lambda m: chr(int(m.group(1), 16)), f.read())
+        self.write(path, text)
 
     def check(self, *args):
         proc = subprocess.run(
@@ -143,7 +149,7 @@ class ReferenceTextTest(CheckerTestCase):
 
 # A paragraph wrapped over two lines, the second holding an em dash.
 WRAPPED = ("Example\n=======\n\nThe workshop session expires after an hour\n"
-           "unless it is extended — from the dashboard.\n")
+           "unless it is extended \u2014 from the dashboard.\n")
 
 
 class RoutingTest(CheckerTestCase):
@@ -195,7 +201,7 @@ class RoutingTest(CheckerTestCase):
 
 
 ORIGINAL = ("Session Lifetime\n================\n\n"
-            "The workshop session expires — after an hour.\n\n"
+            "The workshop session expires \u2014 after an hour.\n\n"
             "The ``expires`` setting gives how long it lasts.\n")
 
 
@@ -315,7 +321,7 @@ class BannedCharacterTest(CheckerTestCase):
         self.write(PAGE, "Example Page\n============\n\n"
                    "Run ``echo a; echo b`` and see "
                    "[the guide](https://example.com/a?b=c;d).\n\n"
-                   "```\necho —; echo done!\n```\n")
+                   "```\necho \u2014; echo done!\n```\n")
         result = self.check("--all", PAGE)
         self.assertEqual(result.rules(), [])
         self.assertEqual(result.status, 0)

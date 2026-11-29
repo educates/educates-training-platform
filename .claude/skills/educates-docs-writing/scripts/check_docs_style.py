@@ -116,8 +116,8 @@ TYPES = {
 
 # (regular expression, name) for characters prose never uses.
 BANNED_CHARACTERS = [
-    (r"—", "em dash"),
-    (r"–", "en dash"),
+    (r"\u2014", "em dash"),
+    (r"\u2013", "en dash"),
     (r"\s--\s", "double hyphen used as a dash"),
     (r";", "semicolon"),
     (r"(?<!\[)!(?!\[)", "exclamation mark"),

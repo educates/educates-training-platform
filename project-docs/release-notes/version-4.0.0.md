@@ -21,862 +21,300 @@ are listed below.
 New Features
 ------------
 
-* Educates is now installed by a Kubernetes operator. The new
-  ``educates-installer`` Helm chart installs the operator together with four
-  cluster-scoped custom resource definitions — ``EducatesClusterConfig``
-  (``config.educates.dev/v1alpha1``) for cluster-wide infrastructure and
-  services, and ``SecretsManager``, ``LookupService`` and ``SessionManager``
-  (``platform.educates.dev/v1alpha1``) for the individual Educates platform
-  components. The same chart can be installed imperatively using
-  ``helm install``, or declaratively by pointing a GitOps tool such as ArgoCD
-  or Flux at it. See the installation guides in the documentation for the
-  supported installation paths.
+* Added a Kubernetes operator for installing Educates, which the new
+  `educates-installer` Helm chart installs together with the definitions of four
+  cluster scoped custom resources, `EducatesClusterConfig`, `SecretsManager`,
+  `LookupService` and `SessionManager`. The chart can be installed with
+  `helm install` or by a GitOps tool such as ArgoCD or Flux. For more details
+  see [Installation Instructions](installation-instructions).
 
-* ``EducatesClusterConfig`` supports two modes. In ``Managed`` mode the
-  operator installs and manages the cluster services Educates depends on —
-  cert-manager for TLS certificates, Contour as the ingress controller,
-  Kyverno for security policy enforcement, and optionally external-dns for DNS
-  record management — from versions of their Helm charts bundled with the
-  operator. In ``Inline`` mode you instead declare the equivalent resources
-  which already exist in the cluster (ingress class, wildcard TLS certificate
-  secret, policy engine), allowing Educates to be installed onto clusters with
-  pre-existing infrastructure, such as OpenShift.
+* Added two modes of `EducatesClusterConfig`, `Managed`, in which the operator
+  installs cluster services such as cert-manager, Contour, external-dns and
+  Kyverno from charts bundled with it, and `Inline`, in which you declare the
+  ingress class, wildcard certificate and policy engine a cluster already has,
+  such as on OpenShift. For more details see [Installation
+  Instructions](installation-instructions).
 
-* When a bundled Helm chart fails to install, the operator now reports the
-  failure on the owning custom resource — the relevant condition goes to
-  ``False`` with reason ``ReleaseFailed`` and the underlying Helm error, and
-  the resource phase becomes ``Degraded`` — rather than reporting ``Ready``.
-  The operator recovers on its own once the cause is resolved: applying an
-  updated operator image or chart triggers a reinstall of a failed first
-  install, an in-place upgrade when a previously working release exists, or a
-  rollback when a release is stuck mid-operation. A failed release whose inputs
-  are unchanged is left untouched rather than reinstalled repeatedly.
+* When the Helm release of a cluster service or a runtime component fails, the
+  operator now reports it on the resource which owns the release, with the
+  reason `ReleaseFailed` and the phase `Degraded`, rather than reporting
+  `Ready`. It recovers on its own once the cause is fixed, such as by an updated
+  operator image. For more details see [Releases which fail to
+  install](failed-helm-releases).
 
-* In ``Managed`` mode, wildcard TLS certificates can be issued from a custom
-  certificate authority, or obtained automatically from an ACME provider such
-  as LetsEncrypt using DNS01 challenges, with support for Amazon Route53
-  (using IAM Roles for Service Accounts on EKS) and Google Cloud DNS (using
-  Workload Identity on GKE).
+* When using `Managed` mode, it is now possible to issue the wildcard
+  certificate from a custom CA, or from an ACME provider such as Let's Encrypt,
+  using DNS01 challenges through Amazon Route53 or Google Cloud DNS. For more
+  details see [Certificate providers](certificate-providers).
 
-* In ``Managed`` mode, a wildcard TLS certificate issued outside the cluster
-  can be served with the ``StaticCertificate`` certificates provider, which
-  installs no cert-manager and creates no ``ClusterIssuer`` or
-  ``Certificate``. ``ingress.certificates.staticCertificate.tlsSecretRef``
-  references a secret holding the certificate under ``tls.crt`` and its
-  private key under ``tls.key``, and the optional
-  ``staticCertificate.caCertificateSecretRef``, which replaces
-  ``caCertificateRef``, references a CA trust Secret holding, under
-  ``ca.crt``, the certificate of the CA that issued it. Both take an optional
-  ``namespace``, which defaults to the operator namespace. The operator
-  copies only ``tls.crt`` and ``tls.key`` into a secret named
-  ``educates-wildcard-tls`` in its own namespace, keeps the copy updated when
-  the referenced secret changes, publishes it as
-  ``status.ingress.wildcardCertificateSecretRef`` with no
-  ``clusterIssuerRef``, and derives ``educates-ingress-ca`` from the CA trust
-  Secret. Before serving the certificate or deriving ``educates-ingress-ca``
-  the operator checks the certificate, so a CA it does not verify against
-  never reaches Educates components, and reports each problem on the
-  ``CertificatesReady`` condition with its own reason:
-  ``WildcardCertificateNotFound``, ``WildcardCertificateIncomplete``,
-  ``WildcardCertificateUnparseable``, ``WildcardCertificateKeyMismatch``,
-  ``WildcardCertificateDomainMismatch`` when its SANs do not include
-  ``*.<domain>``, ``WildcardCertificateExpired``, or
-  ``WildcardCertificateUntrusted`` when its chain does not verify against the
-  CA trust Secret. A certificate that expires while the cluster runs is
-  reported without any change to the configuration. A local configuration
-  selects the provider when a cached wildcard certificate covers its ingress
-  domain, as described in the entry on local wildcard certificates; other
-  installs select it through the ``EducatesConfig`` configuration kind or by
-  applying the ``EducatesClusterConfig`` directly. The
-  ``ExternalCertManager`` provider remains reserved and is rejected as not
-  yet supported.
+* When using `Managed` mode, it is now possible to serve a wildcard certificate
+  issued outside the cluster with the `StaticCertificate` certificates provider,
+  which installs no cert-manager. The operator checks the certificate before
+  serving it, and reports any problem with it on the `CertificatesReady`
+  condition. For more details see [Serving an existing wildcard
+  certificate](serving-an-existing-wildcard-certificate).
 
-* A standalone ``educates-training-platform`` umbrella Helm chart, with
-  subcharts for the secrets-manager, lookup-service and session-manager
-  components, can be used to install the Educates runtime without the
-  operator for users who want to manage cluster services and configuration
-  entirely themselves.
+* Added the `educates-training-platform` Helm chart, which installs the Educates
+  runtime components without the operator, for when you want to manage the
+  cluster services and configuration yourself. For more details see [Installing
+  the runtime chart without the
+  operator](helm-based-installation-runtime-chart).
 
-* The CLI configuration file format is now kind based, under
-  ``cli.educates.dev/v1alpha1``. ``EducatesLocalConfig`` configures the local
-  (kind) cluster environment, the ``EducatesGKEConfig``, ``EducatesEKSConfig``
-  and ``EducatesInlineConfig`` kinds provide opinionated configuration for
-  GKE, EKS and bring-your-own clusters respectively, and ``EducatesConfig``
-  is an escape hatch which carries the operator custom resource specs
-  verbatim with no CLI defaulting. JSON schemas for all the configuration
-  kinds are embedded in the CLI for validation and published at
-  ``https://schemas.educates.dev/cli/v1alpha1/`` for editor integration.
+* The CLI configuration file now holds one of a set of kinds under
+  `cli.educates.dev/v1alpha1`. `EducatesLocalConfig` is for the local
+  environment, `EducatesGKEConfig`, `EducatesEKSConfig` and
+  `EducatesInlineConfig` are for GKE, EKS and clusters with their own cluster
+  services, and `EducatesConfig` carries the custom resources as they are. For
+  more details see [Configuration Settings](configuration-settings).
 
-* New ``educates admin platform`` commands drive the installation
-  end-to-end. ``deploy`` installs the operator chart, applies the platform
-  custom resources and waits for each to report ``Ready``. ``render`` emits
-  the Helm chart values and custom resources for inspection, or, with its
-  ``--values-file`` and ``--resources-file`` options, writes each to a file of
-  its own for committing to a GitOps repository. ``delete`` uninstalls
-  everything in reverse order and supports ``--yes`` and ``--purge`` options.
-  ``educates local cluster create`` lays down the full local environment, the
-  kind cluster, the local image registry and the platform, in a single
-  command, with preflight checks for common problems such as ports already
-  being in use.
+* Added the `educates admin platform deploy`, `render` and `delete` commands. A
+  deploy installs the operator chart, applies the platform custom resources and
+  waits until each is `Ready`, `render` writes what a deploy would apply, and
+  `delete` uninstalls in reverse order. `educates local cluster create` creates
+  the Kind cluster, the local image registry and the platform in one command.
+  For more details see [Deploying the platform](cli-based-installation-deploy).
 
-* The ``educates local config`` command group now provides ``init``, ``get``,
-  ``set``, ``view``, ``edit`` and ``explain`` commands for managing the local
-  configuration, with validation against the configuration schemas. The
-  ``view`` command prints the effective configuration with all CLI defaults
-  filled in, so the values the CLI supplies on your behalf (including the
-  ``nip.io`` name of the router address as the domain and the
-  insecure default it implies) are explicit rather than hidden behind a
-  sparse file; pass ``--raw`` to print the configuration file exactly as
-  written instead. The ``init`` command writes a minimal file by default,
-  holding only ``apiVersion`` and ``kind``, or with ``--defaults`` writes
-  the fully-defaulted configuration with those same values materialised
-  into the file.
+* The `educates local config` group of commands now has `init`, `get`, `set`,
+  `view`, `edit` and `explain` commands, which validate the configuration
+  against its schema. The `view` command prints the configuration with the
+  defaults the CLI supplies filled in, and with `--raw` the file as written. For
+  more details see [Custom configuration](custom-configuration).
 
-* A new ``educates local config explain`` command describes configuration
-  fields from the embedded JSON schema, in the style of ``kubectl explain``,
-  without needing a cluster or a configuration file. It takes a dotted field
-  path (for example ``educates local config explain ingress.insecure``) and
-  prints the field's type, default and description along with its
-  sub-fields. The kind defaults to ``EducatesLocalConfig`` and is chosen
-  with ``--kind``, which accepts a kind name or a short alias (``local``,
-  ``gke``, ``eks``, ``inline``, ``escape``), so the GKE, EKS, inline and
-  escape-hatch kinds can be explored the same way. The descriptions come
-  from the schemas, which now carry field documentation for every kind.
+* Added the `educates local config explain` command, which describes a field of
+  a configuration kind from the schema embedded in the CLI, in the style of
+  `kubectl explain`, with no cluster or configuration file needed. For more
+  details see [Configuration Settings](configuration-settings).
 
-* Workshop sessions on local clusters are now served using TLS certificates
-  issued in-cluster by cert-manager from a certificate authority limited to
-  the cluster's ingress domain, minted from a root certificate authority
-  whose private key never leaves the machine running the CLI.
-  ``educates local secrets add ca NAME`` generates the root CA, or with
-  ``--cert`` and ``--key`` registers an existing one, such as the root CA of
-  ``mkcert``, after checking that the certificate is a CA and that the key
-  matches it. The root certificate can be exported as a PEM file using
-  ``educates local secrets export NAME --pem`` for importing into the
-  operating system trust store, so browsers trust the workshop URLs; with
-  ``--pem`` the command prints certificates only and never a private key,
-  and the quick start guide includes per-platform import instructions. The
-  import is needed once: the first deploy for an ingress domain mints an
-  intermediate CA from the root, with a name constraint permitting only that
-  domain and excluding every IP address, and copies only the intermediate's
-  CA key pair into the cluster, so switching to a new local domain needs no
-  new import and a key taken from a cluster cannot sign for any other site.
-  The deploy prints a line whenever it mints. Later deploys for the same domain
-  reuse the intermediate, and one that has expired or was minted from a root
-  since replaced is minted again. ``educates local cluster delete`` removes
-  the intermediate the deleted cluster used from the cache, unless another
-  local cluster, running or stopped, uses it or may use it, in which case it
-  keeps it and says why. A later deploy for the domain mints a new one, which
-  needs no new import. A root that carries its own name
-  constraints must permit the ingress domain. The local secrets cache holds
-  one root CA: ``add ca`` and ``educates local secrets import`` refuse a
-  second one, naming the existing root, and
-  ``educates local secrets remove`` on the root removes its private key and
-  every CA minted from it, so a root is replaced by removing it and
-  registering the new one. With ``--cert`` alone, ``add ca`` caches a CA
-  certificate for trust only.
+* A local cluster with a custom ingress domain is now served with certificates
+  from a CA limited to that domain, which a deploy mints from a root CA whose
+  private key never leaves your machine. Run `educates local secrets add ca`
+  once to create the root CA, or to register an existing one such as that of
+  `mkcert`, and trust it in your browser. For more details see [Custom ingress
+  domain](custom-ingress-domain).
 
-* Local clusters can serve a wildcard certificate you already have, such as
-  one created with ``mkcert``, and then install no cert-manager.
-  ``educates local secrets add tls NAME --cert FILE --key FILE`` caches the
-  certificate, with any intermediate certificates that follow it, and its
-  private key, after checking that the certificate is not a CA, that the key
-  matches it, and that it has at least one ``*.<domain>`` DNS name. A cached
-  TLS certificate serves every domain it has a wildcard DNS name for, so one
-  certificate created for several wildcard domains serves whichever of them
-  the local configuration selects. When exactly one cached TLS certificate
-  that has not expired covers ``ingress.domain``, a deploy uses the
-  ``StaticCertificate`` certificates provider, even when a root CA is also
-  cached. It references the certificate as
-  ``staticCertificate.tlsSecretRef`` and, as
-  ``staticCertificate.caCertificateSecretRef``, the cached CA certificate the
-  certificate's chain verifies against, such as the root CA certificate of
-  ``mkcert`` cached with ``educates local secrets add ca NAME --cert``. The
-  deploy says that cert-manager will not be installed, names the certificate
-  to remove with ``educates local secrets remove`` to have cert-manager
-  instead, and lists the other domains the certificate covers;
-  ``educates admin platform render`` shows the same as comments. It warns
-  when no cached CA certificate verifies the certificate, since the training
-  portal and workshop sessions would not trust the ingress. Expired TLS
-  certificates are skipped with a notice, and more than one valid
-  certificate for the domain is an error naming them. A version 3 local
-  secrets cache holding a ``mkcert`` wildcard certificate and the CA
-  certificate that issued it deploys this way as it is.
+* When using a local cluster, it is now possible to serve a wildcard certificate
+  you already have, such as one created with `mkcert`, in place of cert-manager.
+  Cache it with `educates local secrets add tls`, and a deploy serves it when it
+  is the one cached certificate that has not expired for the ingress domain. For
+  more details see [Custom ingress domain](custom-ingress-domain).
 
-* The new ``educates local secrets view NAME`` command shows the details of
-  one cached secret that do not fit the table of
-  ``educates local secrets list``, so you can inspect it without decoding
-  its YAML. It shows the type and domains of the secret as the list shows
-  them, the file it is cached in and its Kubernetes secret type, and for a
-  CA key pair the ingress domain it was minted for and its root CA. For
-  each certificate the secret holds, those of ``tls.crt`` and then those of
-  ``ca.crt``, it shows the common name, subject, issuer, subject
-  alternative names, validity, whether it is a CA and its path length, the
-  name constraints of a CA, the serial number and the SHA-256 fingerprint.
-  It never prints key material: it shows only whether the secret holds a
-  private key, the registries of registry credentials and the names of the
-  keys of a generic secret. For an ``invalid`` secret it shows why it is
-  invalid and the ``educates local secrets remove`` command that removes
-  it. For a CA cached with its private key by a 4.0.0 alpha release, it
-  first says to register the CA as the root CA under another name with
-  ``educates local secrets add ca ROOT --cert FILE --key FILE``, since
-  removing the secret removes the CA's private key.
+* Added the `educates local secrets view` command, which shows the details of a
+  cached secret, such as the subject, validity and name constraints of each
+  certificate it holds, and never prints key material. For more details see
+  [Local secrets cache](local-secrets-cache).
 
-* TLS termination by an external load balancer or proxy in front of the
-  cluster is now supported by setting ``externalTLSTermination`` in the CLI
-  configuration kinds, or ``ingressOverrides.protocol`` in the
-  ``SessionManager`` custom resource.
+* It is now possible to have TLS terminated by a load balancer or proxy in front
+  of the cluster, by setting `externalTLSTermination` in a CLI configuration
+  kind, or `ingressOverrides.protocol` in the `SessionManager` resource. For
+  more details see [External proxies and CDNs](external-proxies-and-cdns).
 
-* The Helm charts are published as OCI artifacts to
-  ``ghcr.io/educates/charts`` with each release, and a digest-pinned list of
-  all images used by a release is attached to the GitHub release to support
-  mirroring images into air-gapped registries. The list is intentionally
-  complete: in addition to the platform and bundled cluster-service images it
-  includes every image in the session-manager image inventory — the
-  workshop base, the JDK and conda workshop environments, and the images the
-  vcluster workshop application uses (``vcluster`` itself, its loft-sh
-  Kubernetes distribution images, the Contour and Envoy images for vcluster
-  ingress, ``docker-in-docker`` and the debian base). When mirroring, delete
-  the entries you do not use rather than guessing which ones might be missing.
+* The Helm charts are now published as OCI artifacts to
+  `ghcr.io/educates/charts` with each release, and the GitHub release lists
+  every image the release can use, pinned by digest, for mirroring into an
+  air-gapped registry. For more details see [What a release
+  provides](airgapped-release-contents).
 
-* ``imageVersions`` entries in the CLI configuration now reach every
-  platform image: entries named ``secrets-manager`` and ``lookup-service``
-  are routed to those components' own custom resources, and entries named
-  ``session-manager``, ``image-puller`` and ``node-ca-injector`` override
-  the images they refer to. For
-  contributors, a developer-built CLI (one whose embedded version is not a
-  release version) automatically targets its compiled-in image registry for
-  all platform images, so building Educates from source and deploying the
-  locally built system requires no configuration of image references;
-  explicit configuration entries always take precedence. See the developer
-  documentation for the local build workflow.
+* The `imageVersions` entries of a CLI configuration now override every platform
+  image, those of the secrets manager, lookup service, session manager, image
+  puller and node CA injector included. A CLI built from source now deploys the
+  core platform images from the registry it was built for, with no image
+  configuration. For more details see [Choosing the images to
+  pre-pull](choosing-the-images-to-pre-pull).
 
-* Educates can be installed without in-cluster TLS. The
-  ``EducatesClusterConfig`` certificates provider accepts a new ``None``
-  value, which installs no cert-manager, issues no certificate, and serves
-  workshops over plain HTTP. A companion ``ingress.protocol`` setting
-  (``http`` or ``https``) asserts the scheme of the generated workshop and
-  portal URLs independently of whether the cluster terminates TLS, so a
-  cluster sitting behind an external load balancer that terminates TLS can
-  still generate ``https`` URLs while presenting no in-cluster certificate.
-  On the local configuration, setting ``ingress.insecure`` selects a plain
-  HTTP install and skips the one-time ``educates local secrets add ca``
-  step. A local configuration that sets no ingress domain now defaults to
-  this insecure mode, since the ``nip.io`` name it falls back to cannot
-  obtain a trusted certificate; set a custom ``ingress.domain``
-  to get the certificate-backed HTTPS install. On the
-  ``EducatesGKEConfig``, ``EducatesEKSConfig`` and
-  ``EducatesInlineConfig`` kinds, ``externalTLSTermination`` now maps to
-  this provider, so no unused in-cluster certificate is issued when TLS is
-  handled by an external load balancer or proxy. With the ``None`` provider
-  and ``ingress.protocol: https``, the bundled Contour trusts that load
-  balancer or proxy as one hop to set ``X-Forwarded-Proto`` and
-  ``X-Forwarded-For``, so workloads see ``X-Forwarded-Proto: https``
-  instead of the ``http`` Envoy otherwise writes, and a session registry
-  hands out ``https`` upload URLs that ``docker push`` can follow. The
-  load balancer or proxy must set both headers itself, replacing any a
-  client sent.
+* It is now possible to install Educates with no TLS in the cluster, using the
+  `None` certificates provider, which installs no cert-manager and serves plain
+  HTTP. Setting `ingress.protocol` to `https` keeps the generated URLs on HTTPS
+  behind a load balancer which terminates TLS, and a local configuration with no
+  ingress domain now defaults to plain HTTP, unless it sets
+  `ingress.externalTLSTermination`. For more details see [No TLS in the
+  cluster](no-tls-in-the-cluster).
 
-* With the ``None`` certificates provider, ``EducatesClusterConfig`` now
-  accepts a CA trust Secret for the certificate a load balancer or proxy
-  presents when it terminates TLS in front of the cluster with a certificate
-  a private CA issued. ``ingress.certificates.none.caCertificateSecretRef``
-  references a Secret holding that CA's certificate under ``ca.crt``, with
-  an optional ``namespace`` that defaults to the operator namespace. As for
-  the CA trust Secret of the ``StaticCertificate`` provider, the operator
-  derives ``educates-ingress-ca`` from its ``ca.crt`` alone, publishes it as
-  ``status.ingress.caCertificateSecretRef`` and keeps it updated when the
-  Secret changes, so Educates components and, through the node CA injector,
-  the cluster nodes reach the cluster's own names over ``https``. A Secret
-  that is missing, has no ``ca.crt`` or holds no valid certificate there
-  sets ``CertificatesReady`` to ``False`` with the reason
-  ``CATrustSecretNotFound``, ``CATrustSecretIncomplete`` or
-  ``CATrustSecretUnparseable``. The ``none`` block is accepted only with the
-  ``None`` provider, and is set through the ``EducatesConfig`` configuration
-  kind or by applying the ``EducatesClusterConfig`` directly.
+* When using the `None` certificates provider, it is now possible to name a CA
+  trust secret in `ingress.certificates.none.caCertificateSecretRef`, so that
+  Educates components and the cluster nodes trust a load balancer or proxy whose
+  certificate a private CA issued. For more details see [External proxies and
+  CDNs](external-proxies-and-cdns).
 
-* A local cluster can now have its TLS ended at the router, as a load
-  balancer ends it in front of a cloud cluster, with
-  ``ingress.externalTLSTermination: true`` in its ``EducatesLocalConfig``,
-  the meaning the ``EducatesGKEConfig``, ``EducatesEKSConfig`` and
-  ``EducatesInlineConfig`` kinds give ``externalTLSTermination``. The router
-  ends TLS for the cluster's ingress domain with the wildcard certificate
-  cached for it with ``educates local secrets add tls``, or else with a
-  certificate the CLI issues for the domain and ``*.<domain>`` from the CA
-  minted for the domain from the local root CA. An issued certificate is
-  valid for a year, and ``educates local cluster create``, ``educates local
-  cluster start`` and ``educates local router update`` issue it again
-  within 30 days of its expiry. The router forwards plain HTTP to the
-  cluster's ingress with the ``Host`` header unchanged and
-  ``X-Forwarded-Proto: https`` and ``X-Forwarded-For`` added, answers a
-  stopped cluster's names with its ``503`` over ``https`` too, and serves
-  port 80 as plain HTTP with no redirect. The cluster is deployed with the
-  ``None`` certificates provider and ``ingress.protocol: https``, so it
-  issues no certificate, and trusts the CA that verifies the router's
-  certificate through ``ingress.certificates.none.caCertificateSecretRef``:
-  the local root CA for a certificate the CLI issued, or the cached CA
-  certificate that verifies a cached wildcard certificate, which a deploy
-  refuses when no cached CA certificate verifies it. No CA key pair is
-  copied into the cluster. The certificate's private key stays in the
-  router folder of the CLI data home, readable only by the user, and
-  deleting the cluster removes it. Since the CA minted for a domain signs
-  only for that domain, the router serves the cluster's
-  ``resolver.extraDomains`` on port 80 only, and ``educates local router
-  status`` shows their TLS as ``none`` and the ingress domain's as
-  ``terminated``. The setting can't be combined with ``ingress.insecure``,
-  and a configuration setting both is refused, naming both. See
-  [TLS ended at the router](local-router-tls-termination).
+* When using a local cluster, it is now possible to have TLS ended at the router
+  with `ingress.externalTLSTermination`, as a load balancer ends it in front of
+  a cloud cluster. The router serves a wildcard certificate cached for the
+  ingress domain, or one the CLI issues from the local root CA, and forwards
+  plain HTTP to the cluster. For more details see [TLS ended at the
+  router](local-router-tls-termination).
 
-* The ``educates local mirror list`` command lists the local image
-  registry mirrors that have been deployed, complementing the existing
-  ``deploy`` and ``delete`` commands in the ``educates local mirror``
-  group. It also lists the mirrors ``mirrors.yaml`` in the CLI data home
-  declares whose container is missing, and says in a ``DECLARED`` column
-  whether the file declares each mirror.
+* Added the `educates local mirror list` command, which lists the local registry
+  mirrors, and says in a `DECLARED` column whether `mirrors.yaml` declares each
+  one. For more details see [Listing the local registry
+  mirrors](local-mirror-list).
 
-* The ``educates local cluster`` command group is also available as
-  ``educates local clusters``, ``educates local mirror`` as ``educates local
-  mirrors``, and ``educates local secrets`` as ``educates local secret``, so
-  each answers to its singular and its plural, as other command groups such
-  as ``educates cluster portal`` do. The ``educates local registry`` and
-  ``educates local resolver`` groups manage the one local registry and the
-  one DNS resolver, and keep their singular name only.
+* The `educates local cluster`, `educates local mirror` and
+  `educates local secrets` groups of commands can now also be given as
+  `educates local clusters`, `educates local mirrors` and
+  `educates local secret`, as other groups such as `educates cluster portal`
+  already could. For more details see [Local Environment](local-environment).
 
-* The ``educates cluster portal export`` command exports a training portal
-  and the workshops it references as Kubernetes resource YAML, either to
-  standard output as a single document stream or, with ``--as-files``, as
-  one file per resource in a target directory. The exported resources are
-  sanitised so they can be re-applied to another cluster: cluster-managed
-  status and metadata are stripped and the portal password is removed. The
-  ``--image-repository`` and ``--workshop-version`` options substitute the
-  ``$(image_repository)`` and ``$(workshop_version)`` variables in the
-  exported workshops. The command is also available as the top-level alias
-  ``educates export-portal``, alongside the other training portal aliases.
+* Added the `educates cluster portal export` command, also available as
+  `educates export-portal`, which exports a training portal and the workshops it
+  references as Kubernetes resources that can be applied to another cluster. For
+  more details see [Exporting a training portal](exporting-a-training-portal).
 
-* ``educates local cluster create`` accepts a ``--kubernetes-version`` flag
-  to choose the Kubernetes version of the local Kind cluster. The supported
-  versions are ``1.34``, ``1.35``, ``1.36`` and ``1.37``, defaulting to
-  ``1.36``. The default deliberately tracks the second newest supported
-  version, trading recency for stability. The version selects a matching Kind
-  node image; an explicit ``--kind-cluster-image`` still takes precedence for
-  pinning an arbitrary image.
+* When using `educates local cluster create`, it is now possible to choose the
+  Kubernetes version of the Kind cluster with `--kubernetes-version`, from
+  `1.34`, `1.35`, `1.36` and `1.37`, with `1.36` the default. For more details
+  see [Creating the cluster](local-cluster-create).
 
-* The local Kind cluster can now be multi-node. The ``EducatesLocalConfig``
-  ``cluster.nodes`` list declares the cluster's nodes, each with a ``role``
-  (``control-plane`` or ``worker``), optional Kubernetes node ``labels``, and,
-  for worker nodes, optional ``taints``, so a laptop cluster can model node
-  pools for workshops that schedule across several nodes. Exactly one node
-  has the ``control-plane`` role, the node the router sends the cluster's
-  names to. It can't have taints, since Envoy serves the cluster's ports 80
-  and 443 from it, and in a cluster with workers Kind already keeps other
-  workloads off it. ``educates local cluster create``, ``educates local
-  config edit`` and ``educates local config set`` refuse a list with no
-  control-plane node, with more than one, or with taints on it, and
-  ``educates local config view`` says why the cluster can't use such a
-  config. Leaving ``cluster.nodes`` unset keeps the default single
-  control-plane cluster. Every node pulls from the local image registry and
-  the local registry mirrors: ``educates local cluster create``,
-  ``educates local registry deploy`` and ``educates local mirror deploy``
-  configure each node, and ``educates local mirror delete`` removes
-  the mirror's configuration from each node. ``educates local cluster stop``
-  and ``educates local cluster start`` stop and start every node, and
-  ``educates local cluster status`` reports a cluster with only some of its
-  nodes running as partly running, naming the nodes which are not. Unless
-  the cluster is stopped, ``educates local cluster status`` also lists the
-  cluster's Kubernetes nodes, each with its role, status, Kubernetes
-  version, labels and taints, leaving out the labels Kubernetes puts on
-  every node, so the labels ``cluster.nodes`` declares show on their nodes.
-  The ``--all-labels`` option shows every label of each node instead.
+* It is now possible for the local Kind cluster to have several nodes, by
+  declaring each node in the `cluster.nodes` list of the local configuration,
+  with its role and any Kubernetes labels, and for a worker node any taints. For
+  more details see [Clusters with several nodes](local-cluster-nodes).
 
-* The new ``educates local router`` command group manages the router every
-  local cluster is served through. Like the commands of the other host
-  services every local cluster shares, its commands take no
-  ``--local-cluster``. ``educates local router status`` shows the router
-  address, whether the router runs, the address it publishes ports 80 and
-  443 on and its image, and a row for each name the router sends to a local
-  cluster, with the cluster, how the router serves the name's HTTPS, and
-  whether the cluster runs. It says when the router is missing, has
-  stopped, or runs another image or on another address than the CLI wants,
-  and that ``educates local router update`` creates or re-creates it.
-  ``educates local router update`` renders the router's configuration again
-  and reloads the router, which keeps open terminals, re-creates it when its
-  address or image changed, and creates it when it is missing while a local
-  cluster exists. With ``--address``, as in ``educates local router update
-  --address 10.10.10.1``, it first sets the router address in
-  ``router.yaml``, keeping the file's comments, and refuses a loopback
-  address, the unspecified address and one no network interface of the host
-  has. It then points the local DNS resolver at the new address, re-creates
-  the router on it, leaving the clusters running, and names each cluster
-  whose ``nip.io`` domain follows the address, to deploy again. See
-  [checking and updating the router](local-router-commands).
+* Added the `educates local router` group of commands, for the router every
+  local cluster is served through. The `status` command shows the router and the
+  names it sends to each cluster, and `update` renders its configuration again
+  and reloads it, or with `--address` moves it to a new router address. For more
+  details see [Checking and updating the router](local-router-commands).
 
-* ``educates local cluster status`` now also reports whether Educates is
-  installed on the local cluster and whether its platform components are
-  ready. It reads the ``EducatesClusterConfig``, ``SecretsManager``,
-  ``LookupService`` and ``SessionManager`` custom resources and reports one
-  of three outcomes: a cluster-only cluster (kind running, Educates not
-  installed), an installed-but-not-ready cluster (one or more components not
-  yet ``Ready``), or a fully installed and ready cluster — making it easy to
-  tell a working install from a partial or broken one.
+* The `educates local cluster status` command now also says whether Educates is
+  installed on the local cluster, and whether each of its platform components is
+  ready. For more details see [Checking the cluster](local-cluster-status).
 
-* Several local clusters can now run at the same time. Next to the default
-  local cluster, ``educates local cluster create --local-cluster test2``
-  creates the named local cluster ``test2``: the Kind cluster
-  ``educates-test2``, with the kube context ``kind-educates-test2``, with
-  Educates installed and reachable at its name under the ``nip.io`` name of
-  the router address, such as ``test2.10-10-10-1.nip.io``. A named cluster
-  needs no host address of its own, no alias and no ``sudo``: the router
-  serves every local cluster on the one router address, each at its own
-  domain. A named cluster keeps its configuration in
-  ``clusters/<name>/config.yaml`` in the data home, which ``create`` writes
-  when it is missing, declaring nothing but the optional ``--domain``, such
-  as ``test2.educates.test`` under the default cluster's
-  ``educates.test``. Without an ``ingress.domain`` the cluster is served
-  over plain HTTP. The ``create``, ``delete``, ``start``, ``stop`` and
-  ``status`` commands of ``educates local cluster`` select a cluster with
-  ``--local-cluster``, or for a whole terminal with the
-  ``EDUCATES_LOCAL_CLUSTER`` environment variable, and act on the default
-  cluster without either. The ``init``, ``get``, ``set``, ``view`` and
-  ``edit`` commands of ``educates local config`` select a cluster the same
-  way, so ``educates local config init --local-cluster test2`` writes the
-  configuration of ``test2`` without creating the cluster. The new
-  ``educates local config delete`` removes a named cluster's
-  configuration, and refuses while the cluster
-  exists and for the default cluster. Deleting a named cluster keeps its
-  configuration, and every cluster pulls from the one local image registry
-  on ``localhost:5001``. The platform install of ``educates local cluster
-  create`` now always targets the cluster it has just created, whatever
-  ``KUBECONFIG`` or the current kube context say.
+* It is now possible to run several local clusters at once.
+  `educates local cluster create --local-cluster test2` creates a named cluster,
+  which the router serves at its own domain with no host address of its own, and
+  the local cluster and platform commands select a cluster with
+  `--local-cluster` or the `EDUCATES_LOCAL_CLUSTER` environment variable. For
+  more details see [Running several local clusters](multiple-local-clusters).
 
-  ``educates local cluster list`` shows the router address, then every
-  local cluster, the default one marked, with its state, number of nodes,
-  Kubernetes version, ingress domain, declared or derived as the DNS
-  resolver serves it, and kube context. A Kind cluster
-  named ``educates-<name>`` counts as a local cluster only when its folder
-  ``clusters/<name>/`` exists in the data home, so Kind clusters made by
-  hand are left out of the list and of every check, and ``delete``,
-  ``start``, ``stop`` and ``status`` refuse a ``--local-cluster`` name
-  whose folder the data home does not hold, with an error saying why. A
-  domain is the only thing two local clusters can clash on: before
-  ``create`` creates a cluster, and before ``start`` starts one, its
-  ingress domain and ``resolver.extraDomains`` are checked against every
-  other local cluster, running or stopped, and a domain another cluster
-  claims is refused with an error naming that cluster, while a subdomain of
-  another cluster's domain is allowed, the most specific domain winning.
-  ``educates local cluster delete --all`` now deletes the local
-  image registry, the DNS resolver and the registry mirrors only when no
-  other local cluster remains, and otherwise keeps them and names the
-  clusters still using them.
+* It is now possible to declare an extension package listed under
+  `spec.workshop.packages` as a published image, by setting `image` to a tagged
+  image reference in place of `files`, with an optional `imagePullPolicy` and
+  `pullSecretRef`. For more details see [Declaring an extension package as an
+  image](declaring-an-extension-package-as-an-image).
 
-  The ``educates cluster workshop``, ``educates cluster portal`` and
-  ``educates cluster session`` commands and their aliases, ``educates admin
-  platform deploy`` and ``delete``, ``educates admin diagnostics collect``,
-  ``educates admin lookup kubeconfig`` and ``educates local secrets sync``
-  also take ``--local-cluster`` and honour ``EDUCATES_LOCAL_CLUSTER``. With
-  a cluster selected, they act on its kube context, ``kind-educates`` or
-  ``kind-educates-<name>``, looked up in the file ``--kubeconfig`` names or
-  else in ``~/.kube/config``, whatever ``KUBECONFIG`` says, so a terminal
-  set to one cluster stays on it. ``--context`` takes precedence over both,
-  and with neither set the commands use the current context as before.
-  With ``--local-config``, ``educates admin platform deploy`` and
-  ``render`` read the selected cluster's configuration.
-  ``educates local secrets sync`` builds the certificates it copies from
-  the selected cluster's configuration, and copies them into that cluster.
+* Added the `educates package publish` command, which builds an extension
+  package from a package source directory and publishes it as an image for each
+  platform, with no Docker daemon needed. Publishing the same source with the
+  same version of the CLI gives the same digests. For more details see
+  [Publishing a package](publishing-a-package).
 
-  The one local DNS resolver has no settings of its own: every local
-  cluster contributes its names, its ingress domain and its
-  ``resolver.extraDomains``, which resolve to the router address. The
-  router sends a named cluster on ``test2.educates.test`` its own names
-  while ``educates.test`` still reaches the default cluster.
-  ``educates local resolver deploy`` and ``update`` configure it for every
-  cluster, creating or deleting a cluster refreshes a running resolver, and
-  two clusters claiming the same domain is an error. A refresh that fails
-  is a warning, since the cluster has been created or deleted by then, and
-  another cluster's configuration that does not load, or that the resolver
-  can't use, is left out with a warning naming its file rather than failing
-  the command for every other cluster. Names that resolve to anything other
-  than a local cluster, such as a virtual machine, go in ``*.conf`` files of
-  your own in ``<data-home>/dnsmasq.d``, which the resolver container mounts
-  and its configuration reads after every cluster's entries, and which the
-  CLI creates but never writes into. A resolver deployed by an earlier
-  release lacks the mount: ``educates local resolver update`` and the
-  refreshes warn to re-create it with ``educates local resolver delete``
-  and ``educates local resolver deploy``. The new ``educates local resolver
-  view`` command shows each cluster the resolver serves with its address,
-  and every name with its cluster, where it
-  comes from and notes, such as a name that wins over another cluster's
-  broader name, one of your files naming a domain a cluster also serves,
-  or, on macOS, a name no ``/etc/resolver`` file forwards. In
-  ``dnsmasq.conf``, each cluster's entries start with a comment naming the
-  cluster, its configuration file and the router address.
+* An extension package declared as an image is now mounted read only into a
+  workshop session where the cluster supports it, and has its contents fetched
+  where it does not. The `packageDelivery.imageMount` setting of
+  `EducatesClusterConfig` defaults to `Auto`, which detects support from the
+  versions of the API server and the nodes, while `Enabled` and `Disabled` force
+  either delivery. For more details see [Delivery of extension
+  packages](delivery-of-extension-packages).
 
-  Every local cluster shares the local image registry and the registry
-  mirrors, so the commands which manage them take no ``--local-cluster``
-  and act on every local cluster. ``educates local registry deploy``
-  configures every node of every cluster to pull from the registry, and
-  points each cluster's ``registry`` Service and ``local-registry-hosting``
-  ConfigMap at it. Registry mirrors are declared once for every local
-  cluster, in ``mirrors.yaml`` in the data home, and no cluster's
-  configuration declares any. Every registry mirror container which exists
-  is linked into every local cluster, the default one included, whether
-  ``mirrors.yaml`` declares it or not. ``educates local mirror deploy``
-  records a mirror in ``mirrors.yaml`` and links it into every node of
-  every running cluster, and ``educates local cluster create`` and
-  ``educates local cluster start`` link every mirror into every node of
-  the cluster, so a cluster created later, or stopped when the mirror was
-  deployed, gets it too.
-  Create and start first create the container of a mirror ``mirrors.yaml``
-  declares when it is missing, and reuse it when it exists. They fail,
-  before creating the Kind cluster or starting its nodes, when
-  ``mirrors.yaml`` does not load, or when a declared mirror's container
-  pulls from another URL or as another username, naming the file, the
-  mirror, the container's values and the declared ones. A different
-  password can't be seen on the container, so it is not detected.
-  ``educates local mirror delete`` removes a mirror from ``mirrors.yaml``
-  and unlinks it from every node of every running cluster, so no cluster
-  created or started later deploys it again. ``educates local mirror
-  list`` says, in a ``DECLARED`` column, whether ``mirrors.yaml`` declares
-  each mirror, and also lists a declared mirror whose container is
-  missing.
+* A `bin` directory in an extension package is now added to the `PATH` of the
+  workshop session, so a program the package ships can be run by name, and the
+  package no longer needs a `profile.d` script to add it. For more details see
+  [What a package can provide](what-an-extension-package-can-provide).
 
-  ``educates cluster workshop serve`` can serve one workshop to several
-  local clusters at once, from a terminal for each. When it serves a local
-  cluster, the one selected, or with none selected, the one whose kube
-  context it reaches its cluster through, ``kind-educates`` or
-  ``kind-educates-<name>``, its proxy listens on the router address, where
-  the cluster's ``localhost.<domain>`` resolves, instead of on
-  ``0.0.0.0``, on a port free there that is chosen for each run instead of
-  on 10081, and ``--patch-workshop`` patches the workshop with that port.
-  Its Hugo server listens on a free port instead of on 1313.
-  ``--local-host``, ``--local-port``, ``--proxy-port`` and ``--hugo-port``
-  still take precedence, so a workshop definition you configured yourself
-  to reach port 10081 needs ``--local-port 10081``, and for any other
-  cluster the command listens as before.
+* When a workshop session starts, each extension package declared as an image is
+  now checked, and a package which did not arrive, such as an ordinary
+  application image declared as a package, is reported with an error dialog
+  rather than the session starting without it. For more details see [Declaring
+  an extension package as an image](declaring-an-extension-package-as-an-image).
 
-* An extension package listed under ``spec.workshop.packages`` of a workshop
-  definition can now be declared as a published image, by setting ``image`` to
-  a tagged image reference instead of listing ``files``. The two are mutually
-  exclusive. An optional ``imagePullPolicy`` and an optional
-  ``pullSecretRef``, naming a secret also listed in
-  ``spec.environment.secrets``, can accompany it. The image reference may use
-  the ``$(image_repository)``, ``$(workshop_name)`` and
-  ``$(workshop_version)`` variables, must carry a tag, and cannot be a digest.
-  A package declared this way needs a name which is a valid DNS label, as the
-  name is used when the package is delivered to a workshop session. Where the
-  package image is mounted and declares no ``imagePullPolicy``, it is given
-  the same pull policy as the workshop image, which is ``Always`` for an image
-  with the ``:main``, ``:master``, ``:develop`` or ``:latest`` tag, and
-  ``IfNotPresent`` otherwise.
+* When using `educates docker workshop deploy`, an extension package declared as
+  an image is now delivered, mounted read only where the Docker daemon supports
+  it and fetched where it does not. The new `--package-delivery` option forces
+  either delivery. For more details see [Declaring an extension package as an
+  image](declaring-an-extension-package-as-an-image).
 
-* A new ``educates package publish`` command, also available as ``educates
-  publish-package``, builds and publishes an extension package as an image. It
-  takes a package source directory holding a ``package.yaml`` manifest beside
-  the reserved ``common``, ``linux-amd64`` and ``linux-arm64`` directories, and
-  publishes an image index with one child image per platform. No Docker daemon
-  is required. Two builds of the same source with the same version of the CLI
-  produce the same digests, and ``SOURCE_DATE_EPOCH`` is honoured where a
-  specific build timestamp is wanted.
-  Use ``--dry-run`` to validate a package source and see the digests which
-  would be published without contacting a registry, and ``--digest-file`` to
-  record the published digest for a later step in a pipeline. A package whose
-  files have to be built for each architecture, such as a program compiled
-  from source, can instead be built with a ``Dockerfile`` and ``docker
-  buildx``, and the documentation describes when to use each.
+* When using `educates docker workshop deploy`, the `imagePullPolicy` of an
+  extension package which is mounted is now honoured, with `Always` pulling the
+  image before deploying. Note that `pullSecretRef` is ignored with Docker, so
+  an image in a registry requiring authentication needs `docker login` first.
+  For more details see [Declaring an extension package as an
+  image](declaring-an-extension-package-as-an-image).
 
-* On a cluster which supports it, an extension package declared as an image is
-  now mounted into a workshop session read only, rather than having its
-  contents downloaded. The workshop definition is the same either way, and the
-  platform chooses: the delivery is settled when the workshop environment is
-  created and every session of that environment uses it, so changing the
-  platform setting affects new environments only. A package held in a registry
-  requiring authentication is pulled using the secret named by
-  ``pullSecretRef``, which must also be listed under
-  ``spec.environment.secrets``.
+* Added cluster roles for granting users or automation access to the Educates
+  custom resources, an admin and a view role for each API group, such as
+  `educates:rbac:admin:training` and `educates:rbac:view:training`. Their rules
+  are also aggregated into the builtin `admin` and `view` cluster roles. For
+  more details see [Access to Educates resources](access-to-educates-resources).
 
-* ``EducatesClusterConfig`` gains ``packageDelivery.imageMount``, controlling
-  whether an extension package declared as an image is mounted into a workshop
-  session or has its contents fetched. The default, ``Auto``, mounts only when
-  the cluster supports it: the API server must be 1.36 or newer, and every
-  Linux node must report a kubelet of 1.35 or newer together with
-  ``containerd`` 2.1 or newer or ``CRI-O`` 1.31 or newer. Where any of those is
-  not met the package contents are fetched instead, which works on any
-  cluster. ``Enabled`` mounts regardless, for a cluster whose support the
-  operator cannot detect, and ``Disabled`` always fetches. The resolved value
-  is published in ``status.packageDelivery.imageMount``, and a
-  ``PackageImageMountAvailable`` condition explains the outcome, naming the
-  API server version or the nodes which fall short. That condition is
-  reported separately from readiness, as fetching is a valid steady state
-  rather than a fault. The resolution is re-evaluated when a node joins,
-  leaves, or is upgraded.
+* When using `educates workshop render`, it is now possible to render a named
+  pathway of the workshop with `--pathway`, as a workshop session started with
+  `PATHWAY_NAME` set to it would, without editing the workshop definition. For
+  more details see [Hugo renderer configuration](hugo-renderer-configuration).
 
-* A ``bin`` directory contained in an installed extension package is now added
-  to the application search path defined by the ``PATH`` environment variable,
-  so a program the package ships can be run by name without the package having
-  to set this up itself. This applies to a package declared with ``files`` as
-  well as one declared as an image. Packages are set up in the alphabetical
-  order of their names, and a package's ``bin`` directory is added just before
-  its own setup scripts run and then stays on the search path, so a setup
-  script can run programs from its own package and from packages set up before
-  it, but never from a package not yet set up. Each ``bin`` directory is added
-  at the front of the search path, so where two packages ship a program of the
-  same name, the one from the package whose name sorts last is found. Running
-  ``rebuild-workshop`` again does not add a directory to the search path a
-  second time. An existing package which ships a ``bin`` directory and puts it
-  on the search path from a ``profile.d`` script, as the packages in the
-  ``educates-extension-packages`` repository do, now has it added as well, so
-  that line is no longer needed. A package which only creates its ``bin``
-  directory from one of its setup scripts has nothing added for it, and still
-  puts the directory on the search path itself.
+* The image pre-puller can now pull images beyond the training portal and
+  workshop base environment images, listed in `imagePrePuller.images` of the
+  `SessionManager` by their name in the Educates image inventory or by full
+  reference, and `includeDefaultImages` set to `false` drops the default images.
+  Its progress is reported on the `ImagesPrePulled` condition. For more details
+  see [Pre-pulling workshop images](pre-pulling-workshop-images).
 
-* Each extension package declared as an image is now checked when a workshop
-  session starts, and one line per package is written to
-  ``download-workshop.log`` naming the package and whether it was mounted or
-  fetched. A package which did not arrive, most commonly because the image
-  reference names an ordinary application image rather than an image built as
-  an extension package, is reported there and an error dialog is shown on the
-  workshop session dashboard, rather than the session starting without the
-  package. Every package is checked before the session reports a failure, so
-  one package which did not arrive does not hide the state of the others or
-  stop the remaining packages' setup scripts from running.
+* Added a button at the start of the workshop dashboard tabs for collapsing the
+  panel holding the workshop instructions out of the way, and for expanding it
+  again. For more details see [Workshop instructions
+  layout](workshop-instructions-layout).
 
-* An extension package declared as an image is now delivered when deploying a
-  workshop with ``educates docker workshop deploy``, where previously such a
-  package was not delivered at all. It is mounted into the session read only
-  where the local Docker daemon supports it, which requires Docker Engine
-  28.0 or newer, Docker Compose 2.35 or newer and the containerd image store,
-  and its contents are fetched where it does not. A current Docker Desktop
-  meets all three. The chosen delivery is printed, along with the reason when
-  it falls back, and one line names each package. A new
-  ``--package-delivery`` option takes ``auto``, ``image-mount`` or ``fetch``,
-  so an author can force either delivery. Asking for a mount on a daemon
-  which cannot do it fails before the workshop is deployed, naming what is
-  missing.
+* The backend of the Docker Desktop extension now logs its version, socket and
+  image repository when it starts, each request to deploy or delete a workshop
+  with its outcome, and any other request which fails. When a workshop fails to
+  deploy from the extension, `docker logs` on the backend container of the
+  extension now says why.
 
-* The ``imagePullPolicy`` of an extension package declared as an image is now
-  honoured by ``educates docker workshop deploy`` where the package is
-  mounted. ``Always`` pulls the image before deploying, which matters when
-  republishing the same tag while working on a package locally, and ``Never``
-  reports an error before deploying when the image is not already held
-  locally. A package which declares no ``imagePullPolicy`` is given the same
-  default as on a cluster, which is ``Always`` for an image with the
-  ``:main``, ``:master``, ``:develop`` or ``:latest`` tag, and
-  ``IfNotPresent`` otherwise. If a pull fails but a copy of the image is
-  already held locally, a warning is printed and that copy is used. Where the package contents are fetched instead, the
-  policy continues to be ignored. Note that ``pullSecretRef`` is ignored when
-  deploying with Docker, so an image held in a registry requiring
-  authentication needs ``docker login`` for that registry first. A pull which
-  fails for want of credentials now names the image, the registry and the
-  command to run.
+* When using `educates admin platform deploy`, it is now possible to see what a
+  deploy would change in the cluster with `--diff`, which changes nothing. It
+  replaces the `--show-changes` option of version 3, which printed the changes
+  and applied them. For more details see [Updating settings](updating-settings).
 
-* New user-facing ``ClusterRole`` resources are installed for working with the
-  Educates custom resources. For each API group there is an admin and a view
-  role: ``educates:rbac:admin:training`` and ``educates:rbac:view:training``
-  for the ``training.educates.dev`` resources, ``educates:rbac:admin:secrets``
-  and ``educates:rbac:view:secrets`` for the ``secrets.educates.dev``
-  resources, ``educates:rbac:admin:lookup`` and ``educates:rbac:view:lookup``
-  for the ``lookup.educates.dev`` resources, and
-  ``educates:rbac:admin:platform`` and ``educates:rbac:view:platform`` for the
-  installer's ``config.educates.dev`` and ``platform.educates.dev`` resources.
-  Grant these to users or automation that needs to manage or inspect Educates
-  resources. They also carry the standard Kubernetes aggregation labels, so
-  their rules automatically merge into the built-in ``admin`` and ``view``
-  cluster roles. ``educates:rbac:view:secrets`` leaves out the
-  ``SecretExporter`` and ``SecretImporter`` resources, as described under
-  Features Changed.
+* Added the `educates admin platform export` command, which writes the
+  configuration of Educates deployed to a cluster as an `EducatesConfig` that
+  `educates admin platform deploy --config` can deploy again, on the same
+  cluster or another one. It replaces the `--from-cluster` option of
+  `educates admin platform config` and `values` in version 3. For more details
+  see [Updating settings](updating-settings).
 
-* The ``educates workshop render`` command accepts a ``--pathway`` option
-  naming the pathway in ``workshop/config.yaml`` to render, in place of the
-  one named by the ``PATHWAY_NAME`` environment variable in ``session.env`` of
-  the workshop definition, or else ``pathways.default``. The rendered
-  instructions use that pathway as a workshop session started with
-  ``PATHWAY_NAME`` set to it would: its ``steps`` order the pages, its
-  ``params`` apply on top of the top-level ones, its ``title`` and
-  ``description`` replace those of the workshop definition, and the
-  ``pathway_name`` data variable is set to its name. This lets an author
-  render each pathway of a workshop without editing the workshop definition.
-  A name which ``pathways.paths`` does not define, or any name when
-  ``workshop/config.yaml`` defines no pathways, fails with an error listing
-  the pathways that are defined.
+* Each deploy by `educates admin platform deploy` or
+  `educates local cluster create` is now recorded in the deploy history of the
+  cluster, which `educates admin platform history` lists, and
+  `educates admin platform export --revision` shows what a recorded deploy
+  applied. For more details see [Updating settings](updating-settings).
 
-* The image pre-puller can now pull images beyond its default images, the
-  training portal and the workshop base environment. The ``imagePrePuller``
-  block of the ``SessionManager`` custom resource gains
-  ``includeDefaultImages``, which defaults to ``true`` and drops the default
-  images when set to ``false``, and ``images``, a list of further images to
-  pull. Each entry gives either a ``name``, the short name of an image in the
-  Educates image inventory such as ``jdk21-environment``, or an ``image``, a
-  full image reference. A ``name`` resolves to the reference the installation
-  runs, with ``spec.images.overrides`` and the image registry prefix applied,
-  so an Educates image follows the installed version on upgrade. An ``image``
-  is pulled exactly as written. Images are pulled in order, the default images
-  first and then each entry as listed, and an image already in the list is
-  pulled once. An entry giving both or neither of ``name`` and ``image``, and
-  a pre-puller with ``enabled`` set to ``true``, ``includeDefaultImages`` set
-  to ``false`` and no ``images``, are rejected when the resource is applied. A
-  ``name`` the inventory does not hold leaves the session-manager release as
-  it was, and the ``SessionManager`` reports ``Ready`` as ``False`` with
-  reason ``InstallFailed`` and a message naming the entry. ``enabled`` remains
-  the only switch: while it is ``false`` nothing is pulled, and the list can
-  stay in place. The ``SessionManager`` reports the pre-puller's progress on
-  its ``ImagesPrePulled`` condition, ``True`` with reason ``Pulled`` once
-  every image is pulled on every node the ``image-puller`` daemon set runs on.
-  The condition is informational: neither the ``Ready`` condition of the
-  ``SessionManager`` nor ``educates admin platform deploy`` waits for it,
-  since a workshop session starts without pre-pulled images, only more
-  slowly. See [pre-pulling workshop images](pre-pulling-workshop-images).
+* Added the `educates admin platform drift` command, which shows how a cluster
+  has drifted from a revision of its deploy history, the latest by default,
+  including the fields another field manager changed, such as with
+  `kubectl edit`. It changes nothing. For more details see [Updating
+  settings](updating-settings).
 
-* The workshop dashboard has a button at the start of its tabs for collapsing
-  the panel holding the workshop instructions out of the way. When the panel
-  is collapsed the icon on the button changes, and clicking on it expands the
-  panel again. Dragging the divider between the panel and the tabs all the
-  way to the left, or double clicking on the divider, still collapses the
-  panel as before. The button is shown only when the workshop instructions
-  are displayed in the left hand side panel.
-
-* The backend of the Docker Desktop extension logs what the extension asks
-  of it, so the log of the extension's backend container, which ``docker
-  logs`` shows, says why a workshop failed to deploy from the extension. It
-  logs its version, socket and image repository when it starts, each request
-  to deploy or delete a workshop when it arrives and when it finishes, with
-  the status and the response, and any other request only when it fails.
-  Before, the error of a failed deploy reached only the extension.
-
-* ``educates admin platform deploy --diff`` shows what a deploy would change
-  in the cluster, and changes nothing, in the cluster or in the local
-  secrets cache. It lists the cached Secrets a local configuration would
-  sync into the operator namespace, by name and never with their
-  values, the CRDs, and the operator release with its chart version and a
-  diff of its values, and shows a diff of each platform custom resource
-  against the resource as the API server would leave it, from a server-side
-  dry run of the deploy's apply. A change the API server would refuse, such
-  as one to how a cluster service is provided, shows as refused with the
-  reason. ``--verbose`` adds the full diffs of the CRDs and of the other
-  objects of the operator release. The command exits with status 0 whether
-  or not anything would change. It replaces the ``--show-changes`` option
-  of the 3.x installer, which printed the changes and applied them at once.
-
-* ``educates admin platform export`` writes the configuration of Educates
-  deployed to a cluster as an ``EducatesConfig``: the spec of each platform
-  custom resource as the cluster holds it, and the values of the operator
-  release as the ``operator`` block. Deployed with ``educates admin
-  platform deploy --config``, the file reproduces that configuration, on
-  the same cluster or on another one. It holds no Secret, and a comment
-  names each Secret the custom resources reference. It replaces reading
-  the deployed configuration back with ``educates admin platform config
-  --from-cluster`` and ``educates admin platform values --from-cluster`` in
-  the 3.x installer.
-
-* Each deploy of Educates by the command line tool, with ``educates admin
-  platform deploy`` or ``educates local cluster create``, is recorded as a
-  revision in the deploy history of the cluster, the ConfigMap
-  ``educates-deploy-history`` in the ``educates-installer`` namespace. A
-  revision holds when the deploy ran, whether it installed Educates or
-  updated it, the CLI version, the config file as given and the
-  ``EducatesConfig`` the deploy applied. ``educates admin platform history``
-  lists the revisions, and ``educates admin platform export --revision``
-  shows what one applied, or with ``--source`` the config it was given, so
-  the configuration a cluster was created with stays available. The history
-  keeps revision 1, the original, and the latest 10.
-
-* ``educates admin platform drift`` shows how a cluster has drifted from a
-  revision of its deploy history, the latest by default or, with
-  ``--revision original``, the deploy that installed Educates, and changes
-  nothing. It compares the operator chart version and values the revision
-  recorded with the release's, and shows a diff for each platform custom
-  resource of what a redeploy of the revision would leave against the
-  resource in the cluster, from a server-side dry run, so the defaults the
-  API server adds do not show as drift. It also lists the spec fields a
-  field manager other than the command line tool owns, such as one
-  ``kubectl edit`` changed, with when it wrote them.
-
-* The terminals of the workshop dashboard, in its tabs and on a page of their
-  own, have the copy and paste keyboard shortcuts of the platform the browser
-  runs on. On Windows, ``Ctrl+C`` copies the text selected in a terminal and
-  then clears the selection, and still interrupts the running command when no
-  text is selected. ``Ctrl+V`` pastes, and is no longer sent to the shell, so
-  ``vim`` users on Windows start visual block mode with ``Ctrl+Q`` instead. On
-  every platform other than Apple's, ``Ctrl+Shift+C`` copies the text selected
-  in a terminal and leaves it selected, and ``Ctrl+Shift+V`` pastes. While a
-  terminal has focus, ``Ctrl+Shift+C`` no longer opens the browser's element
-  inspector, and does nothing when no text is selected; ``F12`` and
-  ``Ctrl+Shift+I`` still open the browser's developer tools. On Linux and
-  other platforms ``Ctrl+C`` and ``Ctrl+V`` are still sent to the shell, and
-  on macOS ``Cmd+C`` and ``Cmd+V`` copy and paste as before. The shortcuts work
-  over plain HTTP as well as HTTPS, without the browser asking for permission
-  to use the clipboard. See [copying and pasting in
+* The terminals of the workshop dashboard now have the copy and paste keyboard
+  shortcuts of the platform the browser runs on, such as `Ctrl+C` and `Ctrl+V`
+  on Windows and `Ctrl+Shift+C` and `Ctrl+Shift+V` on Linux, over HTTP as well
+  as HTTPS. For more details see [Copying and pasting in
   terminals](copying-and-pasting-in-terminals).
 
-* ``SecretCopier`` and ``SecretExporter`` rules accept
-  ``targetSecret.annotations``, annotations to set on every copy, for example
-  to mark copies for a tool such as Argo CD, kapp or a backup tool. An
-  annotation removed from ``targetSecret.annotations`` is removed from the
-  copies, annotations which other tools add to a copy are left alone, and the
-  annotations of the source secret are never copied. A rule can give at most
-  32 annotations, and keys starting with ``secrets.educates.dev/`` are
-  rejected, as described under Features Changed.
+* It is now possible to set annotations on the copies a `SecretCopier` or
+  `SecretExporter` makes, with `targetSecret.annotations` in its rules, such as
+  to mark the copies for Argo CD or a backup tool. For more details see [Adding
+  annotations to the target secret](secret-copier-annotations).
 
-* ``SecretCopier`` and ``SecretExporter`` rules accept ``sourceSecret.keys``,
-  the keys of the source secret to copy. In a ``SecretCopier`` rule they sit
-  beside the name and namespace of the source secret. A ``SecretExporter``
-  rule gains a ``sourceSecret`` which holds only ``keys``, since the
-  ``SecretExporter`` names the secret it exports. A copy then holds only those
-  of the listed keys which the source secret has, and a key no longer listed
-  is removed from the copies. A listed key which the source secret lacks is
-  reported: the resource's ``Ready`` condition is ``False``, with reason
-  ``SourceKeysMissing``, naming the keys, while its copies hold the other
-  listed keys. When ``keys`` is set it must list at least one
-  key, and a resource with an empty ``keys`` list, or with a ``SecretExporter``
-  rule whose ``sourceSecret`` has no ``keys``, is rejected. Without ``keys``,
-  every key is copied, as before. Kubernetes requires a copy of a
-  ``kubernetes.io/tls`` secret to keep ``tls.crt`` and ``tls.key``, so a rule
-  whose ``keys`` leave either out fails for each namespace it copies such a
-  secret into, and its resource reports the failure in its status.
+* It is now possible to copy only some keys of a source secret, by listing them
+  in `sourceSecret.keys` of a `SecretCopier` or `SecretExporter` rule. A listed
+  key the source secret lacks is reported with the reason `SourceKeysMissing`.
+  For more details see [Selecting the keys copied](secret-copier-keys).
 
-* ``SecretInjector`` rules select their source secrets and target namespaces
-  with the selectors ``SecretCopier`` rules use.
-  ``sourceSecrets.nameSelector.matchNames`` takes shell style glob expressions
-  and names with a leading ``!`` to exclude, so that one rule can inject every
-  ``*-pull-secret``, while an exact name keeps its meaning. ``sourceSecrets``
-  gains ``ownerSelector`` and ``uidSelector``, to inject the secrets a given
-  resource owns, or specific instances of secrets, and ``targetNamespaces``
-  gains ``ownerSelector``.
+* It is now possible for `SecretInjector` rules to select their source secrets
+  as `SecretCopier` rules do, with glob expressions and exclusions in
+  `sourceSecrets.nameSelector.matchNames` and with `ownerSelector` and
+  `uidSelector`, and their target namespaces with `ownerSelector`. For more
+  details see [Specifying the source secrets](secret-injector-source-secrets).
 
-* The ``SecretCopier``, ``SecretExporter``, ``SecretImporter`` and
-  ``SecretInjector`` resources now report their status. A ``Ready`` condition
-  says whether a resource is in sync, with a reason naming the problem when it
-  is not: ``InvalidSelector``, ``SourceMissing``, ``TargetErrors``,
-  ``Conflict`` or ``AwaitingAuthorization`` for a copier, exporter or
-  injector, and also ``SourceKeysMissing`` for a copier or exporter, and ``AwaitingCopy``, ``AwaitingAuthorization`` or
-  ``NoMatchingExporter`` for an importer which has not ``Imported`` its
-  secret. The message of the condition names up to five of the namespaces
-  affected. A copier or exporter counts, in total and for each rule, the
-  target namespaces selected and, of them, those holding a copy in sync, those
-  in conflict, those awaiting authorization and the failures, and says whether
-  its source secrets exist. An importer names the exporter or copier its copy
-  comes from. An injector counts, in total and for each rule, the namespaces
-  and service accounts selected, the service accounts holding every secret
-  injected into them, and the failures. ``kubectl get`` shows the ``Ready``
-  condition and its reason for each resource, and for copiers, exporters and
-  injectors how many of their targets are in sync, such as ``5/6``. The status
-  holds counts only, so its size depends on the number of rules, never on the
-  number of namespaces.
+* The `SecretCopier`, `SecretExporter`, `SecretImporter` and `SecretInjector`
+  resources now report their status, with a `Ready` condition whose reason names
+  any problem, which `kubectl get` shows along with how many targets of a
+  copier, exporter or injector are in sync. For more details see [Status of the
+  secret copier](secret-copier-status).
 
-* The secrets manager records Events for the ``SecretCopier``,
-  ``SecretExporter``, ``SecretImporter`` and ``SecretInjector`` resources
-  through the ``events.k8s.io`` API when they change state: a ``Warning`` with
-  reason ``NotReady`` once a resource has not been ``Ready`` for a minute, a
-  ``Normal`` Event with reason ``Recovered`` when a resource which got that
-  warning is ``Ready`` again, and a ``Normal`` Event with reason ``Imported``
-  when a ``SecretImporter`` imports its secret. A resource which is ``Ready``
-  again within the minute, such as a ``SecretCopier`` created moments before
-  its source secret, gets no warning, while its status shows the problem at
-  once. A ``SecretCopier`` or ``SecretExporter`` also gets a ``Warning`` with
-  reason ``CopyNotUpdated`` when a copy which someone else marked
-  ``immutable: true`` cannot follow a change of its source secret, naming the
-  copy, its source secret and whether the data or the type of the source
-  secret changed, once for each change the copy cannot follow rather than on
-  every retry. The Events of ``SecretCopier`` and ``SecretInjector``
-  resources, which have no namespace, are recorded in the ``default``
-  namespace, and ``kubectl describe`` shows them.
+* The secrets manager now records events for the `SecretCopier`,
+  `SecretExporter`, `SecretImporter` and `SecretInjector` resources, a `Warning`
+  with the reason `NotReady` once a resource has not been `Ready` for a minute,
+  and a `Normal` event when it recovers. For more details see [Events of the
+  secret copier](secret-copier-events).
 
 Features Changed
 ----------------

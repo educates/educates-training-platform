@@ -174,7 +174,8 @@ The `educates-upgrade-kubernetes` skill carries the reciprocal reminder.
 5. **Release note + docs.** Add a `Features Changed` entry to the current
    `project-docs/release-notes/version-<X.Y.Z>.md` (vcluster version + the k8s
    set change). Review `project-docs` for anything that names the vcluster or
-   k8s versions. No emdashes.
+   k8s versions. Write the entry and any docs change with the
+   `educates-docs-writing` skill.
 
 ## Verify
 

@@ -123,7 +123,8 @@ const DefaultKubernetesVersion = "1.36"
 `--kubernetes-version` is not given. It deliberately tracks the
 **second-newest** supported version (`"1.36"` while 1.37 is the newest),
 trading recency for stability. Keep it consistent with the code comment and
-the release notes. It only picks the local kind node image; it does not set
+with the release-notes entry, written with the `educates-docs-writing` skill.
+It only picks the local kind node image; it does not set
 the Go library versions (see below).
 
 Whenever the supported set or the vendored kind version changes, also update any

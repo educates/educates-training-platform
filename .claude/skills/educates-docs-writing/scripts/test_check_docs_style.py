@@ -124,6 +124,67 @@ class PageRuleFixtureTest(CheckerTestCase):
                 self.assertEqual(result.status, 1)
 
 
+# Each fixture in testdata/release-notes breaks one release-notes rule once,
+# placed as a version's notes. Entries are as for PAGE_RULE_FIXTURES.
+NOTES_RULE_FIXTURES = [
+    ("line-length.md", "line-length", 7),
+    ("hanging-indent.md", "hanging-indent", 8),
+    ("hanging-indent-lazy.md", "hanging-indent", 8),
+    ("bullet-spacing.md", "bullet-spacing", 8),
+    ("literal-style.md", "literal-style", 7),
+    ("heading-syntax.md", "heading-syntax", 4),
+    ("heading-level.md", "heading-level", 4),
+    ("heading-underline.md", "heading-underline", 1),
+    ("bullet-marker.md", "bullet-marker", 9),
+    ("numbered-list.md", "numbered-list", 7),
+    ("fence-tag.md", "fence-tag", 9),
+    ("prompt.md", "prompt", 10),
+    ("yaml-sequence.md", "yaml-sequence", 13),
+]
+
+
+class ReleaseNotesRuleFixtureTest(CheckerTestCase):
+    def test_each_fixture_reports_its_rule_on_its_line(self):
+        for fixture, rule, number in NOTES_RULE_FIXTURES:
+            with self.subTest(fixture=fixture):
+                path = "project-docs/release-notes/" + fixture
+                self.copy(os.path.join("release-notes", fixture), path)
+                result = self.check("--all", path)
+                self.assertEqual(result.rules(), [(path, number, rule)])
+                self.assertEqual(result.status, 1)
+
+
+NOTES = "project-docs/release-notes/version-9.9.9.md"
+NOTES_TITLE = "Version 9.9.9\n=============\n\n"
+NOTES_SECTION = "Bugs Fixed\n----------\n\n"
+
+
+class ReleaseNotesTest(CheckerTestCase):
+    def test_a_wrapped_line_opening_on_a_number_continues_the_entry(self):
+        self.write(NOTES, NOTES_TITLE + NOTES_SECTION +
+                   "* Pasting into the terminal stopped working in December\n"
+                   "  2022. It is now possible to paste into the terminal.\n")
+        self.assertEqual(self.check("--all", NOTES).rules(), [])
+
+    def test_a_line_no_break_could_shorten_is_not_too_long(self):
+        url = "https://github.com/educates/educates-training-platform/" \
+              "releases/tag/3.0.0"
+        self.write(NOTES, NOTES_TITLE + NOTES_SECTION +
+                   "* The binaries for this release can be downloaded from\n"
+                   "  <%s/assets/binaries>.\n\n" % url +
+                   "* When a theme override was supplied, it was not applied "
+                   "to the login or access  \n  pages.\n")
+        self.assertEqual(self.check("--all", NOTES).rules(), [])
+
+    def test_the_summary_list_a_release_opens_with_stays_tight(self):
+        self.write(NOTES, NOTES_TITLE +
+                   "The main changes in this release are:\n\n"
+                   "* Installation using a Helm chart and an operator.\n"
+                   "* A rewritten command line client.\n\n" + NOTES_SECTION +
+                   "* Theme overrides were not being applied.\n")
+        self.assertEqual(self.check("--all", NOTES).rules(), [])
+
+
 # Verbatim passages of Graham Dumpleton's pre-2026 text, read from the
 # support/3.7.x branch at 98fe1681, placed at the path they came from.
 # Entries are (fixture under testdata/graham, source lines).
@@ -133,6 +194,7 @@ GRAHAM_FIXTURES = [
     ("project-docs/getting-started/quick-start-guide.md", "51-92"),
     ("project-docs/portal-rest-api/client-authentication.md", "1-38"),
     ("project-docs/production-guides/review-guidelines.rst", "1-22"),
+    ("project-docs/release-notes/version-3.0.0.md", "1-143"),
     ("project-docs/workshop-content/workshop-instructions.md", "69-106"),
 ]
 
@@ -154,6 +216,10 @@ class ReferenceTextTest(CheckerTestCase):
 WRAPPED = ("Example\n=======\n\nThe workshop session expires after an hour\n"
            "unless it is extended \u2014 from the dashboard.\n")
 
+# A bullet left on one line that runs past 80 columns.
+UNWRAPPED = ("Example\n=======\n\n* The workshop session now expires after "
+             "an hour unless the workshop user extends it.\n")
+
 
 class RoutingTest(CheckerTestCase):
     def check_at(self, path):
@@ -169,9 +235,19 @@ class RoutingTest(CheckerTestCase):
                     (path, 5, "banned-character"),
                     (path, 5, "one-line-paragraph")])
 
+    def test_release_notes_are_wrapped_where_pages_are_not(self):
+        page = "project-docs/getting-started/example.md"
+        notes = "project-docs/release-notes/version-9.9.9.md"
+        self.write(page, UNWRAPPED)
+        self.write(notes, UNWRAPPED)
+        self.assertEqual(self.check("--all", page).rules(), [])
+        self.assertEqual(self.check("--all", notes).rules(),
+                         [(notes, 4, "line-length")])
+        self.assertEqual(self.check_at(notes).rules(),
+                         [(notes, 5, "banned-character")])
+
     def test_other_types_get_the_shared_rules_only(self):
-        for path in ("project-docs/release-notes/version-9.9.9.md",
-                     "developer-docs/build-instructions.md",
+        for path in ("developer-docs/build-instructions.md",
                      "developer-docs/README.md",
                      "developer-docs/adr/README.md",
                      "README.md",
@@ -282,6 +358,38 @@ class DiffModeTest(CheckerTestCase):
         self.assertEqual(self.check(other).rules(),
                          [(other, 4, "literal-style")])
         self.assertEqual(self.check("--all", other).rules(), [])
+
+
+class ReleaseNotesDiffModeTest(CheckerTestCase):
+    """A finding about a whole entry, or about the gap between two, is
+    reported when a change touches any line of it."""
+
+    def setUp(self):
+        super().setUp()
+        self.copy("release-notes/entry-length.md", NOTES)
+        with open(os.path.join(self.root, NOTES), encoding="utf-8") as f:
+            self.lines = f.read().splitlines(True)
+        git(self.root, "init", "-q", "-b", "develop")
+        git(self.root, "add", "-A")
+        git(self.root, "commit", "-q", "-m", "base")
+        git(self.root, "checkout", "-q", "-b", "feature")
+
+    def test_an_unchanged_long_entry_is_not_reported(self):
+        self.write(NOTES, "".join(self.lines) +
+                   "\n* Updated Helm version to 3.14.0.\n")
+        self.assertEqual(self.check(NOTES).rules(), [])
+
+    def test_a_change_to_a_long_entry_reports_it_on_its_first_line(self):
+        self.lines[14] = self.lines[14].replace("web browser", "browser")
+        self.write(NOTES, "".join(self.lines))
+        self.assertEqual(self.check(NOTES).rules(),
+                         [(NOTES, 7, "entry-length")])
+
+    def test_an_entry_added_directly_above_another_is_reported(self):
+        self.lines.insert(6, "* Updated Helm version to 3.14.0.\n")
+        self.write(NOTES, "".join(self.lines))
+        self.assertEqual(self.check(NOTES).rules(),
+                         [(NOTES, 8, "bullet-spacing")])
 
 
 def bullet(path, opening):
@@ -401,6 +509,15 @@ class WarningTest(CheckerTestCase):
         result = self.check("--all", PAGE)
         self.assertEqual(result.rules(), [(PAGE, 4, "oxford-comma")])
         self.assertTrue(result.findings[0][3].startswith("warning: "))
+        self.assertEqual(result.status, 0)
+
+    def test_a_release_notes_entry_over_100_words_is_a_warning(self):
+        path = "project-docs/release-notes/version-9.9.9.md"
+        self.copy("release-notes/entry-length.md", path)
+        result = self.check("--all", path)
+        self.assertEqual(result.rules(), [(path, 7, "entry-length")])
+        self.assertTrue(result.findings[0][3].startswith("warning: "))
+        self.assertIn("115 words", result.findings[0][3])
         self.assertEqual(result.status, 0)
 
 

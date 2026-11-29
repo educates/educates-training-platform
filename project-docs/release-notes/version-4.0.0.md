@@ -1571,164 +1571,72 @@ Features Deprecated
 Features Removed
 ----------------
 
-* The classic renderer for workshop instructions has been removed, together
-  with the ``classic`` workshop template of the ``educates`` command line
-  tool. A workshop selected the classic renderer by holding a
-  ``workshop.yaml`` or ``modules.yaml`` file in its ``workshop`` directory,
-  and the renderer had been described as deprecated in the documentation since
-  version 3.0.0. Hugo, with the ``educates`` theme, is now the only renderer
-  for workshop instructions, and the features of the classic renderer which
-  Hugo does not provide, among them AsciiDoc pages, Liquid templating and the
-  automatic ``ENV_`` data variables, are gone with it.
+* The classic renderer for workshop instructions, deprecated since version
+  3.0.0, has been removed, along with the `classic` workshop template, so Hugo
+  is now the only renderer. A workshop still in the classic format shows a page
+  saying so in place of its instructions, and needs converting. For more details
+  see [Converting a Classic Workshop to Hugo](converting-a-classic-workshop).
 
-  The workshop base image no longer includes the classic renderer, nor the
-  Node.js packages only it used, among them ``asciidoctor``, ``liquidjs`` and
-  ``marked``. The original Hugo theme, which loaded its styles and scripts
-  from the classic renderer and was included in the 4.0 pre-releases as
-  ``educates-classic``, has been removed as well. Workshop instructions are
-  always rendered with the ``educates`` theme, and neither a workshop session
-  nor ``educates cluster workshop serve`` reads the
-  ``WORKSHOP_RENDERER_THEME`` environment variable which selected a different
-  theme, so a workshop which still sets it, to ``educates-classic`` or any
-  other value, renders with the ``educates`` theme. The ``restart-workshop``
-  command, which restarted the classic renderer in a workshop session and had
-  no effect for a Hugo workshop, has been removed, and the ``WORKSHOP_PORT``
-  environment variable, which gave the port the classic renderer listened on,
-  is no longer set in workshop sessions.
+* Octant is no longer available as the console of a workshop session, and the
+  `session.applications.console.octant` property has been removed, as Octant was
+  archived by its authors with vulnerabilities left unfixed. A workshop which
+  asks for Octant, never the default, is given the Kubernetes dashboard instead,
+  with a warning logged. For more details see [Enabling the Kubernetes
+  console](enabling-the-kubernetes-console).
 
-  A workshop still in the classic format, or which sets the
-  ``LOCAL_RENDERER_TYPE`` environment variable to ``classic``, no longer has
-  its instructions rendered in a workshop session. Instead, the instructions
-  panel shows a page saying that the classic renderer was removed and giving
-  the address of the conversion guide, the same message is written to the
-  setup log, and setup is marked as failed, so the workshop dashboard reports
-  that the setup scripts failed.
+* The `content.files` property of the `Workshop` resource, deprecated since
+  version 2.0.0 and without effect since 2.7.1, has been removed, so a workshop
+  definition which still sets it is rejected when it is applied. Use
+  `workshop.files` instead. For more details see [Downloading workshop
+  content](downloading-workshop-content).
 
-  ``educates workshop new`` holds only the ``hugo`` template, which stays the
-  default for its ``--template`` option, and naming ``classic`` or any other
-  template fails with an error listing the templates the command holds.
-  ``educates cluster workshop serve`` and ``educates workshop render`` fail on
-  a classic workshop with a message saying that the classic renderer was
-  removed in Educates 4.0 and giving the address of the conversion guide, and
-  ``serve`` fails before it contacts the cluster.
-  ``educates workshop publish`` is unchanged, so a classic workshop can still
-  be published for an earlier version of Educates while it is being converted.
+* The `bombardier`, `dive`, `kwt` and `kctrl` command line tools are no longer
+  included in the workshop base image. Educates does not use them, and each
+  carried vulnerabilities with no fixed release to update to, so a workshop
+  which runs them needs to install them in a custom workshop image. For more
+  details see [Building an Image](building-a-workshop-image).
 
-  To convert a classic workshop, see [Converting a classic workshop to
-  Hugo](converting-a-classic-workshop).
+* Version 3.9.2 of reveal.js is no longer included for workshop slides, and
+  version 6.0.1 is now bundled alongside 4.6.1 and 5.2.1. A workshop which
+  selects a `3.X` version needs to move to a later one, and to check its slides
+  against the upgrade guidance of reveal.js. For more details see [Enabling
+  presentation slides](enabling-presentation-slides).
 
-* Octant is no longer available as the web console for a workshop session and
-  the Octant binaries are no longer included in the workshop base image. Octant
-  was archived by its authors, with no release since ``0.25.1`` and no fixes
-  available for the vulnerabilities reported against the versions which were
-  bundled. Workshops which set ``session.applications.console.vendor`` to
-  ``octant`` will now be given the Kubernetes dashboard instead, with a warning
-  logged against the workshop session. The
-  ``session.applications.console.octant`` property has been removed from the
-  ``Workshop`` custom resource definition. Note that Octant was never the
-  console used by default, including for workshops which enable a virtual
-  cluster, so workshops which did not request it explicitly are unaffected.
+* The `educates workshop publish` and `educates package publish` commands no
+  longer read the `IMGPKG_*` environment variables, and say nothing when one is
+  set. Give registry credentials with the `--registry-*` options instead, or
+  through `docker login` and the credential helpers of the Docker configuration.
+  For more details see [Command changes](migrating-from-v3-command-changes).
 
-* The ``content.files`` property of the ``Workshop`` custom resource, which
-  was deprecated in version 2.0.0 in favour of ``workshop.files``, has been
-  removed from the custom resource definition, along with the
-  ``download-workshop`` script in the workshop base image which handled it.
-  Since version 2.7.1 the value of the property was no longer passed to the
-  workshop session, so setting it had no effect and no workshop content was
-  downloaded. Workshops should use ``workshop.files`` instead, which downloads
-  content from Git repositories, HTTP servers and OCI images using ``vendir``.
-  A ``.eduk8signore`` file in workshop content is no longer used, so use
-  ``includePaths`` and ``excludePaths`` in ``workshop.files`` to filter what
-  is included. As ``kubectl apply`` validates against the schema strictly by
-  default, a ``Workshop`` which still sets ``content.files`` is now rejected
-  when it is applied, and the property needs to be removed from it.
+* The remote source types of `spec.publish.files` in a workshop definition have
+  been removed, so `educates workshop publish` accepts only `directory` entries
+  and fails on any other. Place files fetched from a remote source in a local
+  directory before publishing. For more details see [Publishing of workshop
+  content](publishing-of-workshop-content).
 
-* The ``bombardier``, ``dive``, ``kwt`` and ``kctrl`` command line tools are no
-  longer included in the workshop base image. None of them were used by
-  Educates itself. ``kwt`` was archived by its authors in 2023, and ``kctrl``
-  is the ``kapp-controller`` command line tool, which is not needed now that
-  Educates is installed by its own operator rather than through Carvel
-  packaging. Each of the four was already pinned at the most recent release its
-  authors have published, and each still carried vulnerabilities with no fixed
-  version available, so there was nothing to upgrade to. Workshops which run
-  any of these commands from workshop instructions or setup scripts need to
-  install them in a custom workshop image, or use an alternative tool.
+* The Carvel based installer of version 3 has been removed, and the
+  `educates-installer` Carvel bundle is no longer published. There is no upgrade
+  in place, so a version 3 installation needs to be deleted before installing
+  version 4. For more details see [Migrating from Educates
+  v3](migrating-from-v3).
 
-* The bundled versions of [reveal.js](https://revealjs.com/) used for workshop
-  slides have changed. Version ``6.0.1`` is now bundled alongside ``4.6.1``
-  and ``5.2.1``, and version ``3.9.2`` is no longer included. Workshops which
-  select the reveal.js version through the
-  ``session.applications.slides.reveal.js`` property of the ``Workshop``
-  custom resource using a ``3.X`` selector need to move to ``4.X``, ``5.X``
-  or ``6.X``, and should review their slide decks against the upstream
-  reveal.js upgrade guidance since the markup and plugin APIs changed after
-  the 3.x series. If the requested version cannot be matched against a
-  bundled version the slides are not served for the workshop session.
+* The commands and options of the CLI which served the version 3 installer have
+  been removed, such as `educates admin platform config` and `values`,
+  `educates local config reset` and the `--dry-run` and `--show-changes` options
+  of `educates admin platform deploy`. The migration guide names what replaces
+  each. For more details see [Command
+  changes](migrating-from-v3-command-changes).
 
-* ``educates workshop publish`` and ``educates package publish`` no longer
-  read any ``IMGPKG_*`` environment variable. Registry credentials come from
-  the ``--registry-username`` and ``--registry-password``,
-  ``--registry-token`` or ``--registry-anon`` flags, and otherwise from the
-  Docker configuration that ``docker login`` writes, including the
-  credential helpers it names. ``IMGPKG_USERNAME``, ``IMGPKG_PASSWORD``,
-  ``IMGPKG_TOKEN``, ``IMGPKG_ANON`` and the ``IMGPKG_REGISTRY_*``
-  credentials are ignored, as are ``IMGPKG_ENABLE_IAAS_AUTH`` and
-  ``IMGPKG_ACTIVE_KEYCHAINS``, which turned on credentials for Google,
-  Amazon ECR, Azure and GitHub registries. A pipeline which set one of them
-  should instead run ``docker login``, add a ``credHelpers`` entry for the
-  registry to the Docker configuration, such as ``ecr-login`` for Amazon ECR
-  or ``gcloud`` for Google Artifact Registry, or pass the ``--registry-*``
-  flags. Nothing is printed when one of these variables is set.
+* The CLI binaries are no longer published as the `educates-client-programs`
+  imgpkg bundle. Download them from the GitHub release instead, or use the
+  `educates-cli` container image to embed the CLI in a container image. For more
+  details see [Downloading the CLI](downloading-the-cli).
 
-* The remote source types have been removed from ``spec.publish.files`` in
-  the workshop definition. ``educates workshop publish`` now assembles the
-  files itself and accepts only ``directory`` entries, and an entry using
-  ``git``, ``hg``, ``http``, ``image``, ``imgpkgBundle``, ``githubRelease``,
-  ``helmChart``, ``manual`` or ``inline`` fails the publish with an error
-  naming the entry. Files which were fetched from a remote source need to be
-  placed in the workshop directory, or in another local directory named by a
-  ``directory`` entry, before publishing. An entry whose ``path`` leads
-  outside of the image now also fails the publish. ``spec.workshop.files``,
-  which sessions download workshop content with, is unchanged.
-
-* The Carvel-based installer from version 3 has been removed. Educates is no
-  longer packaged or installed as a ``kapp-controller`` package: the
-  ``educates-installer`` package bundle and package repository are no longer
-  published, and the CLI no longer requires or interacts with
-  ``kapp-controller`` for installation. There is no in-place upgrade from
-  version 3 — delete the existing version 3 installation and install version
-  4 following the new installation guides. A migration guide mapping version
-  3 configuration settings onto their version 4 equivalents is included in
-  the documentation.
-
-* The commands and options of the CLI which served the version 3 installer
-  have been removed: ``educates admin platform config``, ``educates admin
-  platform values`` and ``educates local config reset``, the ``--dry-run``,
-  ``--show-changes``, ``--domain``, ``--version``, ``--package-repository``
-  and ``--skip-image-resolution`` options of ``educates admin platform
-  deploy``, the ``--version``, ``--package-repository`` and
-  ``--skip-image-resolution`` options of ``educates local cluster create``,
-  the ``--config`` and ``--domain`` options of ``educates local config
-  view``, and the ``--domain`` option of ``educates local secrets add ca``
-  and ``educates local secrets add tls``. A removed option fails as an
-  unknown flag, and a removed command as an unknown command. The migration
-  guide names what replaces each, such as ``educates admin platform render``
-  and ``educates admin platform deploy --diff`` for ``--dry-run``, and
-  ``educates admin platform export`` for reading the deployed configuration
-  back.
-
-* The CLI binaries are no longer published as the ``educates-client-programs``
-  imgpkg bundle. Download the binaries from the GitHub release for the
-  version, or use the ``educates-cli`` container image when embedding the CLI
-  in a container image.
-
-* The ``kubectl-convert`` plugin is no longer included in the workshop base
-  environment image. It existed to migrate manifests away from long removed
-  Kubernetes API versions, nothing in Educates itself uses it, and each of
-  the four bundled copies carried vulnerabilities which only a Kubernetes
-  patch release can resolve. Workshops which run ``kubectl-convert`` from
-  workshop instructions or setup scripts need to install it in a custom
-  workshop image, or perform the conversion outside the workshop session.
+* The `kubectl-convert` plugin is no longer included in the workshop base image,
+  as nothing in Educates uses it and its bundled copies carried vulnerabilities
+  only a Kubernetes patch release can resolve. A workshop which runs it needs to
+  install it in a custom workshop image. For more details see [Building an
+  Image](building-a-workshop-image).
 
 Bugs Fixed
 ----------

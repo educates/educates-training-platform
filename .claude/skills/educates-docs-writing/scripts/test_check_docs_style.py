@@ -1,0 +1,172 @@
+"""Tests for check_docs_style.py, standard library only.
+
+Run from the repository root with:
+
+    python3 -m unittest discover -s .claude/skills/educates-docs-writing/scripts
+
+Each test lays files out in a temporary directory shaped like the
+repository, runs the checker on them as a program and looks only at what it
+prints and the status it exits with.
+"""
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+CHECKER = os.path.join(HERE, "check_docs_style.py")
+TESTDATA = os.path.join(HERE, "testdata")
+
+
+class Result:
+    def __init__(self, proc):
+        self.status = proc.returncode
+        self.stdout = proc.stdout
+        self.stderr = proc.stderr
+        self.findings = []
+        for line in proc.stdout.splitlines():
+            path, number, rule, message = line.split(":", 3)
+            self.findings.append((path, int(number), rule, message))
+
+    def rules(self):
+        return [(path, number, rule) for path, number, rule, _ in
+                self.findings]
+
+
+class CheckerTestCase(unittest.TestCase):
+    def setUp(self):
+        self.root = tempfile.mkdtemp(prefix="docs-style-")
+        self.addCleanup(shutil.rmtree, self.root)
+
+    def write(self, path, text):
+        full = os.path.join(self.root, path)
+        os.makedirs(os.path.dirname(full), exist_ok=True)
+        with open(full, "w", encoding="utf-8") as f:
+            f.write(text)
+
+    def copy(self, fixture, path):
+        with open(os.path.join(TESTDATA, fixture), encoding="utf-8") as f:
+            self.write(path, f.read())
+
+    def check(self, *args):
+        proc = subprocess.run(
+            [sys.executable, "-I", CHECKER] + list(args), cwd=self.root,
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            universal_newlines=True)
+        if proc.returncode not in (0, 1):
+            self.fail("checker failed with status %d:\n%s"
+                      % (proc.returncode, proc.stderr))
+        return Result(proc)
+
+
+PAGE = "project-docs/getting-started/example.md"
+
+# Each fixture in testdata/project-docs breaks one rule once. Entries are
+# (fixture, the rule it breaks, the line it breaks it on). A fixture whose
+# name starts "resource-page" is placed as a custom resource page.
+PAGE_RULE_FIXTURES = [
+    ("banned-character-em-dash.md", "banned-character", 4),
+    ("banned-character-en-dash.md", "banned-character", 4),
+    ("banned-character-double-hyphen.md", "banned-character", 4),
+    ("banned-character-semicolon.md", "banned-character", 4),
+    ("banned-character-exclamation-mark.md", "banned-character", 4),
+    ("banned-character-question-mark.md", "banned-character", 4),
+    ("banned-word.md", "banned-word", 4),
+    ("banned-opener.md", "banned-opener", 4),
+    ("banned-heading.md", "banned-heading", 11),
+    ("spelling.md", "spelling", 4),
+    ("emphasis-bold.md", "emphasis", 4),
+    ("emphasis-italics.md", "emphasis", 4),
+    ("admonition-directive.md", "admonition", 4),
+    ("admonition-colon-directive.md", "admonition", 4),
+    ("admonition-alert.md", "admonition", 4),
+    ("admonition-label.md", "admonition", 4),
+    ("heading-syntax.md", "heading-syntax", 6),
+    ("heading-level.md", "heading-level", 6),
+    ("heading-underline.md", "heading-underline", 6),
+    ("bullet-marker.md", "bullet-marker", 7),
+    ("numbered-list.md", "numbered-list", 6),
+    ("one-line-paragraph.md", "one-line-paragraph", 5),
+    ("one-line-paragraph-item.md", "one-line-paragraph", 7),
+    ("literal-style.md", "literal-style", 6),
+    ("fence-tag-shell.md", "fence-tag", 6),
+    ("fence-tag-yml.md", "fence-tag", 6),
+    ("fence-tag-untagged-yaml.md", "fence-tag", 6),
+    ("prompt.md", "prompt", 7),
+    ("yaml-sequence.md", "yaml-sequence", 10),
+    ("field-list.md", "field-list", 6),
+    ("resource-page-opening.md", "resource-page-opening", 4),
+    ("resource-page-opening-definition.md", "resource-page-opening", 4),
+]
+
+
+class PageRuleFixtureTest(CheckerTestCase):
+    def test_each_fixture_reports_its_rule_on_its_line(self):
+        for fixture, rule, number in PAGE_RULE_FIXTURES:
+            with self.subTest(fixture=fixture):
+                folder = "custom-resources" if \
+                    fixture.startswith("resource-page") else "getting-started"
+                path = "project-docs/%s/%s" % (folder, fixture)
+                self.copy(os.path.join("project-docs", fixture), path)
+                result = self.check("--all", path)
+                self.assertEqual(result.rules(), [(path, number, rule)])
+                self.assertEqual(result.status, 1)
+
+
+# Verbatim passages of Graham Dumpleton's pre-2026 text, read from the
+# support/3.7.x branch at 98fe1681, placed at the path they came from.
+# Entries are (fixture under testdata/graham, source lines).
+GRAHAM_FIXTURES = [
+    ("project-docs/custom-resources/workshop-definition.md", "1-31"),
+    ("project-docs/custom-resources/workshop-session.md", "1-169"),
+    ("project-docs/getting-started/quick-start-guide.md", "51-92"),
+    ("project-docs/portal-rest-api/client-authentication.md", "1-38"),
+    ("project-docs/production-guides/review-guidelines.rst", "1-22"),
+    ("project-docs/workshop-content/workshop-instructions.md", "69-106"),
+]
+
+
+class ReferenceTextTest(CheckerTestCase):
+    def test_graham_pages_report_no_errors(self):
+        paths = []
+        for fixture, _ in GRAHAM_FIXTURES:
+            self.copy(os.path.join("graham", fixture), fixture)
+            paths.append(fixture)
+        result = self.check("--all", *paths)
+        errors = [f for f in result.findings
+                  if not f[3].startswith("warning: ")]
+        self.assertEqual(errors, [])
+        self.assertEqual(result.status, 0)
+
+
+class WarningTest(CheckerTestCase):
+    def test_oxford_comma_is_a_warning_and_exits_0(self):
+        self.copy("project-docs/oxford-comma.md", PAGE)
+        result = self.check("--all", PAGE)
+        self.assertEqual(result.rules(), [(PAGE, 4, "oxford-comma")])
+        self.assertTrue(result.findings[0][3].startswith("warning: "))
+        self.assertEqual(result.status, 0)
+
+
+class BannedCharacterTest(CheckerTestCase):
+    def test_em_dash_in_a_page_is_an_error(self):
+        self.write(PAGE, "Example Page\n============\n\n"
+                   "Workshops run in a session \u2014 one per user.\n")
+        result = self.check("--all", PAGE)
+        self.assertEqual(result.rules(), [(PAGE, 4, "banned-character")])
+        self.assertEqual(result.status, 1)
+
+    def test_code_literals_and_links_are_not_prose(self):
+        self.write(PAGE, "Example Page\n============\n\n"
+                   "Run ``echo a; echo b`` and see "
+                   "[the guide](https://example.com/a?b=c;d).\n\n"
+                   "```\necho —; echo done!\n```\n")
+        result = self.check("--all", PAGE)
+        self.assertEqual(result.rules(), [])
+        self.assertEqual(result.status, 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,609 @@
+#!/usr/bin/env python3
+"""Check Educates documentation against the educates-docs-writing style.
+
+Usage: check_docs_style.py [--all | --base REF] PATH...
+
+Prints one path:line:rule:message line per finding and exits 1 when any
+finding is an error, 0 otherwise. Never changes a file.
+"""
+import argparse
+import fnmatch
+import os
+import re
+import subprocess
+import sys
+
+ERROR, WARNING = "error", "warning"
+
+# ---------------------------------------------------------------------------
+# Routing: a path relative to the repository root, first match wins. A path
+# that matches no row, or a row whose type is None, has no type and is
+# skipped. SKILL.md states the same table.
+
+ROUTES = [
+    ("project-docs/release-notes/*.md", "release-notes"),
+    ("project-docs/*.md", "project-docs"),
+    ("project-docs/*.rst", "project-docs"),
+    ("developer-docs/adr/README.md", "readmes"),
+    ("developer-docs/adr/*", None),
+    ("developer-docs/*.md", "developer-docs"),
+    ("README.md", "readmes"),
+    ("*/README.md", "readmes"),
+]
+
+
+def route(path):
+    for pattern, kind in ROUTES:
+        if fnmatch.fnmatchcase(path, pattern):
+            return kind
+    return None
+
+
+# ---------------------------------------------------------------------------
+# Rules each type applies, with their severity.
+
+SHARED_RULES = {
+    "banned-character": ERROR,
+    "banned-word": ERROR,
+    "banned-opener": ERROR,
+    "banned-heading": ERROR,
+    "spelling": ERROR,
+    "emphasis": ERROR,
+    "admonition": ERROR,
+    "oxford-comma": WARNING,
+}
+
+PAGE_RULES = {
+    "heading-syntax": ERROR,
+    "heading-level": ERROR,
+    "heading-underline": ERROR,
+    "bullet-marker": ERROR,
+    "numbered-list": ERROR,
+    "one-line-paragraph": ERROR,
+    "literal-style": ERROR,
+    "fence-tag": ERROR,
+    "prompt": ERROR,
+    "yaml-sequence": ERROR,
+    "field-list": ERROR,
+    "resource-page-opening": ERROR,
+}
+
+TYPES = {
+    "project-docs": dict(SHARED_RULES, **PAGE_RULES),
+    "release-notes": dict(SHARED_RULES),
+    "developer-docs": dict(SHARED_RULES),
+    "readmes": dict(SHARED_RULES),
+}
+
+# ---------------------------------------------------------------------------
+# Word and character lists. The style files state the same lists.
+
+# (regular expression, name) for characters prose never uses.
+BANNED_CHARACTERS = [
+    (r"—", "em dash"),
+    (r"–", "en dash"),
+    (r"\s--\s", "double hyphen used as a dash"),
+    (r";", "semicolon"),
+    (r"(?<!\[)!(?!\[)", "exclamation mark"),
+    (r"\?", "question mark"),
+]
+
+# (regular expression, the word as the message names it). Matched without
+# regard to case.
+BANNED_WORDS = [
+    (r"\bseamless(ly)?\b", "seamless"),
+    (r"\brobust(ly|ness)?\b", "robust"),
+    (r"\bpowerful(ly)?\b", "powerful"),
+    (r"\bleverag(e|es|ed|ing)\b", "leverage"),
+    (r"\bcomprehensive(ly)?\b", "comprehensive"),
+    (r"\bstreamlin(e|es|ed|ing)\b", "streamline"),
+    (r"\bcrucial(ly)?\b", "crucial"),
+    (r"\beffortless(ly)?\b", "effortless"),
+    (r"\butili[sz](e|es|ed|ing|ation)\b", "utilize"),
+    (r"\bkey (decision|concept|consideration)s?\b", "key decisions"),
+    (r"\bgoal is to help\b", "the goal is to help"),
+]
+
+# Sentence openers, matched with their case at the start of a sentence.
+BANNED_OPENERS = ["This page", "This guide", "This section"]
+
+# Section headings, matched without regard to case against the whole text.
+BANNED_HEADINGS = ["Overview", "Introduction", "Summary", "Conclusion",
+                   "Next steps", "Key concepts"]
+
+# Directives that draw a box around text, in a backtick or colon fence.
+ADMONITIONS = ["admonition", "attention", "caution", "danger", "error",
+               "hint", "important", "note", "seealso", "tip", "warning",
+               "deprecated", "versionadded", "versionchanged"]
+
+# Fence tags for shell commands, which are left untagged.
+SHELL_TAGS = ["bash", "console", "sh", "shell", "shell-session", "zsh"]
+
+# Labels that open a paragraph in place of a "Note that" sentence.
+ADMONITION_LABELS = ["Note", "Warning", "Important", "Tip", "Caution"]
+
+# (regular expression, what to write instead). Matched without regard to
+# case.
+SPELLINGS = [
+    (r"\bbehavior", "behaviour"),
+    (r"\bartifact", "artefact"),
+    (r"\bfavor", "favour"),
+    (r"\bwebsites?\b", "web site"),
+    (r"\bsidecars?\b", "side car"),
+    (r"\b(front-end|frontend)s?\b", "front end"),
+    (r"\bbuilt-in\b", "builtin"),
+    (r"\bcommand-line\b", "command line"),
+    (r"\be\.g\.", "for example"),
+    (r"\bi\.e\.", "that is"),
+]
+
+
+# ---------------------------------------------------------------------------
+# The scanner: classifies each line of a Markdown (MyST) file.
+
+FENCE = re.compile(r"^(\s*)(`{3,}|~{3,}|:{3,})\s*(.*?)\s*$")
+UNDERLINE = re.compile(r"^ {0,3}(=+|-+)\s*$")
+ATX = re.compile(r"^ {0,3}#{1,6}(\s|$)")
+LIST_MARKER = re.compile(r"^\s*([*+-]|\d+[.)])\s+")
+LIST_ITEM = re.compile(r"^\s*([*+-]|\d+[.)])\s+\S")
+LABEL = re.compile(r"^\([A-Za-z0-9_.:-]+\)=\s*$")
+OPTION = re.compile(r"^\s*:[\w-]+:")
+OXFORD = re.compile(
+    r"[^\s,]+(?: [^\s,]+){0,2}, [^\s,]+(?: [^\s,]+){0,2}, (?:and|or) ")
+CODESPAN = re.compile(r"(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)")
+ROLE = re.compile(r"\{[\w:-]+\}`[^`]*`")
+
+
+def mask(text):
+    """Return text with literals, roles, URLs and link targets made inert,
+    so that the prose rules see only prose."""
+    text = ROLE.sub("CODE", text)
+    text = CODESPAN.sub("CODE", text)
+    text = re.sub(r"\]\([^)]*\)", "]", text)
+    text = re.sub(r"<https?://[^>]*>|https?://\S+", "URL", text)
+    return text
+
+
+class Line:
+    def __init__(self, n, text):
+        self.n = n
+        self.text = text
+        self.kind = None        # see Document.scan
+        self.fence = None       # the fence a code line belongs to
+        self.underline = None   # the underline below a heading
+        self.item = None        # '*', '-' or '+' for a bullet, '1.' numbered
+        self.quote = False      # inside a blockquote
+
+    @property
+    def content(self):
+        """The text without blockquote, list and ATX heading markers."""
+        text = re.sub(r"^\s*(>\s?)+", "", self.text)
+        text = re.sub(r"^ {0,3}#{1,6}\s*", "", text)
+        return LIST_MARKER.sub("", text, count=1)
+
+    @property
+    def prose(self):
+        return mask(self.content)
+
+
+class Fence:
+    def __init__(self, char, length, info):
+        self.char, self.length, self.info = char, length, info
+        self.body = []      # the code lines inside the fence
+
+    @property
+    def language(self):
+        """The fence's tag, or the language a {code-block} names."""
+        m = re.match(r"^\{code-block\}\s*(\S*)", self.info)
+        return m.group(1) if m else self.info
+
+
+class Document:
+    """A file split into classified lines.
+
+    Line kinds:
+
+    * blank, frontmatter, comment (HTML and MyST comments, block breaks),
+      html, label (a MyST target), option (a directive option line) and
+      rst (a reStructuredText directive and its indented body): structure
+      the prose rules skip.
+    * fence (a code fence's opening or closing line), code (a line inside
+      a code fence) and directive (a colon fence's opening or closing line,
+      whose body stays Markdown).
+    * heading (setext text or ATX) and underline.
+    * table (a pipe table row) and prose (paragraph and list item text,
+      blockquotes included)."""
+
+    def __init__(self, path, kind, text):
+        self.path, self.kind = path, kind
+        self.rst = path.endswith(".rst")
+        self.lines = [Line(n, t) for n, t in enumerate(text.splitlines(), 1)]
+        # The lines whose literals set the page's literal style.
+        self.context = set(line.n for line in self.lines)
+        self.scan()
+
+    def scan(self):
+        fence = None
+        frontmatter = bool(self.lines) and self.lines[0].text == "---"
+        comment = rst = False
+        for i, line in enumerate(self.lines):
+            text = line.text
+            if frontmatter:
+                line.kind = "frontmatter"
+                if i > 0 and text == "---":
+                    frontmatter = False
+                continue
+            if comment:
+                line.kind = "comment"
+                comment = "-->" not in text
+                continue
+            if rst:
+                if not text.strip() or text[0].isspace():
+                    line.kind = "rst"
+                    continue
+                rst = False
+            m = FENCE.match(text)
+            if fence:
+                if m and m.group(2)[0] == fence.char and \
+                        len(m.group(2)) >= fence.length and not m.group(3):
+                    line.kind, fence = "fence", None
+                else:
+                    line.kind, line.fence = "code", fence
+                    fence.body.append(line)
+                continue
+            if m and m.group(2)[0] == ":":
+                # A colon fence opens or closes a directive whose body is
+                # Markdown, so the lines inside it stay prose.
+                line.kind = "directive"
+                line.fence = Fence(":", len(m.group(2)), m.group(3))
+                continue
+            if m:
+                line.kind = "fence"
+                fence = Fence(m.group(2)[0], len(m.group(2)), m.group(3))
+                line.fence = fence
+                continue
+            stripped = text.strip()
+            above = self.lines[i - 1] if i > 0 else None
+            if not stripped:
+                line.kind = "blank"
+            elif stripped.startswith("<!--"):
+                line.kind = "comment"
+                comment = "-->" not in stripped
+            elif self.rst and stripped.startswith(".."):
+                line.kind, rst = "rst", True
+            elif stripped.startswith(("%", "+++")):
+                line.kind = "comment"
+            elif stripped.startswith("<"):
+                line.kind = "html"
+            elif LABEL.match(text):
+                line.kind = "label"
+            elif OPTION.match(text):
+                line.kind = "option"
+            elif stripped.startswith("|"):
+                line.kind = "table"
+            elif ATX.match(text):
+                line.kind = "heading"
+            elif UNDERLINE.match(text) and above and above.kind == "prose" \
+                    and not above.item and not above.quote:
+                line.kind = "underline"
+                above.kind, above.underline = "heading", line
+            else:
+                line.kind = "prose"
+                line.quote = stripped.startswith(">")
+                m = LIST_ITEM.match(re.sub(r"^\s*(>\s?)+", "", text))
+                if m:
+                    marker = m.group(1)
+                    line.item = marker if marker in "*+-" else "1."
+
+    def prose_lines(self):
+        """Lines the voice rules read: headings, paragraphs, list items,
+        blockquotes and table rows."""
+        return [line for line in self.lines
+                if line.kind in ("prose", "heading", "table")]
+
+    def headings(self):
+        return [line for line in self.lines if line.kind == "heading"]
+
+    def fence_openings(self):
+        """The opening line of every code fence and colon directive."""
+        return [line for line in self.lines if line.fence and
+                line.kind in ("fence", "directive") and
+                (line.fence.info or line.kind == "fence")]
+
+    def code_fences(self):
+        """(opening line, fence) for every code fence."""
+        return [(line, line.fence) for line in self.fence_openings()
+                if line.kind == "fence"]
+
+
+class Finding:
+    def __init__(self, line, rule, message):
+        self.line, self.rule, self.message = line, rule, message
+
+
+def check_banned_characters(doc):
+    for line in doc.prose_lines():
+        text = line.prose
+        for pattern, name in BANNED_CHARACTERS:
+            if re.search(pattern, text):
+                yield Finding(line.n, "banned-character", name)
+
+
+def check_banned_words(doc):
+    for line in doc.prose_lines():
+        text = line.prose
+        for pattern, word in BANNED_WORDS:
+            if re.search(pattern, text, re.I):
+                yield Finding(line.n, "banned-word", "'%s'" % word)
+        for opener in BANNED_OPENERS:
+            if re.search(r"(^|[.:]\s)\W*%s\b" % opener, text):
+                yield Finding(line.n, "banned-opener",
+                              "sentence opens '%s'" % opener)
+        for pattern, instead in SPELLINGS:
+            for m in re.finditer(pattern, text, re.I):
+                yield Finding(line.n, "spelling",
+                              "'%s', write '%s'" % (m.group(0), instead))
+
+
+def check_banned_headings(doc):
+    banned = [h.lower() for h in BANNED_HEADINGS]
+    for line in doc.headings():
+        if line.content.strip().rstrip(".:").lower() in banned:
+            yield Finding(line.n, "banned-heading",
+                          "'%s' section" % line.content.strip())
+
+
+def check_headings(doc):
+    titles = 0
+    for line in doc.headings():
+        if not line.underline:
+            yield Finding(line.n, "heading-syntax",
+                          "'#' heading, use a setext underline and two "
+                          "levels")
+            continue
+        under = line.underline.text.strip()
+        if under.startswith("="):
+            titles += 1
+            if titles > 1:
+                yield Finding(line.n, "heading-level",
+                              "a second '===' title, use '---' for sections")
+        text = line.text.strip()
+        if len(under) != len(text):
+            yield Finding(line.n, "heading-underline",
+                          "underline is %d long, heading text is %d"
+                          % (len(under), len(text)))
+
+
+BOLD = re.compile(r"\*\*\S|__\w")
+ITALICS = [
+    re.compile(r"(?<![\w*\\])\*(?=[^\s*])[^*]+?(?<=\S)\*(?![\w*])"),
+    re.compile(r"(?<![\w\\])_(?=\S)[^_]+?(?<=\S)_(?!\w)"),
+]
+
+
+def check_emphasis(doc):
+    for line in doc.prose_lines():
+        text = line.prose
+        if BOLD.search(text) or any(p.search(text) for p in ITALICS):
+            yield Finding(line.n, "emphasis", "bold or italics")
+
+
+def directive_name(info):
+    m = re.match(r"^\{([\w:-]+)\}", info)
+    return m.group(1) if m else None
+
+
+def check_admonitions(doc):
+    for line in doc.fence_openings():
+        name = directive_name(line.fence.info)
+        if name in ADMONITIONS:
+            yield Finding(line.n, "admonition",
+                          "{%s} directive, write a 'Note that' sentence"
+                          % name)
+    labels = "|".join(ADMONITION_LABELS)
+    for line in doc.prose_lines():
+        if re.match(r"^\s*>\s*\[!\w+\]", line.text) or re.match(
+                r"^\W*(%s)\W*:" % labels, line.content, re.I):
+            yield Finding(line.n, "admonition",
+                          "admonition label, write a 'Note that' sentence")
+
+
+def check_oxford_commas(doc):
+    before = None
+    for line in doc.lines:
+        if line.kind not in ("prose", "heading"):
+            before = None
+            continue
+        text = line.prose
+        # An Oxford comma can straddle a line break in wrapped text.
+        joined = (before.rstrip() + " " + text.lstrip()) if before else text
+        tail = len(joined) - len(text.lstrip())
+        for m in OXFORD.finditer(joined):
+            if m.end() > tail:
+                yield Finding(line.n, "oxford-comma",
+                              "Oxford comma in '%s'" % m.group(0).strip())
+        before = text
+
+
+def check_lists(doc):
+    for line in doc.prose_lines():
+        if line.item in ("-", "+"):
+            yield Finding(line.n, "bullet-marker",
+                          "'%s' bullet, use '*'" % line.item)
+        elif line.item == "1.":
+            yield Finding(line.n, "numbered-list",
+                          "numbered list, write the steps as prose or '*' "
+                          "bullets")
+
+
+def check_one_line_paragraphs(doc):
+    for i, line in enumerate(doc.lines):
+        if i == 0 or line.kind != "prose" or line.item or line.quote:
+            continue
+        above = doc.lines[i - 1]
+        if above.kind == "prose" and not above.quote:
+            yield Finding(line.n, "one-line-paragraph",
+                          "paragraph continues from the line above, put "
+                          "each paragraph and list item on one line")
+
+
+def check_literal_style(doc):
+    spans = []
+    for line in doc.prose_lines():
+        for m in CODESPAN.finditer(line.content):
+            if m.start() > 0 and line.content[m.start() - 1] == "}":
+                continue    # a role such as {ref}`label`
+            if len(m.group(1)) in (1, 2):
+                spans.append((line.n, len(m.group(1))))
+    single = sum(1 for n, k in spans if k == 1 and n in doc.context)
+    double = sum(1 for n, k in spans if k == 2 and n in doc.context)
+    if single or double:
+        style = 1 if single > double else 2
+        why = "this page uses %s backticks" % ("single" if style == 1
+                                               else "double")
+    else:
+        style, why = 2, "a new page uses double backticks"
+    for n, k in spans:
+        if k != style:
+            yield Finding(n, "literal-style", "%s backticks, %s"
+                          % ("single" if k == 1 else "double", why))
+
+
+def looks_like_yaml(fence):
+    body = [line.text for line in fence.body
+            if line.text.strip() and not line.text.lstrip().startswith("#")]
+    if not body:
+        return False
+    if re.match(r"^(apiVersion|kind):\s", body[0]):
+        return True
+    # A bare lower case key over an indented line. Capitalised keys are
+    # more often command output, such as from kubectl describe.
+    return bool(re.match(r"^[a-z_][\w.-]*:\s*$", body[0])) and \
+        len(body) > 1 and body[1][:1].isspace()
+
+
+def check_fences(doc):
+    for line, fence in doc.code_fences():
+        tag = fence.language
+        if tag in SHELL_TAGS:
+            yield Finding(line.n, "fence-tag",
+                          "'%s' fence, leave command fences untagged" % tag)
+        elif tag == "yml":
+            yield Finding(line.n, "fence-tag",
+                          "'yml' fence, tag YAML fences 'yaml'")
+        elif not fence.info and looks_like_yaml(fence):
+            yield Finding(line.n, "fence-tag",
+                          "untagged YAML, tag YAML fences 'yaml'")
+        if not tag or tag in SHELL_TAGS:
+            for code in fence.body:
+                if re.match(r"^\s*\$ ", code.text):
+                    yield Finding(code.n, "prompt",
+                                  "'$ ' prompt, give the command alone")
+        if tag == "yaml":
+            for finding in check_yaml_sequences(fence):
+                yield finding
+
+
+def check_yaml_sequences(fence):
+    """Report a sequence indented under its key rather than flush with it."""
+    key = None          # (indent, bare) of the last key line
+    scalar = None       # indent of a key whose block scalar is open
+    for line in fence.body:
+        text = line.text
+        if not text.strip() or text.lstrip().startswith("#"):
+            continue
+        indent = len(text) - len(text.lstrip())
+        if scalar is not None:
+            if indent > scalar:
+                continue
+            scalar = None
+        item = re.match(r"^\s*-(\s|$)", text)
+        if item and key and key[1] and indent > key[0]:
+            yield Finding(line.n, "yaml-sequence",
+                          "sequence indented under its key, put '- ' "
+                          "flush with the key")
+        if item:
+            indent += 2     # "- key:" puts the key two columns in
+        bare = bool(re.match(r"^\s*(- )?[^\s:#][^:#]*:\s*(#.*)?$", text))
+        key = (indent, bare)
+        if re.search(r":\s*[|>][-+0-9]*\s*(#.*)?$", text):
+            scalar = indent
+
+
+def check_field_lists(doc):
+    for line in doc.prose_lines():
+        if line.item == "*" and re.match(
+                r"^(`{1,2})[^`]+\1\s*[:=]|^\*\*[^*]+\*\*\s*[:=]",
+                line.content):
+            yield Finding(line.n, "field-list",
+                          "write a field as '* ``name`` - Description.'")
+
+
+def check_resource_page_opening(doc):
+    if not fnmatch.fnmatchcase(doc.path, "project-docs/custom-resources/*"):
+        return
+    opening, raw = None, False
+    for line in doc.lines:
+        if line.kind == "heading" and line.underline and \
+                line.underline.text.strip().startswith("-"):
+            break
+        if line.kind == "prose" and not line.item:
+            opening = opening or line
+            if line.text.startswith("The raw custom resource definition"):
+                raw = True
+    if opening is None:
+        return
+    if not re.match(r"^The (`{1,2})\w+\1 custom resource\b", opening.text):
+        yield Finding(opening.n, "resource-page-opening",
+                      "open with 'The ``X`` custom resource ...'")
+    elif not raw:
+        yield Finding(opening.n, "resource-page-opening",
+                      "follow the opening with 'The raw custom resource "
+                      "definition for the ``X`` custom resource can be "
+                      "viewed by running:' and its command")
+
+
+CHECKS = [check_banned_characters, check_banned_words, check_banned_headings,
+          check_emphasis, check_admonitions, check_oxford_commas,
+          check_headings, check_lists, check_one_line_paragraphs,
+          check_literal_style, check_fences, check_field_lists,
+          check_resource_page_opening]
+
+
+def check_file(path, kind, text):
+    rules = TYPES[kind]
+    doc = Document(path, kind, text)
+    found = []
+    for check in CHECKS:
+        for finding in check(doc):
+            if finding.rule in rules:
+                found.append((finding, rules[finding.rule]))
+    return found
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--all", action="store_true",
+                        help="check every line, not only changed lines")
+    parser.add_argument("paths", nargs="+", metavar="PATH")
+    args = parser.parse_args(argv)
+    errors = 0
+    for path in args.paths:
+        kind = route(path)
+        if kind is None:
+            continue
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
+        for finding, severity in check_file(path, kind, text):
+            message = finding.message
+            if severity == WARNING:
+                message = "warning: " + message
+            else:
+                errors += 1
+            print("%s:%d:%s:%s" % (path, finding.line, finding.rule,
+                                   message))
+    return 1 if errors else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -107,6 +107,24 @@ PAGE_RULES = {
     "paragraph-length": WARNING,
 }
 
+# Release notes are built with the user docs pages, but wrapped at 80
+# columns, and each change is an entry with rules of its own.
+NOTES_RULES = {
+    "heading-syntax": ERROR,
+    "heading-level": ERROR,
+    "heading-underline": ERROR,
+    "bullet-marker": ERROR,
+    "numbered-list": ERROR,
+    "literal-style": ERROR,
+    "fence-tag": ERROR,
+    "prompt": ERROR,
+    "yaml-sequence": ERROR,
+    "line-length": ERROR,
+    "hanging-indent": ERROR,
+    "bullet-spacing": ERROR,
+    "entry-length": WARNING,
+}
+
 # Developer docs and READMEs are plain GitHub Markdown, read on GitHub. They
 # share these rules and differ in how they wrap.
 GITHUB_MARKDOWN_RULES = {
@@ -128,7 +146,7 @@ README_RULES = {**GITHUB_MARKDOWN_RULES, "line-length": ERROR}
 
 TYPES = {
     "project-docs": dict(SHARED_RULES, **PAGE_RULES),
-    "release-notes": dict(SHARED_RULES),
+    "release-notes": dict(SHARED_RULES, **NOTES_RULES),
     "developer-docs": dict(SHARED_RULES, **DEVELOPER_DOCS_RULES),
     "readmes": dict(SHARED_RULES, **README_RULES),
 }
@@ -136,8 +154,9 @@ TYPES = {
 # Markup the reference keeps the same across a whole type. A type these
 # lists leave out takes the user docs pages' behaviour: a page keeps the
 # literal style it was written in, and a YAML fence is tagged 'yaml'.
-TYPE_NAMES = {"developer-docs": "developer docs", "readmes": "READMEs"}
-SINGLE_BACKTICKS = ["developer-docs", "readmes"]
+TYPE_NAMES = {"release-notes": "release notes",
+              "developer-docs": "developer docs", "readmes": "READMEs"}
+SINGLE_BACKTICKS = ["release-notes", "developer-docs", "readmes"]
 UNTAGGED_FENCES = ["developer-docs", "readmes"]
 
 # ---------------------------------------------------------------------------
@@ -361,7 +380,23 @@ class Document:
                 m = LIST_ITEM.match(re.sub(r"^\s*(>\s?)+", "", text))
                 if m:
                     marker = m.group(1)
-                    line.item = marker if marker in "*+-" else "1."
+                    if marker in "*+-":
+                        line.item = marker
+                    elif not self.wrapped_number(i, marker):
+                        line.item = "1."
+
+    def wrapped_number(self, i, marker):
+        """Whether a number opening line i, such as a year, is text wrapped
+        from the paragraph above. A numbered list can interrupt a paragraph
+        only by starting at 1, unless the paragraph is a numbered item."""
+        if int(marker[:-1]) == 1:
+            return False
+        j = i - 1
+        while j >= 0 and self.lines[j].kind == "prose":
+            if self.lines[j].item == "1.":
+                return False
+            j -= 1
+        return j < i - 1
 
     def prose_lines(self):
         """Lines the voice rules read: headings, paragraphs, list items,
@@ -714,13 +749,89 @@ def check_resource_page_opening(doc):
                       "viewed by running:' and its command")
 
 
+def check_hanging_indent(doc):
+    """Report a line of a bullet's text, after its first, that is not
+    indented exactly two spaces, under the text that follows '* '."""
+    inside = blank = False
+    for line in doc.lines:
+        if line.kind == "blank":
+            blank = True
+            continue
+        if line.kind == "code":
+            continue
+        indent = len(line.text) - len(line.text.lstrip())
+        if line.item and indent == 0:
+            inside = True
+        elif line.kind in ("heading", "underline") or (blank and not indent):
+            inside = False
+        elif inside and line.kind == "prose" and indent != 2:
+            yield Finding(line.n, "hanging-indent",
+                          "indented %d, indent a bullet's later lines two "
+                          "spaces" % indent)
+        blank = False
+
+
+# The words a release-notes entry runs to before it warns.
+ENTRY_WORDS = 100
+
+
+def entries(doc):
+    """The lines of each entry: a bullet under a section heading, with the
+    lines that continue it and any indented paragraph or code below it."""
+    entry, section, blank = None, False, False
+    for line in doc.lines:
+        if line.kind == "blank":
+            blank = True
+            continue
+        top = not line.text[:1].isspace() and line.kind != "code"
+        if line.kind in ("heading", "underline") or (blank and top) or \
+                (line.item and top):
+            if entry:
+                yield entry
+            entry = None
+        if line.kind == "underline" and line.text.strip().startswith("-"):
+            section = True
+        if section and line.item and top:
+            entry = []
+        if entry is not None:
+            entry.append(line)
+        blank = False
+    if entry:
+        yield entry
+
+
+def check_bullet_spacing(doc):
+    """Report an entry that follows the one above it with no blank line
+    between them. The summary list a release opens with, before its first
+    section, is not made of entries and stays tight."""
+    for entry in entries(doc):
+        above = doc.lines[entry[0].n - 2]
+        if above.kind in ("prose", "fence"):
+            yield Finding(entry[0].n, "bullet-spacing",
+                          "no blank line above the entry, separate entries "
+                          "with a blank line", also=[above.n])
+
+
+def check_entry_length(doc):
+    for entry in entries(doc):
+        text = " ".join(line.content for line in entry
+                        if line.kind == "prose")
+        words = len(mask(text).split())
+        if words > ENTRY_WORDS:
+            yield Finding(entry[0].n, "entry-length",
+                          "entry is %d words, keep it near 45 and move the "
+                          "detail into the docs page it links" % words,
+                          also=[line.n for line in entry])
+
+
 CHECKS = [check_banned_characters, check_banned_words, check_banned_headings,
           check_emphasis, check_admonitions, check_oxford_commas,
           check_headings, check_lists, check_loose_lists,
           check_one_line_paragraphs, check_line_length,
           check_literal_style, check_fences, check_field_lists,
           check_resource_page_opening, check_clause_colons,
-          check_paragraph_lengths]
+          check_paragraph_lengths, check_hanging_indent,
+          check_bullet_spacing, check_entry_length]
 
 
 def check_file(path, kind, text, changed=None):

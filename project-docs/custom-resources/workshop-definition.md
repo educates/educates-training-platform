@@ -572,7 +572,7 @@ description: The Argo CD command line client.
 
 The manifest is what a workshop session looks for to confirm that the package arrived. When a workshop session starts, each package declared as an image is checked for its manifest, and one line per package is written to ``download-workshop.log`` naming the package and how it was delivered.
 
-If the manifest of a package is missing, the package is reported there and an error dialog is shown on the workshop session dashboard, rather than the session starting without the package. This is what happens when an image which is not an extension package is declared as one.
+If the manifest of a package is missing, the package is reported in ``download-workshop.log`` and an error dialog is shown on the workshop session dashboard, rather than the session starting without the package. This is what happens when an image which is not an extension package is declared as one.
 
 Such an image is built with the ``educates package publish`` command, which takes a package source directory holding the manifest beside the reserved ``common``, ``linux-amd64`` and ``linux-arm64`` directories, and publishes one child image per platform. Files common to every platform go in ``common``, and a platform directory overlays it, which is how a package ships a different binary per architecture under the same image reference.
 

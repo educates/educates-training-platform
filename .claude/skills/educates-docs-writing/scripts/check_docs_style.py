@@ -124,19 +124,20 @@ BANNED_CHARACTERS = [
     (r"\?", "question mark"),
 ]
 
-# (regular expression, the word as the message names it). Matched without
-# regard to case.
+# (regular expression, the word or phrase as SKILL.md lists it). Matched
+# without regard to case.
 BANNED_WORDS = [
     (r"\bseamless(ly)?\b", "seamless"),
     (r"\brobust(ly|ness)?\b", "robust"),
     (r"\bpowerful(ly)?\b", "powerful"),
     (r"\bleverag(e|es|ed|ing)\b", "leverage"),
     (r"\bcomprehensive(ly)?\b", "comprehensive"),
-    (r"\bstreamlin(e|es|ed|ing)\b", "streamline"),
     (r"\bcrucial(ly)?\b", "crucial"),
     (r"\beffortless(ly)?\b", "effortless"),
     (r"\butili[sz](e|es|ed|ing|ation)\b", "utilize"),
-    (r"\bkey (decision|concept|consideration)s?\b", "key decisions"),
+    (r"\bkey decisions?\b", "key decision"),
+    (r"\bkey concepts?\b", "key concept"),
+    (r"\bkey considerations?\b", "key consideration"),
     (r"\bgoal is to help\b", "the goal is to help"),
 ]
 
@@ -158,8 +159,8 @@ SHELL_TAGS = ["bash", "console", "sh", "shell", "shell-session", "zsh"]
 # Labels that open a paragraph in place of a "Note that" sentence.
 ADMONITION_LABELS = ["Note", "Warning", "Important", "Tip", "Caution"]
 
-# (regular expression, what to write instead). Matched without regard to
-# case.
+# (regular expression, what to write instead, as SKILL.md lists it).
+# Matched without regard to case.
 SPELLINGS = [
     (r"\bbehavior", "behaviour"),
     (r"\bartifact", "artefact"),

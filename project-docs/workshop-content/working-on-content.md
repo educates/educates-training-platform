@@ -80,6 +80,22 @@ educates deploy-workshop -f published-workshop.yaml
 
 to publish the workshop, or use `kubectl` to apply it to a cluster and register the workshop with a training portal.
 
+(exporting-a-training-portal)=
+Exporting a training portal
+---------------------------
+
+If you want to move a training portal and the workshops it hosts from the local Kubernetes cluster to another cluster, you can export them as Kubernetes resources by running:
+
+```
+educates cluster portal export --image-repository docker.io/username --workshop-version 1.0
+```
+
+This writes the `TrainingPortal` resource of the training portal named by `--portal`, `educates-cli` by default, followed by the `Workshop` resource of each workshop it references, to standard output as a single stream of YAML documents. To write each resource to a file of its own in a directory instead, add `--as-files` with the name of the directory.
+
+The exported resources can be applied to another cluster as they are, since the status and the metadata set by the cluster are removed from them, as is the password of the training portal. References to `$(image_repository)` and `$(workshop_version)` in the workshop definitions are replaced with the values of `--image-repository` and `--workshop-version`, as `educates export-workshop` does. The `spec.publish` section of each workshop definition is dropped.
+
+The command is also available as `educates export-portal`.
+
 Local build of workshop image
 -----------------------------
 

@@ -495,6 +495,7 @@ The ``alias`` property needs to be set to different values for each workshop in 
 
 Note that the values of environment variables set in ``env`` are not secret. This is because they are held in the ``TrainingPortal`` resource and copied into the ``WorkshopSession`` resource of every workshop session created from it, so anyone permitted to read those resources can read them, and so can every training portal on the cluster. You should not use ``env`` to pass a password, token or other credential to a workshop.
 
+(overriding-portal-credentials)=
 Overriding portal credentials
 -----------------------------
 

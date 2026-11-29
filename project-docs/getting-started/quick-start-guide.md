@@ -39,6 +39,7 @@ Depending on the Docker Desktop version you are running, you may also need to en
 
 * Use kernel networking for UDP (Settings->Resources->Network).
 
+(downloading-the-cli)=
 Downloading the CLI
 -------------------
 

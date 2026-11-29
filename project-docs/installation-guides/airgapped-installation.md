@@ -3,6 +3,7 @@ Air-gapped Installation
 
 Educates can be installed on clusters without internet access, or against an internal registry mirror, using the digest-pinned image list published with every release.
 
+(airgapped-release-contents)=
 What a release provides
 -----------------------
 

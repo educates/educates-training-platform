@@ -125,6 +125,7 @@ In either mode, a deleted `EducatesClusterConfig` therefore waits while any plat
 
 Note that uninstalling the chart first would remove the operator that processes the finalizers, and the deletion would then never complete.
 
+(helm-based-installation-runtime-chart)=
 Installing the runtime chart without the operator
 -------------------------------------------------
 

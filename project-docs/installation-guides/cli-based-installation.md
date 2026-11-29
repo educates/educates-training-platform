@@ -40,6 +40,7 @@ educates admin platform render --config config.yaml \
 
 Any part not written to a file is still written to standard output, so either part can instead be piped to its command with `-f -`.
 
+(cli-based-installation-deploy)=
 Deploying the platform
 ----------------------
 

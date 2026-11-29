@@ -13,13 +13,15 @@ To create a local Kubernetes cluster using Kind and deploy Educates, run the com
 educates local cluster create
 ```
 
-If no local configuration file exists yet, this command creates a default one for you, prints where it wrote it, and continues with the default settings, so this single command is all you need to get started. It also writes the router address, the IP address of your host every local cluster is served on, when it is not set yet, as described in [router address](local-router-address) below. See [custom configuration](custom-configuration) below to view or change that configuration.
+If no local configuration file exists yet, this command creates a default one for you, prints where it wrote it and continues with the default settings, so this single command is all you need to get started. It also writes the router address, the IP address of your host every local cluster is served on, when it is not set yet, as described in [router address](local-router-address) below. See [custom configuration](custom-configuration) below to view or change that configuration.
 
 (local-router-address)=
 Router address
 --------------
 
-Every local cluster is served through one router, the Docker container `educates-router`, which publishes ports 80 and 443 once, on the router address, and sends each request to the local cluster that owns the name it asks for. It also publishes port 6443 there, for the API servers of the local clusters, as described [below](local-router-api-servers). Kind nodes publish no ports on your host but their API server's, on a loopback port that the cluster's kube context uses. The router reaches each cluster's ingress on the cluster's control-plane node, over Docker's `kind` network, by the node container's name. Every local cluster's names resolve to the router address, so the router address is the one host address the local environment needs.
+Every local cluster is served through one router, the Docker container `educates-router`, which publishes ports 80 and 443 once, on the router address, and sends each request to the local cluster that owns the name it asks for. It also publishes port 6443 there, for the API servers of the local clusters, as described in [API servers through the router](local-router-api-servers). Every local cluster's names resolve to the router address, so the router address is the one host address the local environment needs.
+
+The router reaches each cluster's ingress on the cluster's control-plane node, over Docker's `kind` network, by the node container's name. Kind nodes publish no ports on your host but their API server's, on a loopback port that the cluster's kube context uses.
 
 The router address lives in `router.yaml` in the data home, a file of its own beside the cluster configurations, since it is shared by every cluster:
 
@@ -32,39 +34,87 @@ kind: EducatesLocalRouter
 address: 192.168.1.10
 ```
 
-`educates local config init`, `educates local cluster create` and `educates local cluster start` write `router.yaml` when it is missing, with the IP address of your host and the comment above. The first line points an editor with a YAML language server at the schema of the file, so it validates the file and completes its field, and `educates local config explain --kind router` describes it. When the IP address of your host can't be detected, they write nothing and fail, saying that the router address must be set. An existing `router.yaml` is never overwritten. The router address must be a specific IP address of a network interface of your host:
+`educates local config init`, `educates local cluster create` and `educates local cluster start` write `router.yaml` when it is missing, with the IP address of your host and the comment above. If the IP address of your host can't be detected, they write nothing and fail, saying that the router address must be set. An existing `router.yaml` is never overwritten.
+
+The first line points an editor with a YAML language server at the schema of the file, so it validates the file and completes its field, and `educates local config explain --kind router` describes it.
+
+The router address must be a specific IP address of a network interface of your host:
 
 * It cannot be `0.0.0.0` or `::`, which names no address the clusters' names could resolve to.
-
 * It cannot be a loopback address, such as `127.0.0.1` or `::1`. Workshop sessions, and the nodes as they pull images, resolve the clusters' names to the router address, and at a loopback address they would reach themselves rather than your host. For the same reason, an alias added to the loopback interface does not work as the router address.
-
 * It must be an address one of your host's network interfaces has, since an address on none reaches nothing. This is checked wherever the router is created, and when `educates local router update --address` sets the address.
 
-The IP address of a laptop changes when it moves between networks, and the router never follows it by itself, since a cluster's `nip.io` domain contains the router address. An alias added to a network interface, such as `10.10.10.1`, survives network changes. On macOS, add it once with ``sudo ifconfig en0 alias 10.10.10.1 netmask 255.255.255.255``, and on Linux with ``sudo ip address add 10.10.10.1/32 dev eth0``. Neither command keeps the address across a restart of your host, so add it again after one, or configure it permanently through your operating system's network settings. Then make it the router address:
+The IP address of a laptop changes when it moves between networks, and the router never follows it by itself, since a cluster's `nip.io` domain contains the router address. An alias added to a network interface, such as `10.10.10.1`, survives network changes. To add the alias on macOS, run:
+
+```
+sudo ifconfig en0 alias 10.10.10.1 netmask 255.255.255.255
+```
+
+On Linux, run:
+
+```
+sudo ip address add 10.10.10.1/32 dev eth0
+```
+
+Note that neither command keeps the address across a restart of your host, so add it again after one, or configure it permanently through your operating system's network settings. Then make the alias the router address:
 
 ```
 educates local router update --address 10.10.10.1
 ```
 
-This sets `address` in `router.yaml`, keeping the file's comments, points the local DNS resolver at the new address, and re-creates the router on it, as described in [checking and updating the router](local-router-commands). A cluster whose domain is the `nip.io` name of the router address takes the new name, and needs deploying again, with `educates admin platform deploy --local-config`. You can also set `address` in `router.yaml` by hand. The router then moves at the next `educates local router update`, `educates local cluster create` or `start`, and the resolver at the next `educates local resolver update`.
+This sets `address` in `router.yaml`, keeping the file's comments, points the local DNS resolver at the new address and re-creates the router on it, as described in [checking and updating the router](local-router-commands). A cluster whose domain is the `nip.io` name of the router address takes the new name, and needs to be deployed again with `educates admin platform deploy --local-config`.
 
-With no `ingress.domain` in its configuration, the default local cluster is served at the `nip.io` name of the router address, with dashes, such as `192-168-1-10.nip.io` for `192.168.1.10`. A named cluster takes its name under it, such as `test2.192-168-1-10.nip.io`, as described in [running several local clusters](multiple-local-clusters). As `nip.io` names only IPv4 addresses, a router address that is an IPv6 address needs an `ingress.domain` of your own. A cluster has no host address of its own, so its configuration has no `cluster.listenAddress`. A configuration in the data home written by an earlier release that still declares one has it removed the first time a command reads it, keeping the previous configuration as a backup beside it, and the default cluster's address becomes the router address when `router.yaml` is missing, as the [configuration settings](configuration-settings) describe.
+You can also set `address` in `router.yaml` by hand. The router then moves at the next `educates local router update`, `educates local cluster create` or `educates local cluster start`, and the resolver at the next `educates local resolver update`.
 
-The router sends plain HTTP on port 80 by the request's `Host` header, without its port, to the cluster whose domain, or one of whose `resolver.extraDomains`, matches it. A domain matches itself and every name under it, so `workshop.educates.test` reaches the cluster on `educates.test`. Websocket connections, such as a workshop terminal's, pass through and may stay idle for an hour. The router never redirects plain HTTP to HTTPS. A request reaches the router only for a name that resolves to the router address, and the local DNS resolver points only the domains of local clusters there. A name under a cluster's domain that the cluster has no ingress for, such as a training portal deployed on another cluster, therefore reaches that cluster, and its ingress controller answers with its own `404` response. The router's own plain-text `404` response, listing the domains the router serves, answers a name that resolves to the router address but that no local cluster serves, such as the router address itself, or a `nip.io` name of it that no cluster uses, like `anything.10-10-10-1.nip.io` for the router address `10.10.10.1`. Asking for the name of a stopped cluster gets a plain-text `503` response naming the cluster and the `educates local cluster start` command that starts it. A cluster you start again is reached with nothing more to do, even when its node comes back on another address.
+With no `ingress.domain` in its configuration, the default local cluster is served at the `nip.io` name of the router address, with dashes, such as `192-168-1-10.nip.io` for `192.168.1.10`. A named cluster takes its name under it, such as `test2.192-168-1-10.nip.io`, as described in [running several local clusters](multiple-local-clusters). As `nip.io` names only IPv4 addresses, a router address that is an IPv6 address needs an `ingress.domain` of your own.
 
-The router sends HTTPS on port 443 by the server name in the TLS handshake, matched against the same domains in the same way, and passes the connection through untouched to the cluster's ingress on its control-plane node. The cluster keeps presenting its own certificate, the one cert-manager issued from the CA minted for its domain, or the wildcard certificate you cached for it, so your browser trusts it as it would without the router, and the router holds no certificate or private key of any cluster. Plain HTTP for such a cluster reaches its ingress too, which redirects it to HTTPS. As the router has no certificate to answer with, it closes the connection during the handshake for a server name no local cluster serves, for a handshake with no server name, such as one made to the router address itself, and for the name of a stopped cluster: your browser reports that the connection was closed, where plain HTTP would get the `404` or `503` response. Connections passed through, such as a workshop terminal's over HTTPS, may stay idle for an hour. A cluster can instead have the router end TLS for it, with a certificate the router holds, as described in [TLS ended at the router](local-router-tls-termination).
+A cluster has no host address of its own, so its configuration has no `cluster.listenAddress`. If a configuration in the data home still declares one, it is removed the first time a command reads the configuration, and the previous configuration is kept as a backup beside it. When `router.yaml` is missing, the address the default cluster declared becomes the router address, as the [configuration settings](configuration-settings) describe.
 
-`educates local cluster create` and `educates local cluster start` create the router when it is missing. They re-create it when it runs another image than the one the command line tool pins, as after an upgrade of the command line tool, when it listens on another address than the one in `router.yaml`, or when it has stopped. Re-creating the router drops every open connection through it, those of every cluster. Otherwise they, and `educates local cluster delete`, render the router's configuration again and reload it, which keeps open connections, such as workshop terminals, on the previous configuration until they close. The router's configuration is rendered into the `router` folder of the data home, which the router container mounts. Stopping a cluster changes nothing in the router. The router runs with Docker's restart policy `always`, so it comes back when Docker restarts, and `educates local cluster delete --all` removes it, with its folder, together with the last local cluster, keeping `router.yaml`.
+Requests through the router
+---------------------------
 
-Creating the router is the check that ports 80, 443 and 6443 are free on the router address. When the router can't publish them, the command fails before the Kind cluster is touched, with the error from Docker naming the address and the ports. Port 6443 is where the router serves the clusters' API servers, as described in [API servers through the router](local-router-api-servers), so `educates local cluster create` also refuses a configuration whose `cluster.apiServer.port` is 6443 on the router address or on every host address, as `cluster.apiServer.address: 0.0.0.0` asks, before the router or Kind is touched. Kind publishes the API server on `127.0.0.1` when `cluster.apiServer.address` is not set, which leaves the router address free. A cluster created by an earlier release of the command line tool publishes ports 80 and 443 from its own node and can't run beside the router: when one exists, running or stopped, the error names it and gives the commands to delete it and create it again.
+The router sends a plain HTTP request on port 80 to the cluster whose domain matches the request's `Host` header, without its port, or one of whose `resolver.extraDomains` matches it. A domain matches itself and every name under it, so `workshop.educates.test` reaches the cluster on `educates.test`. Websocket connections, such as a workshop terminal's, pass through and may stay idle for an hour.
 
-On Docker Desktop 4.97 or later, turn on "Allow privileged port forwarding to external machines", under **Settings > Advanced**. Docker Desktop otherwise serves published ports below 1024 on loopback addresses only, and the router's ports 80 and 443 are on the router address, which is not a loopback address. Wherever the router is created, `educates local cluster create` and `educates local cluster start` refuse to run while the setting is off, and warn when they can't read it.
+The router never redirects plain HTTP to HTTPS. A request reaches the router only for a name that resolves to the router address, and the local DNS resolver points only the domains of local clusters there. A name under a cluster's domain that the cluster has no ingress for, such as a training portal deployed on another cluster, therefore reaches that cluster, and its ingress controller answers with its own `404` response.
+
+A request for a name that resolves to the router address but that no local cluster serves gets the router's own plain-text `404` response, listing the domains the router serves. This is the case for the router address itself, or for a `nip.io` name of it that no cluster uses, such as `anything.10-10-10-1.nip.io` for the router address `10.10.10.1`.
+
+A request for the name of a stopped cluster gets a plain-text `503` response naming the cluster and the `educates local cluster start` command that starts it. A cluster you start again is reached with nothing more to do, even when its node comes back on another address.
+
+The router sends HTTPS on port 443 by the server name in the TLS handshake, matched against the same domains in the same way, and passes the connection through untouched to the cluster's ingress on its control-plane node. The cluster keeps presenting its own certificate, the one cert-manager issued from the CA minted for its domain, or the wildcard certificate you cached for it. Your browser therefore trusts it as it would without the router, and the router holds no certificate or private key of any cluster.
+
+Plain HTTP for such a cluster reaches its ingress too, which redirects it to HTTPS. Connections passed through, such as a workshop terminal's over HTTPS, may stay idle for an hour.
+
+As the router has no certificate to answer with, it closes the connection during the handshake for the name of a stopped cluster, for a server name no local cluster serves and for a handshake with no server name, such as one made to the router address itself. Your browser then reports that the connection was closed, where plain HTTP would get the `404` or `503` response.
+
+A cluster can instead have the router end TLS for it, with a certificate the router holds, as described in [TLS ended at the router](local-router-tls-termination).
+
+Creating the router
+-------------------
+
+`educates local cluster create` and `educates local cluster start` create the router when it is missing. They re-create it when it has stopped, when it listens on another address than the one in `router.yaml` or when it runs another image than the one the command line tool pins, as after an upgrade of the command line tool. Re-creating the router drops every open connection through it, those of every cluster.
+
+Otherwise these commands, and `educates local cluster delete`, render the router's configuration again and reload it. This keeps open connections, such as workshop terminals, on the previous configuration until they close. The router's configuration is rendered into the `router` folder of the data home, which the router container mounts.
+
+Stopping a cluster changes nothing in the router. The router runs with Docker's restart policy `always`, so it comes back when Docker restarts. `educates local cluster delete --all` removes it, with its folder, together with the last local cluster, keeping `router.yaml`.
+
+Creating the router is the check that ports 80, 443 and 6443 are free on the router address. If the router can't publish them, the command fails before the Kind cluster is touched, with the error from Docker naming the address and the ports.
+
+Port 6443 is where the router serves the clusters' API servers, as described in [API servers through the router](local-router-api-servers). Before the router or Kind is touched, `educates local cluster create` therefore also refuses a configuration whose `cluster.apiServer.port` is 6443 on the router address, or on every host address as `cluster.apiServer.address: 0.0.0.0` asks. Kind publishes the API server on `127.0.0.1` when `cluster.apiServer.address` is not set, which leaves the router address free.
+
+A cluster created by an earlier release of the command line tool publishes ports 80 and 443 from its own node and can't run beside the router. If one exists, running or stopped, the error names it and gives the commands to delete it and create it again.
+
+If you use Docker Desktop 4.97 or later, you need to turn on "Allow privileged port forwarding to external machines" (Settings->Advanced). Docker Desktop otherwise serves published ports below 1024 on loopback addresses only, and the router's ports 80 and 443 are on the router address, which is not a loopback address. A command that creates or re-creates the router, such as `educates local cluster create` or `educates local cluster start`, refuses to run while the setting is off, and warns when it can't read the setting.
 
 (local-router-api-servers)=
 API servers through the router
 ------------------------------
 
-The router also serves the API server of every local cluster, on port 6443 of the router address. It sends each connection to the cluster whose control plane container the server name in the TLS handshake names, `educates-control-plane` for the default cluster and `educates-<name>-control-plane` for a named one, and passes it through untouched to the cluster's API server, which presents its own certificate. That certificate names the control plane container, so a client that gives the container's name as its TLS server name verifies it as it is, with no change to the cluster, whatever the cluster's ingress domain. A connection that is not TLS, gives no server name, or gives one that names no cluster's control plane container is closed. Your host and the pods of every local cluster reach the router address, so they reach every cluster's API server there alike. The kubeconfig that `educates admin lookup kubeconfig` writes for a local cluster names it this way, as [cluster monitoring](../lookup-service/cluster-monitoring) describes, and so can `kubectl` with the cluster's own kube context:
+The router also serves the API server of every local cluster, on port 6443 of the router address. It sends each connection to the cluster whose control plane container the server name in the TLS handshake names, `educates-control-plane` for the default cluster and `educates-<name>-control-plane` for a named one. It passes the connection through untouched to the cluster's API server, which presents its own certificate.
+
+That certificate names the control plane container, so a client that gives the container's name as its TLS server name verifies it as it is, with no change to the cluster, whatever the cluster's ingress domain. If a connection is not TLS, gives no server name or gives one that names no cluster's control plane container, it is closed.
+
+Your host and the pods of every local cluster reach the router address, so they reach every cluster's API server there alike. The kubeconfig that `educates admin lookup kubeconfig` writes for a local cluster names it this way, as [cluster monitoring](../lookup-service/cluster-monitoring) describes, and so can `kubectl` with the cluster's own kube context:
 
 ```
 kubectl --context kind-educates-test2 --server https://10.10.10.1:6443 --tls-server-name educates-test2-control-plane get nodes
@@ -82,7 +132,15 @@ To see the router and where it sends each name, run:
 educates local router status
 ```
 
-It shows the router address from `router.yaml`, whether the router container runs, the address and the ports it publishes, and its image. A table follows, with a row for each name the router sends to a local cluster: the ingress domain and the `resolver.extraDomains` of every local cluster that exists, running or stopped. Each row names the cluster, shown as `(default)` for the default cluster, says how the router serves the name's HTTPS in the `TLS` column, and gives the cluster's state. In the `TLS` column, `passthrough` sends the connection to the cluster untouched, so the cluster presents its own certificate, `terminated` ends TLS at the router for the ingress domain of a cluster with `ingress.externalTLSTermination`, and `none` serves an extra domain of such a cluster on port 80 only, as described in [TLS ended at the router](local-router-tls-termination):
+It shows the router address from `router.yaml`, whether the router container runs, the address and the ports it publishes and its image. A table follows, with a row for each name the router sends to a local cluster, which are the ingress domain and the `resolver.extraDomains` of every local cluster that exists, running or stopped.
+
+Each row names the cluster, shown as `(default)` for the default cluster, says in the `TLS` column how the router serves the name's HTTPS and gives the cluster's state. The `TLS` column holds one of:
+
+* `passthrough` - The router sends the connection to the cluster untouched, so the cluster presents its own certificate.
+* `terminated` - The router ends TLS for the ingress domain of a cluster with `ingress.externalTLSTermination`, as described in [TLS ended at the router](local-router-tls-termination).
+* `none` - The router serves an extra domain of such a cluster on port 80 only.
+
+For example:
 
 ```
 Router address:   10.10.10.1
@@ -94,7 +152,7 @@ educates.test         (default)   passthrough   running
 test2.educates.test   test2       passthrough   stopped
 ```
 
-When the router is missing, has stopped, runs another image than the one the command line tool pins, publishes on another address than the router address, or does not publish port 6443, the status says so, and that `educates local router update` creates or re-creates it. A router address that can't serve local clusters, such as an alias no network interface of your host has any more, is reported in a warning.
+When the router is missing, has stopped, runs another image than the one the command line tool pins, publishes on another address than the router address or does not publish port 6443, the status says so, and that `educates local router update` creates or re-creates it. A router address that can't serve local clusters, such as an alias no network interface of your host has any more, is reported in a warning.
 
 To apply a change to the router without creating or starting a cluster, run:
 
@@ -102,7 +160,9 @@ To apply a change to the router without creating or starting a cluster, run:
 educates local router update
 ```
 
-It renders the router's configuration again, from the configurations of every local cluster, and reloads the router, which keeps open connections, such as workshop terminals. Like `educates local cluster start`, it re-creates the router when it runs another image, publishes on another address than the router address, does not publish port 6443, or has stopped, which drops every connection through it, and it creates the router when it is missing while a local cluster exists. Run it after deploying a changed `ingress.domain` or `resolver.extraDomains` with `educates admin platform deploy --local-config`, which does not update the router.
+This renders the router's configuration again, from the configurations of every local cluster, and reloads the router, which keeps open connections, such as workshop terminals. Like `educates local cluster start`, it creates the router when it is missing while a local cluster exists. It re-creates the router when it runs another image, publishes on another address than the router address, does not publish port 6443 or has stopped, which drops every connection through it.
+
+Note that `educates admin platform deploy --local-config` does not update the router, so run `educates local router update` after deploying a changed `ingress.domain` or `resolver.extraDomains` with it.
 
 To move the router to another address, such as an alias added to a network interface, give the address with `--address`:
 
@@ -110,7 +170,11 @@ To move the router to another address, such as an alias added to a network inter
 educates local router update --address 10.10.10.1
 ```
 
-The address is checked first, by the rules of the [router address](local-router-address): a loopback address, `0.0.0.0` or `::`, and an address no network interface of your host has are refused, with the reason, and nothing changes. Otherwise the command sets `address` in `router.yaml`, keeping the file's comments, points every local cluster's names at the new address in the local DNS resolver when it is deployed, and re-creates the router on the new address. The clusters keep running. A cluster whose domain is the `nip.io` name of the router address takes the new address's name, and the command names each such cluster with the `educates admin platform deploy --local-config` command that deploys it again, so that its portals answer on the new name.
+The address is checked first, by the rules of the [router address](local-router-address). If it is a loopback address, `0.0.0.0` or `::`, or an address no network interface of your host has, it is refused with the reason and nothing changes.
+
+Otherwise the command sets `address` in `router.yaml`, keeping the file's comments, and re-creates the router on the new address. When the local DNS resolver is deployed, the command also points every local cluster's names at the new address there. The clusters keep running.
+
+A cluster whose domain is the `nip.io` name of the router address takes the new address's name. The command names each such cluster, with the `educates admin platform deploy --local-config` command that deploys it again, so that its portals answer on the new name.
 
 The `educates local router` commands act on the one router every local cluster shares, so, like the commands of the local image registry, the registry mirrors and the DNS resolver, they take no `--local-cluster` option.
 
@@ -126,13 +190,27 @@ ingress:
   externalTLSTermination: true
 ```
 
-The router then plays the part of the load balancer for that cluster. On port 443 it ends TLS for the cluster's ingress domain with a certificate it holds, and sends each request on as plain HTTP to the cluster's ingress on port 80, with the `Host` header unchanged and the `X-Forwarded-Proto: https` and `X-Forwarded-For` headers added. Every hop speaks HTTP/1.1, so websocket connections, such as a workshop terminal's, upgrade as they do over plain HTTP. As on a cloud, the cluster issues no certificate and installs no cert-manager: it is deployed with the `None` certificates provider and `ingress.protocol: https`, so its portal and workshop URLs use HTTPS, and its ingress trusts the router to set the forwarded headers, so its workloads see `X-Forwarded-Proto: https`. On port 80 the router sets `X-Forwarded-Proto: http` and `X-Forwarded-For` itself for every cluster, so no client can claim HTTPS over plain HTTP. Port 80 serves the cluster over plain HTTP, since the router never redirects to HTTPS, which keeps working the workshop services that speak only HTTP, as [secure HTTP connections](secure-http-connections) advises for a proxy in front of Educates. A stopped cluster's names get the router's `503` response over HTTPS too.
+The router then plays the part of the load balancer for that cluster. On port 443 it ends TLS for the cluster's ingress domain with a certificate it holds, and sends each request on as plain HTTP to the cluster's ingress on port 80. The `Host` header is unchanged, and the `X-Forwarded-Proto: https` and `X-Forwarded-For` headers are added.
 
-`ingress.externalTLSTermination` can't be combined with `ingress.insecure`, and a configuration that sets both is refused, naming both. A cluster that declares no `ingress.domain` keeps HTTPS on the `nip.io` name it takes. As with `ingress.insecure`, choose it before creating the cluster: switching an existing cluster changes how it is provided with certificates, which an existing installation does not allow.
+Every hop speaks HTTP/1.1, so websocket connections, such as a workshop terminal's, upgrade as they do over plain HTTP. As on a cloud, the cluster issues no certificate and installs no cert-manager. It is deployed with the `None` certificates provider and `ingress.protocol: https`, so its portal and workshop URLs use HTTPS.
 
-The router's certificate for the domain is the wildcard TLS certificate you cached for it with `educates local secrets add tls`, when one that has not expired covers the domain, the certificate a cluster ending TLS itself would serve. Otherwise the command line tool issues a certificate for the domain and `*.<domain>` from the CA minted for the domain from your root CA, `<domain>-ca-key-pair`, minting that CA first, as a deploy does, when the local secrets cache holds none. An issued certificate is valid for a year. `educates local cluster create`, `educates local cluster start` and `educates local router update` issue it again once it is within 30 days of its expiry, or when the CA minted for the domain was minted again, and say so. The certificate and its private key are kept in the `certs` folder of the router folder of the data home, the key readable only by you, and the router container runs as your user to read it, or as root on a rootless Docker engine on Linux, where root in a container is your user on the host. Deleting the cluster removes them, and removes the CA minted for the domain from the local secrets cache unless another local cluster uses it.
+The cluster's ingress trusts the router to set the forwarded headers, so its workloads see `X-Forwarded-Proto: https`. On port 80 the router sets `X-Forwarded-Proto: http` and `X-Forwarded-For` itself for every cluster, so no client can claim HTTPS over plain HTTP.
 
-The cluster trusts the CA that verifies the router's certificate, so its components and its nodes reach its own names over HTTPS through the router, as when a workshop session pulls an image from its session registry, or a workshop terminal reaches the training portal. For a certificate the command line tool issued, that is your root CA. For a cached wildcard certificate, it is the cached CA certificate that verifies it, such as the `mkcert` root certificate cached with `educates local secrets add ca mkcert-ca --cert "$(mkcert -CAROOT)/rootCA.pem"`. A deploy refuses a cached wildcard certificate that no cached CA certificate verifies, saying how to cache its CA or remove it, rather than give the cluster a CA that does not verify the router's certificate. The CA's trust Secret is copied into the cluster with the other cached secrets and named in the `None` provider's `certificates.none.caCertificateSecretRef`, and no CA key pair is copied into the cluster.
+Port 80 serves the cluster over plain HTTP, since the router never redirects to HTTPS. This keeps working the workshop services that speak only HTTP, as [secure HTTP connections](secure-http-connections) advises for a proxy in front of Educates. A stopped cluster's names get the router's `503` response over HTTPS too.
+
+`ingress.externalTLSTermination` can't be combined with `ingress.insecure`, and a configuration that sets both is refused, naming both. A cluster that declares no `ingress.domain` keeps HTTPS on the `nip.io` name it takes.
+
+As with `ingress.insecure`, choose it before creating the cluster. Switching an existing cluster changes how it is provided with certificates, which an existing installation does not allow.
+
+The router's certificate for the domain is the wildcard TLS certificate you cached for it with `educates local secrets add tls`, when one that has not expired covers the domain. This is the certificate a cluster ending TLS itself would serve.
+
+Otherwise the command line tool issues a certificate for the domain and `*.<domain>` from the CA minted for the domain from your root CA, `<domain>-ca-key-pair`, minting that CA first, as a deploy does, when the local secrets cache holds none. An issued certificate is valid for a year. `educates local cluster create`, `educates local cluster start` and `educates local router update` issue it again once it is within 30 days of its expiry, or when the CA minted for the domain was minted again, and say so.
+
+The certificate and its private key are kept in the `certs` folder of the router folder of the data home, the key readable only by you. The router container runs as your user to read it, or as root on a rootless Docker engine on Linux, where root in a container is your user on the host. Deleting the cluster removes them, and removes the CA minted for the domain from the local secrets cache unless another local cluster uses it.
+
+The cluster trusts the CA that verifies the router's certificate, so its components and its nodes reach its own names over HTTPS through the router, as when a workshop session pulls an image from its session registry, or a workshop terminal reaches the training portal. For a certificate the command line tool issued, that is your root CA. For a cached wildcard certificate, it is the cached CA certificate that verifies it, such as the `mkcert` root certificate cached with `educates local secrets add ca mkcert-ca --cert "$(mkcert -CAROOT)/rootCA.pem"`.
+
+A deploy refuses a cached wildcard certificate that no cached CA certificate verifies, saying how to cache its CA or remove it, rather than give the cluster a CA that does not verify the router's certificate. The CA's trust Secret is copied into the cluster with the other cached secrets and named in the `None` provider's `certificates.none.caCertificateSecretRef`, and no CA key pair is copied into the cluster.
 
 The CA minted for a domain may only sign for that domain, so the router's certificate covers the cluster's ingress domain and none of its `resolver.extraDomains`. The router serves the names under those extra domains on port 80 only, and closes their HTTPS connections during the handshake, as it does for a name no local cluster serves. `educates local router status` shows such a cluster's ingress domain as `terminated` in its `TLS` column, and each of its extra domains as `none`:
 
@@ -152,7 +230,7 @@ To see whether the local cluster runs, and whether Educates on it is ready, run:
 educates local cluster status
 ```
 
-It first says whether the cluster's nodes are running: all of them, none, or only some, naming those which are not. Unless the cluster is stopped, it then lists the cluster's Kubernetes nodes as the cluster reports them, each with its role, `control-plane` or `worker`, its status, its Kubernetes version, its labels and its taints:
+This first says whether all of the cluster's nodes are running, none of them or only some, naming those which are not. Unless the cluster is stopped, it then lists the cluster's Kubernetes nodes as the cluster reports them, each with its role, `control-plane` or `worker`, its status, its Kubernetes version, its labels and its taints:
 
 ```
 NODE                     ROLE            STATUS   VERSION   LABELS                            TAINTS
@@ -161,7 +239,9 @@ educates-worker          worker          Ready    v1.36.4   disktype=ssd,tier=fr
 educates-worker2         worker          Ready    v1.36.4   tier=backend                      -
 ```
 
-The labels Kubernetes puts on every node, such as `kubernetes.io/hostname`, are left out, so a node shows the labels the `cluster.nodes` list of the configuration declares for it, and the control-plane node also shows the `ingress-ready` label. To see every label of each node, those Kubernetes sets included, add `--all-labels`. When the cluster can't be reached, as while its control-plane node starts, the command says so in place of the list. Last, it lists the Educates platform components and whether each is ready, or says that Educates is not installed, as on a cluster created with `--cluster-only`.
+The labels Kubernetes puts on every node, such as `kubernetes.io/hostname`, are left out, so a node shows the labels the `cluster.nodes` list of the configuration declares for it, and the control-plane node also shows the `ingress-ready` label. To see every label of each node, those Kubernetes sets included, add `--all-labels`.
+
+When the cluster can't be reached, as while its control-plane node starts, the command says so in place of the list. Last, it lists the Educates platform components and whether each is ready, or says that Educates is not installed, as on a cluster created with `--cluster-only`.
 
 Deleting the cluster
 --------------------
@@ -172,7 +252,9 @@ If you are done with the local environment and want to delete the Kubernetes clu
 educates local cluster delete
 ```
 
-You can then run `educates local cluster create` to recreate the Kubernetes cluster. The command keeps the cluster's configuration, and removes from the [local secrets cache](local-secrets-cache) the CA key pair `<domain>-ca-key-pair` the cluster issued its ingress certificates from, unless another local cluster uses it. Recreating the cluster mints a new one from the root CA, which your browser already trusts. The root CA and any wildcard certificate you cached are never removed.
+You can then run `educates local cluster create` to recreate the Kubernetes cluster. Deleting the cluster keeps its configuration, and removes from the [local secrets cache](local-secrets-cache) the CA key pair `<domain>-ca-key-pair` the cluster issued its ingress certificates from, unless another local cluster uses it.
+
+Recreating the cluster mints a new CA key pair from the root CA, which your browser already trusts. The root CA and any wildcard certificate you cached are never removed.
 
 If you know you do not intend to recreate the Kubernetes cluster, and so want everything deleted, you can run:
 

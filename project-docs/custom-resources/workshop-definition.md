@@ -572,21 +572,21 @@ description: The Argo CD command line client.
 
 The manifest is what a workshop session looks for to confirm that the package arrived. When a workshop session starts, each package declared as an image is checked for its manifest, and one line per package is written to ``download-workshop.log`` naming the package and how it was delivered.
 
-If the manifest of a package is missing, the package is reported in ``download-workshop.log`` and an error dialog is shown on the workshop session dashboard, rather than the session starting without the package. This is what happens when an image which is not an extension package is declared as one.
+If the manifest of a package is missing, the package is reported in ``download-workshop.log`` and an error dialog is shown on the workshop session dashboard, rather than the session starting without the package. This is what happens when an image which is not an extension package is declared as one. Every package is checked before the failure is reported, so a package which did not arrive does not hide the state of the others, and the setup scripts of the other packages still run.
 
 Such an image is built with the ``educates package publish`` command, which takes a package source directory holding the manifest beside the reserved ``common``, ``linux-amd64`` and ``linux-arm64`` directories, and publishes one child image per platform. Files common to every platform go in ``common``, and a platform directory overlays it, which is how a package ships a different binary per architecture under the same image reference.
 
-A package declared as an image is delivered when deploying a workshop locally with ``educates docker workshop deploy`` as well as to a cluster. It is mounted into the session read only where the local Docker daemon supports it, and its contents are fetched where it does not. The chosen delivery is printed when the workshop is deployed, with the reason when it falls back.
+A package declared as an image is delivered when deploying a workshop locally with ``educates docker workshop deploy`` as well as to a cluster. It is mounted into the session read only where the local Docker daemon supports it, and its contents are fetched where it does not. The chosen delivery is printed when the workshop is deployed, with the reason when it falls back, followed by a line for each package naming how it was delivered.
 
 Mounting requires Docker Engine 28.0 or newer, Docker Compose 2.35 or newer and the containerd image store, all of which a current Docker Desktop meets. Note that a daemon upgraded in place from an older release may still be using the earlier image store, in which case it cannot mount however recent its version.
 
-To force either delivery rather than letting the daemon decide, for example to reproduce how a package behaves on a cluster which cannot mount, pass ``--package-delivery`` with ``image-mount`` or ``fetch``. If a mount is asked for on a daemon which cannot do it, the command reports what is missing and does not deploy the workshop.
+To force either delivery rather than letting the daemon decide, for example to reproduce how a package behaves on a cluster which cannot mount, pass ``--package-delivery`` with ``image-mount`` or ``fetch``, in place of its default of ``auto``. If a mount is asked for on a daemon which cannot do it, the command reports what is missing and does not deploy the workshop.
 
-Where the package is mounted, ``imagePullPolicy`` applies. With ``Always`` the image is pulled before deploying, which is what you want when republishing the same tag while working on a package, and with ``Never`` an error is reported when the image is not already held locally. Where the contents are fetched instead, the policy is ignored.
+Where the package is mounted, ``imagePullPolicy`` applies. With ``Always`` the image is pulled before deploying, which is what you want when republishing the same tag while working on a package, and with ``Never`` an error is reported before deploying when the image is not already held locally. Where the contents are fetched instead, the policy is ignored.
 
 A package which declares no ``imagePullPolicy`` is given the same default as on a cluster, which is ``Always`` for an image with the ``:main``, ``:master``, ``:develop`` or ``:latest`` tag and ``IfNotPresent`` for any other tag. If a pull fails but a copy of the image is already held locally, a warning is printed and that copy is used.
 
-Note that ``pullSecretRef`` is ignored when deploying with Docker, since a local deploy has no access to cluster secrets. If an image is held in a registry requiring authentication, you need to run ``docker login`` for that registry first.
+Note that ``pullSecretRef`` is ignored when deploying with Docker, since a local deploy has no access to cluster secrets. If an image is held in a registry requiring authentication, you need to run ``docker login`` for that registry first. A pull which fails for want of credentials names the image, the registry and the ``docker login`` command to run.
 
 When using Podman rather than Docker, the package is mounted only when its image is already held locally, because Podman does not pull the image behind a volume. Otherwise the contents are fetched, so the deploy succeeds either way.
 
@@ -1863,12 +1863,13 @@ The patch when applied works a bit differently to overlay patches as found elsew
 
 This means an array doesn't outright replace an existing array, but a more intelligent merge is performed of elements in the array.
 
+(workshop-instructions-layout)=
 Workshop instructions layout
 ----------------------------
 
-Workshop instructions will by default be displayed in a panel on the left hand side of the workshop dashboard. A workshop user can collapse this panel out of the way by clicking on the button at the start of the dashboard tabs.
+Workshop instructions will by default be displayed in a panel on the left hand side of the workshop dashboard. A workshop user can collapse this panel out of the way by clicking on the button at the start of the dashboard tabs, which is shown only when the workshop instructions are in this panel.
 
-The button then changes to show that clicking on it again expands the panel, restoring the width the panel had before it was collapsed. Double clicking on the divider between the panel and the dashboard tabs also collapses or expands the panel, and the divider can be dragged to change the width of the panel.
+The button then changes to show that clicking on it again expands the panel, restoring the width the panel had before it was collapsed. Double clicking on the divider between the panel and the dashboard tabs also collapses or expands the panel, and the divider can be dragged to change the width of the panel, or all the way to the left to collapse it.
 
 If you instead want the workshop instructions to be displayed in a tab of the workshop dashboard, with no left hand side panel, you can override the layout for the workshop instructions using:
 
@@ -2049,6 +2050,8 @@ spec:
 
 The version can specify the exact version supplied, or a semver style version selector, including range specification.
 
+If the version matches none of the bundled versions, the reveal.js assets are not served, and only the files in ``workshop/slides`` are.
+
 If you are using reveal.js for the slides and you have history enabled, or are using section IDs to support named links, you can use an anchor to a specific slide and that slide will be opened when clicked on:
 
 ```text
@@ -2071,6 +2074,7 @@ spec:
           version: 1.X
 ```
 
+(enabling-the-kubernetes-console)=
 Enabling the Kubernetes console
 -------------------------------
 

@@ -13,7 +13,9 @@ curl -X GET -H "Authorization: Bearer ${ACCESS_TOKEN}" \
   https://lookup.<ingress-domain>/api/v1/workshops?tenant=<tenant-name>
 ```
 
-The ``tenant`` parameter specifies which tenant to query workshops for. A client with the ``tenant`` role must supply it, and can only query tenants it has been granted access to, as defined in the ``spec.tenants`` field of its ``ClientConfig`` resource. For a client with only the ``admin`` role the parameter is optional: without it, the response lists the workshops of every training portal on every cluster, and with it, those of the tenant, whatever the client's ``spec.tenants`` says.
+The ``tenant`` parameter specifies which tenant to query workshops for. A client with the ``tenant`` role must supply it, and can only query tenants it has been granted access to, as defined in the ``spec.tenants`` field of its ``ClientConfig`` resource.
+
+For a client with only the ``admin`` role the parameter is optional. Without it, the response lists the workshops of every training portal on every cluster, and with it, those of the tenant, whatever the client's ``spec.tenants`` says.
 
 The same list for a tenant can also be requested with the tenant in the path:
 
@@ -53,7 +55,7 @@ The possible error responses are:
 * HTTP 403 - The client is not permitted to access the specified tenant.
 * HTTP 503 - The specified tenant configuration does not exist. The endpoint with the tenant in the path answers HTTP 404 instead.
 
-A custom front-end portal can use this endpoint to dynamically build a catalog of available workshops for its users. Alternatively, if the portal maintains its own database of workshops, it may not need to call this endpoint and can instead make session requests directly.
+A custom front end portal can use this endpoint to dynamically build a catalog of available workshops for its users. Alternatively, if the portal maintains its own database of workshops, it may not need to call this endpoint and can instead make session requests directly.
 
 (requesting-a-workshop-session)=
 Requesting a workshop session
@@ -76,23 +78,14 @@ curl -X POST -H "Authorization: Bearer ${ACCESS_TOKEN}" \
 The request body is a JSON object with the following properties:
 
 * ``tenantName`` (required) - The name of the tenant to request the workshop session through. The tenant determines which clusters and portals are considered when allocating the session. The client must be granted access to the tenant by the ``spec.tenants`` field of its ``ClientConfig`` resource, whether it has the ``tenant`` or the ``admin`` role.
-
 * ``workshopName`` (required) - The name of the workshop to request a session for. This must match the ``name`` of one of the workshops returned by the listing endpoint.
-
 * ``clientIndexUrl`` (required) - A URL that the user will be redirected to when the workshop session ends. This could be the main page of your custom portal. A request without one is refused with HTTP 400 and the message ``Missing clientIndexUrl``, before any training portal is contacted. For more details on how redirection works, see [Portal Integration](portal-integration).
-
 * ``clientUserId`` (optional) - A unique identifier for the end user requesting the workshop. If provided and the user already has a live session for the same workshop, the existing session will be returned rather than creating a new one, as described under [End user identification](end-user-identification). This prevents users from accidentally creating duplicate sessions and allows them to reconnect to an existing session if they close their browser. If not provided, a new session will be created for every request. It is recommended that custom portals always provide this parameter. When the ``ClientConfig`` resource of the client sets ``spec.user``, that user is used for every request of the client in place of ``clientUserId``.
-
 * ``clientActionId`` (optional) - An identifier for tracking this specific session request. This is for the custom portal's own use and is not used by the lookup service beyond including it in its logs.
-
 * ``userEmailAddress`` (optional) - The email address of the end user. This is passed through to the training portal and recorded against the user's session for administrative reference.
-
 * ``userFirstName`` (optional) - The first name of the end user. This is passed through to the training portal and recorded against the user's session for administrative reference.
-
 * ``userLastName`` (optional) - The last name of the end user. This is passed through to the training portal and recorded against the user's session for administrative reference.
-
 * ``workshopParams`` (optional) - A list of parameter objects to pass to the workshop session. Each object should have ``name`` and ``value`` fields. The workshop definition must declare in its configuration what parameters it accepts. These parameters can be used to customize the workshop experience for individual users.
-
 * ``analyticsWebhookUrl`` (optional) - A webhook URL for receiving analytics events for this specific workshop session. If provided, the training portal will send analytics events to this URL as the user progresses through the workshop. It is recommended that the custom portal include its own unique identifier as part of this URL if it needs to distinguish events for different workshop sessions.
 
 On success, the response will be an HTTP 200 with a JSON body:
@@ -131,23 +124,25 @@ For each candidate, the lookup service counts as taken the sessions awaiting act
 
 A session request which a training portal was sent and did not answer in time counts as taken as well, since the training portal may have created the session all the same. It counts until the lookup service sees a new session taken in that workshop environment, or for one minute. A request which the training portal refused, or which never reached it, stops counting at once.
 
-The candidates are ordered by the following, each one deciding only between candidates that the ones before it rank equally:
+The candidates are ordered by the following, in this order, each one deciding only between candidates that the ones before it rank equally:
 
-1. Whether the training portal has room for another session. A training portal without a maximum always has room.
-2. Whether the workshop environment has room for another session. A workshop environment without a capacity always has room.
-3. The training portal's remaining capacity, highest first. A training portal without a maximum counts as having one session left, so a training portal with a maximum and more room to spare comes first.
-4. The number of reserved sessions the workshop environment has waiting for a user, highest first.
-5. The workshop environment's remaining capacity, highest first. A workshop environment without a capacity counts as having one session left.
+* Whether the training portal has room for another session. A training portal without a maximum always has room.
+* Whether the workshop environment has room for another session. A workshop environment without a capacity always has room.
+* The training portal's remaining capacity, highest first. A training portal without a maximum counts as having one session left, so a training portal with a maximum and more room to spare comes first.
+* The number of reserved sessions the workshop environment has waiting for a user, highest first.
+* The workshop environment's remaining capacity, highest first. A workshop environment without a capacity counts as having one session left.
 
 Candidates that rank equally are ordered at random for each request, so the order in which clusters and training portals were configured never decides where a session goes.
 
 With the same workshop on two clusters at the same capacity, new sessions therefore alternate between the clusters. With different capacities, the cluster with more room takes new sessions until both have the same room left, and then the two alternate. This provides natural load balancing and allows you to scale capacity by adding more clusters and training portals rather than scaling individual clusters.
 
-The lookup service then requests a session from the candidates in that order, and moves on to the next candidate when a training portal refuses the request, answers with an error, cannot be reached, or does not answer within 10 seconds. A full candidate is still tried, last, since its training portal may have room the lookup service has not yet seen. When no candidate gives a session, the request fails with HTTP 503 and the message ``Workshop not available``. The reason each candidate failed is in the lookup service logs, with the cluster, training portal and workshop environment it concerns.
+The lookup service then requests a session from the candidates in that order, and moves on to the next candidate when a training portal refuses the request, answers with an error, cannot be reached or does not answer within 10 seconds. A full candidate is still tried, last, since its training portal may have room the lookup service has not yet seen.
+
+When no candidate gives a session, the request fails with HTTP 503 and the message ``Workshop not available``. The reason each candidate failed is in the lookup service logs, with the cluster, training portal and workshop environment it concerns.
 
 A session request is answered within 12 seconds, whatever is left to try, so that a training portal which does not answer cannot hold it for longer. A training portal which cannot be reached or does not answer is not contacted again for the same request, neither for another of its workshop environments nor for the session of a returning user. When the 12 seconds run out before a training portal gives a session, the request fails with HTTP 503 and the message ``Workshop not available``, and the lookup service logs that the request ran out of time.
 
-When a client closes its connection before it is answered, the lookup service contacts no further training portal for the request, but a request it has already sent to a training portal runs on, within the same 12 seconds, and a session the training portal gives is counted as taken. A custom front-end portal should therefore wait for the answer for at least 12 seconds: a session given after it stopped waiting stays reserved for its user until the activation token expires. The lookup service also closes a connection whose request, body included, takes more than 10 seconds to arrive, and a connection left idle for two minutes.
+When a client closes its connection before it is answered, the lookup service contacts no further training portal for the request, but a request it has already sent to a training portal runs on, within the same 12 seconds, and a session the training portal gives is counted as taken. A custom front end portal should therefore wait for the answer for at least 12 seconds, since a session given after it stopped waiting stays reserved for its user until the activation token expires. The lookup service also closes a connection whose request, body included, takes more than 10 seconds to arrive, and a connection left idle for two minutes.
 
 (end-user-identification)=
 End user identification
@@ -157,7 +152,7 @@ The ``clientUserId`` parameter plays an important role in session management. Wh
 
 Only the training portals the tenant can access are searched, so two tenants whose custom portals use the same user identifier never reach each other's sessions. A session that is stopping is never returned. If the training portal does not give the session back, the lookup service tries the user's next live session, if there is one, and otherwise requests a new session as described above.
 
-This behavior is useful in several scenarios:
+This behaviour is useful in several scenarios:
 
 * If a user accidentally closes their browser tab, they can return to the portal and click the workshop again to reconnect to their existing session.
 * It prevents a single user from consuming multiple session slots for the same workshop.

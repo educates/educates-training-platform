@@ -2,50 +2,30 @@
 Converting a Classic Workshop to Hugo
 =====================================
 
-In Educates 4.0, Hugo is the only renderer for workshop instructions. The
-classic renderer, which a workshop selected by shipping a
-``workshop/workshop.yaml`` or ``workshop/modules.yaml`` file, was removed. A
-session of a workshop still in the classic format shows a page saying so in
-place of its instructions, and the ``educates cluster workshop serve`` and
-``educates workshop render`` commands fail on it with the same message.
+Workshop instructions are rendered only with Hugo. Educates no longer supports the classic renderer, which a workshop selected by providing a ``workshop/workshop.yaml`` or ``workshop/modules.yaml`` file.
 
-This page goes through each feature of the classic renderer and gives its
-Hugo equivalent, or says that there is none and what to use instead. For the
-full description of workshop instructions rendered by Hugo, see [Hugo
-renderer configuration](hugo-renderer-configuration) and [workshop
-instructions](workshop-instructions). A workshop created with
-``educates workshop new`` shows the layout of a Hugo workshop for comparison.
+If a workshop is still in the classic format, its workshop session shows a page saying so in place of the workshop instructions. The ``educates cluster workshop serve`` and ``educates workshop render`` commands fail on such a workshop with the same message.
+
+Each section below takes a feature of the classic renderer and gives its Hugo equivalent, or says that there is none and what to use instead. For the full description of workshop instructions rendered by Hugo, see [Hugo renderer configuration](hugo-renderer-configuration) and [workshop instructions](workshop-instructions). A workshop created with ``educates workshop new`` shows the layout of a Hugo workshop for comparison.
 
 Outline of a conversion
 -----------------------
 
-Converting a classic workshop takes these steps, each described in a section
-below:
+Converting a classic workshop involves the following steps, each described in a section below:
 
-1. Rewrite any AsciiDoc pages as Markdown pages.
-2. Give each page a ``title`` in its front matter, and set the order of the
-   pages.
-3. Move data variables, and any workshop file variants, into a
-   ``workshop/config.yaml`` file.
-4. Replace Liquid and ``%var%`` references to data variables with the
-   ``param`` shortcode, declaring a data variable for each ``ENV_`` variable
-   used.
-5. Move images which sit next to pages into a page bundle or the
-   ``workshop/static`` directory.
-6. Move embedded HTML and scripts into shortcodes.
-7. Delete ``workshop/workshop.yaml``, ``workshop/modules.yaml`` and
-   ``workshop/config.js``, and remove ``WORKSHOP_FILE`` and
-   ``LOCAL_RENDERER_TYPE`` from ``session.env`` in the ``Workshop``
-   definition.
+* Rewriting any AsciiDoc pages as Markdown pages.
+* Giving each page a ``title`` in its front matter, and setting the order of the pages.
+* Moving data variables, and any workshop file variants, into a ``workshop/config.yaml`` file.
+* Replacing Liquid and ``%var%`` references to data variables with the ``param`` shortcode, and declaring a data variable for each ``ENV_`` variable used.
+* Moving images which sit next to pages into a page bundle or the ``workshop/static`` directory.
+* Moving embedded HTML and scripts into shortcodes.
+* Deleting the ``workshop/workshop.yaml``, ``workshop/modules.yaml`` and ``workshop/config.js`` files.
+* Removing ``WORKSHOP_FILE`` and ``LOCAL_RENDERER_TYPE`` from ``session.env`` in the ``Workshop`` definition.
 
 Page lists and ordering
 -----------------------
 
-A classic workshop listed its pages in ``workshop/modules.yaml``, giving each
-a title under ``name`` and optionally a label for its continue button under
-``exit_sign``. The ``workshop/workshop.yaml`` file named the workshop and
-listed, under ``modules.activate``, which of those pages were used and in what
-order. A page which was not activated was not served.
+A classic workshop listed its pages in ``workshop/modules.yaml``, giving each a title under ``name`` and optionally a label for its continue button under ``exit_sign``. The ``workshop/workshop.yaml`` file named the workshop and listed, under ``modules.activate``, which of those pages were used and in what order. A page which was not activated was not served.
 
 ```yaml
 # workshop/modules.yaml
@@ -71,10 +51,7 @@ modules:
   - 99-workshop-summary
 ```
 
-A Hugo workshop needs neither file. Every Markdown page under
-``workshop/content`` is part of the navigation, ordered by the path name of
-each page, or by Hugo's ``weight`` front matter field when any page sets it.
-The title of a page goes in the ``title`` field of its front matter:
+A Hugo workshop needs neither file. Every Markdown page under ``workshop/content`` is part of the navigation, ordered by the path name of each page, or by Hugo's ``weight`` front matter field when any page sets it. The title of a page goes in the ``title`` field of its front matter:
 
 ```markdown
 ---
@@ -84,14 +61,9 @@ title: Workshop Overview
 This is the initial landing page for your workshop.
 ```
 
-The classic renderer derived a title from the file name of a page which had
-no ``name``. Hugo does not, so a page without a ``title`` shows no heading,
-and its path appears in the table of contents.
+The classic renderer derived a title from the file name of a page which had no ``name``. Hugo does not, so a page without a ``title`` shows no heading, and its path appears in the table of contents.
 
-When the classic workshop activated only some of its pages, or ordered them
-differently from their file names, rename the files, set ``weight`` on each
-page, or list the pages as the steps of a pathway in
-``workshop/config.yaml``:
+If the classic workshop activated only some of its pages, or ordered them differently from their file names, you can rename the files, set ``weight`` on each page or list the pages as the steps of a pathway in ``workshop/config.yaml``:
 
 ```yaml
 # workshop/config.yaml
@@ -107,22 +79,14 @@ pathways:
       - 99-workshop-summary
 ```
 
-Each step is the path of a page relative to ``workshop/content``, without its
-extension, the same as the name of a classic module. Only the pages a pathway
-lists are part of its navigation.
+Each step is the path of a page relative to ``workshop/content``, without its extension, the same as the name of a classic module. Only the pages a pathway lists are part of its navigation.
 
-The ``name`` in ``workshop/workshop.yaml`` was the title shown above the
-table of contents. A Hugo workshop shows the ``title`` of the ``Workshop``
-definition there instead, or the ``title`` of the pathway when one is in use.
+The ``name`` in ``workshop/workshop.yaml`` was the title shown above the table of contents. A Hugo workshop shows the ``title`` of the ``Workshop`` definition there instead, or the ``title`` of the pathway when one is in use.
 
 Workshop file variants
 ----------------------
 
-A classic workshop could ship several workshop files, such as
-``workshop/workshop-java.yaml`` and ``workshop/workshop-python.yaml``, each
-with its own name, list of pages and data variable values under ``vars``. The
-``WORKSHOP_FILE`` environment variable selected one of them, and
-``workshop.yaml`` was used when it was not set.
+A classic workshop could provide several workshop files, such as ``workshop/workshop-java.yaml`` and ``workshop/workshop-python.yaml``, each with its own name, list of pages and data variable values under ``vars``. The ``WORKSHOP_FILE`` environment variable selected one of them, and ``workshop.yaml`` was used when it was not set.
 
 ```yaml
 # workshop/workshop-python.yaml
@@ -147,8 +111,7 @@ spec:
       value: workshop-python.yaml
 ```
 
-In a Hugo workshop each variant becomes a pathway in ``workshop/config.yaml``,
-with its own ``title``, ``steps`` and ``params``:
+In a Hugo workshop each variant becomes a pathway in ``workshop/config.yaml``, with its own ``title``, ``steps`` and ``params``:
 
 ```yaml
 # workshop/config.yaml
@@ -177,8 +140,7 @@ pathways:
         value: python
 ```
 
-The ``PATHWAY_NAME`` environment variable selects the pathway, and
-``pathways.default`` names the pathway used when it is not set:
+The ``PATHWAY_NAME`` environment variable selects the pathway, and ``pathways.default`` names the pathway used when it is not set:
 
 ```yaml
 # Workshop definition
@@ -189,17 +151,12 @@ spec:
       value: python
 ```
 
-The name of the selected pathway is available as the ``pathway_name`` data
-variable, and the ``pathway`` shortcode shows a part of a page only for one
-pathway, as shown under [Liquid templating](converting-classic-liquid).
+The name of the selected pathway is available as the ``pathway_name`` data variable, and the ``pathway`` shortcode shows a part of a page only for one pathway, as shown under [Liquid templating](converting-classic-liquid).
 
 Data variables
 --------------
 
-A classic workshop declared its own data variables under ``config.vars`` in
-``workshop/modules.yaml``. A Hugo workshop declares them under ``params`` in
-``workshop/config.yaml``, with the same ``name``, ``value`` and ``aliases``
-fields. This classic declaration:
+A classic workshop declared its own data variables under ``config.vars`` in ``workshop/modules.yaml``. A Hugo workshop declares them under ``params`` in ``workshop/config.yaml``, with the same ``name``, ``value`` and ``aliases`` fields. This classic declaration:
 
 ```yaml
 # workshop/modules.yaml
@@ -226,25 +183,17 @@ params:
   - APP_REPOSITORY
 ```
 
-As before, ``value`` is the default, and an environment variable with the
-same name as the data variable overrides it. When ``aliases`` is given, the
-environment variables it lists are checked instead, in order, and the first
-one which is set provides the value. A pathway can also have ``params`` of its
-own, which override global entries of the same name when that pathway is
-selected.
+As before, ``value`` is the default, and an environment variable with the same name as the data variable overrides it. When ``aliases`` is given, the environment variables it lists are checked in order in place of the one named by ``name``, and the first one which is set provides the value. A pathway can also have ``params`` of its own, which override global entries of the same name when that pathway is selected.
 
-A page references a data variable with the ``param`` shortcode, so
-``{{ REPOSITORY }}`` becomes ``{{< param REPOSITORY >}}``.
+A page references a data variable with the ``param`` shortcode, so ``{{ REPOSITORY }}`` becomes ``{{< param REPOSITORY >}}``.
 
 (converting-classic-environment-variables)=
 Environment variables
 ---------------------
 
-The classic renderer made every environment variable available as a data
-variable named after it with an ``ENV_`` prefix, without any declaration. Hugo
-has no such automatic variables. Instead, declare an entry under ``params`` in
-``workshop/config.yaml`` named after the environment variable, and it takes
-its value from that variable. A classic page which used:
+The classic renderer made every environment variable available as a data variable named after it with an ``ENV_`` prefix, without any declaration. Hugo has no such automatic variables.
+
+To use an environment variable, declare an entry under ``params`` in ``workshop/config.yaml`` named after the environment variable, and it takes its value from that variable. A classic page which used:
 
 ```text
 Install version {{ ENV_KUBECTL_VERSION }} of kubectl.
@@ -264,9 +213,7 @@ and then uses:
 Install version {{< param KUBECTL_VERSION >}} of kubectl.
 ```
 
-To give the data variable a different name, list the environment variable
-under ``aliases``. Naming the entry after the old ``ENV_`` name keeps each
-reference the same apart from its delimiters:
+To give the data variable a different name, list the environment variable under ``aliases``. Naming the entry after the old ``ENV_`` name keeps each reference the same apart from its delimiters:
 
 ```yaml
 # workshop/config.yaml
@@ -280,27 +227,19 @@ params:
 Install version {{< param ENV_KUBECTL_VERSION >}} of kubectl.
 ```
 
-Workshop instructions are rendered when the workshop session starts, after
-any ``setup.d`` scripts have run, and a ``params`` entry sees the environment
-variables set at that point. These include:
+Workshop instructions are rendered when the workshop session starts, after any ``setup.d`` scripts have run, and a ``params`` entry sees the environment variables set at that point. These include:
 
-* environment variables set on the workshop container through
-  ``session.env`` or ``session.envFrom`` in the ``Workshop`` definition;
-* [request parameters](passing-parameters-to-a-session) passed to a session,
-  once injected into the workshop container with ``session.envFrom``;
-* ``NAME=VALUE`` lines written to the file named by the ``WORKSHOP_ENV``
-  environment variable from a ``setup.d`` script, as described in [running
-  steps on container start](running-steps-on-container-start).
+* Environment variables set on the workshop container through ``session.env`` or ``session.envFrom`` in the ``Workshop`` definition.
+* Environment variables set and exported from ``workshop/profile.d`` scripts.
+* [Request parameters](passing-parameters-to-a-session) passed to a workshop session, once injected into the workshop container with ``session.envFrom``.
+* Environment variables a ``setup.d`` script sets by writing ``NAME=VALUE`` lines to the file named by the ``WORKSHOP_ENV`` environment variable, as described in [running steps on container start](running-steps-on-container-start).
 
-Environment variables set in ``workshop/profile``, or in a terminal, are not
-available.
+Note that environment variables set in ``workshop/profile`` are not available to the workshop instructions, as that file only affects the interactive terminal.
 
 AsciiDoc pages
 --------------
 
-The classic renderer accepted pages written in AsciiDoc, with an ``.adoc``
-extension. Hugo renders Markdown pages only, and there is no equivalent, so
-each AsciiDoc page has to be rewritten in Markdown with an ``.md`` extension.
+The classic renderer accepted pages written in AsciiDoc, with an ``.adoc`` extension. Hugo renders Markdown pages only, and there is no equivalent, so each AsciiDoc page has to be rewritten in Markdown with an ``.md`` extension.
 
 Clickable actions in AsciiDoc pages were source blocks with a ``role``:
 
@@ -316,8 +255,7 @@ command: echo "Execute command."
 ----
 ```
 
-In Markdown they are fenced code blocks with the name of the action in place
-of the language:
+In Markdown they are fenced code blocks with the name of the action in place of the language:
 
 ~~~text
 ```execute
@@ -329,23 +267,15 @@ command: echo "Execute command."
 ```
 ~~~
 
-HTML in AsciiDoc passthrough blocks, delimited by ``++++``, moves into a
-shortcode, as described under [embedded HTML and
-scripts](converting-classic-embedded-html).
+HTML in AsciiDoc passthrough blocks, delimited by ``++++``, moves into a shortcode, as described under [embedded HTML and scripts](converting-classic-embedded-html).
 
 (converting-classic-liquid)=
 Liquid templating
 -----------------
 
-The classic renderer ran every page through the Liquid template engine before
-rendering it, so a page could interpolate data variables, render parts of
-itself conditionally, and include other files. Hugo does not run Liquid, and
-leaves ``{{ name }}`` and ``{% ... %}`` in a page as literal text, so every
-such construct has to be replaced.
+The classic renderer ran every page through the Liquid template engine before rendering it, so a page could interpolate data variables, render parts of itself conditionally and include other files. Hugo does not run Liquid, and leaves ``{{ name }}`` and ``{% ... %}`` in a page as literal text, so every such construct has to be replaced.
 
-A data variable reference, including one inside a code block or clickable
-action, uses the ``param`` shortcode instead. A classic clickable action such
-as:
+A data variable reference, including one inside a code block or clickable action, uses the ``param`` shortcode instead. A classic clickable action such as:
 
 ~~~text
 ```dashboard:open-url
@@ -377,11 +307,7 @@ Install the dependencies with `pip install -r requirements.txt`.
 {{< /pathway >}}
 ```
 
-Any other condition, an include, or a Liquid filter has no built in
-equivalent and needs a shortcode of your own, placed in the
-``workshop/layouts/shortcodes`` directory. For example, a shortcode in
-``workshop/layouts/shortcodes/if-param.html`` which shows its content only
-when a data variable has a given value:
+Any other condition, an include or a Liquid filter has no builtin equivalent, and needs a shortcode of your own placed in the ``workshop/layouts/shortcodes`` directory. For example, a shortcode in ``workshop/layouts/shortcodes/if-param.html`` which shows its content only when a data variable has a given value:
 
 ```text
 {{ if eq (index .Site.Params (.Get 0)) (.Get 1) }}
@@ -397,16 +323,12 @@ Install the dependencies with `pip install -r requirements.txt`.
 {{< /if-param >}}
 ```
 
-Liquid ``{% raw %}`` and ``{% endraw %}`` tags are no longer needed, and show
-up as text if left in place, so remove them. Only text which looks like a Hugo
-shortcode needs escaping, by writing it as ``{{</* name */>}}``.
+Liquid ``{% raw %}`` and ``{% endraw %}`` tags are not needed with Hugo, and show up as text if left in place, so you should remove them. Only text which looks like a Hugo shortcode needs escaping, by writing it as ``{{</* name */>}}``.
 
 The %var% syntax
 ----------------
 
-The classic renderer also replaced a data variable name surrounded by ``%``
-characters with its value. Hugo leaves such text as it is, so replace each
-reference with the ``param`` shortcode. A classic page which used:
+The classic renderer also replaced a data variable name surrounded by ``%`` characters with its value. Hugo leaves such text as it is, so each reference needs to be replaced with the ``param`` shortcode. A classic page which used:
 
 ```text
 The session namespace is %session_namespace%.
@@ -418,30 +340,20 @@ uses instead:
 The session namespace is {{< param session_namespace >}}.
 ```
 
-A reference to an ``ENV_`` variable, such as ``%ENV_KUBECTL_VERSION%``, also
-needs a ``params`` entry, as described under [environment
-variables](converting-classic-environment-variables).
+A reference to an ``ENV_`` variable, such as ``%ENV_KUBECTL_VERSION%``, also needs a ``params`` entry, as described under [environment variables](converting-classic-environment-variables).
 
 The config.js file
 ------------------
 
-A classic workshop could provide a ``workshop/config.js`` file, whose
-JavaScript code listed the pages, set their titles and button labels, and set
-data variables, including values computed from environment variables. There is
-no equivalent, as Hugo runs no code from the workshop when it renders the
-instructions. Move each part of the file to its Hugo form:
+A classic workshop could provide a ``workshop/config.js`` file, with JavaScript code which listed the pages and set their titles and button labels. The same code could set data variables, including values computed from environment variables.
 
-* page lists, titles and variants to front matter and pathways, as described
-  above;
-* fixed data variables to ``params`` entries in ``workshop/config.yaml``;
-* computed values to an environment variable, written to ``WORKSHOP_ENV`` by a
-  ``setup.d`` script, or set in ``session.env`` of the ``Workshop``
-  definition, whose values can reference session data variables such as
-  ``$(session_name)``. A ``params`` entry then makes the environment variable
-  available to the instructions.
+There is no equivalent, as Hugo runs no code from the workshop when it renders the instructions. Each part of the file moves to its Hugo form:
 
-For example, this ``workshop/config.js`` computed a URL from two environment
-variables:
+* Page lists, titles and variants move to front matter and pathways, as described above.
+* Fixed data variables move to ``params`` entries in ``workshop/config.yaml``.
+* Computed values move to an environment variable, written to ``WORKSHOP_ENV`` by a ``setup.d`` script, or set in ``session.env`` of the ``Workshop`` definition, whose values can reference session data variables such as ``$(session_name)``. A ``params`` entry then makes the environment variable available to the instructions.
+
+For example, this ``workshop/config.js`` computed a URL from two environment variables:
 
 ```javascript
 function initialize(workshop) {
@@ -456,10 +368,9 @@ exports.default = initialize;
 module.exports = exports.default;
 ```
 
-The same value comes from an executable ``workshop/setup.d/01-app-url.sh``
-script:
+The same value comes from an executable ``workshop/setup.d/01-app-url.sh`` script:
 
-```shell
+```
 #!/bin/bash
 
 echo "APP_URL=https://app-$SESSION_NAME.$INGRESS_DOMAIN" >> $WORKSHOP_ENV
@@ -477,31 +388,21 @@ after which a page references it as ``{{< param APP_URL >}}``.
 Button labels
 -------------
 
-The ``exit_sign`` field of a page in ``workshop/modules.yaml`` set the label
-of the button at the bottom of that page. There is no equivalent. The
-``educates`` theme labels the button "Continue" on every page but the last,
-and "Finish Workshop" on the last page when the session has somewhere to
-return to, such as the training portal. That destination still comes from the
-``RESTART_URL`` environment variable.
+The ``exit_sign`` field of a page in ``workshop/modules.yaml`` set the label of the button at the bottom of that page. There is no equivalent with Hugo.
+
+The ``educates`` theme labels the button "Continue" on every page but the last, and "Finish Workshop" on the last page when the workshop session has somewhere to return to, such as the training portal. That destination still comes from the ``RESTART_URL`` environment variable.
 
 Clickable actions
 -----------------
 
-Clickable actions in Markdown pages use the same syntax with Hugo: a fenced
-code block named after the action, with a YAML body for the namespaced
-actions. Every action the classic renderer supported, including the older
-``execute`` and ``copy`` forms, works the same way with Hugo. What changes is
-around the actions:
+Clickable actions in Markdown pages use the same syntax with Hugo. Each is a fenced code block named after the action, with a YAML body for the namespaced actions.
 
-* data variables inside an action use the ``param`` shortcode, as shown under
-  [Liquid templating](converting-classic-liquid);
-* the marker for copying inline code, ``{{copy}}``, becomes the ``copy``
-  shortcode;
-* actions in AsciiDoc pages become fenced code blocks, as shown under
-  AsciiDoc pages;
-* actions triggered from a script embedded in a page need a shortcode, as
-  described under [embedded HTML and
-  scripts](converting-classic-embedded-html).
+Every action the classic renderer supported, including the older ``execute`` and ``copy`` forms, works the same way with Hugo. The changes needed are in the content around the actions:
+
+* Data variables inside an action use the ``param`` shortcode, as shown under [Liquid templating](converting-classic-liquid).
+* The marker for copying inline code, ``{{copy}}``, becomes the ``copy`` shortcode.
+* Actions in AsciiDoc pages become fenced code blocks, as shown under AsciiDoc pages above.
+* Actions triggered from a script embedded in a page need a shortcode, as described under [embedded HTML and scripts](converting-classic-embedded-html).
 
 For example, inline code marked for copying with:
 
@@ -518,11 +419,7 @@ Text to ``copy``{{< copy >}}.
 Images next to pages
 --------------------
 
-The classic renderer served the ``workshop/content`` directory as it was, so
-an image placed next to a page loaded by its file name alone. Hugo publishes a
-page ``workshop/content/name.md`` at the path ``name/``, so the same file name
-resolves under the page's own path and the image does not load. A classic
-workshop with these files:
+The classic renderer served the ``workshop/content`` directory as it was, so an image placed next to a page loaded by its file name alone. Hugo publishes a page ``workshop/content/name.md`` at the path ``name/``, so the same file name resolves under the path of the page and the image does not load. A classic workshop with these files:
 
 ```text
 workshop/content/01-workshop-instructions.md
@@ -535,17 +432,14 @@ had the page reference the image as:
 ![Architecture](architecture.png)
 ```
 
-Either turn the page into a page bundle, a directory holding the page as
-``index.md`` with its images beside it, which keeps the reference unchanged
-and the page's path, and so its pathway step, the same:
+To fix this, you can turn the page into a page bundle, a directory holding the page as ``index.md`` with its images beside it. The reference to the image then needs no change, and the path of the page, and so its pathway step, stays the same:
 
 ```text
 workshop/content/01-workshop-instructions/index.md
 workshop/content/01-workshop-instructions/architecture.png
 ```
 
-or move the image into the ``workshop/static`` directory and reference it
-through the ``baseurl`` shortcode:
+Alternatively, you can move the image into the ``workshop/static`` directory and reference it through the ``baseurl`` shortcode:
 
 ```text
 workshop/content/01-workshop-instructions.md
@@ -556,19 +450,15 @@ workshop/static/images/architecture.png
 ![Architecture]({{< baseurl >}}/images/architecture.png)
 ```
 
-See [embedding images and static
-assets](embedding-images-and-static-assets) for more details.
+For more details see [embedding images and static assets](embedding-images-and-static-assets).
 
 (converting-classic-embedded-html)=
 Embedded HTML and scripts
 -------------------------
 
-The classic renderer passed HTML written in a Markdown page through to the
-rendered page. Hugo, as Educates runs it, leaves raw HTML out of Markdown
-pages, so HTML elements and ``<script>`` elements written in a page disappear.
-Move the HTML into a shortcode in the ``workshop/layouts/shortcodes``
-directory, and use the shortcode in the page. For example, a classic page
-could expose the editor tab with:
+The classic renderer passed HTML written in a Markdown page through to the rendered page. As Educates runs Hugo, raw HTML is left out of Markdown pages, so HTML elements and ``<script>`` elements written in a page disappear.
+
+To keep such HTML, move it into a shortcode in the ``workshop/layouts/shortcodes`` directory, and use the shortcode in the page. For example, a classic page could expose the editor tab with:
 
 ```text
 <script>
@@ -578,8 +468,7 @@ window.addEventListener("load", function() {
 </script>
 ```
 
-The same script in ``workshop/layouts/shortcodes/expose-editor.html`` is used
-in the page as:
+The same script in ``workshop/layouts/shortcodes/expose-editor.html`` is used in the page as:
 
 ```text
 {{< expose-editor >}}

@@ -341,7 +341,7 @@ A copy is managed by the rule which created it or took it over, and that rule re
 
 Rules which copy the same source secret agree, whatever keys they select. The resource whose rule created the copy keeps it, and the ``targetSecret`` labels and annotations and the ``sourceSecret`` keys of that rule decide what the copy holds, even where those of the other rules differ. Where several rules of that resource copy the source secret under the name, the first of them in ``spec.rules`` decides.
 
-The other rules count the copy as in sync and write nothing. A rule which copies a different source secret leaves the copy untouched, and reports a ``Conflict`` for that namespace.
+The other rules which copy that source secret count the copy as in sync and write nothing. A rule which copies a different source secret leaves the copy untouched, and reports a ``Conflict`` for that namespace.
 
 The secrets manager never changes a secret it did not create, being one without the ``secrets.educates.dev/copier-rule`` annotation, even when it has the name a rule gives its copies. The rule leaves the secret untouched and reports a ``Conflict`` for that namespace. The same applies to a secret whose ``secrets.educates.dev/copier-rule`` annotation does not name a ``SecretCopier`` or ``SecretExporter``.
 

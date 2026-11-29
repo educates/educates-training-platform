@@ -425,7 +425,7 @@ ingress:
   insecure: true
 ```
 
-With `ingress.insecure` set, no certificate authority is needed, the `educates local secrets add ca` step is skipped, and `educates local cluster create` serves workshop sessions over HTTP. Because the ingress is not secured, some features that require a trusted secure ingress do not work, including the per session image registry, so an insecure cluster is best suited to trying Educates out rather than developing workshops that rely on those features.
+With `ingress.insecure` set, no certificate authority is needed, the `educates local secrets add ca` step is skipped and `educates local cluster create` serves workshop sessions over HTTP. Because the ingress is not secured, some features that require a trusted secure ingress do not work, including the per session image registry, so an insecure cluster is best suited to trying Educates out rather than developing workshops that rely on those features.
 
 Choose between plain HTTP and HTTPS before creating the cluster. Switching an existing cluster between the two, by setting or clearing `ingress.insecure` or by setting a custom ingress domain on a cluster created with the insecure default, changes how certificates are provided, which an existing installation does not allow, and the deploy fails saying so. The same holds for switching between a root CA and a wildcard certificate, by caching or removing a wildcard certificate for the ingress domain of an existing cluster.
 

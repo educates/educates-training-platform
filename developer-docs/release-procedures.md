@@ -24,7 +24,7 @@ Where changes are non trivial or need further explanation, the release notes sho
 
 Once a `release/*` branch has been cut, release notes and documentation updates for that release count as stabilization work and are made on the `release/*` branch. They reach `develop` through the back-merge when the release is finished.
 
-A patch release of a maintained line is never merged into `develop`, so its release notes reach the `latest` version of the documentation only when they are copied onto `develop`, as described under Support Branches and Patch Releases below.
+The support branch of a maintained line is never merged into `develop`, so the release notes of its patch releases reach the `latest` version of the documentation only when they are copied onto `develop`, as described under Support Branches and Patch Releases below.
 
 Updating the Host Images
 ------------------------

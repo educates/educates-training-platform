@@ -49,6 +49,10 @@ Markdown, read on GitHub, so they carry no MyST labels or directives.
 
 * Write each paragraph, and each list item, on one line, however long it runs.
 * Keep a paragraph to one or two sentences making one point.
+* Use a colon only at the end of a sentence, to introduce the fence or list
+  that follows. Where two clauses meet, write two sentences or join them with
+  a conjunction: "A `release/*` branch is created on the canonical repository
+  by whoever runs releases. It is never created in a fork."
 * State a prerequisite in prose at the top of the section that needs it, with
   the recommendation and its reason.
 * Give each caveat or cost a paragraph of its own opening "Note that".

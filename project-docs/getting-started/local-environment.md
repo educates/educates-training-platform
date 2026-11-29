@@ -4,6 +4,9 @@ Local Environment
 
 For local development of workshop content the Educates command line tool provides a means for creating a local Kubernetes cluster using Kind, running Educates. This includes an image registry for storing workshop content files and custom workshop base images. The out of the box configuration for the local environment uses a `nip.io` address for access, but it can be configured to use a custom ingress domain and corresponding TLS certficate.
 
+The `educates local cluster`, `educates local mirror` and `educates local secrets` command groups used below can also be given as `educates local clusters`, `educates local mirrors` and `educates local secret`.
+
+(local-cluster-create)=
 Creating the cluster
 --------------------
 
@@ -14,6 +17,8 @@ educates local cluster create
 ```
 
 If no local configuration file exists yet, this command creates a default one for you, prints where it wrote it and continues with the default settings, so this single command is all you need to get started. It also writes the router address, the IP address of your host every local cluster is served on, when it is not set yet, as described in [router address](local-router-address) below. See [custom configuration](custom-configuration) below to view or change that configuration.
+
+To choose the Kubernetes version of the cluster, add `--kubernetes-version` with one of `1.34`, `1.35`, `1.36` and `1.37`. The default is `1.36`, the second newest supported version, which trades recency for stability, and the version selects a matching Kind node image. If you need a node image of your own, name it with `--kind-cluster-image`, which takes precedence over `--kubernetes-version`.
 
 (local-router-address)=
 Router address
@@ -221,6 +226,7 @@ test2.educates.test   test2       terminated    running
 extra.test            test2       none          running
 ```
 
+(local-cluster-status)=
 Checking the cluster
 --------------------
 
@@ -241,7 +247,7 @@ educates-worker2         worker          Ready    v1.36.4   tier=backend        
 
 The labels Kubernetes puts on every node, such as `kubernetes.io/hostname`, are left out, so a node shows the labels the `cluster.nodes` list of the configuration declares for it, and the control-plane node also shows the `ingress-ready` label. To see every label of each node, those Kubernetes sets included, add `--all-labels`.
 
-When the cluster can't be reached, as while its control-plane node starts, the command says so in place of the list. Last, it lists the Educates platform components and whether each is ready, or says that Educates is not installed, as on a cluster created with `--cluster-only`.
+When the cluster can't be reached, as while its control-plane node starts, the command says so in place of the list. Last, it reads the `EducatesClusterConfig`, `SecretsManager`, `LookupService` and `SessionManager` resources, and lists the Educates platform components and whether each is ready, or says that Educates is not installed, as on a cluster created with `--cluster-only`.
 
 Deleting the cluster
 --------------------
@@ -294,6 +300,7 @@ You can also supply a configuration file via the `--config` option when running 
 
 An `EducatesConfig` with `target.provider: kind` is also accepted. The Kind cluster is created from its `target.cluster` block and its custom resources are deployed exactly as declared, with none of the local defaults, and secrets in the local secrets cache are not copied to the cluster. See the `EducatesConfig` section of [configuration settings](configuration-settings) for details.
 
+(local-image-registry)=
 Local image registry
 --------------------
 
@@ -327,7 +334,7 @@ Running the command for a registry which already exists keeps its content, moves
 
 The command warns about a cluster which is stopped, and about any node which is not running, and so could not be configured.
 
-The `--kubeconfig` and `--context` options of the command are deprecated, since every local cluster is configured through its own kube context, and will be removed in a future version. Given either, the command still also creates the `registry` Service and EndpointSlice in the cluster they name, unless it is one of the local clusters, which is configured once.
+The `--kubeconfig` and `--context` options of the command are deprecated, since every local cluster is configured through its own kube context, and will be removed in a future version. Given either, the command still also creates the `registry` Service and EndpointSlice in the cluster they name, unless it is one of the local clusters, which is configured once. The command shows a warning whenever either option is given, and without either it configures no cluster other than the local clusters.
 
 If you have successively pushed new builds of images to the local image registry using the same image version tag, the registry can blow out in size over time due to unreferenced image layers. To reclaim space consumed by these unreferenced image layers, you can run:
 
@@ -409,7 +416,7 @@ educates local secrets add ca mkcert-ca --cert "$(mkcert -CAROOT)/rootCA.pem"
 
 `educates local secrets add ca` with `--cert` alone caches only the root certificate of `mkcert`, never its private key.
 
-When exactly one cached TLS certificate that has not expired covers the ingress domain, a deploy serves it with the `StaticCertificate` certificates provider and installs no cert-manager, even when a root CA is also cached. The deploy says so and names the certificate and any other domains it covers. It also gives the `educates local secrets remove` command that removes it, should you want cert-manager to issue the certificates from your root CA instead.
+When exactly one cached TLS certificate that has not expired covers the ingress domain, a deploy serves it with the `StaticCertificate` certificates provider and installs no cert-manager, even when a root CA is also cached. The deploy says so and names the certificate and any other domains it covers, and `educates admin platform render` shows the same in comments. It also gives the `educates local secrets remove` command that removes it, should you want cert-manager to issue the certificates from your root CA instead.
 
 The deploy finds the CA that Educates components trust by verifying the certificate's chain against the cached secrets that `educates local secrets list` shows as a `CA certificate`. It warns when none of them verifies it, since the training portal and workshop sessions would not trust the ingress.
 
@@ -858,6 +865,7 @@ If `mirrors.yaml` records a mirror which has no container, such as one whose con
 
 Naming a mirror which `mirrors.yaml` does not record, and which has no container, is an error.
 
+(local-mirror-list)=
 Listing the local registry mirrors
 ----------------------------------
 
@@ -888,7 +896,7 @@ Running several local clusters
 
 The cluster `educates local cluster create` makes is the default local cluster. Next to it you can run any number of named local clusters, for example to test two builds of Educates side by side, or one workshop against both. Each named cluster is a Kind cluster of its own, `educates-<name>`, with the kube context `kind-educates-<name>` and its own configuration.
 
-A named cluster needs no host address of its own, since the router serves every cluster on the one [router address](local-router-address), each at its own domain. A named cluster therefore takes a name, and optionally a domain, and nothing else.
+A named cluster needs no host address of its own, no address alias on the host and no `sudo`, since the router serves every cluster on the one [router address](local-router-address), each at its own domain. A named cluster therefore takes a name, and optionally a domain, and nothing else.
 
 Every cluster shares the local image registry on `localhost:5001`, so an image you push there once can be pulled by any of them. Every registry mirror is linked into every cluster too, since `mirrors.yaml` in the data home declares the mirrors once for all of them.
 
@@ -1132,3 +1140,30 @@ cluster:
     serviceSubnet: 10.96.0.0/12
 ```
 
+(local-cluster-nodes)=
+Clusters with several nodes
+---------------------------
+
+By default the local Kind cluster has a single node. If you want a cluster with several nodes, for example to try a workshop which schedules its workloads across pools of nodes, declare every node of the cluster in the `cluster.nodes` list of the local configuration:
+
+```yaml
+cluster:
+  nodes:
+  - role: control-plane
+  - role: worker
+    labels:
+      tier: frontend
+  - role: worker
+    labels:
+      tier: backend
+    taints:
+    - key: dedicated
+      value: backend
+      effect: NoSchedule
+```
+
+Each node has a `role` of `control-plane` or `worker` and optional Kubernetes node `labels`. A worker node can also have `taints`, each with a `key`, an optional `value` and an `effect` of `NoSchedule`, `PreferNoSchedule` or `NoExecute`.
+
+The list must hold exactly one `control-plane` node, which is the node the router sends the cluster's names to. It can't have taints, since Envoy serves the cluster's ports 80 and 443 from it, and in a cluster with workers Kind already keeps other workloads off it. `educates local cluster create`, `educates local config edit` and `educates local config set` refuse a list with no control-plane node, with more than one or with taints on it, and `educates local config view` says why the cluster can't use it.
+
+Every node pulls from the local image registry and the registry mirrors, and `educates local cluster stop` and `educates local cluster start` stop and start every node. To see the nodes with their roles, labels and taints, run `educates local cluster status`, as described in [checking the cluster](local-cluster-status).

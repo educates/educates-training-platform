@@ -119,10 +119,9 @@ GITHUB_MARKDOWN_RULES = {
     "yaml-sequence": ERROR,
 }
 
-DEVELOPER_DOCS_RULES = dict(GITHUB_MARKDOWN_RULES,
-                            **{"one-line-paragraph": ERROR})
+DEVELOPER_DOCS_RULES = {**GITHUB_MARKDOWN_RULES, "one-line-paragraph": ERROR}
 
-README_RULES = dict(GITHUB_MARKDOWN_RULES, **{"line-length": ERROR})
+README_RULES = {**GITHUB_MARKDOWN_RULES, "line-length": ERROR}
 
 TYPES = {
     "project-docs": dict(SHARED_RULES, **PAGE_RULES),

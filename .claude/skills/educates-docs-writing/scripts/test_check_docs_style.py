@@ -126,16 +126,76 @@ class PageRuleFixtureTest(CheckerTestCase):
                 self.assertEqual(result.status, 1)
 
 
+# Each fixture in testdata/developer-docs and testdata/readmes breaks one
+# rule of its type once. Entries are (fixture, the rule it breaks, the line
+# it breaks it on, and whether the finding is an error or a warning).
+DEVELOPER_DOCS_RULE_FIXTURES = [
+    ("one-line-paragraph.md", "one-line-paragraph", 5, "error"),
+    ("numbered-list.md", "numbered-list", 6, "warning"),
+    ("literal-style.md", "literal-style", 4, "error"),
+    ("fence-tag.md", "fence-tag", 6, "error"),
+    ("prompt.md", "prompt", 7, "error"),
+    ("yaml-sequence.md", "yaml-sequence", 9, "error"),
+    ("heading-syntax.md", "heading-syntax", 6, "error"),
+    ("heading-level.md", "heading-level", 6, "error"),
+    ("heading-underline.md", "heading-underline", 6, "error"),
+    ("bullet-marker.md", "bullet-marker", 7, "error"),
+]
+
+README_RULE_FIXTURES = [
+    ("line-length.md", "line-length", 5, "error"),
+    ("numbered-list.md", "numbered-list", 6, "warning"),
+    ("literal-style.md", "literal-style", 4, "error"),
+    ("fence-tag.md", "fence-tag", 6, "error"),
+    ("prompt.md", "prompt", 7, "error"),
+    ("yaml-sequence.md", "yaml-sequence", 10, "error"),
+    ("heading-syntax.md", "heading-syntax", 7, "error"),
+    ("heading-level.md", "heading-level", 7, "error"),
+    ("heading-underline.md", "heading-underline", 7, "error"),
+    ("bullet-marker.md", "bullet-marker", 7, "error"),
+]
+
+
+class TypeRuleFixtureTest(CheckerTestCase):
+    def check_fixtures(self, folder, place, fixtures):
+        for fixture, rule, number, severity in fixtures:
+            with self.subTest(fixture=fixture):
+                path = place % fixture[:-3]
+                self.copy(os.path.join(folder, fixture), path)
+                result = self.check("--all", path)
+                self.assertEqual(result.rules(), [(path, number, rule)])
+                warning = result.findings[0][3].startswith("warning: ")
+                self.assertEqual(warning, severity == "warning")
+                self.assertEqual(result.status, 0 if warning else 1)
+
+    def test_each_developer_docs_fixture_reports_its_rule(self):
+        self.check_fixtures("developer-docs", "developer-docs/%s.md",
+                            DEVELOPER_DOCS_RULE_FIXTURES)
+
+    def test_each_readme_fixture_reports_its_rule(self):
+        self.check_fixtures("readmes", "%s/README.md", README_RULE_FIXTURES)
+
+
 # Verbatim passages of Graham Dumpleton's pre-2026 text, read from the
 # support/3.7.x branch at 98fe1681, placed at the path they came from.
-# Entries are (fixture under testdata/graham, source lines).
+# Entries are (fixture under testdata/graham, source lines), the lines
+# prefixed with the commit on that line of history when a later rewrite
+# replaced the text by 98fe1681.
 GRAHAM_FIXTURES = [
+    ("README.md", "0f2a5533:1-31"),
+    ("developer-docs/README.md", "e4cffaa0:1-19"),
+    ("developer-docs/build-instructions.md", "1-104"),
+    ("developer-docs/project-roadmap.md", "1-38"),
+    ("developer-docs/release-procedures.md", "e4cffaa0:38-97"),
+    ("lookup-service/README.md", "1-6"),
     ("project-docs/custom-resources/workshop-definition.md", "1-31"),
     ("project-docs/custom-resources/workshop-session.md", "1-169"),
     ("project-docs/getting-started/quick-start-guide.md", "51-92"),
     ("project-docs/portal-rest-api/client-authentication.md", "1-38"),
     ("project-docs/production-guides/review-guidelines.rst", "1-22"),
     ("project-docs/workshop-content/workshop-instructions.md", "69-106"),
+    ("workshop-images/base-environment/opt/assets/README.md", "1-5"),
+    ("workshop-images/conda-environment/README.md", "1-49"),
 ]
 
 
@@ -162,9 +222,11 @@ class RoutingTest(CheckerTestCase):
         self.write(path, WRAPPED)
         return self.check("--all", path)
 
-    def test_a_page_gets_the_page_rules(self):
+    def test_pages_and_developer_docs_keep_paragraphs_on_one_line(self):
         for path in ("project-docs/getting-started/example.md",
-                     "project-docs/production-guides/example.rst"):
+                     "project-docs/production-guides/example.rst",
+                     "developer-docs/build-instructions.md",
+                     "developer-docs/README.md"):
             with self.subTest(path=path):
                 result = self.check_at(path)
                 self.assertEqual(result.rules(), [
@@ -173,8 +235,6 @@ class RoutingTest(CheckerTestCase):
 
     def test_other_types_get_the_shared_rules_only(self):
         for path in ("project-docs/release-notes/version-9.9.9.md",
-                     "developer-docs/build-instructions.md",
-                     "developer-docs/README.md",
                      "developer-docs/adr/README.md",
                      "README.md",
                      "session-manager/README.md"):
@@ -182,6 +242,28 @@ class RoutingTest(CheckerTestCase):
                 result = self.check_at(path)
                 self.assertEqual(result.rules(),
                                  [(path, 5, "banned-character")])
+
+    def test_a_readme_wraps_at_80_columns(self):
+        unwrapped = ("Example\n=======\n\nThe workshop session expires after "
+                     "an hour unless the workshop user extends it from the "
+                     "workshop dashboard.\n")
+        for path, rules in (("README.md", ["line-length"]),
+                            ("session-manager/README.md", ["line-length"]),
+                            ("project-docs/getting-started/example.md", []),
+                            ("developer-docs/build-instructions.md", [])):
+            with self.subTest(path=path):
+                self.write(path, unwrapped)
+                result = self.check("--all", path)
+                self.assertEqual(result.rules(),
+                                 [(path, 4, rule) for rule in rules])
+
+    def test_a_readme_line_of_one_word_can_run_past_80_columns(self):
+        url = "https://github.com/educates/educates-training-platform/" \
+              "blob/develop/developer-docs/build-instructions.md"
+        self.write("README.md", "Example\n=======\n\nThe build instructions "
+                   "are at:\n\n* %s\n\nor at\n%s.\n" % (url, url))
+        result = self.check("--all", "README.md")
+        self.assertEqual(result.rules(), [])
 
     def test_a_path_with_no_type_is_skipped(self):
         for path in ("developer-docs/adr/0001-example.md", "AGENTS.md",

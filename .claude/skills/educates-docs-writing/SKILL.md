@@ -25,8 +25,9 @@ levels, no emphasis, release-notes entries of two short sentences. Matching it
 makes new text read like the bulk of the manual, which is why the docs say
 "web site" and keep each paragraph of a page on one line. Text written from
 2026 on is not part of the reference, so a pattern found only there sets no
-precedent. Each `EXAMPLES.md` quotes the reference as `98fe1681:<path>:<lines>`,
-which `git show 98fe1681:<path>` reads.
+precedent. Each `EXAMPLES.md` quotes the reference as `<commit>:<path>:<lines>`,
+which `git show <commit>:<path>` reads. The commit is `98fe1681`, or an earlier
+commit on the same branch where a 2026 rewrite replaced the text.
 
 ## Routing a file to its type
 
@@ -51,8 +52,8 @@ skill does not cover it. The checker routes with the same table.
 A type's `STYLE.md` adds to these rules and never overrides them.
 
 * Address the reader as "you" and the person taking a workshop as "the
-  workshop user". Write "we" only for a request to contributors in developer
-  docs, and never write "I".
+  workshop user". Write "we" only for the project team's own requests in
+  developer docs and READMEs, and never write "I".
 * Give an instruction as a goal and a setting, "To <goal>, set `x`." or "If
   you want to <goal>, you can set `x`.", rather than a bare command. Describe
   what the system does in the present tense or with "will".

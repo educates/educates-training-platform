@@ -1,6 +1,23 @@
 Version 4.0.0
 =============
 
+In version 4.0.0 of Educates the mechanism by which the platform is installed
+has been replaced, with a Helm chart installing a Kubernetes operator which
+four custom resources drive. There is no upgrade in place, so a version 3
+installation needs to be deleted before installing version 4, while workshops
+carry over as they are, apart from the features this version removes. For more
+details see [Installation Instructions](installation-instructions) and
+[Migrating from Educates v3](migrating-from-v3). The most significant changes
+are listed below.
+
+* Installation using a Helm chart and a Kubernetes operator.
+* Removal of the Carvel based installer used by version 3.
+* CLI configuration kinds for each installation scenario.
+* The lookup service and the secrets manager rewritten in Go.
+* Several local clusters served at once through one router.
+* Extension packages published and delivered as images.
+* Removal of the classic renderer for workshop instructions.
+
 New Features
 ------------
 

@@ -420,6 +420,7 @@ kubectl get sessionmanager cluster \
 
 The condition is informational. The session manager's ``Ready`` condition does not wait for it, and neither does ``educates admin platform deploy``, since a workshop session starts without pre-pulled images, only more slowly.
 
+(choosing-the-images-to-pre-pull)=
 Choosing the images to pre-pull
 -------------------------------
 

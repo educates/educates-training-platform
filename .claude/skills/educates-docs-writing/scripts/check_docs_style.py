@@ -448,7 +448,7 @@ def check_admonitions(doc):
     labels = "|".join(ADMONITION_LABELS)
     for line in doc.prose_lines():
         if re.match(r"^\s*>\s*\[!\w+\]", line.text) or re.match(
-                r"^\W*(%s)\W*:" % labels, line.content, re.I):
+                r"^\W*(%s)\W*:" % labels, line.prose, re.I):
             yield Finding(line.n, "admonition",
                           "admonition label, write a 'Note that' sentence")
 

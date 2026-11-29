@@ -421,6 +421,12 @@ class BannedCharacterTest(CheckerTestCase):
         self.assertEqual(result.rules(), [])
         self.assertEqual(result.status, 0)
 
+    def test_a_field_named_like_a_label_is_not_an_admonition(self):
+        self.write(PAGE, "Example Page\n============\n\n"
+                   "* ``warning``: An event type the portal records.\n")
+        self.assertEqual(self.check("--all", PAGE).rules(),
+                         [(PAGE, 4, "field-list")])
+
     def test_html_is_skipped_but_a_paragraph_opening_on_a_link_is_not(self):
         self.write(PAGE, "Example Page\n============\n\n"
                    "<div class=\"note\">Keep this; it is markup.</div>\n\n"

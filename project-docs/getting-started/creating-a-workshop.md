@@ -173,3 +173,52 @@ If you have stopped working on the workshop and wish to delete it from the Kuber
 ```
 educates cluster workshop delete
 ```
+
+Running a workshop on Docker
+----------------------------
+
+Instead of deploying the workshop to a Kubernetes cluster, you can run a single workshop session directly on Docker, without needing Educates to be installed. The workshop session runs in one container and does not have access to Kubernetes namespaces or virtual clusters, so this suits trying out a workshop, or a demo on a laptop, rather than a workshop which relies on Kubernetes.
+
+To run the workshop on Docker, publish it with ``educates workshop publish`` as above, then from within the workshop directory run:
+
+```
+educates docker workshop deploy
+```
+
+This will start the workshop container using Docker Compose, which downloads the workshop content files published to the local image registry. When the workshop session responds, your web browser is opened on it, at ``http://workshop.127-0-0-1.nip.io:10081`` by default. To serve the workshop session on another IP address or port, use the ``--host`` and ``--port`` options, and to not open the web browser, add ``--disable-open-browser``.
+
+To run a workshop other than the one in the current directory, give the ``--file`` option the path of its workshop directory, the path of its workshop definition file or the URL of its workshop definition file, such as the ``workshop.yaml`` file attached to a GitHub release of the workshop. Note that a workshop can only be running once on Docker, so deploying a workshop which is already running fails.
+
+If you want the workshop session to use the files in a local directory rather than download the published workshop content files, such as the workshop directory you are working on, give the path of the directory with the ``--assets`` option. The directory is mounted read only into the container.
+
+If the workshop needs a Kubernetes cluster, the ``--cluster`` option gives the workshop session a kubeconfig for the Kind cluster it names, such as ``educates`` for the default local cluster, and the ``--kubeconfig`` option gives it a kubeconfig file of your own. Note that the kubeconfig of a Kind cluster gives the workshop session administrator access to that cluster.
+
+How extension packages declared as an image reach a workshop running on Docker, and the ``--package-delivery`` option which decides it, are described in [declaring an extension package as an image](declaring-an-extension-package-as-an-image).
+
+To list the workshops running on Docker, with the URL and status of each, run:
+
+```
+educates docker workshop list
+```
+
+To open your web browser on a running workshop again, run:
+
+```
+educates docker workshop open
+```
+
+To view the logs of the containers of the workshop, run:
+
+```
+educates docker workshop logs
+```
+
+Add ``--follow`` to keep showing the logs as they are written.
+
+When you have finished with the workshop, to stop it and remove its containers and volumes, run:
+
+```
+educates docker workshop delete
+```
+
+Like ``educates docker workshop deploy``, the ``open``, ``logs`` and ``delete`` commands find the workshop from the workshop directory they are run in, or from the ``--file`` option. You can instead name the workshop with the ``--name`` option, using the name ``educates docker workshop list`` shows.

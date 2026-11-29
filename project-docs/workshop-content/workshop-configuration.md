@@ -102,6 +102,8 @@ Instructions rendering
 
 Workshop instructions are rendered with Hugo, which generates them as static HTML files using custom layouts provided by Educates. Hugo only supports the use of Markdown. The pages making up the workshop instructions are placed in the ``workshop/content`` directory.
 
+The custom layouts are those of the ``educates`` Hugo theme, which renders the instructions of every workshop. A workshop cannot select another theme, and a ``WORKSHOP_RENDERER_THEME`` environment variable set in its definition is ignored.
+
 If the instructions of a workshop were written for the classic renderer, which Educates no longer supports, the workshop session shows a page saying so in place of the instructions. Such a workshop needs to be converted as described in [converting a classic workshop to Hugo](converting-a-classic-workshop).
 
 (hugo-renderer-configuration)=
@@ -143,6 +145,8 @@ pathways:
 The ``pathways.modules`` section is optional, even when specifying the navigation pathway. Its entries are keyed by the name of a page, and the ``title`` of an entry replaces the title from the front matter of the page in the page heading and in the table of contents. A page of the pathway without an entry in ``pathways.modules`` uses the title in its own front matter.
 
 If you want multiple possible pathways, you can list the steps for each in separate sections under ``pathways.paths``. The ``pathways.default`` value should specify the default pathway. You can override the workshop title in the ``title`` field of a specific pathway.
+
+A pathway can also give a ``description``, which in the same way replaces the description of the workshop.
 
 To select which pathway is used when the workshop is started, you can set the ``PATHWAY_NAME`` environment variable in the workshop definition to the name of the pathway.
 

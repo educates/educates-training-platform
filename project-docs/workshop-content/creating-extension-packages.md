@@ -73,9 +73,9 @@ echo "ARGOCD_OPTS=--grpc-web" >> $WORKSHOP_ENV
 
 For more details on setup scripts and ``WORKSHOP_ENV`` see [running steps on container start](running-steps-on-container-start).
 
-A ``bin`` directory is added to the application search path defined by the ``PATH`` environment variable, so a program the package ships can be run by name.
+A ``bin`` directory is added to the application search path defined by the ``PATH`` environment variable, so a program the package ships can be run by name. The package therefore does not need to put the directory on the search path itself, such as from a ``profile.d`` script.
 
-Packages are set up one at a time, in the alphabetical order of their names, and a package's ``bin`` directory is added just before its own setup scripts run, after which it stays on the search path. A setup script can therefore run programs from its own package and from the packages set up before it, but never from a package which has not been set up yet.
+Packages are set up one at a time, in the alphabetical order of their names, and a package's ``bin`` directory is added just before its own setup scripts run, after which it stays on the search path. A setup script can therefore run programs from its own package and from the packages set up before it, but never from a package which has not been set up yet. Running ``rebuild-workshop`` again adds no directory to the search path a second time.
 
 Each ``bin`` directory is added at the front of the search path, so where two packages ship a program of the same name, the one from the package whose name sorts last is found. The setup scripts supplied with the workshop content run with every package's ``bin`` directory on the search path.
 
@@ -113,6 +113,7 @@ The ``educates package publish`` command suits a package whose files for each pl
 
 A ``Dockerfile`` built with ``docker buildx`` suits a package whose files have to be built for each architecture, such as a program compiled from source. Building for an architecture other than the one the machine runs on is easiest in a container build, where each platform is built in its own build stage, without setting up a toolchain for every architecture on the machine itself.
 
+(publishing-a-package)=
 Publishing a package
 --------------------
 
@@ -122,7 +123,7 @@ To publish a package source, run the ``educates package publish`` command:
 educates package publish ./argocd --image-repository ghcr.io/myorg
 ```
 
-The command publishes an image index with one child image per platform, so a workshop author writes one image reference whichever architecture a workshop session runs on. It contacts the registry directly and needs no Docker daemon.
+The command publishes an image index with one child image per platform, so a workshop author writes one image reference whichever architecture a workshop session runs on. It contacts the registry directly and needs no Docker daemon. The command is also available as ``educates publish-package``.
 
 With no arguments the command publishes the package source in the current directory to the local image registry at ``localhost:5001``, which is where a package under development usually goes. The tag defaults to the ``version`` from the manifest, and ``--image-tag`` overrides it. If you want to give the full image reference instead of a repository and a tag, you can use ``--image``.
 

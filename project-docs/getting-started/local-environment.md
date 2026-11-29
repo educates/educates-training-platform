@@ -397,7 +397,7 @@ The intermediate is limited by an X.509 name constraint to the ingress domain an
 
 Later deploys for the same domain reuse the intermediate. If it has expired, or was minted from a root you have since replaced, it is minted again. Switching to a new ingress domain needs no new trust import, since its intermediate chains to the root you already trust.
 
-Deleting the cluster with `educates local cluster delete` removes the intermediate it used from the cache, unless another local cluster, running or stopped, uses it. A later deploy for the domain then mints a new one. If the command can't tell whether another local cluster uses it, because that cluster does not answer and its configuration is not in the data home, as for a stopped cluster created with `--config`, it keeps the intermediate and says why.
+Deleting the cluster with `educates local cluster delete` removes the intermediate it used from the cache, unless another local cluster, running or stopped, uses it, in which case it keeps the intermediate and names that cluster. A later deploy for the domain then mints a new one. If the command can't tell whether another local cluster uses it, because that cluster does not answer and its configuration is not in the data home, as for a stopped cluster created with `--config`, it keeps the intermediate and says why.
 
 Note that a root CA that carries name constraints of its own must permit the ingress domain, or the deploy fails saying so. `educates admin platform render` shows the configuration a deploy would use without writing to the cache.
 

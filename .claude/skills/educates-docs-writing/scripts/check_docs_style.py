@@ -104,12 +104,15 @@ PAGE_RULES = {
     "resource-page-opening": ERROR,
 }
 
+# Release notes are built with the user docs pages, but wrapped at 80
+# columns, and each change is an entry with rules of its own.
 NOTES_RULES = {
     "heading-syntax": ERROR,
     "heading-level": ERROR,
     "heading-underline": ERROR,
     "bullet-marker": ERROR,
     "numbered-list": ERROR,
+    "literal-style": ERROR,
     "fence-tag": ERROR,
     "prompt": ERROR,
     "yaml-sequence": ERROR,
@@ -117,21 +120,41 @@ NOTES_RULES = {
     "hanging-indent": ERROR,
     "bullet-spacing": ERROR,
     "entry-length": WARNING,
-    "literal-style": ERROR,
 }
+
+# Developer docs and READMEs are plain GitHub Markdown, read on GitHub. They
+# share these rules and differ in how they wrap.
+GITHUB_MARKDOWN_RULES = {
+    "heading-syntax": ERROR,
+    "heading-level": ERROR,
+    "heading-underline": ERROR,
+    "bullet-marker": ERROR,
+    # The reference holds one numbered list, for a strict ordered procedure.
+    "numbered-list": WARNING,
+    "literal-style": ERROR,
+    "fence-tag": ERROR,
+    "prompt": ERROR,
+    "yaml-sequence": ERROR,
+}
+
+DEVELOPER_DOCS_RULES = {**GITHUB_MARKDOWN_RULES, "one-line-paragraph": ERROR}
+
+README_RULES = {**GITHUB_MARKDOWN_RULES, "line-length": ERROR}
 
 TYPES = {
     "project-docs": dict(SHARED_RULES, **PAGE_RULES),
     "release-notes": dict(SHARED_RULES, **NOTES_RULES),
-    "developer-docs": dict(SHARED_RULES),
-    "readmes": dict(SHARED_RULES),
+    "developer-docs": dict(SHARED_RULES, **DEVELOPER_DOCS_RULES),
+    "readmes": dict(SHARED_RULES, **README_RULES),
 }
 
-# Types whose literals always take one style, as the backticks on each side.
-# A type not listed keeps the style its page was written in.
-LITERAL_BACKTICKS = {
-    "release-notes": 1,
-}
+# Markup the reference keeps the same across a whole type. A type these
+# lists leave out takes the user docs pages' behaviour: a page keeps the
+# literal style it was written in, and a YAML fence is tagged 'yaml'.
+TYPE_NAMES = {"release-notes": "release notes",
+              "developer-docs": "developer docs", "readmes": "READMEs"}
+SINGLE_BACKTICKS = ["release-notes", "developer-docs", "readmes"]
+UNTAGGED_FENCES = ["developer-docs", "readmes"]
 
 # ---------------------------------------------------------------------------
 # Word and character lists. The style files state the same lists.
@@ -530,6 +553,22 @@ def check_one_line_paragraphs(doc):
                           "each paragraph and list item on one line")
 
 
+# The column a hard-wrapped type wraps its prose at.
+WRAP_COLUMN = 80
+
+
+def check_line_length(doc):
+    """Report a prose line that runs past the wrap column, unless it is a
+    single word, such as a long URL, which no wrapping can shorten."""
+    for line in doc.lines:
+        length = len(line.text.rstrip())
+        if line.kind == "prose" and length > WRAP_COLUMN and \
+                len(line.content.split()) > 1:
+            yield Finding(line.n, "line-length",
+                          "line is %d characters, wrap prose at %d columns"
+                          % (length, WRAP_COLUMN))
+
+
 def check_literal_style(doc):
     spans = []
     for line in doc.prose_lines():
@@ -540,10 +579,8 @@ def check_literal_style(doc):
                 spans.append((line.n, len(m.group(1))))
     single = sum(1 for n, k in spans if k == 1 and n in doc.context)
     double = sum(1 for n, k in spans if k == 2 and n in doc.context)
-    if doc.kind in LITERAL_BACKTICKS:
-        style = LITERAL_BACKTICKS[doc.kind]
-        why = "%s use %s backticks" % (doc.kind.replace("-", " "),
-                                       "single" if style == 1 else "double")
+    if doc.kind in SINGLE_BACKTICKS:
+        style, why = 1, "%s use single backticks" % TYPE_NAMES[doc.kind]
     elif single or double:
         style = 1 if single > double else 2
         why = "this page uses %s backticks" % ("single" if style == 1
@@ -572,7 +609,12 @@ def looks_like_yaml(fence):
 def check_fences(doc):
     for line, fence in doc.code_fences():
         tag = fence.language
-        if tag in SHELL_TAGS:
+        if doc.kind in UNTAGGED_FENCES:
+            if fence.info:
+                yield Finding(line.n, "fence-tag",
+                              "'%s' fence, %s leave every fence untagged"
+                              % (fence.info, TYPE_NAMES[doc.kind]))
+        elif tag in SHELL_TAGS:
             yield Finding(line.n, "fence-tag",
                           "'%s' fence, leave command fences untagged" % tag)
         elif tag == "yml":
@@ -586,7 +628,8 @@ def check_fences(doc):
                 if re.match(r"^\s*\$ ", code.text):
                     yield Finding(code.n, "prompt",
                                   "'$ ' prompt, give the command alone")
-        if tag == "yaml":
+        if tag == "yaml" or (doc.kind in UNTAGGED_FENCES and not fence.info
+                             and looks_like_yaml(fence)):
             for finding in check_yaml_sequences(fence):
                 yield finding
 
@@ -648,25 +691,6 @@ def check_resource_page_opening(doc):
                       "follow the opening with 'The raw custom resource "
                       "definition for the ``X`` custom resource can be "
                       "viewed by running:' and its command")
-
-
-# The column hard-wrapped text stays within.
-WRAP_COLUMNS = 80
-
-
-def check_line_length(doc):
-    """Report a line of prose running past the wrap column, unless what
-    follows its indent and list marker is one word, such as a URL, that no
-    break could shorten."""
-    for line in doc.lines:
-        if line.kind not in ("prose", "heading"):
-            continue
-        text = line.text.rstrip()
-        if len(text) > WRAP_COLUMNS and " " in LIST_MARKER.sub(
-                "", text.lstrip(), count=1):
-            yield Finding(line.n, "line-length",
-                          "line is %d long, wrap at %d columns"
-                          % (len(text), WRAP_COLUMNS))
 
 
 def check_hanging_indent(doc):
@@ -747,8 +771,8 @@ def check_entry_length(doc):
 CHECKS = [check_banned_characters, check_banned_words, check_banned_headings,
           check_emphasis, check_admonitions, check_oxford_commas,
           check_headings, check_lists, check_one_line_paragraphs,
-          check_literal_style, check_fences, check_field_lists,
-          check_resource_page_opening, check_line_length,
+          check_line_length, check_literal_style, check_fences,
+          check_field_lists, check_resource_page_opening,
           check_hanging_indent, check_bullet_spacing, check_entry_length]
 
 

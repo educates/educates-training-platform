@@ -744,29 +744,40 @@ Note that a local cluster created by an alpha release received the CA's private 
 
 Local image mirrors
 -------------------
-A local image mirror acts as a proxy for a remote container registry. When you configure a mirror, images pulled from the remote registry are cached locally, so subsequent pulls are faster and do not consume external bandwidth. This is especially useful for large images, repeated CI/CD runs, or when working in environments with limited or expensive internet access.
+
+A local image mirror acts as a proxy for a remote container registry. When you configure a mirror, images pulled from the remote registry are cached locally, so subsequent pulls are faster and do not consume external bandwidth. This is especially useful for large images, for repeated CI/CD runs and when working in environments with limited or expensive internet access.
 
 (local-mirrors-file)=
 Declaring mirrors for every cluster
 -----------------------------------
 
-The registry mirrors your local clusters use are declared once, in the file `mirrors.yaml` in the data home, such as `~/Library/Application Support/educates/mirrors.yaml` on macOS. The file serves every local cluster: when you create or start a cluster, Educates deploys any mirror the file declares which does not exist yet, and links every mirror to every node of the cluster. This ensures that all image pulls for the mirrored registries are routed through your local mirror, improving speed and reliability. [`educates local mirror deploy`](local-mirror-deploy) records a mirror in the file, creating it the first time, and [`educates local mirror delete`](local-mirror-delete) removes it, so a mirror stays declared until you delete it. A file the commands wrote, or one you wrote yourself, looks like this:
+The registry mirrors your local clusters use are declared once, in the file `mirrors.yaml` in the data home, such as `~/Library/Application Support/educates/mirrors.yaml` on macOS. The file serves every local cluster, and when you create or start a cluster, Educates deploys any mirror the file declares which does not exist yet, and links every mirror to every node of the cluster. This ensures that all image pulls for the mirrored registries are routed through your local mirror, improving speed and reliability.
+
+[`educates local mirror deploy`](local-mirror-deploy) records a mirror in the file, creating it the first time, and [`educates local mirror delete`](local-mirror-delete) removes it, so a mirror stays declared until you delete it. A file the commands wrote, or one you wrote yourself, looks like this:
 
 ```yaml
 # yaml-language-server: $schema=https://schemas.educates.dev/cli/v1alpha1/EducatesLocalMirrors.json
 apiVersion: cli.educates.dev/v1alpha1
 kind: EducatesLocalMirrors
 registryMirrors:
-  - mirror: ghcr.io
-  - mirror: docker.io
-    url: registry-1.docker.io
-    username: my-dockerhub-user
-    password: my-dockerhub-token
+- mirror: ghcr.io
+- mirror: docker.io
+  url: registry-1.docker.io
+  username: my-dockerhub-user
+  password: my-dockerhub-token
 ```
 
-In this example, we're mirroring GitHub Container Registry as well as Docker Hub. Each entry names, in `mirror`, the registry the mirror serves, as image references name it, and the file declares each mirror once. Docker Hub has an alternate `url` for the remote registry the mirror pulls from, which otherwise defaults to the name in `mirror`, and a `username` and `password` for Docker Hub, which prevent image pull throttling. Since the file can hold such credentials, the command line tool writes it readable only by you, and you should keep it that way. The first line points an editor with a YAML language server at the schema of the file, so it validates the file and completes its fields, and `educates local config explain registryMirrors --kind mirrors` describes every field.
+This example mirrors GitHub Container Registry as well as Docker Hub. Each entry names in `mirror` the registry the mirror serves, as image references name it, and the file declares each mirror once.
 
-You can also edit `mirrors.yaml` by hand, to add a mirror, or to change one before its container exists. The mirror commands rewrite only the entry of the mirror they act on: a new entry goes at the end, and the other entries, their order and your comments are kept as they were. Without the file, no mirror is declared. A file that does not load, such as one with a field the `EducatesLocalMirrors` kind lacks or a mirror declared twice, fails `educates local cluster create`, `educates local cluster start` and the `educates local mirror` commands before they change anything, with an error naming the file and why.
+The entry for Docker Hub has an alternate `url` for the remote registry the mirror pulls from, which otherwise defaults to the name in `mirror`, and a `username` and `password` for Docker Hub, which prevent image pull throttling. Since the file can hold such credentials, the command line tool writes it readable only by you, and you should keep it that way.
+
+The first line points an editor with a YAML language server at the schema of the file, so it validates the file and completes its fields, and `educates local config explain registryMirrors --kind mirrors` describes every field.
+
+You can also edit `mirrors.yaml` by hand, to add a mirror, or to change one before its container exists. The mirror commands rewrite only the entry of the mirror they act on. A new entry goes at the end, and the other entries, their order and your comments are kept as they were.
+
+Without the file, no mirror is declared. If the file does not load, such as when it has a field the `EducatesLocalMirrors` kind lacks or declares a mirror twice, `educates local cluster create`, `educates local cluster start` and the `educates local mirror` commands fail before they change anything, with an error naming the file and why.
+
+To create a cluster with the mirrors the file declares, run:
 
 ```
 educates local cluster create
@@ -775,15 +786,20 @@ educates local cluster create
 This will deploy the cluster and all declared mirrors automatically. Any other mirror container which already exists, such as one an earlier version of the command line tool deployed without recording it, is linked into the cluster as well. When you run [several local clusters](multiple-local-clusters), they share `mirrors.yaml` and the mirror containers.
 
 (local-mirrors-move)=
-### Mirrors in a cluster's configuration
+Mirrors in a cluster's configuration
+------------------------------------
 
-A cluster's configuration declares no mirrors. When a configuration in the data home, the default cluster's `config.yaml` or a named cluster's `clusters/<name>/config.yaml`, still has `cluster.registryMirrors`, or `target.cluster.registryMirrors` in an `EducatesConfig`, the first command that reads it moves the mirrors to `mirrors.yaml`, once. The command writes the entries into `mirrors.yaml`, creating it when it does not exist yet, then keeps the previous configuration beside it as `config.yaml.bak`, readable only by you since it holds the mirrors' passwords, then removes `cluster.registryMirrors` from the configuration, keeping the rest of the file and its comments. An existing backup is never overwritten: when `config.yaml.bak` exists, the backup is named with the time instead, such as `config.yaml.20261113-214120.bak`. The command prints a note, and goes on with the configuration as moved:
+A cluster's configuration declares no mirrors. If a configuration in the data home still has `cluster.registryMirrors`, or `target.cluster.registryMirrors` in an `EducatesConfig`, the first command that reads it moves the mirrors to `mirrors.yaml`, once. This applies to the default cluster's `config.yaml` and to a named cluster's `clusters/<name>/config.yaml`.
+
+The command writes the entries into `mirrors.yaml`, creating it when it does not exist yet. It then keeps the previous configuration beside it as `config.yaml.bak`, readable only by you since it holds the mirrors' passwords, and removes `cluster.registryMirrors` from the configuration, keeping the rest of the file and its comments.
+
+An existing backup is never overwritten. When `config.yaml.bak` exists, the backup is named with the time instead, such as `config.yaml.20261113-214120.bak`. The command prints a note, and goes on with the configuration as moved:
 
 ```
 note: moved cluster.registryMirrors of /Users/me/Library/Application Support/educates/config.yaml to /Users/me/Library/Application Support/educates/mirrors.yaml, which declares the registry mirrors of every local cluster: ghcr.io, docker.io. The previous config is kept as /Users/me/Library/Application Support/educates/config.yaml.bak.
 ```
 
-A mirror `mirrors.yaml` already records with the same URL and username is left as it is there, password included, and the note says so. A mirror it records with another URL or username stops the move before anything is written, with an error naming the mirror and both values, and the configuration stays as it was until the two agree.
+If `mirrors.yaml` already records a mirror with the same URL and username, the entry there is left as it is, password included, and the note says so. If it records the mirror with another URL or username, the move stops before anything is written, with an error naming the mirror and both values, and the configuration stays as it was until the two agree.
 
 A configuration outside the data home, given with `--config`, is never rewritten. It fails to load with an error showing the `educates local mirror deploy` command that records each of its mirrors, without their passwords:
 
@@ -808,15 +824,19 @@ To deploy a local mirror for a remote registry, use the following command:
 educates local mirror deploy ghcr.io
 ```
 
-In this example we are creating a mirror to GitHub Container Registry (ghcr.io). The mirror name will also used as the remote registry URL, but you can specify an alternate `--url` remote registry URL to mirror. The mirror is linked to every node of every local cluster, as described in [running several local clusters](multiple-local-clusters), and a warning names any node which is not running and so could not be linked. A cluster which is stopped gets the mirror when you start it.
+This creates a mirror for GitHub Container Registry (`ghcr.io`). The name of the mirror is also used as the URL of the remote registry, but you can give another remote registry URL to mirror with `--url`.
+
+The mirror is linked to every node of every local cluster, as described in [running several local clusters](multiple-local-clusters), and a warning names any node which is not running and so could not be linked. A cluster which is stopped gets the mirror when you start it.
 
 Optionally, you can also provide credentials, via `--username` and `--password`, for authenticating to the remote registry. Use these if you are mirroring a private registry, or to provide DockerHub credentials to avoid request throttling.
 
-The command records the mirror in [`mirrors.yaml`](local-mirrors-file) before it deploys the container, creating the file the first time, with the mirror's name, and its `url`, `username` and `password` when you give them. Every local cluster you create or start later needs the mirrors the file declares, so the mirror stays until you delete it: a cluster created later gets it, and should its container go, the next `educates local cluster create` or `educates local cluster start` deploys it again.
+The command records the mirror in [`mirrors.yaml`](local-mirrors-file) before it deploys the container, creating the file the first time, with the mirror's name, and its `url`, `username` and `password` when you give them. Every local cluster you create or start later needs the mirrors the file declares, so the mirror stays until you delete it. A cluster created later gets it, and should its container go, the next `educates local cluster create` or `educates local cluster start` deploys it again.
 
-Running the command again for a mirror `mirrors.yaml` records keeps the recorded entry. A mirror the file records with another `--url` or `--username` is refused, with an error saying to run `educates local mirror delete` first, and so is a mirror whose container already exists with another URL or username. The same URL and username with another `--password` records the new password, and the command warns that the mirror's existing container keeps the password it was created with until you delete the mirror and deploy it again. Without `--password`, the recorded password is kept, and is the one a new container gets.
+If `mirrors.yaml` already records the mirror, running the command again keeps the recorded entry. If the file records it with another `--url` or `--username`, or its container already exists with another URL or username, the command refuses it, with an error saying to run `educates local mirror delete` first.
 
-This command is most useful in case you want to clean your existing mirror and delete the mirror, and hence it's contents, and then recreate the mirror.
+Given the same URL and username with another `--password`, the command records the new password, and warns that the mirror's existing container keeps the password it was created with until you delete the mirror and deploy it again. Without `--password`, the recorded password is kept, and is the one a new container gets.
+
+To clear the images a mirror has cached, delete the mirror, which removes its contents, then deploy it again with this command. Give its `--url`, `--username` and `--password` again, since deleting the mirror removes it from `mirrors.yaml`.
 
 (local-mirror-delete)=
 Deleting a local registry mirror
@@ -828,15 +848,15 @@ To delete a local registry mirror, run:
 educates local mirror delete ghcr.io
 ```
 
-This will remove the mirror from `mirrors.yaml`, keeping the rest of the file as it was, then stop and remove the mirror container, with the images it cached, and clean up the configuration from every running node of every local cluster. Since the mirror is no longer declared, it stays deleted: no local cluster created or started later deploys it again.
+This will remove the mirror from `mirrors.yaml`, keeping the rest of the file as it was, then stop and remove the mirror container, with the images it cached, and clean up the configuration from every running node of every local cluster. Since the mirror is no longer declared, it stays deleted, and no local cluster created or started later deploys it again.
 
-A mirror `mirrors.yaml` records which has no container, such as one whose container you removed with Docker, is removed from the file, and the command says so:
+If `mirrors.yaml` records a mirror which has no container, such as one whose container you removed with Docker, the mirror is removed from the file, and the command says so:
 
 ```
 ✓ delete registry mirror ghcr.io: removed registry mirror ghcr.io from /Users/me/Library/Application Support/educates/mirrors.yaml; it had no container
 ```
 
-A mirror which `mirrors.yaml` does not record and which has no container is an error.
+Naming a mirror which `mirrors.yaml` does not record, and which has no container, is an error.
 
 Listing the local registry mirrors
 ----------------------------------
@@ -856,7 +876,11 @@ ghcr.io     ghcr.io                                    missing                  
 quay.io     quay.io                                    Up 2 hours   educates-registry-mirror-quay.io     no
 ```
 
-A declared mirror whose container is missing, such as `ghcr.io` here, shows the status `missing` with the URL and username `mirrors.yaml` declares, and the next `educates local cluster create` or `educates local cluster start` creates it. A mirror which is not declared, such as `quay.io` here, has a container that `mirrors.yaml` does not record, such as one an earlier version of the command line tool deployed, or one you removed from the file by hand, and is gone once you delete it. Running `educates local mirror deploy` for it, with the URL and username it shows, records it. A `mirrors.yaml` that does not load fails the command, naming the file and why.
+If the container of a declared mirror is missing, as for `ghcr.io` here, the mirror shows the status `missing` with the URL and username `mirrors.yaml` declares, and the next `educates local cluster create` or `educates local cluster start` creates it.
+
+A mirror which is not declared, such as `quay.io` here, has a container that `mirrors.yaml` does not record. It may be one an earlier version of the command line tool deployed, or one you removed from the file by hand, and it is gone once you delete it. To record it, run `educates local mirror deploy` for it with the URL and username it shows.
+
+If `mirrors.yaml` does not load, the command fails, naming the file and why.
 
 (multiple-local-clusters)=
 Running several local clusters

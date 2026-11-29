@@ -467,6 +467,8 @@ The message of the condition names up to five of the namespaces affected, what f
 
 The ``status.summary`` counts, for all the rules together, the ``targetNamespaces`` selected and, of them, those whose copy is ``inSync``, those in ``conflicts``, those ``awaitingAuthorization`` and the ``failures``. Its ``inSyncRatio`` is the ``In Sync`` column. The ``status.rules`` list gives the same counts for each rule, in the order of ``spec.rules``.
 
+The status holds counts rather than names, so its size grows with the number of rules, never with the number of namespaces.
+
 A copy which cannot be written in one namespace never stops copies into the other namespaces. It is retried with an increasing delay, at most 5 minutes apart. Every ``SecretExporter`` is also checked again 5 minutes after it was last checked, which repairs any copy a missed change left out of sync.
 
 Events of the secret exporter
@@ -487,6 +489,8 @@ To see the events, run:
 ```
 kubectl describe secretexporter <name> -n <namespace>
 ```
+
+The secrets manager records these events through the ``events.k8s.io`` API.
 
 Access to secret exporters
 --------------------------

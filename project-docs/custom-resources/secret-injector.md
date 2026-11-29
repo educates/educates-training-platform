@@ -9,6 +9,7 @@ The raw custom resource definition for the ``SecretInjector`` custom resource ca
 kubectl get crd/secretinjectors.secrets.educates.dev -o yaml
 ```
 
+(secret-injector-source-secrets)=
 Specifying the source secrets
 -----------------------------
 
@@ -344,7 +345,7 @@ The message of the condition names up to five of the namespaces affected and wha
 
 The ``status.summary`` counts, for all the rules together, the ``targetNamespaces`` selected, the ``serviceAccountsMatched`` in them, the ``injectionsInSync`` and the ``failures``. The ``injectionsInSync`` are the service accounts matched which hold every secret their rule injects into them. The ``inSyncRatio`` of the summary, the service accounts in sync out of those matched, is the ``In Sync`` column.
 
-The ``status.rules`` list gives the same counts for each rule, in the order of ``spec.rules``.
+The ``status.rules`` list gives the same counts for each rule, in the order of ``spec.rules``. The status holds counts rather than names, so its size grows with the number of rules, never with the number of namespaces.
 
 A service account which cannot be updated never stops injection into the others. It is retried with an increasing delay, at most 5 minutes apart. Every ``SecretInjector`` is also checked again 5 minutes after it was last checked, which repairs any service account a missed change left out of sync.
 
@@ -362,6 +363,8 @@ As a ``SecretInjector`` has no namespace, its events are recorded in the ``defau
 ```
 kubectl describe secretinjector <name>
 ```
+
+The secrets manager records these events through the ``events.k8s.io`` API.
 
 Access to secret injectors
 --------------------------

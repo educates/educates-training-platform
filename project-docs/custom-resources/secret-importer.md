@@ -174,6 +174,8 @@ To see the events, run:
 kubectl describe secretimporter <name> -n <namespace>
 ```
 
+The secrets manager records these events through the ``events.k8s.io`` API.
+
 Access to secret importers
 --------------------------
 

@@ -75,6 +75,7 @@ Where ``targetSecret.labels`` and the source secret give a label with the same k
 
 If the source secret drops a label, or the label is removed from ``targetSecret.labels``, it is removed from the copies. Labels which other tools, such as admission webhooks, add to a copy are left alone. A label which another tool also sets on a copy using server-side apply is shared with that tool, and stays on the copy when the rule no longer sets it.
 
+(secret-copier-annotations)=
 Adding annotations to the target secret
 ---------------------------------------
 
@@ -99,6 +100,7 @@ An annotation which is removed from ``targetSecret.annotations`` is removed from
 
 Annotation keys starting with ``secrets.educates.dev/`` are reserved for the annotations the secrets manager uses to track copies, and a ``SecretCopier`` whose ``targetSecret.annotations`` use one is rejected when it is created or updated. A rule can give at most 32 annotations.
 
+(secret-copier-keys)=
 Selecting the keys copied
 -------------------------
 
@@ -415,6 +417,7 @@ secrets.educates.dev/source-version: "123456"
 
 A copy is written only when what it should hold changes. If a change to the source secret alters nothing the copy holds, such as an annotation added to the source secret, the copy is left as it is, and still records an earlier version of the source secret.
 
+(secret-copier-status)=
 Status of the secret copier
 ---------------------------
 
@@ -443,7 +446,7 @@ The message of the condition names up to five of the namespaces affected, what f
 
 The ``status.summary`` counts, for all the rules together, the ``targetNamespaces`` selected and, of them, those whose copy is ``inSync``, those in ``conflicts``, those ``awaitingAuthorization`` and the ``failures``. Its ``inSyncRatio`` is the ``In Sync`` column.
 
-The ``status.rules`` list gives the same counts for each rule, in the order of ``spec.rules``. Each entry also gives the name and namespace of the source secret of its rule as ``sourceSecret``, and whether that secret exists as ``sourceExists``.
+The ``status.rules`` list gives the same counts for each rule, in the order of ``spec.rules``. Each entry also gives the name and namespace of the source secret of its rule as ``sourceSecret``, and whether that secret exists as ``sourceExists``. The status holds counts rather than names, so its size grows with the number of rules, never with the number of namespaces.
 
 ```yaml
 status:
@@ -476,6 +479,7 @@ status:
 
 A copy which cannot be written in one namespace never stops copies into the other namespaces. It is retried with an increasing delay, at most 5 minutes apart, so a problem which is fixed clears without restarting anything. Every ``SecretCopier`` is also checked again 5 minutes after it was last checked, which repairs any copy a missed change left out of sync.
 
+(secret-copier-events)=
 Events of the secret copier
 ---------------------------
 
@@ -494,6 +498,8 @@ As a ``SecretCopier`` has no namespace, its events are recorded in the ``default
 ```
 kubectl describe secretcopier <name>
 ```
+
+The secrets manager records these events through the ``events.k8s.io`` API.
 
 Access to secret copiers
 ------------------------

@@ -1,8 +1,8 @@
 # User Docs Pages
 
-The rules for the pages under `project-docs/`, release notes excepted, as
-MyST Markdown, and for its two reStructuredText index pages. They add to the
-voice rules in `../SKILL.md`. `EXAMPLES.md` beside this file quotes the
+The rules for user docs pages: the MyST Markdown pages under `project-docs/`,
+release notes excepted, and its two reStructuredText index pages. They add to
+the voice rules in `../SKILL.md`. `EXAMPLES.md` beside this file quotes the
 reference following them.
 
 ## Page anatomy

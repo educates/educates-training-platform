@@ -18,9 +18,9 @@ each file to its type, and finish with the checker.
 ## The reference
 
 The style is the one the Educates docs were written in up to 2025, read from
-the `support/3.7.x` branch at commit `98fe1681`. That text was written by hand,
-almost all of it by Graham Dumpleton, and it is the one large body of Educates
-text that reads consistently: second person, plain conditionals, two heading
+the `support/3.7.x` branch at commit `98fe1681`. Almost all of that text was
+written by Graham Dumpleton, and it is the one large body of Educates text
+that reads consistently: second person, plain conditionals, two heading
 levels, no emphasis, release-notes entries of two short sentences. Matching it
 makes new text read like the bulk of the manual, which is why the docs say
 "web site" and keep each paragraph of a page on one line. Text written from
@@ -31,8 +31,8 @@ which `git show 98fe1681:<path>` reads.
 ## Routing a file to its type
 
 Match the file's path from the repository root against these rows in order.
-The first row that matches gives its type. Before writing, read the type's
-`STYLE.md` and `EXAMPLES.md`, in its folder beside this file.
+The first row that matches gives its type, and the folder beside this file
+that holds the type's `STYLE.md` and `EXAMPLES.md`.
 
 | Path | Type | Folder |
 |---|---|---|

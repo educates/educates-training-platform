@@ -282,13 +282,17 @@ You can view the configuration (validating it against the schema) by running:
 educates local config view
 ```
 
-This prints the effective configuration with the CLI defaults filled in, so the values supplied on your behalf are explicit. This includes the `nip.io` name of the [router address](local-router-address) as the ingress domain of the default cluster, and the `ingress.insecure` default it implies, when you have not set a domain of your own. A configuration the local cluster can't use, such as one declaring two control-plane nodes, is still shown, with a comment saying how to fix it. To see the configuration file exactly as you wrote it instead, add `--raw`.
+This prints the effective configuration with the CLI defaults filled in, so the values supplied on your behalf are explicit. This includes the `nip.io` name of the [router address](local-router-address) as the ingress domain of the default cluster, and the `ingress.insecure` default it implies, when you have not set a domain of your own.
 
-If you would rather have those defaults written into the file from the start, initialise it with `educates local config init --defaults`, which materialises the fully-defaulted configuration rather than the minimal file `educates local config init` writes by default.
+A configuration the local cluster can't use, such as one declaring two control-plane nodes, is still shown, with a comment saying how to fix it. To see the configuration file exactly as you wrote it instead, add `--raw`.
+
+If you would rather have those defaults written into the file from the start, initialize it with `educates local config init --defaults`, which writes the configuration with every default filled in rather than the minimal file `educates local config init` writes by default.
 
 To look up what a field means while editing, use `educates local config explain`, which describes a field and its sub-fields from the schema in the style of `kubectl explain`, for example `educates local config explain ingress`. See [configuration settings](configuration-settings) for the available fields and the other configuration kinds.
 
-You can also supply a configuration file via the `--config` option when running the `educates local cluster create` command. An `EducatesLocalConfig` supplied this way is handled in the same way as the default configuration file. An `EducatesConfig` with `target.provider: kind` is also accepted: the kind cluster is created from its `target.cluster` block and its custom resources are deployed exactly as declared, with none of the local defaults, and secrets in the local secrets cache are not copied to the cluster. See the `EducatesConfig` section of [configuration settings](configuration-settings) for details.
+You can also supply a configuration file via the `--config` option when running the `educates local cluster create` command. An `EducatesLocalConfig` supplied this way is handled in the same way as the default configuration file.
+
+An `EducatesConfig` with `target.provider: kind` is also accepted. The Kind cluster is created from its `target.cluster` block and its custom resources are deployed exactly as declared, with none of the local defaults, and secrets in the local secrets cache are not copied to the cluster. See the `EducatesConfig` section of [configuration settings](configuration-settings) for details.
 
 Local image registry
 --------------------
@@ -315,7 +319,15 @@ To deploy the registry again, you can then run:
 educates local registry deploy
 ```
 
-The local image registry, and any registry mirrors, are given fixed addresses at the top of the subnet of the `kind` Docker network, so that restarting Docker does not change the address `registry.default.svc.cluster.local` maps to. Docker Engine 29.0.0 to 29.0.3 refuse fixed addresses on the `kind` network, as do older versions until Docker is restarted for the first time after the network is created, in which case Docker picks the address instead, a warning is shown, and the address can still change when Docker restarts. If pulls from `registry.default.svc.cluster.local` inside the cluster fail, or reach a registry mirror, after Docker restarts, upgrade Docker or restart it, then run `educates local registry deploy` again. Running the command for a registry which already exists keeps its content, moves it to its fixed address, and points `registry.default.svc.cluster.local` at it. The command also configures every local cluster to pull from the registry: every one of its nodes pulls `localhost:5001` and `registry.default.svc.cluster.local` from the registry, and inside the cluster, through its own kube context, the `registry` Service and the `local-registry-hosting` ConfigMap point at it. It warns about a cluster which is stopped, and about any node which is not running, and so could not be configured. The `--kubeconfig` and `--context` options of the command are deprecated, since every local cluster is configured through its own kube context, and will be removed in a future version. They still work: given either, the command also creates the `registry` Service and EndpointSlice in the cluster they name, unless it is one of the local clusters, which is configured once.
+The local image registry, and any registry mirrors, are given fixed addresses at the top of the subnet of the `kind` Docker network, so that restarting Docker does not change the address `registry.default.svc.cluster.local` maps to.
+
+Docker Engine 29.0.0 to 29.0.3 refuse fixed addresses on the `kind` network, as do older versions until Docker is restarted for the first time after the network is created. In that case Docker picks the address instead, a warning is shown and the address can still change when Docker restarts. If pulls from `registry.default.svc.cluster.local` inside the cluster fail, or reach a registry mirror, after Docker restarts, upgrade Docker or restart it, then run `educates local registry deploy` again.
+
+Running the command for a registry which already exists keeps its content, moves it to its fixed address and points `registry.default.svc.cluster.local` at it. The command also configures every local cluster to pull from the registry. Every node of a cluster pulls `localhost:5001` and `registry.default.svc.cluster.local` from the registry, and inside the cluster, through its own kube context, the `registry` Service and the `local-registry-hosting` ConfigMap point at it.
+
+The command warns about a cluster which is stopped, and about any node which is not running, and so could not be configured.
+
+The `--kubeconfig` and `--context` options of the command are deprecated, since every local cluster is configured through its own kube context, and will be removed in a future version. Given either, the command still also creates the `registry` Service and EndpointSlice in the cluster they name, unless it is one of the local clusters, which is configured once.
 
 If you have successively pushed new builds of images to the local image registry using the same image version tag, the registry can blow out in size over time due to unreferenced image layers. To reclaim space consumed by these unreferenced image layers, you can run:
 
@@ -350,7 +362,11 @@ ingress:
   domain: educates-local-dev.test
 ```
 
-When you set a custom ingress domain, the install serves workshop sessions over HTTPS: it installs cert-manager, which issues the wildcard TLS certificate for the ingress domain inside the cluster from a certificate authority (CA) minted for that domain from a root CA kept on your machine. Setting a custom domain turns off the insecure default, so before creating the cluster you provide the root CA, or instead a wildcard certificate as described further below. `educates local cluster create --cluster-only` deploys no platform and so needs neither: you can provide one after creating the cluster, before `educates admin platform deploy --local-config` deploys Educates. To generate a root CA:
+When you set a custom ingress domain, the install serves workshop sessions over HTTPS. It installs cert-manager, which issues the wildcard TLS certificate for the ingress domain inside the cluster from a certificate authority (CA) minted for that domain from a root CA kept on your machine.
+
+Setting a custom domain turns off the insecure default, so before creating the cluster you need to provide the root CA, or instead a wildcard certificate as described further below. Note that `educates local cluster create --cluster-only` deploys no platform and so needs neither. You can then provide one after creating the cluster, before `educates admin platform deploy --local-config` deploys Educates.
+
+To generate a root CA, run:
 
 ```
 educates local secrets add ca educates-local-ca
@@ -368,9 +384,17 @@ educates local secrets add ca mkcert-ca \
 
 The command checks that the certificate is a CA and that the key matches it. The local secrets cache holds one root CA, so `educates local secrets add ca` refuses a second root and names the existing one. To replace the root, first remove it with `educates local secrets remove NAME`, which also removes its private key and every CA minted from it.
 
-The root's private key never leaves your machine. When a deploy, such as `educates local cluster create` or `educates admin platform deploy --local-config`, needs a CA for the ingress domain, it mints an intermediate CA from the root, caches it as `<domain>-ca-key-pair` and prints a line saying so. The intermediate is limited by an X.509 name constraint to the ingress domain and its subdomains, with every IP address excluded, and it cannot sign further CAs. Only its key pair is copied into the cluster, so a key taken from the cluster cannot sign a certificate your browser accepts for any other site. Later deploys for the same domain reuse the intermediate, and one that has expired, or that was minted from a root you have since replaced, is minted again. Deleting the cluster with `educates local cluster delete` removes the intermediate it used from the cache, unless another local cluster, running or stopped, uses it, and a later deploy for the domain mints a new one. When the command can't tell whether another local cluster uses it, because that cluster does not answer and its configuration is not in the data home, as for a stopped cluster created with `--config`, it keeps the intermediate and says why. Switching to a new ingress domain needs no new trust import, since its intermediate chains to the root you already trust. A root CA that carries name constraints of its own must permit the ingress domain, or the deploy fails saying so. `educates admin platform render` shows the configuration a deploy would use without writing to the cache.
+The root's private key never leaves your machine. When a deploy, such as `educates local cluster create` or `educates admin platform deploy --local-config`, needs a CA for the ingress domain, it mints an intermediate CA from the root, caches it as `<domain>-ca-key-pair` and prints a line saying so.
 
-If you would rather not run cert-manager in the cluster at all, serve a wildcard certificate you already have instead. This installs no cert-manager. With `mkcert`, create a certificate for the wildcard of the ingress domain, cache it, and cache mkcert's root CA certificate so that Educates components trust it:
+The intermediate is limited by an X.509 name constraint to the ingress domain and its subdomains, with every IP address excluded, and it cannot sign further CAs. Only its key pair is copied into the cluster, so a key taken from the cluster cannot sign a certificate your browser accepts for any other site.
+
+Later deploys for the same domain reuse the intermediate. If it has expired, or was minted from a root you have since replaced, it is minted again. Switching to a new ingress domain needs no new trust import, since its intermediate chains to the root you already trust.
+
+Deleting the cluster with `educates local cluster delete` removes the intermediate it used from the cache, unless another local cluster, running or stopped, uses it. A later deploy for the domain then mints a new one. If the command can't tell whether another local cluster uses it, because that cluster does not answer and its configuration is not in the data home, as for a stopped cluster created with `--config`, it keeps the intermediate and says why.
+
+Note that a root CA that carries name constraints of its own must permit the ingress domain, or the deploy fails saying so. `educates admin platform render` shows the configuration a deploy would use without writing to the cache.
+
+If you would rather not run cert-manager in the cluster at all, you can serve a wildcard certificate you already have instead. With `mkcert`, create a certificate for the wildcard of the ingress domain and cache it, then cache the root CA certificate of `mkcert` so that Educates components trust it:
 
 ```
 mkcert -cert-file educates-local-dev.test.pem \
@@ -381,9 +405,17 @@ educates local secrets add tls educates-local-dev.test-tls \
 educates local secrets add ca mkcert-ca --cert "$(mkcert -CAROOT)/rootCA.pem"
 ```
 
-`educates local secrets add tls` checks that the certificate is not a CA, that the key matches it, and that it has at least one wildcard DNS name of the form `*.<domain>`. It records no domain: a cached TLS certificate serves every domain it has a wildcard DNS name for, so one certificate created for several wildcard domains serves whichever of them your local configuration selects. `educates local secrets add ca` with `--cert` alone caches only mkcert's root certificate, never its private key.
+`educates local secrets add tls` checks that the certificate is not a CA, that the key matches it and that it has at least one wildcard DNS name of the form `*.<domain>`. It records no domain, since a cached TLS certificate serves every domain it has a wildcard DNS name for. One certificate created for several wildcard domains therefore serves whichever of them your local configuration selects.
 
-When exactly one cached TLS certificate that has not expired covers the ingress domain, a deploy serves it with the `StaticCertificate` certificates provider and installs no cert-manager, even when a root CA is also cached. The deploy says so, names the certificate and any other domains it covers, and gives the `educates local secrets remove` command that removes it, should you want cert-manager to issue the certificates from your root CA instead. It finds the CA that Educates components trust by verifying the certificate's chain against the cached secrets that `educates local secrets list` shows as a `CA certificate`, and warns when none of them verifies it, since the training portal and workshop sessions would not trust the ingress. An expired TLS certificate is skipped with a notice, and the deploy fails, naming the certificates, when more than one that has not expired covers the domain. The certificate is not renewed for you: before it expires, cache the new certificate under the same name with `educates local secrets add tls` and run `educates local secrets sync`, and the cluster serves it without a new install.
+`educates local secrets add ca` with `--cert` alone caches only the root certificate of `mkcert`, never its private key.
+
+When exactly one cached TLS certificate that has not expired covers the ingress domain, a deploy serves it with the `StaticCertificate` certificates provider and installs no cert-manager, even when a root CA is also cached. The deploy says so and names the certificate and any other domains it covers. It also gives the `educates local secrets remove` command that removes it, should you want cert-manager to issue the certificates from your root CA instead.
+
+The deploy finds the CA that Educates components trust by verifying the certificate's chain against the cached secrets that `educates local secrets list` shows as a `CA certificate`. It warns when none of them verifies it, since the training portal and workshop sessions would not trust the ingress.
+
+An expired TLS certificate is skipped with a notice. If more than one certificate that has not expired covers the domain, the deploy fails, naming the certificates.
+
+Note that the certificate is not renewed for you. Before it expires, cache the new certificate under the same name with `educates local secrets add tls` and run `educates local secrets sync`, and the cluster serves it without a new install.
 
 If you would rather not manage a CA, you can run the local cluster over plain HTTP by setting `ingress.insecure` in the configuration:
 
@@ -395,9 +427,11 @@ ingress:
 
 With `ingress.insecure` set, no certificate authority is needed, the `educates local secrets add ca` step is skipped, and `educates local cluster create` serves workshop sessions over HTTP. Because the ingress is not secured, some features that require a trusted secure ingress do not work, including the per session image registry, so an insecure cluster is best suited to trying Educates out rather than developing workshops that rely on those features.
 
-Choose between plain HTTP and HTTPS before creating the cluster. Switching an existing cluster between the two, by setting or clearing `ingress.insecure` or by setting a custom ingress domain on a cluster created with the insecure default, changes how certificates are provided, which an existing installation does not allow, and the deploy fails saying so. The same holds for switching between a root CA and a wildcard certificate, by caching or removing a wildcard certificate for the ingress domain of an existing cluster. To switch, run `educates admin platform delete` and deploy again, or recreate the cluster with `educates local cluster delete` followed by `educates local cluster create`.
+Choose between plain HTTP and HTTPS before creating the cluster. Switching an existing cluster between the two, by setting or clearing `ingress.insecure` or by setting a custom ingress domain on a cluster created with the insecure default, changes how certificates are provided, which an existing installation does not allow, and the deploy fails saying so. The same holds for switching between a root CA and a wildcard certificate, by caching or removing a wildcard certificate for the ingress domain of an existing cluster.
 
-Cached secrets, such as the root's CA certificate, the CA minted for the ingress domain, a cached wildcard certificate, and any docker-registry secrets, are automatically copied into the operator namespace, `educates-installer`, of the local Kubernetes cluster when running `educates local cluster create`, or `educates admin platform deploy` with a local configuration. The root's private key and the CAs minted for other ingress domains are never copied. See [Local secrets cache](local-secrets-cache) for the commands that manage these secrets.
+To switch, run `educates admin platform delete` and deploy again, or recreate the cluster with `educates local cluster delete` followed by `educates local cluster create`.
+
+Cached secrets, such as the root's CA certificate, the CA minted for the ingress domain, a cached wildcard certificate and any docker-registry secrets, are automatically copied into the operator namespace, `educates-installer`, of the local Kubernetes cluster when running `educates local cluster create`, or `educates admin platform deploy` with a local configuration. The root's private key and the CAs minted for other ingress domains are never copied. See [Local secrets cache](local-secrets-cache) for the commands that manage these secrets.
 
 Note that DNS still needs to be configured to map using a CNAME the wildcard domain to the IP address of your local host machine where the Kubernetes cluster is running. This could be done by modifying your actual DNS registry, or you can run a local DNS resolver. If doing this in your global DNS registry, it doesn't matter that the IP address is a local network address which is not accessible to the internet, although depending on what internet router you use for a home network, you may need to disable DNS rebinding protection in your router for the domain.
 
@@ -407,7 +441,11 @@ Local DNS resolver
 
 The alternative to setting up a global DNS registry to map the wildcard domain to the IP address of your local host machine, is to run a local DNS resolver for the ingress domain. This requires being able to run `dnsmasq` or equivalent locally and configuring the local DNS resolution to forward lookups for the ingress domain to the local DNS resolver.
 
-The Educates command line tool runs one local DNS resolver, a `dnsmasq` container listening on `127.0.0.1:53`, which every local cluster shares. The resolver has no settings of its own. Each local cluster contributes its names to it, its ingress domain and any domains listed under `resolver.extraDomains` in its configuration, and they resolve to the [router address](local-router-address), where the router sends them to that cluster. Each name also covers its subdomains. Names that resolve to anything other than a local cluster, such as a virtual machine, go in configuration files of your own, as described in [names of your own](local-dns-resolver-own-names). To see every name the resolver answers for, which cluster or file each comes from and the address it resolves to, run:
+The Educates command line tool runs one local DNS resolver, a `dnsmasq` container listening on `127.0.0.1:53`, which every local cluster shares. The resolver has no settings of its own.
+
+Each local cluster contributes its names to it, its ingress domain and any domains listed under `resolver.extraDomains` in its configuration, and they resolve to the [router address](local-router-address), where the router sends them to that cluster. Each name also covers its subdomains. Names that resolve to anything other than a local cluster, such as a virtual machine, go in configuration files of your own, as described in [names of your own](local-dns-resolver-own-names).
+
+To see every name the resolver answers for, which cluster or file each comes from and the address it resolves to, run:
 
 ```
 educates local resolver view
@@ -472,7 +510,7 @@ $ curl -v www.educates-local-dev.test
 * Connection #0 to host www.educates-local-dev.test left intact
 ```
 
-Every local cluster's names resolve to the router address, where the router sends each request on to its cluster, which `educates local config init` sets to the IP address of your host. To have them resolve to another address of your host instead, such as an alias added to a network interface with the ``ifconfig INTERFACE alias`` command, make it the router address with `educates local router update --address`, as described in [router address](local-router-address).
+Every local cluster's names resolve to the router address, where the router sends each request on to its cluster. `educates local config init` sets the router address to the IP address of your host. To have the names resolve to another address of your host instead, such as an alias added to a network interface with the `ifconfig INTERFACE alias` command, make it the router address with `educates local router update --address`, as described in [router address](local-router-address).
 
 By default the local DNS resolver will only resolve the domain for the Educates ingress domain. If you want it to resolve other domains and also have them directed to the IP address used for accessing the local Educates cluster, you can also add them in the local Educates config.
 
@@ -482,7 +520,7 @@ resolver:
   - example.com
 ```
 
-When you run several local clusters, as described in [Running several local clusters](multiple-local-clusters), the one local DNS resolver serves the names of all of them, each resolving to the router address, which sends it to its own cluster. Creating or deleting a local cluster refreshes a running resolver. After changing the `ingress` or `resolver` configuration of a cluster in any other way, or the files of your own described in [names of your own](local-dns-resolver-own-names), run `educates local resolver update` to have the resolver serve it.
+When you run several local clusters, as described in [Running several local clusters](multiple-local-clusters), the one local DNS resolver serves the names of all of them, each resolving to the router address, where the router sends it to its own cluster. Creating or deleting a local cluster refreshes a running resolver. After changing the `ingress` or `resolver` configuration of a cluster in any other way, or the files of your own described in [names of your own](local-dns-resolver-own-names), run `educates local resolver update` to have the resolver serve it.
 
 Linux systems may already provide a local DNS resolver in which case you can configure it, however how that is done will depend on the Linux distributions.
 
@@ -505,9 +543,12 @@ You will need to manually remove the file you created under `/etc/resolver`.
 Note that when using the local DNS resolver on macOS, for it to work relies on DNS resolution within the local Kind Kubernetes cluster being passed through to the macOS system DNS resolution framework. Although this appears to work for Kubernetes Kind clusters running on macOS Intel architecture, it appears not to currently work for macOS ARM architecture. It is believed this may be because Go application binaries compiled using cross compilation do not link and use the macOS DNS frameworks and instead have a native Go implementation which bypasses the macOS `/etc/resolver` based system. If you are using macOS ARM based machines, you will need to have access to a public DNS registry or server where you can instead configure your domains. Using a DNS server on your local network or embedded in your internet router may also not work as it is also suspected that for macOS ARM acrhitecture, a Kubernetes Kind cluster bypasses local DNS servers and connects direct to a public DNS. The only known way around this at present is to override CoreDNS configuration in the Kubernetes cluster.
 
 (local-dns-resolver-own-names)=
-### Names of your own
+DNS names of your own
+---------------------
 
-Names that resolve to anything other than a local cluster go in `dnsmasq` configuration files of your own, in the folder `dnsmasq.d` of the data home, such as `~/Library/Application Support/educates/dnsmasq.d` on macOS. The resolver container mounts the folder, and reads every file in it whose name ends in `.conf` after the entries of every local cluster. The command line tool creates the folder, empty, when it writes the resolver's configuration, and never writes into it, so creating or deleting a local cluster leaves your files as they are.
+Names that resolve to anything other than a local cluster go in `dnsmasq` configuration files of your own, in the folder `dnsmasq.d` of the data home, such as `~/Library/Application Support/educates/dnsmasq.d` on macOS. The resolver container mounts the folder, and reads every file in it whose name ends in `.conf` after the entries of every local cluster.
+
+The command line tool creates the folder, empty, when it writes the resolver's configuration, and never writes into it, so creating or deleting a local cluster leaves your files as they are.
 
 For example, to resolve `vm.lab.test`, and every name under it, to a virtual machine on `192.168.64.5`, create the file `dnsmasq.d/lab.conf` in the data home holding:
 
@@ -523,7 +564,7 @@ nameserver 127.0.0.1
 EOF"
 ```
 
-`educates local resolver view` lists the names of your files with the cluster column set to `-`, and its notes warn when one of your files names a domain a local cluster also serves, in which case the resolver answers the name with both addresses. On macOS they also say when no file in `/etc/resolver` forwards a name to the resolver. For the default cluster on `educates.test`, a named cluster `test2` on `test2.educates.test`, both on the router address `10.10.10.1`, and the file above, it shows:
+`educates local resolver view` lists the names of your files with the cluster column set to `-`, and its notes warn when one of your files names a domain a local cluster also serves, in which case the resolver answers the name with both addresses. On macOS they also say when no file in `/etc/resolver` forwards a name to the resolver. With the default cluster on `educates.test` and a named cluster `test2` on `test2.educates.test`, both on the router address `10.10.10.1`, and with the file above, it shows:
 
 ```
 CLUSTER     ADDRESS      CONFIG

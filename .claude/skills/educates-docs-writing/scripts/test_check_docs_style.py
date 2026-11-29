@@ -158,6 +158,7 @@ DEVELOPER_DOCS_RULE_FIXTURES = [
     ("heading-level.md", "heading-level", 6, "error"),
     ("heading-underline.md", "heading-underline", 6, "error"),
     ("bullet-marker.md", "bullet-marker", 7, "error"),
+    ("clause-colon.md", "clause-colon", 4, "error"),
 ]
 
 README_RULE_FIXTURES = [

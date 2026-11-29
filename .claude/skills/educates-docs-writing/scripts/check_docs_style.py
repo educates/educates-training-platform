@@ -140,7 +140,8 @@ GITHUB_MARKDOWN_RULES = {
     "yaml-sequence": ERROR,
 }
 
-DEVELOPER_DOCS_RULES = {**GITHUB_MARKDOWN_RULES, "one-line-paragraph": ERROR}
+DEVELOPER_DOCS_RULES = {**GITHUB_MARKDOWN_RULES, "one-line-paragraph": ERROR,
+                        "clause-colon": ERROR}
 
 README_RULES = {**GITHUB_MARKDOWN_RULES, "line-length": ERROR}
 

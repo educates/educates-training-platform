@@ -88,6 +88,8 @@ error:
   `website`), `side car` (not `sidecar`), `front end` (not `frontend` or
   `front-end`), `builtin` (not `built-in`), `command line` (not
   `command-line`), `for example` (not `e.g.`), `that is` (not `i.e.`).
+  The OCI specification's term keeps its spelling, as in `OCI artifact`
+  and `OCI image artifact`.
 
 The checker also warns on what looks like an Oxford comma. Judge each one: a
 list of three or more loses the comma, a comma that closes a clause stays.

@@ -211,7 +211,8 @@ ADMONITION_LABELS = ["Note", "Warning", "Important", "Tip", "Caution"]
 # Matched without regard to case.
 SPELLINGS = [
     (r"\bbehavior", "behaviour"),
-    (r"\bartifact", "artefact"),
+    # "OCI artifact" is the OCI specification's term and keeps its spelling.
+    (r"(?<!oci )(?<!oci image )\bartifact", "artefact"),
     (r"\bfavor", "favour"),
     (r"\bwebsites?\b", "web site"),
     (r"\bsidecars?\b", "side car"),

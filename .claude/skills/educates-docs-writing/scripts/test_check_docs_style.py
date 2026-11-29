@@ -551,6 +551,15 @@ class WordListTest(CheckerTestCase):
         for (right, _), (_, message) in zip(cases, reported["spelling"]):
             self.assertIn("'%s'" % right, message)
 
+    def test_oci_artifact_keeps_the_oci_spelling(self):
+        numbers, reported = self.probe([
+            "Publish the workshop as an OCI artifact.",
+            "The OCI image artifacts are pulled at startup.",
+            "Each build artifact is kept.",
+        ])
+        self.assertEqual([n for n, _ in reported.get("spelling", [])],
+                         numbers[2:])
+
     def test_shell_fence_tags(self):
         text = bullet("project-docs/STYLE.md", "Fence code with backticks.")
         listed = literals(re.search(r"untagged \(not ([^)]*)\)",

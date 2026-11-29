@@ -1528,62 +1528,45 @@ Features Changed
 Features Deprecated
 -------------------
 
-* The ``session.applications.console.vendor`` property of the ``Workshop``
-  custom resource is deprecated. With the removal of Octant, the Kubernetes
-  dashboard is the only console which is available, so the only value the
-  property can be given is ``kubernetes``. The property is still accepted so
-  existing workshop definitions remain valid, but it will be removed in a
-  future version.
+* The `session.applications.console.vendor` property of the `Workshop` resource
+  is deprecated, since the Kubernetes dashboard is now the only console, and
+  will be removed in a future version. It is still accepted, so existing
+  workshop definitions remain valid. For more details see [Enabling the
+  Kubernetes console](enabling-the-kubernetes-console).
 
-* Following Kyverno's own deprecation of the ``ClusterPolicy`` resource
-  (``kyverno.io``) — deprecated in Kyverno 1.18 and scheduled for removal in
-  1.20 — workshops that supply their own Kyverno policies as ``ClusterPolicy``
-  objects via ``workshopSecurity.additionalKyvernoPolicies`` are correspondingly
-  deprecated. Such policies are still honoured for now (Educates continues to
-  scope them per workshop session, and logs a warning when it does), but support
-  will be removed on the same timeline as Kyverno's removal of ``ClusterPolicy``.
-  Migrate workshop-provided policies to ``ValidatingPolicy``.
+* Supplying Kyverno `ClusterPolicy` resources in the
+  `workshopSecurity.additionalKyvernoPolicies` value of the session-manager
+  chart is deprecated, since Kyverno deprecated `ClusterPolicy` in 1.18 and
+  plans to remove it in 1.20. They are still scoped to each workshop
+  environment, with a warning logged, until Kyverno removes `ClusterPolicy`, so
+  write them as `ValidatingPolicy` resources instead.
 
-* ``profile.d`` scripts are deprecated, whether supplied with workshop content
-  or by an extension package, and will be removed in a future version. They
-  are still sourced for now. Set environment variables from a ``setup.d``
-  script instead, by writing ``NAME=VALUE`` lines to the file named by the
-  ``WORKSHOP_ENV`` environment variable. Variables written there are set in
-  the setup scripts which run afterwards and in the processes run in the
-  workshop session, including the terminal shell.
+* `profile.d` scripts are deprecated, whether supplied with workshop content or
+  by an extension package, and will be removed in a future version. They are
+  still sourced for now. Set environment variables from a `setup.d` script
+  instead, by writing `NAME=VALUE` lines to the file named by the `WORKSHOP_ENV`
+  environment variable. For more details see [Running steps on container
+  start](running-steps-on-container-start).
 
-* The ``external-dns.alpha.kubernetes.io/hostname`` annotation which the
-  operator sets on the Envoy service of the ingress controller is deprecated.
-  It is set alongside ``external-dns.kubernetes.io/hostname`` so that
-  ``external-dns`` releases before 0.22 continue to publish the wildcard DNS
-  record for the ingress domain, and will be removed in a future release. If
-  you run your own ``external-dns`` against the cluster, update it to version
-  0.22 or later before the older annotation is removed.
+* The `external-dns.alpha.kubernetes.io/hostname` annotation, which the operator
+  sets on the Envoy service beside `external-dns.kubernetes.io/hostname` for
+  `external-dns` releases before 0.22, is deprecated and will be removed in a
+  future version. If you run your own `external-dns` against the cluster, update
+  it to 0.22 or later. For more details see [Installing the cluster
+  services](installing-the-cluster-services).
 
-* The ``--kubeconfig`` and ``--context`` options of ``educates local registry
-  deploy`` are deprecated, and still work. The command used to create the
-  ``registry`` Service and EndpointSlice in the cluster the options, or the
-  current kube context, named. It now configures every local cluster
-  created by ``educates local cluster create``, each through its own kube
-  context in ``~/.kube/config``, and also creates the
-  ``local-registry-hosting`` ConfigMap in each. When either option is given,
-  the command still creates the ``registry`` Service and EndpointSlice in
-  the cluster they name as well, unless it is one of those local clusters,
-  which is configured once. Without either option, a cluster which is not
-  such a local cluster, such as the one the current kube context names, is
-  no longer configured. A warning is shown when either option is given, and
-  both will be removed in a future version.
+* The `--kubeconfig` and `--context` options of `educates local registry deploy`
+  are deprecated and will be removed in a future version, since the command now
+  configures every local cluster through its own kube context. Given either, the
+  command still also configures the cluster they name, with a warning. For more
+  details see [Local image registry](local-image-registry).
 
-* Setting a training portal's credentials inline in its ``TrainingPortal``
-  resource, under ``spec.portal.credentials`` and ``spec.portal.clients``, is
-  deprecated and will be removed in a future release, as anyone permitted to
-  read ``TrainingPortal`` resources can read them. Inline values are still
-  used. Creating or updating a ``TrainingPortal`` resource which sets them
-  returns a warning from the validating admission policy
-  ``educates-training-portal-inline-credentials``, which ``kubectl apply``
-  prints. Create secrets holding the credentials instead, and reference them
-  with ``spec.portal.credentialSecrets.admin`` and
-  ``spec.portal.credentialSecrets.robot``.
+* Setting the credentials of a training portal inline, under
+  `spec.portal.credentials` and `spec.portal.clients` of its `TrainingPortal`
+  resource, is deprecated and will be removed in a future version, as anyone who
+  can read the resource can read them. Put them in secrets instead and name
+  those in `spec.portal.credentialSecrets`. For more details see [Overriding
+  portal credentials](overriding-portal-credentials).
 
 Features Removed
 ----------------

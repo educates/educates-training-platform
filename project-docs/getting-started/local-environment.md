@@ -583,91 +583,143 @@ A resolver deployed by an earlier release of the command line tool does not moun
 Local secrets cache
 -------------------
 
-The `educates local secrets` commands manage a cache of Kubernetes secrets kept in the `secrets` directory of the CLI data home. A deploy of a local configuration copies them into the operator namespace, `educates-installer`, before it installs the operator, so that the operator pod and the platform's custom resources find the certificates and registry credentials of the install there. Releases before 4.0.0 copied them into an `educates-secrets` namespace, which a deploy now leaves in place and reports, and which `educates admin platform delete --purge` removes.
+The `educates local secrets` commands manage a cache of Kubernetes secrets kept in the `secrets` directory of the CLI data home. A deploy of a local configuration copies them into the operator namespace, `educates-installer`, before it installs the operator, so that the operator pod and the platform's custom resources find the certificates and registry credentials of the install there.
 
-To pull images from a registry that needs credentials, such as private workshop images or a mirror of the platform images, cache them with `educates local secrets add docker-registry <name> --docker-server <registry> --docker-username <username> --docker-password <password>` and name the secret in `imageRegistry.pullSecrets` of the local configuration. The operator, everything it installs and every workshop pull with it, as [configuration settings](configuration-settings) describes.
+Note that a deploy leaves in place, and reports, an `educates-secrets` namespace that an earlier release copied the secrets into. `educates admin platform delete --purge` removes it.
 
-The cache holds private keys and registry credentials, so it is readable only by you: the CLI creates the `secrets` directory with mode `0700` and writes each file in it with mode `0600`. A directory that an earlier release created with looser permissions is changed to `0700` the next time the CLI writes to the cache.
+To pull images from a registry that needs credentials, such as private workshop images or a mirror of the platform images, cache the credentials with:
+
+```
+educates local secrets add docker-registry <name> --docker-server <registry> --docker-username <username> --docker-password <password>
+```
+
+Then name the secret in `imageRegistry.pullSecrets` of the local configuration. The operator, everything it installs and every workshop then pull images with it, as [configuration settings](configuration-settings) describes.
+
+The cache holds private keys and registry credentials, so it is readable only by you. The CLI creates the `secrets` directory with mode `0700` and writes each file in it with mode `0600`. If the directory has looser permissions, as when an earlier release created it, it is changed to `0700` the next time the CLI writes to the cache.
 
 Certificate authorities are cached in three roles:
 
 * A CA certificate `NAME` holds a CA certificate as `ca.crt`, and no private key. It is copied to the cluster so components can trust the CA.
 * A CA root key pair `NAME-root-key-pair` holds the private key of the root CA whose certificate is cached as `NAME`. It is never copied to a cluster, and the cache holds at most one.
-* A CA key pair `<domain>-ca-key-pair` holds an intermediate CA minted from the root for one ingress domain: the intermediate followed by the root as `tls.crt`, the intermediate's private key as `tls.key`, and the root as `ca.crt`. It is annotated with its domain and the name of its root, and it is copied to a cluster only when that cluster's ingress domain selects it.
+* A CA key pair `<domain>-ca-key-pair` holds an intermediate CA minted from the root for one ingress domain, with the intermediate followed by the root as `tls.crt`, the intermediate's private key as `tls.key` and the root as `ca.crt`. It is annotated with its domain and the name of its root, and it is copied to a cluster only when that cluster's ingress domain selects it.
 
-A TLS certificate is a `kubernetes.io/tls` secret holding a certificate that is not a CA, optionally followed by its intermediate certificates, as `tls.crt`, and its private key as `tls.key`. The domains it serves are those of its `*.<domain>` DNS names; any domain annotation it carries, as caches from version 3 do, is ignored.
+A TLS certificate is a `kubernetes.io/tls` secret holding a certificate that is not a CA, optionally followed by its intermediate certificates, as `tls.crt`, and its private key as `tls.key`. The domains it serves are those of its `*.<domain>` DNS names, and any domain annotation it carries, as secrets cached by version 3 do, is ignored.
 
-The commands are:
+Managing cached secrets
+-----------------------
 
-* `educates local secrets add ca NAME` generates a root CA. With `--cert` and `--key` it registers an existing root CA with its private key instead, after checking that the certificate is a CA and that the key matches it. Either way it caches the CA certificate `NAME` and the CA root key pair `NAME-root-key-pair`, and it refuses a second root, naming the existing one. With `--cert` alone it caches only the CA certificate `NAME`, for trust.
-* `educates local secrets add tls NAME --cert FILE --key FILE` caches a wildcard TLS certificate, with any intermediate certificates that follow it in the `--cert` file, and its private key. Both flags are required. It refuses a CA certificate, a key that does not match the certificate, and a certificate with no `*.<domain>` DNS name. It has no `--domain` flag: the certificate serves every domain it has a wildcard DNS name for, and a deploy whose ingress domain it covers serves it with the `StaticCertificate` provider and installs no cert-manager.
-* `educates local secrets add docker-registry NAME` caches credentials for a container registry. There is no `add` command for a generic secret: add it with `educates local secrets import --file FILE` from a YAML file holding the Kubernetes secret, such as one written by `kubectl create secret generic NAME --from-literal=KEY=VALUE --dry-run=client -o yaml`.
-* `educates local secrets list` lists the cached secrets as a table, so you can see what each one is and what a deploy uses it for without reading its YAML. The `TYPE` column is the role of the secret, decided the same way a deploy decides it: `CA certificate`, `CA root key pair`, `CA intermediate key pair` for a CA key pair, `TLS certificate`, `Registry credentials` or `Generic`. A secret to remove from the cache is shown as `invalid`, and the rest of the list still prints. A file that cannot be read or decoded is `invalid`, and `educates local secrets view NAME` says what is wrong with it. So is a CA certificate with its private key that is neither a CA root key pair nor a CA key pair, such as a CA cached by a 4.0.0 alpha release, which deploys neither use nor copy to a cluster; [CAs cached by alpha releases](local-secrets-cache-alpha-cas) says how to keep using such a CA. The `DOMAINS` column is what the secret is valid for: every wildcard domain of a TLS certificate, the ingress domain of a CA key pair, and the permitted DNS name constraints of a CA certificate or CA root key pair, or `any` when it has none. The `EXPIRES` column is the date the certificate expires, in UTC, or `expired`. For example, with a generated root CA, the CA key pair minted from it for `workshops.test`, a `mkcert` wildcard certificate for two other domains with the `mkcert` root CA certificate, and registry credentials:
+The `educates local secrets add ca NAME` command generates a root CA. With `--cert` and `--key` it registers an existing root CA with its private key instead, after checking that the certificate is a CA and that the key matches it. Either way it caches the CA certificate `NAME` and the CA root key pair `NAME-root-key-pair`, and it refuses a second root, naming the existing one.
 
-  ```text
-  NAME                         TYPE                       DOMAINS                EXPIRES
-  educates-ca                  CA certificate             any                    2036-10-15
-  educates-ca-root-key-pair    CA root key pair           any                    2036-10-15
-  labs-tls                     TLS certificate            demo.test, labs.test   2029-01-15
-  mkcert-ca                    CA certificate             any                    2035-10-15
-  registry-credentials         Registry credentials
-  workshops.test-ca-key-pair   CA intermediate key pair   workshops.test         2036-10-15
-  ```
-* `educates local secrets view NAME` shows the details of one cached secret that do not fit the table of `educates local secrets list`, so you can inspect it without decoding its YAML. It never prints key material. It shows the type and domains of the secret as `educates local secrets list` shows them, the file it is cached in and its Kubernetes secret type, and for a CA key pair the ingress domain it was minted for and its root CA. For each certificate the secret holds, those of `tls.crt` and then those of `ca.crt`, it shows the common name, the subject, the issuer, the subject alternative names, the times it is valid from and expires, in UTC and followed by `(expired)` once it has expired, whether it is a CA and its path length, the name constraints of a CA, or `any` when it has none, the serial number and the SHA-256 fingerprint. It shows whether the secret holds a private key, never the key itself, only the registries of registry credentials, never their usernames or passwords, and only the names of the keys of a generic secret. For a secret that `educates local secrets list` shows as `invalid` it shows why, such as a file that cannot be decoded or a CA cached by a 4.0.0 alpha release, and the `educates local secrets remove` command that removes it. For a CA cached by an alpha release it first says to register the CA as the root CA under another name with `educates local secrets add ca ROOT --cert FILE --key FILE`, as [CAs cached by alpha releases](local-secrets-cache-alpha-cas) describes, since removing the secret removes the CA's private key. Naming a secret the cache does not hold is an error. For example, for the CA key pair of the list above:
+With `--cert` alone, `educates local secrets add ca NAME` caches only the CA certificate `NAME`, for trust.
 
-  ```text
-  Name:                  workshops.test-ca-key-pair
-  Type:                  CA intermediate key pair
-  Location:              /Users/dev/Library/Application Support/educates/secrets/workshops.test-ca-key-pair.yaml
-  Secret type:           kubernetes.io/tls
-  Domains:               workshops.test
-  Ingress domain:        workshops.test
-  Root CA:               educates-ca
+The `educates local secrets add tls NAME --cert FILE --key FILE` command caches a wildcard TLS certificate, with any intermediate certificates that follow it in the `--cert` file, and its private key. Both options are required. It refuses a CA certificate, a key that does not match the certificate and a certificate with no `*.<domain>` DNS name.
 
-  Certificate (tls.crt, 1 of 2):
-    Common name:         workshops.test
-    Subject:             CN=workshops.test,O=Educates
-    Issuer:              CN=educates-dev-ca (educates-ca),O=Educates
-    Valid from:          2026-10-15 12:44:58 UTC
-    Expires:             2036-10-15 13:44:58 UTC
-    CA:                  yes, path length 0
-    Name constraints:    permitted: workshops.test; excluded: 0.0.0.0/0, ::/0
-    Serial:              E4:B1:7D:82:B5:1F:FD:51:FB:12:76:24:DA:53:54:5A
-    SHA-256 fingerprint: 1A:BB:05:B8:CE:B2:03:2E:9A:85:70:A1:49:45:E1:FB:AD:17:F1:DD:15:83:52:22:A3:78:EF:08:8C:93:98:CA
+The command has no `--domain` option, since the certificate serves every domain it has a wildcard DNS name for. A deploy whose ingress domain it covers serves it with the `StaticCertificate` provider and installs no cert-manager.
 
-  Certificate (tls.crt, 2 of 2):
-    Common name:         educates-dev-ca (educates-ca)
-    Subject:             CN=educates-dev-ca (educates-ca),O=Educates
-    Issuer:              CN=educates-dev-ca (educates-ca),O=Educates
-    Valid from:          2026-10-15 12:44:58 UTC
-    Expires:             2036-10-15 13:44:58 UTC
-    CA:                  yes, no path length limit
-    Name constraints:    any
-    Serial:              60:F2:29:3C:7D:3B:5B:A4:E3:16:F6:C2:13:0E:66:E7
-    SHA-256 fingerprint: FA:23:02:9D:7C:33:95:E4:BF:5B:49:E2:AB:A7:59:42:52:41:2F:5D:DD:57:E7:53:A5:23:A8:9B:39:88:44:6B
+The `educates local secrets add docker-registry NAME` command caches credentials for a container registry. There is no `add` command for a generic secret. To add one, import it with `educates local secrets import --file FILE` from a YAML file holding the Kubernetes secret, such as one written by `kubectl create secret generic NAME --from-literal=KEY=VALUE --dry-run=client -o yaml`.
 
-  Certificate (ca.crt):
-    Common name:         educates-dev-ca (educates-ca)
-    Subject:             CN=educates-dev-ca (educates-ca),O=Educates
-    Issuer:              CN=educates-dev-ca (educates-ca),O=Educates
-    Valid from:          2026-10-15 12:44:58 UTC
-    Expires:             2036-10-15 13:44:58 UTC
-    CA:                  yes, no path length limit
-    Name constraints:    any
-    Serial:              60:F2:29:3C:7D:3B:5B:A4:E3:16:F6:C2:13:0E:66:E7
-    SHA-256 fingerprint: FA:23:02:9D:7C:33:95:E4:BF:5B:49:E2:AB:A7:59:42:52:41:2F:5D:DD:57:E7:53:A5:23:A8:9B:39:88:44:6B
+The `educates local secrets list` command lists the cached secrets as a table, so you can see what each one is and what a deploy uses it for without reading its YAML. For example, with a generated root CA, the CA key pair minted from it for `workshops.test`, a `mkcert` wildcard certificate for two other domains with the `mkcert` root CA certificate and registry credentials, it shows:
 
-  Private key:           present
-  ```
-* `educates local secrets remove NAME` removes a secret from the cache and prints a line for each secret it removes. Removing a root CA, named by its CA certificate `NAME` or by its CA root key pair `NAME-root-key-pair`, removes both together with every CA key pair minted from the root, so no CA material of that root stays in the cache. This is how you replace the root: remove it, then register the new one with `educates local secrets add ca`. Remove the old root certificate from your operating system trust store separately.
-* `educates local secrets export` prints the cached secrets, or the one named, as YAML, including any private keys they hold. With `--pem` it prints only the certificates of the named secret as PEM and never a private key, whatever the secret holds. For a CA it prints the root certificate, which is what you import into a trust store: the CA's own certificate for a CA certificate, a CA root key pair or an `invalid` CA cached by a 4.0.0 alpha release, and the root for a CA key pair. For a TLS certificate it prints the certificate and its chain. It goes by the type `educates local secrets list` shows for the secret, so a secret of any other type, such as registry credentials or a generic secret, has no certificate to print.
-* `educates local secrets import --file FILE` adds the secrets in a YAML file, such as the output of `educates local secrets export`, to the cache, replacing cached secrets of the same names. Like `add ca`, it keeps the cache to one root CA: it refuses a file holding a CA root key pair when the cache already holds a different root, naming the existing one, and a file holding more than one root. Importing the root the cache already holds is allowed. The file is checked before anything is written, so a refused import leaves the cache unchanged.
-* `educates local secrets sync` copies the cached secrets into the operator namespace of the cluster, `educates-installer`, the same way a deploy does, creating the namespace when it is missing. Run it before installing the operator yourself with the output of `educates admin platform render`. It never copies a CA root key pair, and it copies a CA key pair only for the `ingress.domain` of the local configuration, minting it first when it is missing or stale. Without a local configuration it copies no CA key pair, and neither does it for a local configuration whose TLS ends at the router, as described in [TLS ended at the router](local-router-tls-termination). When the certificates of the local configuration cannot be decided, such as a secure `ingress.domain` with neither a root CA nor a wildcard certificate for it cached, it warns why and still copies every secret that holds no CA private key, such as registry credentials, while a deploy of that configuration fails.
+```text
+NAME                         TYPE                       DOMAINS                EXPIRES
+educates-ca                  CA certificate             any                    2036-10-15
+educates-ca-root-key-pair    CA root key pair           any                    2036-10-15
+labs-tls                     TLS certificate            demo.test, labs.test   2029-01-15
+mkcert-ca                    CA certificate             any                    2035-10-15
+registry-credentials         Registry credentials
+workshops.test-ca-key-pair   CA intermediate key pair   workshops.test         2036-10-15
+```
+
+The `TYPE` column is the role of the secret, decided the same way a deploy decides it. It is one of `CA certificate`, `CA root key pair`, `CA intermediate key pair` for a CA key pair, `TLS certificate`, `Registry credentials` or `Generic`.
+
+A secret to remove from the cache is shown as `invalid`, and the rest of the list still prints. A file that cannot be read or decoded is `invalid`, and `educates local secrets view NAME` says what is wrong with it.
+
+So is a CA certificate with its private key that is neither a CA root key pair nor a CA key pair, such as a CA cached by a 4.0.0 alpha release, which deploys neither use nor copy to a cluster. How to keep using such a CA is described in [CAs cached by alpha releases](local-secrets-cache-alpha-cas).
+
+The `DOMAINS` column is what the secret is valid for. That is every wildcard domain of a TLS certificate, the ingress domain of a CA key pair and the permitted DNS name constraints of a CA certificate or CA root key pair, or `any` when it has none. The `EXPIRES` column is the date in UTC that the certificate expires, or `expired`.
+
+The `educates local secrets view NAME` command shows the details of one cached secret that do not fit the table of `educates local secrets list`, so you can inspect it without decoding its YAML. It never prints key material. It shows the type and domains of the secret as `educates local secrets list` shows them, the file it is cached in and its Kubernetes secret type, and for a CA key pair the ingress domain it was minted for and its root CA.
+
+For each certificate the secret holds, those of `tls.crt` and then those of `ca.crt`, the command shows the common name, the subject, the issuer, the subject alternative names, the times it is valid from and expires, whether it is a CA and its path length, the name constraints of a CA, or `any` when it has none, the serial number and the SHA-256 fingerprint. The times are in UTC, followed by `(expired)` once the certificate has expired.
+
+The command shows whether the secret holds a private key but never the key itself. For registry credentials it shows only the registries, never the usernames or passwords, and for a generic secret only the names of its keys.
+
+For a secret that `educates local secrets list` shows as `invalid`, the command shows why, such as a file that cannot be decoded or a CA cached by a 4.0.0 alpha release, and the `educates local secrets remove` command that removes it. For a CA cached by an alpha release it first says to register the CA as the root CA under another name with `educates local secrets add ca ROOT --cert FILE --key FILE`, as [CAs cached by alpha releases](local-secrets-cache-alpha-cas) describes, since removing the secret removes the CA's private key. Naming a secret the cache does not hold is an error.
+
+For example, for the CA key pair of the list above, it shows:
+
+```text
+Name:                  workshops.test-ca-key-pair
+Type:                  CA intermediate key pair
+Location:              /Users/dev/Library/Application Support/educates/secrets/workshops.test-ca-key-pair.yaml
+Secret type:           kubernetes.io/tls
+Domains:               workshops.test
+Ingress domain:        workshops.test
+Root CA:               educates-ca
+
+Certificate (tls.crt, 1 of 2):
+  Common name:         workshops.test
+  Subject:             CN=workshops.test,O=Educates
+  Issuer:              CN=educates-dev-ca (educates-ca),O=Educates
+  Valid from:          2026-10-15 12:44:58 UTC
+  Expires:             2036-10-15 13:44:58 UTC
+  CA:                  yes, path length 0
+  Name constraints:    permitted: workshops.test; excluded: 0.0.0.0/0, ::/0
+  Serial:              E4:B1:7D:82:B5:1F:FD:51:FB:12:76:24:DA:53:54:5A
+  SHA-256 fingerprint: 1A:BB:05:B8:CE:B2:03:2E:9A:85:70:A1:49:45:E1:FB:AD:17:F1:DD:15:83:52:22:A3:78:EF:08:8C:93:98:CA
+
+Certificate (tls.crt, 2 of 2):
+  Common name:         educates-dev-ca (educates-ca)
+  Subject:             CN=educates-dev-ca (educates-ca),O=Educates
+  Issuer:              CN=educates-dev-ca (educates-ca),O=Educates
+  Valid from:          2026-10-15 12:44:58 UTC
+  Expires:             2036-10-15 13:44:58 UTC
+  CA:                  yes, no path length limit
+  Name constraints:    any
+  Serial:              60:F2:29:3C:7D:3B:5B:A4:E3:16:F6:C2:13:0E:66:E7
+  SHA-256 fingerprint: FA:23:02:9D:7C:33:95:E4:BF:5B:49:E2:AB:A7:59:42:52:41:2F:5D:DD:57:E7:53:A5:23:A8:9B:39:88:44:6B
+
+Certificate (ca.crt):
+  Common name:         educates-dev-ca (educates-ca)
+  Subject:             CN=educates-dev-ca (educates-ca),O=Educates
+  Issuer:              CN=educates-dev-ca (educates-ca),O=Educates
+  Valid from:          2026-10-15 12:44:58 UTC
+  Expires:             2036-10-15 13:44:58 UTC
+  CA:                  yes, no path length limit
+  Name constraints:    any
+  Serial:              60:F2:29:3C:7D:3B:5B:A4:E3:16:F6:C2:13:0E:66:E7
+  SHA-256 fingerprint: FA:23:02:9D:7C:33:95:E4:BF:5B:49:E2:AB:A7:59:42:52:41:2F:5D:DD:57:E7:53:A5:23:A8:9B:39:88:44:6B
+
+Private key:           present
+```
+
+The `educates local secrets remove NAME` command removes a secret from the cache and prints a line for each secret it removes. Removing a root CA, named by its CA certificate `NAME` or by its CA root key pair `NAME-root-key-pair`, removes both together with every CA key pair minted from the root, so no CA material of that root stays in the cache.
+
+To replace the root, remove it and then register the new one with `educates local secrets add ca`. Note that the old root certificate has to be removed from your operating system trust store separately.
+
+The `educates local secrets export` command prints the cached secrets, or the one named, as YAML, including any private keys they hold. With `--pem` it prints only the certificates of the named secret as PEM and never a private key, whatever the secret holds.
+
+For a CA, `--pem` prints the root certificate, which is what you import into a trust store. That is the CA's own certificate for a CA certificate, a CA root key pair or an `invalid` CA cached by a 4.0.0 alpha release, and the root for a CA key pair. For a TLS certificate it prints the certificate and its chain.
+
+The `educates local secrets export` command goes by the type `educates local secrets list` shows for the secret, so a secret of any other type, such as registry credentials or a generic secret, has no certificate to print.
+
+The `educates local secrets import --file FILE` command adds the secrets in a YAML file, such as the output of `educates local secrets export`, to the cache, replacing cached secrets of the same names. Like `add ca`, it keeps the cache to one root CA. It refuses a file holding a CA root key pair when the cache already holds a different root, naming the existing one, and a file holding more than one root.
+
+Importing the root the cache already holds is allowed. The file is checked before anything is written, so a refused import leaves the cache unchanged.
+
+The `educates local secrets sync` command copies the cached secrets into the operator namespace of the cluster, `educates-installer`, the same way a deploy does, creating the namespace when it is missing. If you install the operator yourself with the output of `educates admin platform render`, run it before you do.
+
+The `educates local secrets sync` command never copies a CA root key pair, and it copies a CA key pair only for the `ingress.domain` of the local configuration, minting it first when it is missing or stale. Without a local configuration it copies no CA key pair, and neither does it for a local configuration whose TLS ends at the router, as described in [TLS ended at the router](local-router-tls-termination).
+
+When the certificates of the local configuration cannot be decided, such as for a secure `ingress.domain` with neither a root CA nor a wildcard certificate for it cached, `educates local secrets sync` warns why. It still copies every secret that holds no CA private key, such as registry credentials, while a deploy of that configuration fails.
 
 (local-secrets-cache-alpha-cas)=
-### CAs cached by alpha releases
+CAs cached by alpha releases
+----------------------------
 
-The 4.0.0 alpha releases cached a CA as a `kubernetes.io/tls` secret holding the CA certificate and its private key, under a name that is neither a CA root key pair nor a CA key pair. Such a secret is not migrated automatically: `educates local secrets list` shows it as `invalid`, and deploys neither use it nor copy it to a cluster. To keep using the CA, for example because you already imported it into your operating system trust store, register it as the root CA, then remove the old entry. With `NAME` the name of the old entry and `ROOT` a name for the root CA other than `NAME`, such as `educates-ca`, export the certificate and key of the old entry, register them as the root CA, delete the exported key and remove the old entry:
+The 4.0.0 alpha releases cached a CA as a `kubernetes.io/tls` secret holding the CA certificate and its private key, under a name that is neither a CA root key pair nor a CA key pair. Such a secret is not migrated automatically. `educates local secrets list` shows it as `invalid`, and deploys neither use it nor copy it to a cluster.
+
+To keep using the CA, for example because you already imported it into your operating system trust store, register it as the root CA, then remove the old entry. With `NAME` the name of the old entry and `ROOT` a name for the root CA other than `NAME`, such as `educates-ca`, run:
 
 ```
 educates local secrets export NAME --pem > NAME.crt
@@ -677,6 +729,8 @@ rm NAME.key
 educates local secrets remove NAME
 ```
 
+This exports the certificate and key of the old entry, registers them as the root CA, deletes the exported key and removes the old entry.
+
 If the CA was the root CA of `mkcert`, register it straight from `mkcert` instead, then remove the old entry:
 
 ```
@@ -684,7 +738,9 @@ educates local secrets add ca ROOT --cert "$(mkcert -CAROOT)/rootCA.pem" --key "
 educates local secrets remove NAME
 ```
 
-The cache holds one root CA, so if you cached a CA for each of several domains, register only one of them and remove the others with `educates local secrets remove`: deploys for their domains mint their CAs from the root. Remove those CAs from your trust store too. A local cluster created by an alpha release received the CA's private key and still holds it, so delete and recreate it with `educates local cluster delete` and `educates local cluster create`.
+The cache holds one root CA, so if you cached a CA for each of several domains, register only one of them and remove the others with `educates local secrets remove`. Deploys for their domains then mint their CAs from the root. Remove those CAs from your trust store too.
+
+Note that a local cluster created by an alpha release received the CA's private key and still holds it, so delete and recreate it with `educates local cluster delete` and `educates local cluster create`.
 
 Local image mirrors
 -------------------

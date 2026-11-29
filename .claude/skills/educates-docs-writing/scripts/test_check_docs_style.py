@@ -141,6 +141,159 @@ class ReferenceTextTest(CheckerTestCase):
         self.assertEqual(result.status, 0)
 
 
+# A paragraph wrapped over two lines, the second holding an em dash.
+WRAPPED = ("Example\n=======\n\nThe workshop session expires after an hour\n"
+           "unless it is extended — from the dashboard.\n")
+
+
+class RoutingTest(CheckerTestCase):
+    def check_at(self, path):
+        self.write(path, WRAPPED)
+        return self.check("--all", path)
+
+    def test_a_page_gets_the_page_rules(self):
+        for path in ("project-docs/getting-started/example.md",
+                     "project-docs/production-guides/example.rst"):
+            with self.subTest(path=path):
+                result = self.check_at(path)
+                self.assertEqual(result.rules(), [
+                    (path, 5, "banned-character"),
+                    (path, 5, "one-line-paragraph")])
+
+    def test_other_types_get_the_shared_rules_only(self):
+        for path in ("project-docs/release-notes/version-9.9.9.md",
+                     "developer-docs/build-instructions.md",
+                     "developer-docs/README.md",
+                     "developer-docs/adr/README.md",
+                     "README.md",
+                     "session-manager/README.md"):
+            with self.subTest(path=path):
+                result = self.check_at(path)
+                self.assertEqual(result.rules(),
+                                 [(path, 5, "banned-character")])
+
+    def test_a_path_with_no_type_is_skipped(self):
+        for path in ("developer-docs/adr/0001-example.md", "AGENTS.md",
+                     "hack/notes.md",
+                     "workshop-samples/lab-example/workshop/content/01.md"):
+            with self.subTest(path=path):
+                result = self.check_at(path)
+                self.assertEqual(result.rules(), [])
+                self.assertEqual(result.status, 0)
+
+    def test_a_path_is_routed_from_the_repository_root(self):
+        self.write(PAGE, WRAPPED)
+        git(self.root, "init", "-q")
+        proc = subprocess.run(
+            [sys.executable, "-I", CHECKER, "--all",
+             "getting-started/example.md"],
+            cwd=os.path.join(self.root, "project-docs"),
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            universal_newlines=True)
+        rules = [line.split(":")[2] for line in proc.stdout.splitlines()]
+        self.assertEqual(rules, ["banned-character", "one-line-paragraph"])
+
+
+ORIGINAL = ("Session Lifetime\n================\n\n"
+            "The workshop session expires — after an hour.\n\n"
+            "The ``expires`` setting gives how long it lasts.\n")
+
+
+class DiffModeTest(CheckerTestCase):
+    """By default only the lines changed since the merge-base of HEAD and
+    develop are checked."""
+
+    def setUp(self):
+        super().setUp()
+        self.write(PAGE, ORIGINAL)
+        git(self.root, "init", "-q", "-b", "develop")
+        git(self.root, "add", "-A")
+        git(self.root, "commit", "-q", "-m", "base")
+        git(self.root, "checkout", "-q", "-b", "feature")
+
+    def commit(self, message="change"):
+        git(self.root, "add", "-A")
+        git(self.root, "commit", "-q", "-m", message)
+
+    def test_only_changed_lines_are_reported(self):
+        self.write(PAGE, ORIGINAL + "\nA session can be extended; once.\n")
+        self.commit()
+        self.assertEqual(self.check(PAGE).rules(),
+                         [(PAGE, 8, "banned-character")])
+
+    def test_all_reports_unchanged_lines_too(self):
+        self.write(PAGE, ORIGINAL + "\nA session can be extended; once.\n")
+        self.commit()
+        self.assertEqual(self.check("--all", PAGE).rules(), [
+            (PAGE, 4, "banned-character"), (PAGE, 8, "banned-character")])
+
+    def test_uncommitted_changes_are_checked(self):
+        self.write(PAGE, ORIGINAL + "\nA session can be extended; once.\n")
+        self.assertEqual(self.check(PAGE).rules(),
+                         [(PAGE, 8, "banned-character")])
+
+    def test_an_unchanged_file_reports_nothing(self):
+        result = self.check(PAGE)
+        self.assertEqual(result.rules(), [])
+        self.assertEqual(result.status, 0)
+
+    def test_a_new_file_is_checked_whole(self):
+        other = "project-docs/getting-started/other.md"
+        self.write(other, ORIGINAL)
+        self.assertEqual(self.check(other).rules(),
+                         [(other, 4, "banned-character")])
+
+    def test_base_overrides_develop(self):
+        self.write(PAGE, ORIGINAL + "\nA session can be extended; once.\n")
+        self.commit()
+        git(self.root, "branch", "checkpoint")
+        self.write(PAGE, ORIGINAL + "\nA session can be extended; once.\n"
+                   "\nOr twice; at most.\n")
+        self.commit()
+        self.assertEqual(self.check("--base", "checkpoint", PAGE).rules(),
+                         [(PAGE, 10, "banned-character")])
+
+    def test_a_heading_is_checked_when_its_text_changes(self):
+        self.write(PAGE, ORIGINAL.replace("Session Lifetime\n",
+                                          "Session Lifetimes\n"))
+        self.commit()
+        self.assertEqual(self.check(PAGE).rules(),
+                         [(PAGE, 1, "heading-underline")])
+
+    def test_a_changed_line_keeps_the_page_literal_style(self):
+        self.write(PAGE, ORIGINAL + "\nThe `overtime` setting extends it.\n")
+        self.commit()
+        self.assertEqual(self.check(PAGE).rules(),
+                         [(PAGE, 8, "literal-style")])
+
+    def test_a_new_page_uses_double_backticks(self):
+        other = "project-docs/getting-started/other.md"
+        self.write(other, "Other Page\n==========\n\n"
+                   "The `expires` setting gives how long it lasts.\n")
+        self.assertEqual(self.check(other).rules(),
+                         [(other, 4, "literal-style")])
+        self.assertEqual(self.check("--all", other).rules(), [])
+
+
+class UsageTest(CheckerTestCase):
+    def test_changed_lines_need_a_repository(self):
+        self.write(PAGE, ORIGINAL)
+        proc = subprocess.run(
+            [sys.executable, "-I", CHECKER, PAGE], cwd=self.root,
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            universal_newlines=True)
+        self.assertEqual(proc.returncode, 2)
+        self.assertIn("--all", proc.stderr)
+
+
+def git(cwd, *args):
+    env = dict(os.environ, GIT_AUTHOR_NAME="Test", GIT_AUTHOR_EMAIL="t@t",
+               GIT_COMMITTER_NAME="Test", GIT_COMMITTER_EMAIL="t@t",
+               GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
+    subprocess.run(["git"] + list(args), cwd=cwd, env=env, check=True,
+                   stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+
+
 class WarningTest(CheckerTestCase):
     def test_oxford_comma_is_a_warning_and_exits_0(self):
         self.copy("project-docs/oxford-comma.md", PAGE)

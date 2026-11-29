@@ -33,10 +33,46 @@ ROUTES = [
 
 
 def route(path):
+    """The type of a path relative to the repository root, or None."""
     for pattern, kind in ROUTES:
         if fnmatch.fnmatchcase(path, pattern):
             return kind
     return None
+
+
+def git(*args):
+    """Run git, returning its output, or None when it fails."""
+    try:
+        proc = subprocess.run(["git"] + list(args), stdout=subprocess.PIPE,
+                              stderr=subprocess.PIPE,
+                              universal_newlines=True)
+    except OSError:
+        return None
+    return proc.stdout if proc.returncode == 0 else None
+
+
+def changed_lines(path, base):
+    """The line numbers the working tree adds or modifies in a file since
+    the base commit, or None when the file is not tracked, so that every
+    line is new."""
+    if git("ls-files", "--error-unmatch", "--", path) is None:
+        return None
+    diff = git("diff", "--unified=0", "--no-color", "--no-ext-diff",
+               "--no-renames", base, "--", path)
+    changed = set()
+    for m in re.finditer(r"^@@ -\S+ \+(\d+)(?:,(\d+))? @@", diff or "",
+                         re.M):
+        start, count = int(m.group(1)), int(m.group(2) or 1)
+        changed.update(range(start, start + count))
+    return changed
+
+
+def repository_path(path, root):
+    """The path relative to the repository root, or to the current
+    directory outside a repository, with '/' separators."""
+    full = os.path.realpath(path)
+    relative = os.path.relpath(full, os.path.realpath(root or os.curdir))
+    return relative.replace(os.sep, "/")
 
 
 # ---------------------------------------------------------------------------
@@ -317,8 +353,13 @@ class Document:
 
 
 class Finding:
-    def __init__(self, line, rule, message):
+    """A rule broken on a line. A finding about a construct spanning
+    several lines, such as a setext heading, names the others in also, and
+    a change to any of them reports it."""
+
+    def __init__(self, line, rule, message, also=()):
         self.line, self.rule, self.message = line, rule, message
+        self.lines = set([line]) | set(also)
 
 
 def check_banned_characters(doc):
@@ -371,7 +412,8 @@ def check_headings(doc):
         if len(under) != len(text):
             yield Finding(line.n, "heading-underline",
                           "underline is %d long, heading text is %d"
-                          % (len(under), len(text)))
+                          % (len(under), len(text)),
+                          also=[line.underline.n])
 
 
 BOLD = re.compile(r"\*\*\S|__\w")
@@ -570,38 +612,82 @@ CHECKS = [check_banned_characters, check_banned_words, check_banned_headings,
           check_resource_page_opening]
 
 
-def check_file(path, kind, text):
+def check_file(path, kind, text, changed=None):
+    """Findings for a file of a type, as (finding, severity). With changed,
+    a set of line numbers, only findings on those lines are kept, and the
+    unchanged lines set the page's literal style."""
     rules = TYPES[kind]
     doc = Document(path, kind, text)
+    if changed is not None:
+        doc.context -= changed
     found = []
     for check in CHECKS:
         for finding in check(doc):
-            if finding.rule in rules:
-                found.append((finding, rules[finding.rule]))
+            if finding.rule not in rules:
+                continue
+            if changed is not None and not finding.lines & changed:
+                continue
+            found.append((finding, rules[finding.rule]))
+    found.sort(key=lambda item: item[0].line)
     return found
 
 
+def fail(message):
+    print("check_docs_style: " + message, file=sys.stderr)
+    return 2
+
+
 def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description="Check Educates docs against the educates-docs-writing "
+        "style. Prints path:line:rule:message for each finding and exits 1 "
+        "when any is an error.")
     parser.add_argument("--all", action="store_true",
                         help="check every line, not only changed lines")
+    parser.add_argument("--base", default="develop", metavar="REF",
+                        help="check the lines changed since the merge-base "
+                        "of HEAD and REF (default: develop)")
     parser.add_argument("paths", nargs="+", metavar="PATH")
     args = parser.parse_args(argv)
-    errors = 0
+    root = git("rev-parse", "--show-toplevel")
+    root = root.strip() if root else None
+    base = None
+    if not args.all:
+        base = git("merge-base", "HEAD", args.base)
+        if base is None:
+            return fail("no merge-base of HEAD and %s, name another with "
+                        "--base or check every line with --all" % args.base)
+        base = base.strip()
+    errors = warnings = 0
     for path in args.paths:
-        kind = route(path)
+        name = repository_path(path, root)
+        kind = route(name)
         if kind is None:
+            print("check_docs_style: %s: skipped, not a type of docs text"
+                  % path, file=sys.stderr)
             continue
-        with open(path, encoding="utf-8") as f:
-            text = f.read()
-        for finding, severity in check_file(path, kind, text):
+        try:
+            with open(path, encoding="utf-8") as f:
+                text = f.read()
+        except OSError as e:
+            return fail("%s: %s" % (path, e.strerror))
+        changed = None
+        if base:
+            changed = changed_lines(path, base)
+            if changed is None:
+                changed = set(range(1, len(text.splitlines()) + 1))
+        for finding, severity in check_file(name, kind, text, changed):
             message = finding.message
             if severity == WARNING:
                 message = "warning: " + message
+                warnings += 1
             else:
                 errors += 1
             print("%s:%d:%s:%s" % (path, finding.line, finding.rule,
                                    message))
+    if errors or warnings:
+        print("check_docs_style: %d errors, %d warnings"
+              % (errors, warnings), file=sys.stderr)
     return 1 if errors else 0
 
 

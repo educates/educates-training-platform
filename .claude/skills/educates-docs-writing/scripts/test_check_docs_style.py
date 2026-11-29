@@ -6,7 +6,9 @@ Run from the repository root with:
 
 Each test lays files out in a temporary directory shaped like the
 repository, runs the checker on them as a program and looks only at what it
-prints and the status it exits with.
+prints and the status it exits with. The one exception, WordListTest, also
+reads the checker's word lists to prove they are the lists SKILL.md and the
+style files state.
 """
 import os
 import re
@@ -19,6 +21,7 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 CHECKER = os.path.join(HERE, "check_docs_style.py")
 TESTDATA = os.path.join(HERE, "testdata")
+SKILL = os.path.dirname(HERE)
 
 
 class Result:
@@ -279,6 +282,98 @@ class DiffModeTest(CheckerTestCase):
         self.assertEqual(self.check(other).rules(),
                          [(other, 4, "literal-style")])
         self.assertEqual(self.check("--all", other).rules(), [])
+
+
+def bullet(path, opening):
+    """The text of the bullet in a skill file that starts with opening,
+    its wrapped lines joined."""
+    with open(os.path.join(SKILL, path), encoding="utf-8") as f:
+        text = f.read()
+    m = re.search(r"^\* %s(.*?)(?=^\* |^\s*$)" % re.escape(opening), text,
+                  re.M | re.S)
+    if not m:
+        raise AssertionError("no bullet opening %r in %s" % (opening, path))
+    return " ".join(m.group(1).split())
+
+
+def literals(text):
+    return re.findall(r"`([^`]+)`", text)
+
+
+def spellings():
+    """(what to write, [what not to write]) as SKILL.md lists them."""
+    text = bullet("SKILL.md", "Spellings")
+    return [(right, literals(wrong)) for right, wrong in
+            re.findall(r"`([^`]+)` \(not ([^)]*)\)", text)]
+
+
+class WordListTest(CheckerTestCase):
+    """The checker's word lists are the ones SKILL.md and STYLE.md state,
+    and the checker reports every item they list."""
+
+    def setUp(self):
+        super().setUp()
+        sys.path.insert(0, HERE)
+        self.addCleanup(sys.path.remove, HERE)
+        import check_docs_style
+        self.checker = check_docs_style
+
+    def probe(self, lines):
+        """Check a page holding each line as its own paragraph, returning
+        the line numbers each rule was reported on."""
+        text = "Probe Page\n==========\n"
+        numbers = []
+        for line in lines:
+            text += "\n" + line + "\n"
+            numbers.append(text.count("\n") - line.count("\n"))
+        self.write(PAGE, text)
+        reported = {}
+        for _, number, rule, message in self.check("--all", PAGE).findings:
+            reported.setdefault(rule, []).append((number, message))
+        return numbers, reported
+
+    def test_banned_words(self):
+        listed = literals(bullet("SKILL.md", "Words and phrases:"))
+        self.assertEqual(sorted(listed), sorted(
+            word for _, word in self.checker.BANNED_WORDS))
+        numbers, reported = self.probe(
+            ["The portal is %s here." % word for word in listed])
+        self.assertEqual([n for n, _ in reported["banned-word"]], numbers)
+
+    def test_banned_openers(self):
+        listed = literals(bullet("SKILL.md", "Sentence openers:"))
+        self.assertEqual(listed, self.checker.BANNED_OPENERS)
+        numbers, reported = self.probe(
+            ["%s covers workshop sessions." % opener for opener in listed])
+        self.assertEqual([n for n, _ in reported["banned-opener"]], numbers)
+
+    def test_banned_headings(self):
+        listed = literals(bullet("SKILL.md", "Section headings:"))
+        self.assertEqual(listed, self.checker.BANNED_HEADINGS)
+        numbers, reported = self.probe(
+            ["%s\n%s" % (heading, "-" * len(heading)) for heading in listed])
+        self.assertEqual([n for n, _ in reported["banned-heading"]], numbers)
+
+    def test_spellings(self):
+        listed = spellings()
+        self.assertEqual(sorted(right for right, _ in listed), sorted(
+            instead for _, instead in self.checker.SPELLINGS))
+        cases = [(right, wrong) for right, wrongs in listed
+                 for wrong in wrongs]
+        numbers, reported = self.probe(
+            ["The %s is shown." % wrong for _, wrong in cases])
+        self.assertEqual([n for n, _ in reported["spelling"]], numbers)
+        for (right, _), (_, message) in zip(cases, reported["spelling"]):
+            self.assertIn("'%s'" % right, message)
+
+    def test_shell_fence_tags(self):
+        text = bullet("project-docs/STYLE.md", "Fence code with backticks.")
+        listed = literals(re.search(r"untagged \(not ([^)]*)\)",
+                                    text).group(1))
+        self.assertEqual(listed, self.checker.SHELL_TAGS)
+        numbers, reported = self.probe(
+            ["```%s\nkubectl get pods\n```" % tag for tag in listed])
+        self.assertEqual([n for n, _ in reported["fence-tag"]], numbers)
 
 
 class UsageTest(CheckerTestCase):

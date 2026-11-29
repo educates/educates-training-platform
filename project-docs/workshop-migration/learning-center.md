@@ -320,15 +320,9 @@ Note that one of the reasons that editor extensions are no longer installed by d
 Workshop instructions renderer
 ------------------------------
 
-In Learning Center workshop instructions could be provided as either Markdown
-or AsciiDoc. These were rendered using a custom HTML renderer implemented as
-part of the platform, which Educates called the classic renderer.
+In Learning Center workshop instructions could be provided as either Markdown or AsciiDoc. These were rendered using a custom HTML renderer implemented as part of the platform, which Educates called the classic renderer.
 
-Educates renders workshop instructions with the Hugo static site generator,
-and the classic renderer was removed in Educates 4.0. The instructions of a
-Learning Center workshop therefore need to be converted to the format Hugo
-uses, as described in [converting a classic workshop to
-Hugo](converting-a-classic-workshop).
+Educates now renders workshop instructions only with the Hugo static site generator, and no longer supports the classic renderer. The instructions of a Learning Center workshop therefore need to be converted to the format Hugo uses, as described in [converting a classic workshop to Hugo](converting-a-classic-workshop).
 
 Portal default workshop settings
 --------------------------------

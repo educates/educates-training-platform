@@ -82,6 +82,7 @@ PAGE_RULE_FIXTURES = [
     ("banned-character-semicolon.md", "banned-character", 4),
     ("banned-character-exclamation-mark.md", "banned-character", 4),
     ("banned-character-question-mark.md", "banned-character", 4),
+    ("clause-colon.md", "clause-colon", 4),
     ("banned-word.md", "banned-word", 4),
     ("banned-opener.md", "banned-opener", 4),
     ("banned-heading.md", "banned-heading", 11),
@@ -97,6 +98,7 @@ PAGE_RULE_FIXTURES = [
     ("heading-underline.md", "heading-underline", 6),
     ("bullet-marker.md", "bullet-marker", 7),
     ("numbered-list.md", "numbered-list", 6),
+    ("loose-list.md", "loose-list", 8),
     ("one-line-paragraph.md", "one-line-paragraph", 5),
     ("one-line-paragraph-item.md", "one-line-paragraph", 7),
     ("literal-style.md", "literal-style", 6),
@@ -403,6 +405,13 @@ class WarningTest(CheckerTestCase):
         self.assertTrue(result.findings[0][3].startswith("warning: "))
         self.assertEqual(result.status, 0)
 
+    def test_a_paragraph_over_three_sentences_is_a_warning(self):
+        self.copy("project-docs/paragraph-length.md", PAGE)
+        result = self.check("--all", PAGE)
+        self.assertEqual(result.rules(), [(PAGE, 6, "paragraph-length")])
+        self.assertTrue(result.findings[0][3].startswith("warning: "))
+        self.assertEqual(result.status, 0)
+
 
 class BannedCharacterTest(CheckerTestCase):
     def test_em_dash_in_a_page_is_an_error(self):
@@ -424,6 +433,12 @@ class BannedCharacterTest(CheckerTestCase):
     def test_a_field_named_like_a_label_is_not_an_admonition(self):
         self.write(PAGE, "Example Page\n============\n\n"
                    "* ``warning``: An event type the portal records.\n")
+        self.assertEqual(self.check("--all", PAGE).rules(),
+                         [(PAGE, 4, "field-list")])
+
+    def test_a_field_written_with_a_colon_is_reported_once(self):
+        self.write(PAGE, "Example Page\n============\n\n"
+                   "* ``expires``: how long the session lasts.\n")
         self.assertEqual(self.check("--all", PAGE).rules(),
                          [(PAGE, 4, "field-list")])
 

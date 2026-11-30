@@ -97,6 +97,7 @@ As well as being used to specify the workshop base image to use and the source o
 
 For more details see the separate documentation on the [Workshop definition](workshop-definition).
 
+(instructions-rendering)=
 Instructions rendering
 ----------------------
 

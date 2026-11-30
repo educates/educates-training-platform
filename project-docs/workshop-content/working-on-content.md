@@ -300,6 +300,8 @@ educates serve-workshop
 
 When the command serves a local cluster, its proxy listens on a free port chosen for each run, as described in [Running several local clusters](multiple-local-clusters). If you configured the workshop definition yourself, you therefore need to give the port it names, as in `educates serve-workshop --local-port 10081`.
 
+To render the instructions with the variables of a workshop session, the command reads the config password of the session from the secret its training portal created in the namespace of the workshop environment. The identity of the kube context the command runs against therefore needs `get` access on secrets in that namespace, and without it the command prints an error naming the secret and its namespace.
+
 Note that when the `--patch-workshop` is used, in addition to the above configuration, it is also automatically configuring a shared secret token so that access from the workshop session is trusted. This will not be present if you inject this specific configuration yourself and anyone could access the local workshop instructions.
 
 If you want to secure access via a shared access token you should instead use:

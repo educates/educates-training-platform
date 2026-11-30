@@ -312,6 +312,7 @@ You cannot delete dashboards corresponding to builtin applications provided by t
 
 Deleting a custom dashboard including a terminal session will not destroy the underlying terminal session and it can be connected to again by creating a new custom dashboard for the same terminal session name.
 
+(clickable-actions-for-the-editor)=
 Clickable actions for the editor
 --------------------------------
 
@@ -490,6 +491,8 @@ replacement: |-
 ~~~
 
 The body of the clickable action shows the ``match`` and ``replacement`` values as two separate blocks of preformatted text, each under a label, so that multi-line values keep their line breaks and indentation. An empty ``replacement``, which deletes the matching text, is shown as ``(empty)``.
+
+Holding down shift while clicking on the action copies only the ``replacement`` value, instead of performing the action.
 
 As with ``editor:select-matching-text``, you can use regular expressions by setting ``isRegex`` to ``true``, select a specific match group using the ``group`` property and limit the search range using ``start`` and ``stop`` properties. When ``isRegex`` is ``true``, the label above the ``match`` value says it is a pattern. If ``group`` also selects a match group other than ``0``, the label above the ``replacement`` value names the group it replaces.
 
@@ -1667,6 +1670,8 @@ If images are placed in a further sub directory such that the file was located a
 ```
 
 The directory name ``static`` from ``workshop/static`` does not appear in URL paths.
+
+The ``baseurl`` shortcode expands to the URL path without a trailing slash, so it should always be followed by ``/`` and the rest of the path, as in the examples above.
 
 (triggering-actions-from-javascript)=
 Triggering actions from Javascript

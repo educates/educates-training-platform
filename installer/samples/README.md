@@ -22,7 +22,7 @@ Cluster configuration samples
   policy enforcement.
 * `04-openshift-inline.yaml` - OpenShift, or another cluster whose cluster
   services you bring yourself, in Inline mode, with certificates from an
-  existing wildcard TLS Secret, DNS managed by the cluster and OpenShift
+  existing wildcard TLS secret, DNS managed by the cluster and OpenShift
   security context constraints for policy enforcement.
 * `05-managed-full.yaml` - A field reference with every supported Managed mode
   field in one resource, using GKE values, with certificates from the bundled
@@ -30,8 +30,8 @@ Cluster configuration samples
   external-dns on CloudDNS and the bundled Kyverno for policy enforcement.
 * `06-inline-full.yaml` - A field reference with every Inline mode field in one
   resource, for a generic cluster that runs its own NGINX ingress controller and
-  cert-manager. Certificates come from an existing wildcard TLS Secret, CA
-  Secret and ClusterIssuer, DNS is managed by the cluster and an existing
+  cert-manager. Certificates come from an existing wildcard TLS secret, CA
+  secret and cluster issuer, DNS is managed by the cluster and an existing
   Kyverno enforces policy.
 
 The `-full` samples are field references, not starting points. Each populates
@@ -77,7 +77,7 @@ kubectl apply -f installer/samples/sessionmanager.yaml
 
 where `<scenario>` is the scenario sample you chose. You can leave out the
 `LookupService` if you do not need the lookup service. The comment header of
-each file lists its prerequisites, such as the Secrets to create and the IAM or
+each file lists its prerequisites, such as the secrets to create and the IAM or
 Workload Identity bindings to set up before it is applied.
 
 Deleting the samples
@@ -102,6 +102,6 @@ resources, and requeues until you remove them.
 In Managed mode this keeps the cluster services (cert-manager, contour, kyverno
 and external-dns) in place, so that the finalizers of the platform components
 can still clean up resources whose CRDs would otherwise already be gone. In both
-modes it keeps the Secrets the config owns, `educates-ingress-ca` and the image
-pull Secret copies in `educates`, which the running components use. Deleting in
+modes it keeps the secrets the config owns, `educates-ingress-ca` and the image
+pull secret copies in `educates`, which the running components use. Deleting in
 the reverse order avoids the wait.

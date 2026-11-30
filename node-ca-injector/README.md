@@ -16,20 +16,20 @@ How it works
 
 A single binary provides two commands, which run as separate workloads.
 
-`node-ca-injector controller` runs as a Deployment. It watches Ingress resources
-across the cluster, and on every change lists the Ingresses labelled
+`node-ca-injector controller` runs as a deployment. It watches ingress resources
+across the cluster, and on every change lists those labelled
 `training.educates.dev/application=registry`, the label the session manager puts
-on the Ingress of each workshop session registry. It collects the host names
+on the ingress of each workshop session registry. It collects the host names
 from their rules and writes them, sorted and without duplicates, as a JSON array
-under the `hosts.json` key of the `educates-registry-hosts` ConfigMap.
+under the `hosts.json` key of the `educates-registry-hosts` config map.
 
-The ConfigMap lives in the namespace named by `OPERATOR_NAMESPACE`, or
+The config map lives in the namespace named by `OPERATOR_NAMESPACE`, or
 `educates` when that is unset. It is created when missing and updated only when
 the set of hosts changes.
 
-`node-ca-injector sync` runs as a privileged DaemonSet that tolerates every
+`node-ca-injector sync` runs as a privileged daemon set that tolerates every
 taint, so it reaches every node. It does not call the Kubernetes API, but reads
-the ConfigMap and the CA certificate from volume mounts. Once at startup and
+the config map and the CA certificate from volume mounts. Once at startup and
 then every 10 seconds, it does the following:
 
 * Copies the CA certificate to `_educates-ca/ca.crt` under the node's
@@ -40,7 +40,7 @@ then every 10 seconds, it does the following:
   the marker, so registry configuration created by anything else is left alone.
 
 A file is only rewritten when its content changes. A missing `hosts.json`, which
-is the case until the controller has created the ConfigMap, counts as an empty
+is the case until the controller has created the config map, counts as an empty
 host list.
 
 Note that containerd reads these files only when its registry `config_path`
@@ -77,16 +77,16 @@ installed:
 
 The nodes trust the CA the session manager uses. This is the key-free copy of
 `spec.ingressOverrides.caCertificateSecretRef` when that is set, and otherwise
-the Secret named by
+the secret named by
 `EducatesClusterConfig.status.ingress.caCertificateSecretRef`. Only the `ca.crt`
-key of that Secret is mounted into the DaemonSet.
+key of that secret is mounted into the daemon set.
 
 If you need to replace the image, you can add a `node-ca-injector` entry to
 `spec.images.overrides` of the `SessionManager`.
 
 The controller runs under the `node-ca-injector` service account, with a
-ClusterRole that can read Ingresses and a Role that can manage ConfigMaps in
-its own namespace.
+`ClusterRole` that can read ingress resources and a `Role` that can manage
+config maps in its own namespace.
 
 Building and testing
 --------------------

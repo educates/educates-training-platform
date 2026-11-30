@@ -945,70 +945,49 @@ Features Removed
 Bugs Fixed
 ----------
 
-* An unknown command of an ``educates`` command group, such as the mistyped
-  ``educates admin platform deplyo`` or a command removed in this release,
-  printed the help of the group and exited with status 0, so a script
-  running it reported success. It now fails with status 1, saying the
-  command is unknown to the group and suggesting the commands of the group
-  it is close to, as an unknown top-level command already did.
+* When an `educates` command group was given an unknown command, such as the
+  mistyped `educates admin platform deplyo` or a command this release removes,
+  it printed the help of the group and exited with status 0, so a script running
+  it reported success. It now fails with status 1, saying the command is unknown
+  and suggesting the commands it is close to.
 
-* The help of every ``educates`` command with options showed ``[options]``
-  after ``[flags]`` in its usage line, and the help of every command below a
-  command group ended by pointing at a command such as ``educates cluster
-  portal options`` for a list of global command-line options. No such
-  command exists, and the CLI has no global options. Both came from the
-  kubectl help templates the CLI renders its help with, and both are gone
-  from the help of every command. The help of a command group also ended
-  by naming the group alone, as ``Use "portal <command> --help"`` for
-  ``educates cluster portal``, and now names it in full, as ``Use
-  "educates cluster portal <command> --help"``.
+* When the help of an `educates` command was shown, its usage line ended in
+  `[options]`, and below a command group it pointed at an `options` command for
+  global options, which do not exist. Both are now gone, and the help of a
+  command group names the group in full, as in `Use "educates cluster portal
+  <command> --help"`.
 
-* ``educates docker workshop delete``, which the Docker Desktop extension
-  also uses, removed the workshop's containers and its ``workshop`` volume
-  but left behind the Compose project network and the named volumes of the
-  workshop's Compose services, so every workshop deployed and deleted left
-  a network, and eventually Docker ran out of address pools for new ones.
-  When the ``workshop`` volume was already gone, the command failed before
-  it removed the workshop's configuration from the CLI data home. The
-  command now takes the workshop down as a Compose project, which removes
-  its containers, network and named volumes, and counts a volume which is
-  already gone as removed, so deleting a workshop again succeeds.
+* When a workshop was deleted with `educates docker workshop delete`, which the
+  Docker Desktop extension also uses, the network and named volumes of its
+  Compose project were left behind, until Docker ran out of address pools for
+  new networks. The command now removes them, and deleting a workshop whose
+  `workshop` volume is already gone succeeds.
 
-* ``educates cluster workshop serve`` applied the workshop definition from
-  the local workshop files when it stopped even when ``--patch-workshop``
-  was not given, and printed ``Restored workshop``, although it had patched
-  nothing. Edits to the local workshop files so reached the cluster when the
-  command stopped, without ``educates cluster workshop update``. The command
-  now applies the definition again only to undo the patch of
-  ``--patch-workshop``.
+* When `educates cluster workshop serve` was run without `--patch-workshop`,
+  stopping it still applied the workshop definition from the local workshop
+  files and printed `Restored workshop`, so local edits reached the cluster. The
+  command now applies the definition again only to undo the patch
+  `--patch-workshop` made. For more details see [Proxy to local workshop
+  content](proxy-to-local-workshop-content).
 
-* When ``educates cluster workshop serve`` stops, it applies the workshop
-  definition again, undoing the change ``--patch-workshop`` makes so that
-  sessions proxy to the local server. When applying it failed, the command
-  still printed ``Restored workshop``, and when it could not reach the
-  cluster it printed nothing, so a patched workshop could go on proxying to
-  a server which no longer ran. The command now reports the failure, and
-  says to run ``educates cluster workshop update`` with the same options to
-  apply the definition again.
+* When `educates cluster workshop serve` failed to apply the workshop definition
+  again as it stopped, it still printed `Restored workshop`, so a patched
+  workshop could go on proxying to a local server which no longer ran. The
+  command now reports the failure and says to run `educates cluster workshop
+  update` with the same options. For more details see [Proxy to local workshop
+  content](proxy-to-local-workshop-content).
 
-* ``educates cluster workshop deploy --open-browser`` waited up to 60
-  seconds for the training portal to report its URL, and when it did not, it
-  went on with an empty URL, waited another five minutes for it to answer,
-  and then asked the operating system to open an empty URL. The command now
-  fails as soon as the 60 seconds pass, saying that the workshop is deployed
-  and that ``educates cluster portal open`` opens the portal once it is
-  ready.
+* When `educates cluster workshop deploy --open-browser` found no URL for the
+  training portal within 60 seconds, it waited five more minutes and then opened
+  an empty URL. The command now fails once the 60 seconds pass, saying that the
+  workshop is deployed and that `educates cluster portal open` opens the portal
+  once it is ready.
 
-* ``educates local registry prune`` looked the registry container up with a
-  Docker name filter, which matches part of a name, and ran the garbage
-  collection in the first running container it found. The names of the
-  registry mirror containers start with that of the registry, as
-  ``educates-registry-mirror-docker.io`` does, so with registry mirrors
-  running the command could garbage collect a mirror and leave the local
-  registry's storage as it was. When no registry was running, it failed with
-  ``unable to create exec command``. The command now looks the registry up by
-  its exact name, and when no local registry exists, or its container is not
-  running, it says so and names the command which creates or starts it.
+* When registry mirrors were running, `educates local registry prune` could
+  garbage collect a mirror in place of the local image registry. The command now
+  prunes the local image registry by its exact name, and when the registry is
+  missing or stopped it says so and names the command which creates or starts
+  it. For more details see [Local image registry](local-image-registry).
 
 * Run against a cluster which already ran Educates, ``educates admin platform
   deploy`` could report every component ready before the build it deployed
@@ -1040,38 +1019,23 @@ Bugs Fixed
   command and the same configuration, or an upgrade of the operator chart
   alone, still accepts the resource's existing ``Ready`` condition.
 
-* ``educates cluster workshop deploy`` could fail with ``the object has been
-  modified; please apply your changes to the latest version and try again``
-  when something else changed the training portal between the command
-  reading it and writing it back, such as the session manager adding its
-  finalizer and status to a training portal created moments before, or
-  another ``educates cluster workshop deploy`` adding its own workshop. When
-  two of them ran at once for a training portal which did not exist yet, the
-  one which did not create it failed, saying it already existed. The command
-  now reads the training portal again and redoes its change when its write
-  loses such a race, keeping the other change.
+* When something else changed the training portal while `educates cluster
+  workshop deploy` was adding a workshop to it, such as the session manager or
+  another deploy run at the same time, the command could fail with `the object
+  has been modified`. The command now reads the training portal again and
+  retries, keeping the other change.
 
-* On a cluster with more than one training portal, the bundle written by
-  ``educates admin diagnostics collect`` held the logs and the workshop
-  catalog of only one of them, in files named after the first. The logs of
-  each training portal were written to the first one's
-  ``training-portal-<namespace>.log`` file, replacing what was there, and
-  likewise each catalog to the first one's
-  ``training-portal-catalog-<portal>.json`` file. The bundle now has a log
+* When a cluster had more than one training portal, the bundle written by
+  `educates admin diagnostics collect` held the logs and workshop catalog of
+  only one of them, in files named after the first. The bundle now holds a log
   file and a catalog file for every training portal.
 
-* Deploying a local image registry mirror could fail with ``network sandbox
-  for container ... not found``, after a warning that Docker refused the
-  mirror's fixed address, and then succeed when run again. The mirror's
-  container was started before it joined its networks, and the registry,
-  which contacts its upstream registry as it starts, could look up the
-  upstream while joining a network made Docker switch the container to its
-  embedded DNS resolver, which did not answer yet. The registry exited,
-  Docker restarted it, and joining the cluster network during the restart
-  failed. A mirror's container now joins its networks before it starts.
-  The warning about a refused fixed address now appears only when Docker
-  refused that address and the mirror joined the network at another one,
-  and gives Docker's reason.
+* When a local image registry mirror was being deployed, the deploy could fail
+  with `network sandbox for container ... not found` and then succeed when run
+  again. A mirror's container now joins its networks before it starts, and the
+  warning that Docker refused the mirror's fixed address appears only when it
+  did, giving Docker's reason. For more details see [Deploying a local registry
+  mirror](local-mirror-deploy).
 
 * With Kyverno as the cluster security policy engine, the namespace of a
   workshop environment, in which its workshop session pods run, was given no
@@ -1117,56 +1081,40 @@ Bugs Fixed
   session requested through the web interface, and on activation for one
   requested via the REST API, which has the ``Allocating`` phase until then.
 
-* When workshop instructions were previewed with ``educates cluster workshop
-  serve``, the ``workshop-instructions.css``, ``workshop-instructions.js`` and
-  ``workshop-instructions.html`` files of the custom theme configured for the
-  training portal were not applied. The instructions requested the CSS and
-  JavaScript files from the local Hugo server, which did not have them, so
-  the browser reported 404 errors for both. The command now downloads the
-  theme files from the workshop session it previews and mounts them into the
-  Hugo site as a workshop session does, so the preview applies the same
-  styles, scripts and additional page head content. The ``educates workshop
-  render`` command is unchanged and does not include the theme files.
+* When using a 4.0.0 alpha release, `educates cluster workshop serve` previewed
+  workshop instructions without the `workshop-instructions.css`,
+  `workshop-instructions.js` and `workshop-instructions.html` files of the theme
+  of the training portal. The command now downloads them from the workshop
+  session, so the preview has the same styles, scripts and page head content.
+  For more details see [Proxy to local workshop
+  content](proxy-to-local-workshop-content).
 
-* The documentation for ``workshop/config.yaml``, and the commented example
-  in the ``workshop/config.yaml`` file created by the ``hugo`` workshop
-  template, showed the titles of the pages of a pathway as a top-level
-  ``modules`` list. Hugo reads them from ``pathways.modules``, as a map keyed
-  by the name of each page, so titles given as shown were ignored. Both now
-  show the ``pathways.modules`` form. A workshop with a top-level ``modules``
-  section keeps rendering with the titles from the front matter of its pages,
-  and rewriting the section under ``pathways`` as now shown makes its titles
-  apply.
+* When page titles for a pathway were given in `workshop/config.yaml` as a
+  top-level `modules` section, as the documentation and the commented example of
+  the `hugo` workshop template showed, they were ignored. Both now show them
+  under `pathways.modules`, and moving such a section there makes its titles
+  apply. For more details see [Hugo renderer
+  configuration](hugo-renderer-configuration).
 
-* The ``educates workshop render`` command ignored the ``params`` and the
-  pathway settings in ``workshop/config.yaml``, so the data variables they
-  define rendered as empty strings, and the title and description of the
-  selected pathway did not replace those of the workshop definition. The
-  command now applies them as a workshop session does. It selects the pathway
-  named by the ``PATHWAY_NAME`` environment variable in ``session.env`` of the
-  workshop definition, or else ``pathways.default``, and sets the
-  ``pathway_name`` data variable to it. The top-level ``params`` and those of
-  the selected pathway take their ``value``, overridden by an entry of
-  ``session.env`` matching their name or ``aliases``. An entry of
-  ``session.env`` set through ``valueFrom``, or whose value references another
-  variable as ``$(name)``, is ignored, as are the data variables only a
-  running workshop session provides, such as ``session_namespace``.
+* When workshop instructions were rendered with `educates workshop render`, the
+  `params` and pathway settings in `workshop/config.yaml` were ignored, so the
+  data variables they define rendered as empty strings and the title and
+  description of the selected pathway were not used. The command now applies
+  them as a workshop session does. For more details see [Hugo renderer
+  configuration](hugo-renderer-configuration).
 
-* The ``educates`` binary in the ``educates-cli`` container image embedded the
-  Hugo theme for workshop instructions at the wrong location, so the
-  ``educates workshop render`` and ``educates cluster workshop serve`` commands
-  run with that binary could not find the ``educates`` theme. This affected a
-  binary copied from the image into another container image. The binary in the
-  image now embeds the theme at the same location as the binaries attached to
-  the GitHub release, which were not affected.
+* When the `educates` binary of the `educates-cli` container image was run, such
+  as when copied into another container image, its `educates workshop render`
+  and `educates cluster workshop serve` commands could not find the `educates`
+  Hugo theme. The binary in the image now embeds the theme as the binaries
+  attached to the GitHub release do. For more details see [Downloading the
+  CLI](downloading-the-cli).
 
-* The local secrets cache directory and the files in it were created
-  readable by every account on the machine, so other local users could read
-  cached private keys and registry credentials. The CLI now creates the
-  ``secrets`` directory of its data home with mode ``0700`` and writes each
-  cached file with mode ``0600``. A cache directory created with looser
-  permissions by an earlier release is changed to ``0700`` the next time the
-  CLI writes to the cache, for example with ``educates local secrets add``.
+* When the local secrets cache was created, its directory and files were
+  readable by every account on the machine, cached private keys and registry
+  credentials included. The cache is now readable only by its owner, and a
+  directory an earlier release created is fixed the next time the CLI writes to
+  the cache. For more details see [Local secrets cache](local-secrets-cache).
 
 * When a CA secret was configured for the cluster ingress without a wildcard
   TLS secret, the session manager did not copy the CA secret into the
@@ -1227,12 +1175,10 @@ Bugs Fixed
   ``Django`` 5.2.17 in the training portal. The behavior of these components
   is unchanged.
 
-* Deploying a workshop with ``educates docker workshop deploy`` crashed with a
-  Go panic when an extension package listed under ``spec.workshop.packages``
-  did not declare a ``files`` property. Such a package is now skipped, since
-  there is nothing for ``vendir`` to download, and the remaining packages are
-  still processed. A package declaring a malformed ``files`` property now
-  reports an error naming the package instead of crashing.
+* When an extension package listed under `spec.workshop.packages` declared no
+  `files`, `educates docker workshop deploy` crashed. The command now leaves
+  such a package out of the files it downloads, and a malformed `files` property
+  gives an error naming the package.
 
 * The workshop session init container which downloads content only ran when a
   workshop declared assets under ``spec.workshop.files``. A workshop whose only
@@ -1242,13 +1188,12 @@ Bugs Fixed
   authentication could not be downloaded. The init container now runs whenever
   there is anything to download.
 
-* A custom workshop image given as ``$(image_repository)/...`` could not be
-  pulled when deploying a workshop with ``educates docker workshop deploy``
-  against the local image registry. The reference was expanded to the name the
-  local registry has on the ``educates`` Docker network, which only containers
-  on that network can resolve and the Docker daemon pulling the image cannot.
-  It is now expanded to the address the Docker daemon reaches the local
-  registry by.
+* When a custom workshop image given as `$(image_repository)/...` was deployed
+  with `educates docker workshop deploy`, it could not be pulled from the local
+  image registry, as it was expanded to a name the Docker daemon cannot resolve.
+  It is now expanded to the address the Docker daemon reaches the local image
+  registry by. For more details see [Container image for the
+  workshop](container-image-for-the-workshop).
 
 * When workshop instructions were rendered using the Hugo renderer with the
   default ``educates`` theme and the workshop provided no instructions pages,
@@ -1290,25 +1235,13 @@ Bugs Fixed
   symbolic links resolved, before the instructions are generated, so the
   custom styles, scripts and additional page head content are applied.
 
-* After Docker was restarted, for example by restarting Docker Desktop, the
-  local image registry and the registry mirrors could come back with
-  different addresses on the ``kind`` Docker network, as Docker handed out
-  addresses in whatever order the containers started. The ``registry``
-  service in the ``default`` namespace of the local Kubernetes cluster kept
-  the old address of the local image registry, so access to
-  ``registry.default.svc.cluster.local`` from inside the cluster, such as
-  downloading workshop content published to the local image registry, could
-  fail or reach a registry mirror instead. The local image registry and the
-  registry mirrors are now given fixed addresses at the top of the subnet of
-  the ``kind`` network, which Docker keeps across restarts, and the
-  ``registry`` service is updated in place rather than being deleted and
-  created again. An existing local image registry or registry mirror is moved
-  to its fixed address, keeping its content, the next time
-  ``educates local registry deploy`` or ``educates local mirror deploy`` is
-  run for it. Docker Engine 29.0.0 to 29.0.3 refuse fixed addresses on the
-  ``kind`` network, as do older versions until Docker is restarted for the
-  first time after the network is created, in which case Docker picks the
-  address as before and a warning is shown.
+* When Docker was restarted, the local image registry and registry mirrors could
+  come back at other addresses on the `kind` network, so pulls from
+  `registry.default.svc.cluster.local` inside the cluster could fail or reach a
+  mirror. They now have fixed addresses, which an existing registry or mirror
+  moves to the next time `educates local registry deploy` or `educates local
+  mirror deploy` runs for it. For more details see [Local image
+  registry](local-image-registry).
 
 * When ``educates admin platform deploy`` was run with an
   ``EducatesGKEConfig``, ``EducatesEKSConfig``, ``EducatesInlineConfig`` or

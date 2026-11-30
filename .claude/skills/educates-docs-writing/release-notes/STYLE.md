@@ -55,6 +55,18 @@ have to do about it. The docs page it links carries the detail.
 * Open a bug fix on what went wrong, with "When ..." or "If ..." and the
   failure in the past tense ("would fail", "was not being applied"). Then give
   the fix with "now" when the failure alone does not make it plain.
+* Open a fix to a bug met only in an alpha release of the version with "When
+  using a X.Y.Z alpha release, ...", so that a reader upgrading from the
+  release before can see it never touched them, as in "When using a 4.0.0
+  alpha release, the default `educates` Hugo theme did not apply the
+  `workshop-instructions.css` file of the theme of the training portal. Its
+  styles are now applied."
+* Write a fix to the documentation alone as a bug fix that opens on what the
+  product did and what the documentation said, then gives the fix as "The
+  documentation now ...", as in "When a `SecretCopier` rule set no
+  `reclaimPolicy`, its copies were deleted with the `SecretCopier`, while the
+  documentation said the policy defaulted to `Retain`. The documentation now
+  gives `Delete` as the default."
 * End an entry with "For more details see [Heading](label)." when a docs page
   covers the change, giving the linked section's heading and the label above
   it.
@@ -69,6 +81,12 @@ have to do about it. The docs page it links carries the detail.
 * State a breaking change plainly under Features Changed: what is different
   now, what stops working and what the reader has to do. The sentence carries
   the weight, with no label.
+* Keep a new feature that changes a default under New Features, and say in
+  its entry what now defaults to what and what keeps the old behaviour, as in
+  "It is now possible to install Educates with no TLS in the cluster, using
+  the `None` certificates provider. A local configuration with no ingress
+  domain now defaults to plain HTTP, unless it sets
+  `ingress.externalTLSTermination`."
 * Write a deprecation under Features Deprecated, saying what replaces the
   deprecated thing and that it keeps working until a later version removes it.
 * Write a removal under Features Removed, saying what to use instead. A

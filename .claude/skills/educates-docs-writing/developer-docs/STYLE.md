@@ -48,7 +48,8 @@ Markdown, read on GitHub, so they carry no MyST labels or directives.
 ## Paragraphs and lists
 
 * Write each paragraph, and each list item, on one line, however long it runs.
-* Keep a paragraph to one or two sentences making one point.
+* Make one point in each paragraph, within the one to three sentences the
+  voice rules allow.
 * State a prerequisite in prose at the top of the section that needs it, with
   the recommendation and its reason.
 * Give each caveat or cost a paragraph of its own opening "Note that".

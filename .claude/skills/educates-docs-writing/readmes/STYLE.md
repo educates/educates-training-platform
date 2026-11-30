@@ -13,8 +13,10 @@ and release it is for the developer docs.
 ## Every README
 
 * Hard-wrap prose at 80 columns, filling each line as far as it goes and
-  breaking inside link text where the wrap falls. Code lines keep their length,
-  and a line of one word, such as a long URL, can run past the column.
+  breaking inside link text where the wrap falls. Keep each literal on one
+  line, moving it whole to the next line where the wrap would split it, so
+  that a line never ends inside a literal. Code lines keep their length, and a
+  line of one word, such as a long URL, can run past the column.
 * Title the README with the name of its directory or component in Title Case,
   underlined with `=` exactly as long as the text: "Lookup Service", "JDK8
   Environment". A kind that has sections underlines each with `-`, in sentence

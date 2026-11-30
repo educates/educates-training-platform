@@ -149,6 +149,7 @@ NOTES_RULE_FIXTURES = [
     ("clause-colon.md", "clause-colon", 8, "error"),
     ("section-heading-name.md", "section-heading", 9, "error"),
     ("section-heading-order.md", "section-heading", 10, "error"),
+    ("split-literal.md", "split-literal", 7, "error"),
 ]
 
 DEVELOPER_DOCS_RULE_FIXTURES = [
@@ -177,6 +178,7 @@ README_RULE_FIXTURES = [
     ("heading-underline.md", "heading-underline", 7, "error"),
     ("bullet-marker.md", "bullet-marker", 7, "error"),
     ("clause-colon.md", "clause-colon", 4, "error"),
+    ("split-literal.md", "split-literal", 6, "error"),
 ]
 
 

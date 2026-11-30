@@ -125,6 +125,7 @@ NOTES_RULES = {
     "bullet-spacing": ERROR,
     "entry-length": WARNING,
     "section-heading": ERROR,
+    "split-literal": ERROR,
 }
 
 # Developer docs and READMEs are plain GitHub Markdown, read on GitHub. They
@@ -144,7 +145,8 @@ GITHUB_MARKDOWN_RULES = {
 
 DEVELOPER_DOCS_RULES = {**GITHUB_MARKDOWN_RULES, "one-line-paragraph": ERROR}
 
-README_RULES = {**GITHUB_MARKDOWN_RULES, "line-length": ERROR}
+README_RULES = {**GITHUB_MARKDOWN_RULES, "line-length": ERROR,
+                "split-literal": ERROR}
 
 
 class DocsType:
@@ -625,6 +627,27 @@ def check_line_length(doc):
                           % (length, WRAP_COLUMN))
 
 
+def check_split_literals(doc):
+    """Report a line of wrapped prose that ends inside a literal. A literal
+    opens on a run of backticks and closes on the next run as long, which
+    can fall on a later line of the same paragraph or list item."""
+    open_run = None     # the backticks of a literal still open
+    for line in doc.lines:
+        if line.kind != "prose" or line.item:
+            open_run = None
+        if line.kind != "prose":
+            continue
+        for m in re.finditer(r"`+", line.content):
+            if open_run is None:
+                open_run = len(m.group(0))
+            elif len(m.group(0)) == open_run:
+                open_run = None
+        if open_run is not None:
+            yield Finding(line.n, "split-literal",
+                          "line ends inside a literal, keep each literal on "
+                          "one line")
+
+
 def literal_spans(doc):
     """(line number, backticks) for each literal in single or double
     backticks."""
@@ -909,9 +932,9 @@ CHECKS = [check_banned_characters, check_banned_words, check_banned_openers,
           check_spellings, check_banned_headings, check_emphasis,
           check_admonitions, check_oxford_commas, check_headings,
           check_lists, check_loose_lists, check_one_line_paragraphs,
-          check_line_length, check_literal_style, check_fences,
-          check_field_lists, check_resource_page_opening, check_clause_colons,
-          check_paragraph_lengths, check_hanging_indent,
+          check_line_length, check_split_literals, check_literal_style,
+          check_fences, check_field_lists, check_resource_page_opening,
+          check_clause_colons, check_paragraph_lengths, check_hanging_indent,
           check_bullet_spacing, check_entry_length, check_section_headings]
 
 

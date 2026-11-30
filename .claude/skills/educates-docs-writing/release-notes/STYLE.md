@@ -35,9 +35,11 @@ have to do about it. The docs page it links carries the detail.
 
 * Write each change as one `*` bullet, with a blank line between entries.
   Wrap at 80 columns, indenting each later line two spaces so that it sits
-  under the text after `* `. A line holding only a URL may run past 80. An
-  entry is prose, with no list inside it. A command the reader has to run can
-  follow the prose in a fence indented two spaces, written as
+  under the text after `* `. A line holding only a URL may run past 80. Keep
+  each literal on one line, moving it whole to the next line where the wrap
+  would split it, so that a line never ends inside a literal. An entry is
+  prose, with no list inside it. A command the reader has to run can follow
+  the prose in a fence indented two spaces, written as
   `../project-docs/STYLE.md` writes code blocks.
 * Keep an entry to about 45 words in two sentences. Say what changed in the
   reader's terms and what the reader has to do, adding why when that matters.

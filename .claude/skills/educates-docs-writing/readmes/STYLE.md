@@ -7,8 +7,8 @@ following them.
 
 A README is read on GitHub beside the code it describes, as plain GitHub
 Markdown. It says what its directory holds. How to use and configure Educates
-is for the user docs, and how to build and release it is for the developer
-docs.
+is for the user docs, apart from the front page's quick start, and how to build
+and release it is for the developer docs.
 
 ## Every README
 
@@ -49,16 +49,24 @@ there needs:
 ## The front page
 
 * Follow the title with one paragraph of two or three sentences saying what
-  Educates is and what it is used for.
-* Follow it with sentence-case sections named for what they point to, "Educates
+  Educates is and what it is used for. A screenshot of the workshop dashboard
+  can follow it, its alt text wrapped like link text.
+* Follow it with a "Key capabilities" section and a "Quick start" section.
+  Key capabilities says in a few short paragraphs, and a `*` list of the kinds
+  of environment a workshop session can have, what Educates offers a workshop
+  author and a workshop user. Quick start gives the commands that create a
+  local environment and deploy a sample workshop, each block introduced by a
+  "To ..., run:" sentence, with the commands the quick start guide uses, and
+  ends by pointing to the user docs for the rest.
+* Then come sentence-case sections named for what they point to, "Educates
   documentation", "Getting help with Educates" and "Contributing to Educates",
   each one or two sentences ending in a link: the user docs at
   https://docs.educates.dev/, the `#educates` channel of the Kubernetes
   community Slack, the GitHub issue tracker, `CONTRIBUTING.md` and
   `developer-docs/README.md`.
-* The front page is the one README that links to docs.educates.dev. It points
-  to the docs and leaves to them everything they explain, features and getting
-  started included.
+* The front page is the one README that links to docs.educates.dev, and the
+  one that says how to use Educates. It keeps that to its key capabilities and
+  quick start, and leaves everything else to the docs.
 
 ## A component stub
 

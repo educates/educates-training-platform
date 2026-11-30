@@ -28,6 +28,7 @@ Two roles are supported. The ``admin`` role provides access to all administrativ
 
 Training portals are the standard Educates training portals deployed on the monitored clusters. The lookup service watches for training portals across all configured clusters and tracks their available workshops, capacity and active sessions. When a workshop session is requested through the lookup service, it selects the most appropriate training portal based on available capacity.
 
+(enabling-the-lookup-service)=
 Enabling the lookup service
 ---------------------------
 
@@ -39,6 +40,6 @@ lookupService: false
 
 With the ``EducatesConfig`` kind, or when you apply the Educates custom resources yourself, the lookup service is deployed by a ``LookupService`` resource, whose ``spec.ingress.prefix`` is required. See [Configuration Settings](../installation-guides/configuration-settings) for the configuration kinds.
 
-Once deployed, the lookup service is accessible through an ingress at ``https://lookup.<ingress-domain>``, or with ``http`` when the ingress protocol of the installation is ``http``. The host name is the ``spec.ingress.prefix`` of the ``LookupService`` resource followed by the ingress domain, and the Educates CLI sets the prefix to ``lookup``.
+Once deployed, the lookup service is accessible through an ingress at ``https://lookup.<ingress-domain>``, or with ``http`` when the ingress protocol of the installation is ``http``. The host name is the ``spec.ingress.prefix`` of the ``LookupService`` resource followed by the ingress domain, and the Educates CLI sets the prefix to ``lookup``. The ``status.url`` of the ``LookupService`` resource gives this URL, with the scheme of the ingress.
 
 Before the lookup service can be used, you will need to configure at least one monitored cluster, one tenant and one client. These are configured by creating custom resources in the ``educates-config`` namespace of the cluster where the lookup service is running, which the Educates install creates and keeps when Educates is uninstalled.

@@ -18,7 +18,7 @@ Cluster endpoints
 
 * ``GET /api/v1/clusters`` - List all registered clusters with their names and labels. If the ``ClusterConfig`` of a cluster gives no kubeconfig the lookup service can use, such as when its kubeconfig is refused, the cluster is not listed.
 * ``GET /api/v1/clusters/<cluster>`` - Get details for a specific cluster.
-* ``GET /api/v1/clusters/<cluster>/kubeconfig`` - Retrieve the kubeconfig the lookup service uses for a specific cluster as YAML, holding only the context it uses, with its credentials.
+* ``GET /api/v1/clusters/<cluster>/kubeconfig`` - Retrieve the kubeconfig the lookup service uses for a specific cluster as YAML, holding only the context it uses, with its credentials and any ``tls-server-name`` and ``proxy-url`` of its cluster.
 * ``GET /api/v1/clusters/<cluster>/portals`` - List all training portals on a specific cluster.
 * ``GET /api/v1/clusters/<cluster>/portals/<portal>`` - Get details for a specific portal on a cluster, including capacity and allocation.
 * ``GET /api/v1/clusters/<cluster>/portals/<portal>/environments`` - List workshop environments for a specific portal.

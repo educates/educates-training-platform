@@ -3,6 +3,7 @@ Cluster Monitoring
 
 The lookup service monitors one or more Kubernetes clusters for training portals and their workshop environments. A monitored cluster can be the local cluster the lookup service is deployed on, or a remote cluster.
 
+(lookup-service-local-cluster-monitoring)=
 Local cluster monitoring
 ------------------------
 
@@ -78,6 +79,7 @@ The lookup service calls the REST API of a training portal on a remote cluster a
 
 Every call to a training portal times out after 10 seconds, and a session request is answered within 12 seconds, however many training portals it contacts.
 
+(lookup-service-generating-a-kubeconfig)=
 Generating a kubeconfig
 -----------------------
 
@@ -227,6 +229,7 @@ Changing and removing clusters
 
 Changes take effect without restarting the lookup service. When a ``ClusterConfig`` is created or changed, or the secret holding its kubeconfig is changed, as when the credentials of a cluster are rotated, the lookup service connects to the cluster again with the new configuration. When a ``ClusterConfig`` is deleted, the lookup service stops placing sessions on that cluster at once.
 
+(lookup-service-clusters-which-cannot-be-reached)=
 Clusters which cannot be reached
 --------------------------------
 

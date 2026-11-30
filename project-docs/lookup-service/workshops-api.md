@@ -113,6 +113,7 @@ The possible error responses are:
 * HTTP 403 - The client is not permitted to access the specified tenant. This is checked before ``clientIndexUrl``, so a client which may not access the tenant gets HTTP 403 whether or not its request has one.
 * HTTP 503 - The specified tenant configuration does not exist, with the message ``Tenant not available``, or no training portal gave a session, with the message ``Workshop not available``.
 
+(lookup-service-session-allocation)=
 Session allocation
 ------------------
 

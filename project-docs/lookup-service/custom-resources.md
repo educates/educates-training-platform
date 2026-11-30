@@ -57,6 +57,7 @@ The full set of fields in the ``spec`` is:
 * ``spec.credentials.kubeconfig.secretRef.key`` - The key within the secret that contains the kubeconfig data. Defaults to ``config`` if not specified.
 * ``spec.credentials.kubeconfig.context`` - The name of the context to use from the kubeconfig file. If not specified, the current context in the kubeconfig will be used, or the first context when the kubeconfig names no current context. If the kubeconfig does not hold the context, the cluster is not connected and the lookup service logs the reason. Only the context used is checked, so the kubeconfig can hold other contexts which the lookup service could not use. See [Cluster Monitoring](cluster-monitoring) for what the context must provide.
 
+(lookup-service-tenantconfig)=
 TenantConfig
 ------------
 

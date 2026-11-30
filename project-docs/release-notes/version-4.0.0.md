@@ -562,8 +562,8 @@ Features Changed
 
 * When using Docker Desktop 4.97 or later, creating the router for local
   clusters now needs "Allow privileged port forwarding to external machines"
-  turned on under Settings->Advanced, since Docker Desktop otherwise serves
-  ports below 1024 on loopback addresses only. `educates local cluster create`
+  (Settings->Advanced) turned on, since Docker Desktop otherwise serves ports
+  below 1024 on loopback addresses only. `educates local cluster create`
   and `educates local cluster start` refuse to run while it is off. For more
   details see [Creating the router](local-router-create).
 

@@ -248,7 +248,7 @@ The ``educates publish-workshop`` command publishes one OCI image, never an imag
 
 Any ``.DS_Store`` files and ``._*`` AppleDouble files are left out wherever they are. If the files include a symbolic link or a hard-linked file, publishing fails with an error naming every one it found.
 
-In the image, a file with any execute bit set, such as a script in ``workshop/setup.d``, is executable by everyone and any other file is readable by everyone. Every file carries the same timestamp, which is the time given by the ``SOURCE_DATE_EPOCH`` environment variable when it is set, so publishing unchanged content again gives the same image digest.
+In the image, a file with any execute bit set, such as a script in ``workshop/setup.d``, is executable by everyone and any other file is readable by everyone. Every file carries the same timestamp, which is the time given by the ``SOURCE_DATE_EPOCH`` environment variable when it is set and otherwise 1 January 2000, so publishing unchanged content again with the same version of the ``educates`` CLI gives the same image digest.
 
 When using the ``educates publish-workshop`` command it is possible to customize what is included in the OCI artefact image by providing a specification of what to include in the workshop definition. At the minimum this must include ``publish.image``, which defines where the image is to be published.
 
@@ -399,6 +399,7 @@ Although ``vendir`` will automatically unpack any archive file by default, it is
 
 For more details and other options see the ``vendir`` [documentation](https://carvel.dev/vendir/docs/latest/vendir-spec/).
 
+(container-image-for-the-workshop)=
 Container image for the workshop
 --------------------------------
 
@@ -518,6 +519,8 @@ spec:
 This is the preferred form for a published package. The ``files`` property remains the way to bring in a package from a Git repository or a web server, and the way to work on a package locally.
 
 A package declares either ``image`` or ``files``, never both. No subset of the image can be selected, as the whole image is the package. The name of the package must be a valid DNS label, because it is used when the package is delivered to the workshop session.
+
+A workshop can declare some of its packages as images and others with ``files``.
 
 The image reference must carry a tag and cannot be a digest. The ``$(image_repository)``, ``$(workshop_name)`` and ``$(workshop_version)`` variables can be used in the reference. No other variable should be used in it, as these three are the only ones expanded when the workshop is deployed locally with ``educates docker workshop deploy``.
 
@@ -1047,6 +1050,8 @@ spec:
 
 Setting ``session.namespaces.role`` to ``custom`` gives the service account no role in the namespace, leaving the workshop to grant what it needs through the ``session.objects`` field described previously.
 
+The ``admin``, ``edit`` and ``view`` roles are granted through a role binding in the session namespace to the cluster role ``educates:session:admin``, ``educates:session:edit`` or ``educates:session:view``. A role binding of your own in ``session.objects`` can name the same cluster roles, such as to grant another service account the same access.
+
 Whatever the role, the service account can always get its own session namespace, so ``kubectl get namespace $SESSION_NAMESPACE`` works in the workshop terminal, and with a ``custom`` role the terminal and the console still use the session namespace as their default namespace. The service account cannot list the namespaces of the cluster, which would show the other workshops and tenants sharing it, so ``kubectl get namespaces`` is forbidden. Instructions which need to show a namespace should name it, as ``kubectl get namespace $SESSION_NAMESPACE`` does.
 
 If the users of a workshop must be able to list every namespace, the workshop can grant it with a ``ClusterRole`` and ``ClusterRoleBinding`` in ``session.objects``, in the same way as for ``cluster-admin`` below, accepting that its users then see every namespace in the cluster.
@@ -1479,6 +1484,8 @@ spec:
 ```
 
 When the workshop environment is created, a secret copier definition is setup for the bundled secret copier which results in a copy of the secret being copied into the workshop namespace. Further, any updates to the original secret will also be automatically propogated to the workshop namespace.
+
+Note that the secrets listed in ``environment.secrets`` are copied by the rules of one ``SecretCopier``, a rule for each secret, so the list can name at most 100 secrets.
 
 As necessary the secrets could be mounted into a workshop container by patching the workshop template to add the volume mount, or it could be used by workloads deployed to the workshop namespace, including jobs, created by being listed in ``environment.objects`` or ``session.objects``.
 
@@ -2191,6 +2198,8 @@ spec:
           syncer:
             memory: 768Mi
 ```
+
+Pods created in the virtual cluster all run on the underlying host Kubernetes cluster under the one service account ``vc-workload-my-vcluster``, in the namespace holding the control plane services of the virtual cluster. That service account names the image pull secrets of the Educates installation, and service accounts created in the virtual cluster are not synced to the host Kubernetes cluster.
 
 Any ``Ingress`` resources which are created in the virtual cluster are automatically synced to the underlying host Kubernetes cluster so that workloads can receive HTTP requests. If you need more advanced features provided by the Contour ingress controller, you can enable it and it will be automatically deployed to the virtual cluster with traffic for select ingress subdomains routed to it.
 

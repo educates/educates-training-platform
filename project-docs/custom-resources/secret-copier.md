@@ -131,6 +131,7 @@ The data of a copy always equals what the rule selects from its source secret. I
 
 The type of a copy is that of its source secret, and Kubernetes requires a secret of some types to hold certain keys. A copy of a ``kubernetes.io/tls`` secret must keep both ``tls.crt`` and ``tls.key``, so ``keys`` must list both for such a source secret, beside any other key wanted, such as ``ca.crt``. Where the keys selected leave out a key the type requires, Kubernetes rejects the copy, and the ``SecretCopier`` reports the failure for each namespace the copy could not be written to.
 
+(secret-copier-target-namespaces)=
 Limiting set of target namespaces
 ---------------------------------
 
@@ -336,6 +337,7 @@ Multiple rules for copying secrets
 
 The ``rules`` property is a list, so rules related to more than one secret or set of target namespaces can be specified in the one custom resource. A ``SecretCopier`` can have at most 100 rules.
 
+(secret-copier-overlapping-rules)=
 Overlapping rules for target secret
 -----------------------------------
 

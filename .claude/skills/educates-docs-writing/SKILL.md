@@ -148,8 +148,10 @@ python3 -I .claude/skills/educates-docs-writing/scripts/check_docs_style.py PATH
 
 By default it checks only the lines added or modified since the merge-base of
 HEAD and `develop`, uncommitted and untracked changes included, so text a
-change did not touch never fails it. `--base REF` measures from the merge-base
-of HEAD and another ref, and `--all` checks every line. It prints one
+change did not touch never fails it. A page then keeps the literal style it
+has at the merge-base, and a file the merge-base lacks is a new page. `--base
+REF` measures from the merge-base of HEAD and another ref, and `--all` checks
+every line, taking the style from the page as it stands. It prints one
 `path:line:rule:message` line per finding, starts a warning's message with
 `warning:`, skips a path with no type, and exits 1 when any finding is an
 error.

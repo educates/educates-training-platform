@@ -44,8 +44,8 @@ def git(*args):
     """Run git, returning its output, or None when it fails."""
     try:
         proc = subprocess.run(["git"] + list(args), stdout=subprocess.PIPE,
-                              stderr=subprocess.PIPE,
-                              universal_newlines=True)
+                              stderr=subprocess.PIPE, encoding="utf-8",
+                              errors="replace")
     except OSError:
         return None
     return proc.stdout if proc.returncode == 0 else None
@@ -311,8 +311,9 @@ class Document:
         self.path, self.kind = path, kind
         self.rst = path.endswith(".rst")
         self.lines = [Line(n, t) for n, t in enumerate(text.splitlines(), 1)]
-        # The lines whose literals set the page's literal style.
-        self.context = set(line.n for line in self.lines)
+        # The literal style the page was written in, as the number of
+        # backticks around a literal, or None for a new page.
+        self.literal_style = None
         self.scan()
 
     def scan(self):
@@ -597,7 +598,9 @@ def check_line_length(doc):
                           % (length, WRAP_COLUMN))
 
 
-def check_literal_style(doc):
+def literal_spans(doc):
+    """(line number, backticks) for each literal in single or double
+    backticks."""
     spans = []
     for line in doc.prose_lines():
         for m in CODESPAN.finditer(line.content):
@@ -605,17 +608,28 @@ def check_literal_style(doc):
                 continue    # a role such as {ref}`label`
             if len(m.group(1)) in (1, 2):
                 spans.append((line.n, len(m.group(1))))
-    single = sum(1 for n, k in spans if k == 1 and n in doc.context)
-    double = sum(1 for n, k in spans if k == 2 and n in doc.context)
+    return spans
+
+
+def written_style(doc):
+    """The literal style most of a page's literals use, or None when it has
+    none. A tie goes to double backticks."""
+    ticks = [k for _, k in literal_spans(doc)]
+    if not ticks:
+        return None
+    return 1 if ticks.count(1) > ticks.count(2) else 2
+
+
+def check_literal_style(doc):
     if doc.kind in SINGLE_BACKTICKS:
         style, why = 1, "%s use single backticks" % TYPE_NAMES[doc.kind]
-    elif single or double:
-        style = 1 if single > double else 2
+    elif doc.literal_style:
+        style = doc.literal_style
         why = "this page uses %s backticks" % ("single" if style == 1
                                                else "double")
     else:
         style, why = 2, "a new page uses double backticks"
-    for n, k in spans:
+    for n, k in literal_spans(doc):
         if k != style:
             yield Finding(n, "literal-style", "%s backticks, %s"
                           % ("single" if k == 1 else "double", why))
@@ -840,14 +854,20 @@ CHECKS = [check_banned_characters, check_banned_words, check_banned_headings,
           check_bullet_spacing, check_entry_length]
 
 
-def check_file(path, kind, text, changed=None):
+def check_file(path, kind, text, changed=None, base=None):
     """Findings for a file of a type, as (finding, severity). With changed,
-    a set of line numbers, only findings on those lines are kept, and the
-    unchanged lines set the page's literal style."""
+    a set of line numbers, only findings on those lines are kept, and base,
+    the file's text at the base commit, sets the page's literal style. A
+    file the base has no copy of, base None, is a new page."""
     rules = TYPES[kind]
     doc = Document(path, kind, text)
-    if changed is not None:
-        doc.context -= changed
+    if changed is None:
+        doc.literal_style = written_style(doc)
+    elif base is not None:
+        # A page with no literals at the base takes the style of the ones
+        # the change adds.
+        doc.literal_style = written_style(Document(path, kind, base)) or \
+            written_style(doc)
     found = []
     for check in CHECKS:
         for finding in check(doc):
@@ -899,12 +919,15 @@ def main(argv=None):
                 text = f.read()
         except OSError as e:
             return fail("%s: %s" % (path, e.strerror))
-        changed = None
+        changed = original = None
         if base:
             changed = changed_lines(path, base)
             if changed is None:
                 changed = set(range(1, len(text.splitlines()) + 1))
-        for finding, severity in check_file(name, kind, text, changed):
+            else:
+                original = git("show", "%s:%s" % (base, name))
+        for finding, severity in check_file(name, kind, text, changed,
+                                            original):
             message = finding.message
             if severity == WARNING:
                 message = "warning: " + message

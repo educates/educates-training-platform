@@ -430,6 +430,33 @@ class DiffModeTest(CheckerTestCase):
         self.assertEqual(self.check(PAGE).rules(),
                          [(PAGE, 8, "literal-style")])
 
+    def test_a_page_keeps_its_literal_style_when_every_literal_changes(self):
+        single = ORIGINAL.replace("``expires``", "`expires`")
+        self.write(PAGE, single)
+        self.commit()
+        git(self.root, "branch", "checkpoint")
+        self.write(PAGE, single.replace("gives how long it lasts",
+                                        "sets how long it lasts"))
+        self.assertEqual(self.check("--base", "checkpoint", PAGE).rules(),
+                         [])
+
+    def test_a_page_with_no_literals_takes_the_style_it_is_given(self):
+        plain = ORIGINAL.replace("``expires``", "expires")
+        self.write(PAGE, plain)
+        self.commit()
+        git(self.root, "branch", "checkpoint")
+        self.write(PAGE, plain + "\nThe `overtime` setting extends it.\n")
+        self.assertEqual(self.check("--base", "checkpoint", PAGE).rules(),
+                         [])
+
+    def test_a_page_added_since_the_base_is_new(self):
+        other = "project-docs/getting-started/other.md"
+        self.write(other, "Other Page\n==========\n\n"
+                   "The `expires` setting gives how long it lasts.\n")
+        self.commit()
+        self.assertEqual(self.check(other).rules(),
+                         [(other, 4, "literal-style")])
+
     def test_a_new_page_uses_double_backticks(self):
         other = "project-docs/getting-started/other.md"
         self.write(other, "Other Page\n==========\n\n"

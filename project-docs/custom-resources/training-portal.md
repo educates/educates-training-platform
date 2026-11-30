@@ -297,6 +297,8 @@ spec:
 
 This will be triggered in the first instance after the specified period for the case of the browser page having being closed, with the workshop session being automatically terminated. In other words, if specified as `5m`, then five minutes after the browser page is closed, the workshop session will be terminated. This automatic termination of a workshop session will also be applied in a second instance, where the browser page is hidden or minimized for a period 3 times the specified orphaned period. In other words, if specified as `5m`, a browser page which had been hidden and was not being interacted with, will be terminated after 15 minutes.
 
+Note that only the time since the workshop session was allocated to the user counts towards either period, so a workshop session which waited in reserve for longer than the ``orphaned`` setting is not deleted as soon as it is allocated.
+
 For supervised workshops where the whole event only lasts a certain amount of time, you should avoid this setting so that a users session is not deleted when they take breaks and their computer goes to sleep.
 
 When the period of time specified by ``expires`` is reached the workshop session will be terminated and deleted. If you want to allow the duration of the workshop to be extended, you can in addition to ``expires`` set a maximum time deadline for the workshop. This will allow a workshop user to give themselves more time by clicking on the countdown timer of the workshop dashboard when the timer displays as orange. The time can also be extended from the admin pages of the training portal.
@@ -832,6 +834,8 @@ In the case of clickable action which has been designated to generate an event, 
 ```
 
 The ``user`` field will be the same portal user identity that is returned by the REST API when creating workshop sessions. In the case of a workshop session being created, the ``user`` field can be null where the workshop session is being created in reserve as opposed to on demand for a specific user.
+
+Each workshop session gives one ``Session/Started`` event, when it is allocated to a user. For a workshop session requested via the REST API, a ``Session/Pending`` event is given when it is requested and ``Session/Started`` when the user activates it, and until then its ``WorkshopSession`` resource has the ``Allocating`` phase.
 
 Note that the event stream only produces events for things as they happen. If you need a snapshot of all current workshop sessions, you should use the REST API to request the catalog of available workshop environments, enabling the inclusion of current workshop sessions.
 

@@ -73,6 +73,9 @@ reference following them.
   lower case: ``TrainingPortal`` is the resource, a training portal is the
   concept. A Kubernetes kind follows the same rule: a ``Warning`` event, a
   secret, a service account.
+* Write a menu path in plain text, outside a literal, its items joined by
+  `->` with no spaces, in parentheses after the setting or action it leads
+  to: "Allow privileged port mapping (Settings->Advanced)."
 
 ## Code blocks
 

@@ -235,6 +235,13 @@ New Features
   are also aggregated into the builtin `admin` and `view` cluster roles. For
   more details see [Access to Educates resources](access-to-educates-resources).
 
+* It is now possible to set the credentials of a training portal from secrets,
+  by naming them in `spec.portal.credentialSecrets.admin` and
+  `spec.portal.credentialSecrets.robot` of its `TrainingPortal` resource. Their
+  values are copied when the training portal is created, so later changes to the
+  secrets do not reach it. For more details see [Overriding portal
+  credentials](overriding-portal-credentials).
+
 * When using `educates workshop render`, it is now possible to render a named
   pathway of the workshop with `--pathway`, as a workshop session started with
   `PATHWAY_NAME` set to it would, without editing the workshop definition. For
@@ -708,13 +715,6 @@ Features Changed
   created by hand with `session.username` and `session.password` to anyone
   permitted to read `WorkshopSession` resources. Those fields still set the
   workshop session's login credentials.
-
-* It is now possible to set the credentials of a training portal from secrets,
-  by naming them in `spec.portal.credentialSecrets.admin` and
-  `spec.portal.credentialSecrets.robot` of its `TrainingPortal` resource. Their
-  values are copied when the training portal is created, so later changes to the
-  secrets do not reach it. For more details see [Overriding portal
-  credentials](overriding-portal-credentials).
 
 * The `educates` CLI now reads the credentials of a training portal from its
   secrets rather than its status, so commands which use them, such as `educates

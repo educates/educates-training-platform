@@ -159,6 +159,10 @@ educates workshop render . --pathway python --output-file python.zip
 
 This will render the ``python`` pathway into the ZIP file ``python.zip``. If ``pathways.paths`` does not define the name given, or ``workshop/config.yaml`` defines no pathways, the command fails with an error listing the pathways which are defined.
 
+The data variables listed under ``params``, at the top level and in the selected pathway, take the values a workshop session would give them, from ``value`` and from the entries of ``session.env`` in the workshop definition. An entry of ``session.env`` set through ``valueFrom``, or whose value references another variable as ``$(name)``, is ignored. The data variables only a running workshop session provides, such as ``session_namespace``, are not set.
+
+Note that the static HTML does not include the ``workshop-instructions.css``, ``workshop-instructions.js`` and ``workshop-instructions.html`` files of a training portal theme. This is because the command renders the instructions without a workshop session to download them from.
+
 At the bottom of each page but the last, a "Continue" button takes the workshop user to the next page. On the last page, a "Finish Workshop" button is shown when the ``RESTART_URL`` environment variable gives the workshop session somewhere to return the workshop user to.
 
 The training portal sets ``RESTART_URL``, so that at the completion of a workshop the workshop user is directed back to the training portal. Note that the labels of these buttons cannot be changed.

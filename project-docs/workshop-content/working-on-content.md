@@ -272,6 +272,8 @@ Note that for this to work, you need [Hugo](https://gohugo.io/) to be available 
 
 The command renders the instructions with the values of each workshop session's variables, which it fetches from the session using the session's config password. For a session created by a training portal, it reads that password from a secret in the namespace of the session's workshop environment, so the identity of the kube context the command runs with needs `get` access on secrets in that namespace, on a local cluster or a hosted one alike. Without it, the command reports the secret and the namespace it could not read.
 
+The instructions are also rendered with the theme of the training portal. The command downloads the `workshop-instructions.css`, `workshop-instructions.js` and `workshop-instructions.html` files of the theme from the workshop session, so the instructions have the same styles, scripts and page head content as in the workshop session.
+
 The `--patch-workshop` command in this case will cause the workshop definition for the workshop to be patched so that workshop instructions will be sourced from a HTTP server run by the `educates serve-workshop` command.
 
 When you stop the command, it removes the patch by applying the workshop definition from your local files again. If that fails, it says so, and you can apply the definition again by running `educates cluster workshop update` with the same options. Without `--patch-workshop`, the command leaves the workshop definition in the cluster as it is.

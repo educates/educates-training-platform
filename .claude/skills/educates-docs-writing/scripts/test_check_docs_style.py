@@ -147,6 +147,7 @@ NOTES_RULE_FIXTURES = [
     ("prompt.md", "prompt", 10, "error"),
     ("yaml-sequence.md", "yaml-sequence", 13, "error"),
     ("clause-colon.md", "clause-colon", 8, "error"),
+    ("clause-colon-wrapped.md", "clause-colon", 8, "error"),
     ("section-heading-name.md", "section-heading", 9, "error"),
     ("section-heading-order.md", "section-heading", 10, "error"),
     ("split-literal.md", "split-literal", 7, "error"),

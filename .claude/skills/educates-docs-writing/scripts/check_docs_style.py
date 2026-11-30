@@ -7,6 +7,7 @@ Prints one path:line:rule:message line per finding and exits 1 when any
 finding is an error, 0 otherwise. Never changes a file.
 """
 import argparse
+import bisect
 import fnmatch
 import os
 import re
@@ -433,6 +434,23 @@ class Document:
         return [line for line in self.lines
                 if line.kind in ("prose", "heading", "table")]
 
+    def paragraphs(self):
+        """The lines of each paragraph, list item, heading and table row. A
+        paragraph or list item wrapped over several lines is one
+        paragraph."""
+        para = []
+        for line in self.lines:
+            if para and line.kind == "prose" and not line.item and \
+                    para[-1].kind == "prose" and line.quote == para[-1].quote:
+                para.append(line)
+                continue
+            if para:
+                yield para
+            para = [line] if line.kind in ("prose", "heading", "table") \
+                else []
+        if para:
+            yield para
+
     def headings(self):
         return [line for line in self.lines if line.kind == "heading"]
 
@@ -777,13 +795,25 @@ CLAUSE_COLON = re.compile(r"[\w)'\"]: [a-z]")
 
 
 def check_clause_colons(doc):
-    for line in doc.prose_lines():
-        text = line.prose
-        if line.item and re.match(r"^%s\s*:" % CODE_PLACEHOLDER, text):
-            continue    # a field written with a colon, which field-list reports
-        if CLAUSE_COLON.search(text):
-            yield Finding(line.n, "clause-colon",
-                          "colon joining two clauses, write two sentences")
+    """Check each paragraph joined across its lines, reporting the line the
+    colon is on."""
+    for para in doc.paragraphs():
+        joined, starts = "", []
+        for line in para:
+            starts.append(len(joined))
+            joined += line.prose.strip() + " "
+        # A field written with a colon is for field-list to report.
+        field = re.match(r"^%s\s*:" % CODE_PLACEHOLDER, joined)
+        start = field.end() if para[0].item and field else 0
+        reported = set()
+        for m in CLAUSE_COLON.finditer(joined, start):
+            colon = m.start() + 1
+            line = para[bisect.bisect_right(starts, colon) - 1]
+            if line.n not in reported:
+                reported.add(line.n)
+                yield Finding(line.n, "clause-colon",
+                              "colon joining two clauses, write two "
+                              "sentences")
 
 
 # The most sentences a paragraph holds, and where one sentence ends and the

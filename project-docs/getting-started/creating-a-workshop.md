@@ -174,6 +174,7 @@ If you have stopped working on the workshop and wish to delete it from the Kuber
 educates cluster workshop delete
 ```
 
+(running-a-workshop-on-docker)=
 Running a workshop on Docker
 ----------------------------
 

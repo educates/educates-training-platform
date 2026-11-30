@@ -4,6 +4,8 @@ Local Environment
 
 For local development of workshop content the Educates command line tool provides a means for creating a local Kubernetes cluster using Kind, running Educates. This includes an image registry for storing workshop content files and custom workshop base images. The out of the box configuration for the local environment uses a `nip.io` address for access, but it can be configured to use a custom ingress domain and corresponding TLS certficate.
 
+If you only want to try out a single workshop, you can instead run it on Docker with `educates docker workshop deploy`, with no Kubernetes cluster or Educates install needed, as described in [running a workshop on Docker](running-a-workshop-on-docker).
+
 The `educates local cluster`, `educates local mirror` and `educates local secrets` command groups used below can also be given as `educates local clusters`, `educates local mirrors` and `educates local secret`.
 
 (local-cluster-create)=

@@ -238,7 +238,7 @@ certutil -d sql:$HOME/.pki/nssdb -A -t "C,," -n educates-local-ca -i educates-lo
 
 ::::
 
-Firefox maintains its own certificate store on every platform. To have Firefox trust the root CA, import the PEM file through Settings->Privacy & Security->Certificates->View Certificates->Authorities->Import, and select the option to trust the CA to identify web sites.
+Firefox maintains its own certificate store on every platform. To have Firefox trust the root CA, import the PEM file (Settings->Privacy & Security->Certificates->View Certificates->Authorities->Import), and select the option to trust the CA to identify web sites.
 
 Restart your browser after importing for the change to take effect. The import only needs to be done once, since the CA of every future cluster is minted from the same root, whatever its ingress domain.
 

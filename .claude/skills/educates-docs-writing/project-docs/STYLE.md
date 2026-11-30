@@ -40,7 +40,9 @@ reference following them.
 
 * Write each paragraph, and each list item, on one line, however long it runs.
   When a paragraph runs past three sentences, which the checker warns on,
-  split it where its topic turns.
+  split it where its topic turns. Keep a list item to three sentences too,
+  which the checker also warns on, and make an item that needs more a
+  paragraph of its own.
 * Start every bullet with `*`, and keep a list tight, with no blank line
   between its items. Write steps as prose, or as `*` bullets when they are an
   enumeration, never as a numbered list. Cases that each need a few sentences

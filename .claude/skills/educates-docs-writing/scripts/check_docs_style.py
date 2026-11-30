@@ -107,6 +107,7 @@ PAGE_RULES = {
     "resource-page-opening": ERROR,
     "loose-list": ERROR,
     "paragraph-length": WARNING,
+    "item-length": WARNING,
 }
 
 # Release notes are built with the user docs pages, but wrapped at 80
@@ -822,13 +823,19 @@ SENTENCE_END = re.compile(r"[.!?][\"')]*\s+(?=[\"'(]*[A-Z])")
 
 
 def check_paragraph_lengths(doc):
-    """Report a paragraph of a page, which is a single line, holding more
-    sentences than MAX_SENTENCES."""
+    """Report a paragraph or list item of a page, which is a single line,
+    holding more sentences than MAX_SENTENCES."""
     for line in doc.lines:
-        if line.kind != "prose" or line.item or line.quote:
+        if line.kind != "prose" or line.quote:
             continue
         sentences = len(SENTENCE_END.findall(line.prose.strip())) + 1
-        if sentences > MAX_SENTENCES:
+        if sentences <= MAX_SENTENCES:
+            continue
+        if line.item:
+            yield Finding(line.n, "item-length",
+                          "list item of %d sentences, keep to %d"
+                          % (sentences, MAX_SENTENCES))
+        else:
             yield Finding(line.n, "paragraph-length",
                           "paragraph of %d sentences, keep to %d"
                           % (sentences, MAX_SENTENCES))

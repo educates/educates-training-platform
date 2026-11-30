@@ -688,6 +688,13 @@ class WarningTest(CheckerTestCase):
         self.assertTrue(result.findings[0][3].startswith("warning: "))
         self.assertEqual(result.status, 0)
 
+    def test_a_list_item_over_three_sentences_is_a_warning(self):
+        self.copy("project-docs/item-length.md", PAGE)
+        result = self.check("--all", PAGE)
+        self.assertEqual(result.rules(), [(PAGE, 6, "item-length")])
+        self.assertTrue(result.findings[0][3].startswith("warning: "))
+        self.assertEqual(result.status, 0)
+
     def test_a_release_notes_entry_over_100_words_is_a_warning(self):
         path = "project-docs/release-notes/version-9.9.9.md"
         self.copy("release-notes/entry-length.md", path)

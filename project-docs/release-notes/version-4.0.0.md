@@ -989,35 +989,12 @@ Bugs Fixed
   missing or stopped it says so and names the command which creates or starts
   it. For more details see [Local image registry](local-image-registry).
 
-* Run against a cluster which already ran Educates, ``educates admin platform
-  deploy`` could report every component ready before the build it deployed
-  had rolled out, so a workshop session requested as soon as the command
-  returned could reach the previous build's session manager, or one which
-  was restarting. The command took the ``Ready`` condition a resource had
-  before the command changed it for the outcome of the change, and applied
-  the resources without waiting for the new Educates operator to replace the
-  old one, while the operator reported a component ready as soon as its
-  deployment was available, even when the available pod was the previous
-  build's. The command now waits for the operator deployment to roll out
-  before it applies the resources, and accepts a resource as ready only once
-  the operator has reconciled the configuration the command applied. The
-  operator reports ``SecretsManager``, ``LookupService`` and
-  ``SessionManager`` ready only once the deployment of the component has
-  rolled out, and ``SessionManager`` only once the ``node-ca-injector``
-  deployment and daemon set have too, when it installs them. Likewise it
-  reports each cluster service it installs, cert-manager, Contour,
-  external-dns and Kyverno, ready only once its deployments, and the Envoy
-  daemon set of Contour, have rolled out. So ``kubectl wait
-  --for=condition=Ready`` after a change to the resource also waits for the
-  new pods. For the ``node-ca-injector`` and Envoy daemon sets, a pod which
-  is not available because its node is not ready, or no longer exists, does
-  not count, so such a node does not keep the ``IngressReady`` condition of
-  ``EducatesClusterConfig`` false, nor ``SessionManager`` from reporting
-  ready. During an upgrade it does keep the daemon set from rolling out,
-  since Kubernetes cannot replace that node's pod. A redeploy
-  which leaves a resource unchanged, such as one with a newer release of the
-  command and the same configuration, or an upgrade of the operator chart
-  alone, still accepts the resource's existing ``Ready`` condition.
+* When `educates admin platform deploy` was run against a cluster already
+  running Educates, it could report every component ready before the new build
+  had rolled out, so a workshop session requested at once could reach the
+  previous session manager. The command and the operator now wait for each
+  component and cluster service to roll out before reporting it ready. For more
+  details see [Deploying the platform](cli-based-installation-deploy).
 
 * When something else changed the training portal while `educates cluster
   workshop deploy` was adding a workshop to it, such as the session manager or
@@ -1037,36 +1014,19 @@ Bugs Fixed
   did, giving Docker's reason. For more details see [Deploying a local registry
   mirror](local-mirror-deploy).
 
-* With Kyverno as the cluster security policy engine, the namespace of a
-  workshop environment, in which its workshop session pods run, was given no
-  ``pod-security.kubernetes.io/enforce`` label, so the default level of the
-  cluster's Pod Security admission applied to it. On a cluster whose default
-  enforce level was stricter than ``privileged``, workshop session pods which
-  needed more than that level allows were rejected, such as those with Docker
-  enabled, whose Docker daemon runs as a privileged container. The namespace
-  is now labelled ``pod-security.kubernetes.io/enforce: privileged`` with the
-  Kyverno engine, as it already was with the ``PodSecurityStandards`` engine.
-  The bundled Kyverno cluster policies do not apply to that namespace, so
-  what Kyverno enforces is unchanged. The namespaces of training portals and
-  workshop sessions are still not labelled with the Kyverno engine, so the
-  cluster's default level applies to them.
+* When Kyverno was the cluster security policy engine, workshop environment
+  namespaces had no `pod-security.kubernetes.io/enforce` label, so a cluster
+  default stricter than `privileged` rejected workshop session pods which need
+  privileges, such as those with Docker enabled. The namespace is now labelled
+  `privileged`, as with the `PodSecurityStandards` engine. For more details see
+  [Cluster security enforcement](cluster-security-enforcement).
 
-* On a cluster whose Pod Security admission enforces a default level stricter
-  than ``privileged`` on namespaces without their own label, as Talos does
-  with ``baseline``, pods Educates installs which need more than ``baseline``
-  allows were rejected. These were the Envoy pods of the bundled Contour when
-  they bind the node's ports 80 and 443 through ``hostPort``, and the
-  ``node-ca-injector`` pods, which run a privileged container that mounts a
-  directory of the node. The operator now labels the ``contour`` and
-  ``educates`` namespaces with ``pod-security.kubernetes.io/enforce``,
-  ``pod-security.kubernetes.io/audit`` and ``pod-security.kubernetes.io/warn``
-  set to ``privileged``, whatever the cluster security policy engine, and
-  sets those labels again the next time it reconciles the installation if
-  they have been removed or changed. The ``cert-manager``, ``kyverno`` and
-  ``external-dns`` namespaces are left unlabelled, since the pods installed
-  there meet the ``restricted`` level. The operator's own pod now sets the
-  ``RuntimeDefault`` seccomp profile, so it also meets the ``restricted``
-  level and its namespace needs no label.
+* When a cluster enforced a default Pod Security level stricter than
+  `privileged`, as Talos does with `baseline`, the `node-ca-injector` pods and
+  the Envoy pods of the bundled Contour which bind ports of the node were
+  rejected. The operator now labels the `contour` and `educates` namespaces
+  `privileged`. For more details see [Cluster security
+  enforcement](cluster-security-enforcement).
 
 * When no reserved workshop session was available and the training portal
   created a new one for a user, it reported the ``Session/Started`` analytics
@@ -1130,14 +1090,13 @@ Bugs Fixed
   retrying. The CA secret is now copied into the training portal namespace in
   this case as well.
 
-* The Contour ingress controller deployed inside a vcluster workshop session
-  (when the ``vcluster`` application enables ingress) used hardcoded upstream
-  Contour and Envoy image references that were not subject to image relocation
-  and were absent from the published image list, so vcluster ingress could not
-  work in air-gapped or registry-mirrored environments. These images are now
-  first-class entries in the ``imageVersions`` inventory, so they are
-  relocatable through the same per-name override mechanism as the other
-  platform images and are included in the air-gap image list.
+* When the `vcluster` application of a workshop session enabled ingress, the
+  Contour and Envoy images inside the virtual cluster could not be relocated and
+  were missing from the release image list, so vcluster ingress failed in
+  air-gapped or mirrored installations. They are now the
+  `vcluster-internal-contour` and `vcluster-internal-envoy` entries of the image
+  inventory, which `imageVersions` can override. For more details see [Pointing
+  the installation at the mirror](pointing-the-installation-at-the-mirror).
 
 * When reserved workshop sessions were enabled for a workshop environment
   along with a timeout for deleting orphaned workshop sessions, a workshop
@@ -1243,156 +1202,80 @@ Bugs Fixed
   mirror deploy` runs for it. For more details see [Local image
   registry](local-image-registry).
 
-* When ``educates admin platform deploy`` was run with an
-  ``EducatesGKEConfig``, ``EducatesEKSConfig``, ``EducatesInlineConfig`` or
-  ``EducatesConfig`` configuration, it checked for a secret named
-  ``educates-custom-ca`` in the ``educates-installer`` namespace once the
-  ``EducatesClusterConfig`` resource was ready, and stopped with an error when
-  the secret did not exist. Nothing creates this secret and these
-  configurations do not use it, so a deploy could fail even though the
-  cluster configuration was valid. The check has been removed, and the deploy
-  now proceeds directly to installing the secrets manager. The operator still
-  validates any CA secret named in the ``EducatesClusterConfig`` resource,
-  and reports a missing or invalid secret in the status of that resource.
+* When `educates admin platform deploy` was run with any configuration kind but
+  `EducatesLocalConfig`, it failed unless a secret named `educates-custom-ca`
+  existed in the `educates-installer` namespace, although nothing creates that
+  secret and these kinds do not use it. The check has been removed, and the
+  operator still reports a missing or invalid CA secret in the status of
+  `EducatesClusterConfig`.
 
-* ``educates admin platform render`` and ``educates admin platform deploy``
-  gave the operator chart no image for an ``EducatesGKEConfig``,
-  ``EducatesEKSConfig`` or ``EducatesInlineConfig`` configuration that left
-  ``operator.image`` unset. The operator image then came from the chart
-  embedded in the CLI, not from the CLI itself as the help of ``render``
-  said and as it does for an ``EducatesLocalConfig`` configuration. A
-  released CLI deployed the same operator image either way, but a CLI built
-  from source deployed the default operator image of the chart in place of
-  the one built with it. Both commands now default
-  ``operator.image.repository`` and ``operator.image.tag`` from the image
-  registry and version of the CLI for these kinds too, so the rendered chart
-  values name the operator image. An ``EducatesConfig`` configuration is
-  still used as declared.
+* When an `EducatesGKEConfig`, `EducatesEKSConfig` or `EducatesInlineConfig`
+  left `operator.image` unset, `educates admin platform render` and `educates
+  admin platform deploy` named no operator image, so a CLI built from source
+  deployed the default image of its embedded chart rather than its own. The
+  image now defaults from the CLI for these kinds too, as it does for
+  `EducatesLocalConfig`. For more details see
+  [EducatesLocalConfig](educates-local-config).
 
-* ``educates admin platform render`` wrote the operator chart values and the
-  platform custom resources as one YAML stream with no document separator
-  between them, so the chart values, such as ``logLevel``, parsed as fields
-  of the ``EducatesClusterConfig`` resource, and the output had to be split
-  by hand before ``helm install -f`` or ``kubectl apply -f`` could use it.
-  The chart values are now a YAML document of their own. The new
-  ``--values-file`` and ``--resources-file`` options write the chart values
-  and the custom resources to files of their own in place of standard
-  output, for ``helm install -f`` and ``kubectl apply -f``, and standard
-  output keeps the part not written to a file, so either part can also be
-  piped to its command, as it is when an option names the file ``-``. Helm
-  reads every document of a values file, so the stream holding both parts is
-  not a values file. The command refuses a file that is the configuration
-  file it renders, or that both options name, and a file it cannot write
-  leaves the other file as it was.
+* When `educates admin platform render` wrote the operator chart values and the
+  platform custom resources, it put no document separator between them, so the
+  output had to be split by hand for `helm install -f` and `kubectl apply -f`.
+  The chart values are now a document of their own, and the new `--values-file`
+  and `--resources-file` options write each part to its own file. For more
+  details see [Rendering from a CLI
+  configuration](helm-based-installation-render).
 
-* Deleting an ``EducatesClusterConfig`` in ``Managed`` mode, which
-  ``educates admin platform delete`` does, uninstalled the Helm releases named
-  ``cert-manager``, ``contour``, ``external-dns`` and ``kyverno`` and deleted
-  the namespaces of the same names, whatever the resource said about how each
-  service was provided. A cert-manager, Contour, external-dns or Kyverno the
-  administrator had installed under those names was removed along with
-  Educates. Each cleanup now runs only when Educates installed that service:
-  cert-manager, whose cleanup also deletes the wildcard ``Certificate`` and the
-  ``ClusterIssuer``, with the ``BundledCertManager`` certificates provider;
-  Contour with the ``BundledContour`` ingress controller provider;
-  external-dns with the ``BundledExternalDNS`` DNS provider; and Kyverno with
-  the ``Bundled`` Kyverno provider and at least one policy engine set to
-  ``Kyverno``.
+* When an `EducatesClusterConfig` in `Managed` mode was deleted, as
+  `educates admin platform delete` does, the operator uninstalled any Helm
+  release named `cert-manager`, `contour`, `external-dns` or `kyverno` and
+  deleted the namespace of the same name, even when the administrator had
+  installed that service. Each cluster service is now removed only when Educates
+  installed it. For more details see [Deleting the
+  installation](deleting-the-installation).
 
-* In ``Managed`` mode, the ``ValidationSucceeded`` condition of the
-  ``EducatesClusterConfig`` stayed ``False`` after a validation failure, such
-  as a missing CA secret, had been corrected, even once the resource became
-  ready. It now returns to ``True`` once the spec and the secrets it
-  references pass validation.
+* When a validation failure of an `EducatesClusterConfig` in `Managed` mode,
+  such as a missing CA secret, had been corrected, its `ValidationSucceeded`
+  condition stayed `False`, even once the resource became ready. It now returns
+  to `True` once the spec and the secrets it references pass validation.
 
-* In ``Managed`` mode, ``spec.imageRegistry.prefix`` of the
-  ``EducatesClusterConfig`` moved the images of the cluster services but not
-  those of the Educates runtime components, which take the prefix from
-  ``status.imageRegistry``, a field the operator published only in ``Inline``
-  mode. The secrets manager, lookup service, session manager and node CA
-  injector, and the training portals and workshop sessions the session
-  manager creates, kept pulling from ``ghcr.io``. ``Managed`` mode now
-  publishes the field too. In both modes, a prefix with a path also replaced
-  the ``educates`` namespace of the Educates images rather than keeping it:
-  with ``registry.internal/educates`` the session manager was pulled from
-  ``registry.internal/educates/educates-session-manager``, while a mirror of
-  the release image list holds it at
-  ``registry.internal/educates/educates/educates-session-manager``. Every
-  Educates image now keeps its upstream repository path under the prefix, as
-  the cluster-service images do, and the ``$(image_repository)`` data
-  variable of workshop definitions resolves by default to
-  ``<prefix>/educates``. In ``Inline`` mode, a mirror laid out for the old
-  behavior, with the images at ``<prefix>/educates-<name>``, is still
-  reached when the prefix ends in ``/educates``, by removing that last
-  segment from the prefix. Any other such mirror needs the images copied
-  into the layout the air-gapped installation guide describes.
+* When `spec.imageRegistry.prefix` was set in `Managed` mode, the Educates
+  runtime components kept pulling from `ghcr.io`, and in either mode a prefix
+  with a path replaced the `educates` namespace of the Educates images. Every
+  Educates image now keeps its upstream repository path under the prefix. In
+  `Inline` mode, a mirror laid out for the 4.0.0 alpha releases, at
+  `<prefix>/educates-<name>`, is reached by removing a final `/educates` from
+  the prefix. For more details see [Pointing the installation at the
+  mirror](pointing-the-installation-at-the-mirror).
 
-* The image pull secrets named in ``spec.imageRegistry.pullSecrets`` of the
-  ``EducatesClusterConfig`` in ``Managed`` mode, and in
-  ``spec.inline.imageRegistry.pullSecrets`` in ``Inline`` mode, reached no
-  pod the operator installs. A pod can use a pull secret only from its own
-  namespace, and the secrets stayed in the operator namespace, so against a
-  mirror that requires authentication the cluster services and the Educates
-  runtime components could not pull their images unless the nodes held
-  credentials for the mirror. The operator now copies each secret, under the
-  same name, into the ``educates`` namespace in both modes and, in
-  ``Managed`` mode, into the namespace of each cluster service it installs,
-  whose chart it now gives the secrets for all of its pods, Helm hooks
-  included. The copies follow their source secrets, are deleted when a name
-  is dropped from the list, and are removed with the
-  ``EducatesClusterConfig``. The session manager's rules that pass the
-  secrets on to training portal and workshop environment namespaces now have
-  them to pass on, and cover workshop session namespaces as well, adding the
-  secrets to every service account there. Since a pod takes its service
-  account's pull secrets only when it is created, the session manager also
-  names them itself on every service account it creates, and on the
-  ``default`` service account of every namespace it creates, before anything
-  runs there, so that a pod created together with its service account, such
-  as a session's vcluster, cannot start without them. A pod that names pull
-  secrets of its own takes none of its service account's, so a workshop
-  session pod that names the pull secrets of its packages also names the
-  installation's. Workshop users can read the secrets in their session
-  namespaces, so setting ``spec.imagePullSecretPropagation.sessionNamespaces``
-  of the ``SessionManager`` to ``false`` keeps them out of those namespaces,
-  except the namespace of a session's vcluster, which the session user
-  cannot reach. A listed secret must exist in the operator namespace and have
-  the type ``kubernetes.io/dockerconfigjson``; until it does, the
-  ``EducatesClusterConfig`` reports ``Ready`` as ``False`` with a message
-  naming it. Since the copies go with the
-  ``EducatesClusterConfig``, deleting it in ``Inline`` mode now waits while
-  any platform resource exists, as it already did in ``Managed`` mode,
-  reporting ``Ready`` as ``False`` with the reason ``PlatformCRsPresent``.
+* When image pull secrets were named in the `EducatesClusterConfig`, no pod the
+  operator installs could use them, since they stayed in the operator namespace,
+  so the cluster services and Educates components could not pull from a mirror
+  requiring authentication. The operator now copies the secrets into each
+  namespace it installs into, and the session manager passes them on to the
+  namespaces it creates, those of workshop sessions included unless
+  `spec.imagePullSecretPropagation.sessionNamespaces` of the `SessionManager` is
+  `false`. For more details see [Mirrors which require
+  authentication](mirrors-which-require-authentication).
 
-* With an image registry prefix, the images a session's vcluster picks
-  itself, which the session manager's image inventory does not pin, were
-  still pulled from their upstream registries: the CoreDNS of the virtual
-  cluster, such as ``docker.io/coredns/coredns:1.14.2``, and the init
-  container that rewrites the hosts of stateful set pods,
-  ``mirror.gcr.io/library/alpine:3.20``. The session manager now makes the
-  prefix vcluster's default image registry, so they are pulled from their
-  upstream repository path under it, such as
-  ``<prefix>/coredns/coredns:1.14.2``, and the release image list includes
-  them.
+* When an image registry prefix was set, the CoreDNS and init container images a
+  session's vcluster picks itself were still pulled from their upstream
+  registries. They are now pulled from their upstream repository path under the
+  prefix, and the release image list includes them. For more details see
+  [Pointing the installation at the
+  mirror](pointing-the-installation-at-the-mirror).
 
-* When the values the operator computes for a Helm release it manages
-  became empty, the release kept its previous values, because Helm reuses
-  them on an upgrade given none. Removing ``spec.imageRegistry.prefix`` in
-  ``Managed`` mode therefore left Kyverno pulling from the removed prefix,
-  and the operator upgraded the Kyverno release on every reconcile, adding a
-  revision each time. An upgrade now always replaces the release's values
-  with the ones the operator computes.
+* When the values the operator gave a Helm release it manages became empty, such
+  as those of Kyverno after `spec.imageRegistry.prefix` was removed in `Managed`
+  mode, the release kept its previous values and was upgraded again on every
+  reconcile. An upgrade now always replaces the values of the release with those
+  the operator computes.
 
-* Helm releases the operator installed or upgraded at the same time could
-  fail with an error naming a resource under the wrong API group, such as
-  ``customresourcedefinitions.rbac.authorization.k8s.io ... is forbidden``,
-  which left the release failed and its custom resource ``Degraded`` with
-  the reason ``ReleaseFailed``. This could happen whenever several releases
-  changed together, such as a change to the ``EducatesClusterConfig`` and to
-  a platform resource made at once. The Helm clients the operator creates
-  shared one Kubernetes client configuration, which Helm modifies for each
-  resource kind it handles; each Helm operation now works on a copy of its
-  own. A release already left failed this way is retried once its values or
-  chart version change.
+* When the operator installed or upgraded several Helm releases at once, such as
+  after a change to both the `EducatesClusterConfig` and a platform resource, a
+  release could fail with an error naming a resource under the wrong API group,
+  leaving its resource `Degraded` with the reason `ReleaseFailed`. Several
+  releases can now be changed at once. For more details see [Releases which fail
+  to install](failed-helm-releases).
 
 * When the workshop image already had a ``workshop`` directory in the home
   directory, workshop content downloaded using ``spec.workshop.files`` was
@@ -1741,40 +1624,22 @@ Bugs Fixed
   as a tag rather than a name, and an example of a ``SecretCopier`` lacked a
   colon. The documentation of the four resources has been corrected.
 
-* ``operator.logLevel`` in a CLI configuration was written into the values of
-  the ``educates-installer`` chart, which had no such value, so the operator
-  always logged at ``debug``, whatever the configuration said, while the
-  platform components took the level from their resources. The chart now has
-  a ``logLevel`` value, ``info`` by default, which the operator takes as its
-  new ``--log-level`` option, so ``operator.logLevel`` sets the log level of
-  the operator as well as of the components. As with the components, ``warn``
-  logs only errors.
+* When `operator.logLevel` was set in a CLI configuration, the operator ignored
+  it and always logged at `debug`, since the `educates-installer` chart had no
+  such value. The chart now has a `logLevel` value, which `operator.logLevel`
+  sets, so the setting applies to the operator as well as to the platform
+  components. For more details see [EducatesLocalConfig](educates-local-config).
 
-* ``clusterAdmin`` in a CLI configuration of any kind was accepted, shown by
-  ``educates local config view`` and documented, but no translation wrote it
-  anywhere, since the ``SessionManager`` resource had no field for it, so the
-  session manager was never bound to the ``cluster-admin`` ClusterRole. The
-  ``SessionManager`` resource now has ``spec.clusterAdmin``, which binds the
-  session manager's service account to ``cluster-admin`` when ``true``, and
-  every configuration kind sets it from ``clusterAdmin``. The schemas
-  described ``clusterAdmin`` as granting workshop sessions cluster-admin
-  access, and now say what it does.
+* When `clusterAdmin` was set in a CLI configuration of the 4.0.0 alpha
+  releases, nothing applied it, so the session manager was never bound to the
+  `cluster-admin` cluster role. The `clusterAdmin` setting now sets the new
+  `spec.clusterAdmin` of the `SessionManager` resource. For more details see
+  [Session manager settings](session-manager-settings).
 
-* ``secretPropagation.imagePullSecretNames`` in a CLI configuration of any kind
-  was accepted and documented as making image pull secrets available to
-  workshop sessions, but nothing read it, and a local cluster had no way to
-  pull from a registry that needs credentials, as version 3 laptops could
-  through ``clusterSecrets.pullSecretRefs``. Every configuration kind now takes
-  ``imageRegistry.pullSecrets``, as ``EducatesInlineConfig`` already did, and
-  names its secrets both in the operator chart's ``imagePullSecrets``, so the
-  operator pod pulls its own image with them, and in the
-  ``EducatesClusterConfig``, so everything the operator installs and every
-  workshop does. In an ``EducatesLocalConfig`` they are secrets of the local
-  secrets cache, cached with ``educates local secrets add docker-registry``,
-  which a deploy copies into the operator namespace, and a name that is not a
-  cached registry credential fails the deploy, the render and
-  ``educates local secrets sync`` before anything reaches the cluster. In the
-  other kinds they are secrets you create in the operator namespace, which
-  ``educates admin platform deploy`` checks for before it installs anything,
-  ``--diff`` reports, and ``educates admin platform render`` names in a
-  comment.
+* When `secretPropagation.imagePullSecretNames` was set in a CLI configuration
+  of the 4.0.0 alpha releases, nothing read it, so workshop sessions got no
+  image pull secrets, and a local cluster could not pull from a registry needing
+  credentials as version 3 could. Every configuration kind now takes
+  `imageRegistry.pullSecrets` in its place, and a configuration in the CLI data
+  home is moved to it the first time a command reads it. For more details see
+  [EducatesLocalConfig](educates-local-config).

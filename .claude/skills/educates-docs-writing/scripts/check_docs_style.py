@@ -272,7 +272,7 @@ LABEL = re.compile(r"^\([A-Za-z0-9_.:-]+\)=\s*$")
 OPTION = re.compile(r"^\s*:[\w-]+:")
 HTML = re.compile(r"^</?[A-Za-z][\w-]*[\s/>]|^<!")
 OXFORD = re.compile(
-    r"[^\s,]+(?: [^\s,]+){0,2}, [^\s,]+(?: [^\s,]+){0,2}, (?:and|or) ")
+    r"([^\s,]+(?: [^\s,]+){0,2}), ([^\s,]+(?: [^\s,]+){0,2}), (?:and|or) ")
 CODESPAN = re.compile(r"(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)")
 ROLE = re.compile(r"\{[\w:-]+\}`[^`]*`")
 QUOTE = re.compile(r"^\s*(>\s?)+")
@@ -591,6 +591,9 @@ def check_oxford_commas(doc):
         joined = (before.rstrip() + " " + text.lstrip()) if before else text
         tail = len(joined) - len(text.lstrip())
         for m in OXFORD.finditer(joined):
+            if m.group(2) == CODE_PLACEHOLDER and \
+                    not m.group(1).endswith(CODE_PLACEHOLDER):
+                continue    # a literal renaming what precedes it
             if m.end() > tail:
                 yield Finding(line.n, "oxford-comma",
                               "Oxford comma in '%s'" % m.group(0).strip())

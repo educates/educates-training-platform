@@ -98,7 +98,9 @@ error:
   Azure Container Registry.
 
 The checker also warns on what looks like an Oxford comma. Judge each one: a
-list of three or more loses the comma, a comma that closes a clause stays.
+list of three or more loses the comma, a comma that closes a clause stays. It
+skips a literal between two commas that renames what precedes it, as in "the
+operator namespace, `educates-installer`, and".
 
 ## Write mode
 

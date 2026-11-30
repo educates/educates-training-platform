@@ -696,6 +696,17 @@ class WarningTest(CheckerTestCase):
         self.assertTrue(result.findings[0][3].startswith("warning: "))
         self.assertEqual(result.status, 0)
 
+    def test_a_literal_renaming_what_precedes_it_is_not_an_oxford_comma(self):
+        self.copy("project-docs/oxford-comma-appositive.md", PAGE)
+        self.assertEqual(self.check("--all", PAGE).rules(),
+                         [(PAGE, 6, "oxford-comma")])
+
+    def test_a_list_of_literals_keeps_its_oxford_comma_warning(self):
+        self.write(PAGE, "Example Page\n============\n\nSet ``expires``, "
+                   "``overtime``, and ``deadline``.\n")
+        self.assertEqual(self.check("--all", PAGE).rules(),
+                         [(PAGE, 4, "oxford-comma")])
+
     def test_a_paragraph_over_three_sentences_is_a_warning(self):
         self.copy("project-docs/paragraph-length.md", PAGE)
         result = self.check("--all", PAGE)

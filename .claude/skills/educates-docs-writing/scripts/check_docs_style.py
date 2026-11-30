@@ -669,6 +669,11 @@ def looks_like_yaml(fence):
         len(body) > 1 and body[1][:1].isspace()
 
 
+def is_script(fence):
+    """Whether a fence holds a script file, its first line a '#!' shebang."""
+    return bool(fence.body) and fence.body[0].text.startswith("#!")
+
+
 def check_fences(doc):
     for line, fence in doc.code_fences():
         tag = fence.info
@@ -677,6 +682,11 @@ def check_fences(doc):
                 yield Finding(line.n, "fence-tag",
                               "'%s' fence, %s leave every fence untagged"
                               % (tag, doc.type.name))
+        elif tag in SHELL_TAGS and is_script(fence):
+            if tag != "shell":
+                yield Finding(line.n, "fence-tag",
+                              "'%s' fence, tag a script 'shell' or leave it "
+                              "untagged" % tag)
         elif tag in SHELL_TAGS:
             yield Finding(line.n, "fence-tag",
                           "'%s' fence, leave command fences untagged" % tag)

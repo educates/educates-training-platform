@@ -103,6 +103,7 @@ PAGE_RULE_FIXTURES = [
     ("one-line-paragraph-item.md", "one-line-paragraph", 7),
     ("literal-style.md", "literal-style", 6),
     ("fence-tag-shell.md", "fence-tag", 6),
+    ("fence-tag-script.md", "fence-tag", 14),
     ("fence-tag-yml.md", "fence-tag", 6),
     ("fence-tag-untagged-yaml.md", "fence-tag", 6),
     ("prompt.md", "prompt", 7),

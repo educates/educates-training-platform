@@ -73,8 +73,9 @@ reference following them.
 
 * Fence code with backticks. Tag every YAML block `yaml`. Leave a command
   block untagged (not `bash`, `console`, `sh`, `shell`, `shell-session` or
-  `zsh`), with no `$ ` prompt before the command. Leave command output
-  untagged or tag it `text`.
+  `zsh`), with no `$ ` prompt before the command. Tag a script, a block
+  whose first line is a `#!` shebang, `shell` or leave it untagged. Leave
+  command output untagged or tag it `text`.
 * Wrap an example that itself holds a fence, such as a clickable action, in a
   `~~~text` fence.
 * Show the smallest YAML fragment that makes the point, usually rooted at

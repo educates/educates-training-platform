@@ -119,6 +119,7 @@ How I expect to collaborate:
 - **Every user-facing change needs a release-notes entry to be complete.** Before
   considering a change done, add or update the matching entry in
   `project-docs/release-notes/version-4.0.0.md` (New Features / Features Changed /
+  Features Deprecated / Features Removed /
   Bugs Fixed). Purely internal changes — refactors, CI, tests, developer docs —
   are exempt. Write the entry with the `educates-docs-writing` skill, whose
   rules live in `.claude/skills/educates-docs-writing/`: `SKILL.md`, then

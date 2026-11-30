@@ -136,9 +136,9 @@ was cached before `create`, the root CA, its CA certificate and every other
 cluster's key pair stay as they are, and so does the key pair while another
 local cluster still serves the domain.
 
-`show` prints what `create` recorded: the build tag, the CLI, the domain,
-whether the cluster is served over plain HTTP, the kube context and the CA
-key pair `delete` removes, if any.
+`show` prints what `create` recorded, which is the build tag, the CLI, the
+domain, whether the cluster is served over plain HTTP, the kube context and the
+CA key pair `delete` removes, if any.
 
 Adding a harness
 ----------------

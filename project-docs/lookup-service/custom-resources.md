@@ -177,7 +177,7 @@ All configuration resources are created in the ``educates-config`` namespace, al
 
 The lookup service puts no finalizer on the configuration resources, so you can delete them, or the namespace itself, as usual at any time.
 
-If you created the ``educates-config`` namespace by hand, as earlier versions of Educates required, the install takes it over and keeps what it holds. A configuration resource kept from an earlier version of Educates can still hold the finalizer that version's lookup service put on it. The lookup service treats such a resource as gone as soon as you delete it, and uninstalling the lookup service removes the finalizer, which lets the deletion finish.
+If the ``educates-config`` namespace already exists when the lookup service is installed, for example because you created it by hand, the install takes it over and keeps what it holds. If a configuration resource holds the ``kopf.zalando.org/KopfFinalizerMarker`` finalizer, the lookup service treats the resource as gone as soon as you delete it, and uninstalling the lookup service removes the finalizer, which lets the deletion finish.
 
 The lookup service reads the secrets holding kubeconfig files, and its configuration resources, only in the ``educates-config`` namespace. Resources in any other namespace are ignored.
 

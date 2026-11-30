@@ -86,6 +86,7 @@ Note that how each cluster service is provided cannot be changed on an existing 
 
 To switch provider, delete the installation with `educates admin platform delete` and deploy again, or install into a new cluster. Settings within a bundled service, such as the options of the bundled external-dns, can still be changed by a deploy.
 
+(deleting-the-installation)=
 Deleting the installation
 -------------------------
 

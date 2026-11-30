@@ -73,6 +73,7 @@ Repositories that group several proxies behind one path, such as a Nexus group, 
 
 Node-level registry mirrors, such as containerd's ``hosts.toml`` or CRI-O's ``registries.conf``, are an alternative to the prefix. They let the nodes pull the images by their original references from the internal registry, one upstream registry at a time, and no prefix is set.
 
+(pointing-the-installation-at-the-mirror)=
 Pointing the installation at the mirror
 ---------------------------------------
 
@@ -102,6 +103,7 @@ helm install educates-installer educates-installer-X.Y.Z.tgz \
 kubectl apply -f educates-cluster-config.yaml   # spec.imageRegistry.prefix: registry.internal/educates
 ```
 
+(mirrors-which-require-authentication)=
 Mirrors which require authentication
 ------------------------------------
 
@@ -119,6 +121,8 @@ Each of those charts is given the secrets for all of its pods, Helm hooks includ
 Rules the session manager installs then have the secrets manager copy the secrets from ``educates`` into the training portal, workshop environment and workshop session namespaces the session manager creates, and add them to the service accounts there. Every service account of a workshop session namespace gets them, so a workshop's own pods, such as the vcluster of a session whose images you point at the mirror with ``imageVersions``, can pull from the mirror too.
 
 A pod takes its service account's pull secrets only when it is created, so the session manager also names the secrets itself on every service account it creates, and on the ``default`` service account of every namespace it creates, before anything runs there. Note that workshop users can read the secrets in their session namespaces, so the credentials in the secrets should only allow pulling from the mirror.
+
+A pod that names image pull secrets of its own takes none from its service account. A workshop session pod which mounts an extension package image with a ``pullSecretRef`` therefore names the secrets of the installation as well as those of its packages, so that it can still pull the images of the session from the mirror.
 
 The copies follow the secrets in the operator namespace, so rotating the credentials there updates every copy, down to the workshop namespaces. Removing a name from ``pullSecrets`` deletes its copies.
 

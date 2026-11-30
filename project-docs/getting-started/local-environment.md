@@ -94,6 +94,7 @@ As the router has no certificate to answer with, it closes the connection during
 
 A cluster can instead have the router end TLS for it, with a certificate the router holds, as described in [TLS ended at the router](local-router-tls-termination).
 
+(local-router-create)=
 Creating the router
 -------------------
 
@@ -373,6 +374,8 @@ When you set a custom ingress domain, the install serves workshop sessions over 
 
 Setting a custom domain turns off the insecure default, so before creating the cluster you need to provide the root CA, or instead a wildcard certificate as described further below. Note that `educates local cluster create --cluster-only` deploys no platform and so needs neither. You can then provide one after creating the cluster, before `educates admin platform deploy --local-config` deploys Educates.
 
+If neither is cached, `educates local cluster create` stops before it creates anything, and prints the commands that generate a root CA, register an existing one such as that of `mkcert`, cache a `mkcert` wildcard certificate or set `ingress.insecure` for plain HTTP.
+
 To generate a root CA, run:
 
 ```
@@ -465,6 +468,8 @@ educates local resolver deploy
 ```
 
 This will run the `dnsmasq` instance in the local docker daemon instance.
+
+If the resolver is already running, the command leaves it as it is, with the image it was created with. To move it to the image of a newer release of the command line tool, run `educates local resolver delete` and then `educates local resolver deploy`.
 
 Next ensure that the directory `/etc/resolver` exists:
 
@@ -594,6 +599,8 @@ The `educates local secrets` commands manage a cache of Kubernetes secrets kept 
 
 Note that a deploy leaves in place, and reports, an `educates-secrets` namespace that an earlier release copied the secrets into. `educates admin platform delete --purge` removes it.
 
+Nothing in Educates uses that namespace, so a workshop whose `spec.environment.secrets` copies a secret from it finds nothing there on a new cluster. Such a workshop can copy one of the image pull secrets of the cluster from the `educates` namespace instead, where the operator copies them.
+
 To pull images from a registry that needs credentials, such as private workshop images or a mirror of the platform images, cache the credentials with:
 
 ```
@@ -612,6 +619,7 @@ Certificate authorities are cached in three roles:
 
 A TLS certificate is a `kubernetes.io/tls` secret holding a certificate that is not a CA, optionally followed by its intermediate certificates, as `tls.crt`, and its private key as `tls.key`. The domains it serves are those of its `*.<domain>` DNS names, and any domain annotation it carries, as secrets cached by version 3 do, is ignored.
 
+(local-secrets-cache-managing)=
 Managing cached secrets
 -----------------------
 

@@ -33,10 +33,11 @@ ROUTES = [
 
 
 def route(path):
-    """The type of a path relative to the repository root, or None."""
-    for pattern, kind in ROUTES:
+    """The id of the docs type of a path relative to the repository root,
+    or None."""
+    for pattern, type_id in ROUTES:
         if fnmatch.fnmatchcase(path, pattern):
-            return kind
+            return type_id
     return None
 
 
@@ -144,20 +145,34 @@ DEVELOPER_DOCS_RULES = {**GITHUB_MARKDOWN_RULES, "one-line-paragraph": ERROR}
 
 README_RULES = {**GITHUB_MARKDOWN_RULES, "line-length": ERROR}
 
-TYPES = {
-    "project-docs": dict(SHARED_RULES, **PAGE_RULES),
-    "release-notes": dict(SHARED_RULES, **NOTES_RULES),
-    "developer-docs": dict(SHARED_RULES, **DEVELOPER_DOCS_RULES),
-    "readmes": dict(SHARED_RULES, **README_RULES),
-}
 
-# Markup the reference keeps the same across a whole type. A type these
-# lists leave out takes the user docs pages' behaviour: a page keeps the
-# literal style it was written in, and a YAML fence is tagged 'yaml'.
-TYPE_NAMES = {"release-notes": "release notes",
-              "developer-docs": "developer docs", "readmes": "READMEs"}
-SINGLE_BACKTICKS = ["release-notes", "developer-docs", "readmes"]
-UNTAGGED_FENCES = ["developer-docs", "readmes"]
+class DocsType:
+    """A type of docs text: its name in messages, the rules it applies with
+    their severity, and the markup the reference keeps the same across the
+    whole type. A type that sets neither flag takes the user docs pages'
+    behaviour: a page keeps the literal style it was written in, and a YAML
+    fence is tagged 'yaml'."""
+
+    def __init__(self, name, rules, single_backticks=False,
+                 untagged_fences=False):
+        self.name, self.rules = name, rules
+        self.single_backticks = single_backticks
+        self.untagged_fences = untagged_fences
+
+
+# Keyed by the type id route() gives.
+TYPES = {
+    "project-docs": DocsType("user docs pages",
+                             dict(SHARED_RULES, **PAGE_RULES)),
+    "release-notes": DocsType("release notes",
+                              dict(SHARED_RULES, **NOTES_RULES),
+                              single_backticks=True),
+    "developer-docs": DocsType("developer docs",
+                               dict(SHARED_RULES, **DEVELOPER_DOCS_RULES),
+                               single_backticks=True, untagged_fences=True),
+    "readmes": DocsType("READMEs", dict(SHARED_RULES, **README_RULES),
+                        single_backticks=True, untagged_fences=True),
+}
 
 # ---------------------------------------------------------------------------
 # Word and character lists. The style files state the same lists.
@@ -242,13 +257,22 @@ OXFORD = re.compile(
     r"[^\s,]+(?: [^\s,]+){0,2}, [^\s,]+(?: [^\s,]+){0,2}, (?:and|or) ")
 CODESPAN = re.compile(r"(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)")
 ROLE = re.compile(r"\{[\w:-]+\}`[^`]*`")
+QUOTE = re.compile(r"^\s*(>\s?)+")
+
+# What mask() writes in place of a literal or a role.
+CODE_PLACEHOLDER = "CODE"
+
+
+def indentation(text):
+    """The number of whitespace characters a line opens with."""
+    return len(text) - len(text.lstrip())
 
 
 def mask(text):
     """Return text with literals, roles, URLs and link targets made inert,
     so that the prose rules see only prose."""
-    text = ROLE.sub("CODE", text)
-    text = CODESPAN.sub("CODE", text)
+    text = ROLE.sub(CODE_PLACEHOLDER, text)
+    text = CODESPAN.sub(CODE_PLACEHOLDER, text)
     text = re.sub(r"\]\([^)]*\)", "]", text)
     text = re.sub(r"<https?://[^>]*>|https?://\S+", "URL", text)
     return text
@@ -269,8 +293,7 @@ class Line:
         """The text without blockquote, list and ATX heading markers."""
         if ATX.match(self.text):
             return re.sub(r"^ {0,3}#{1,6}\s*", "", self.text)
-        text = re.sub(r"^\s*(>\s?)+", "", self.text)
-        return LIST_MARKER.sub("", text, count=1)
+        return LIST_MARKER.sub("", QUOTE.sub("", self.text), count=1)
 
     @property
     def prose(self):
@@ -279,14 +302,9 @@ class Line:
 
 class Fence:
     def __init__(self, char, length, info):
-        self.char, self.length, self.info = char, length, info
+        self.char, self.length = char, length
+        self.info = info    # the tag, or a colon fence's directive
         self.body = []      # the code lines inside the fence
-
-    @property
-    def language(self):
-        """The fence's tag, or the language a {code-block} names."""
-        m = re.match(r"^\{code-block\}\s*(\S*)", self.info)
-        return m.group(1) if m else self.info
 
 
 class Document:
@@ -294,10 +312,10 @@ class Document:
 
     Line kinds:
 
-    * blank, frontmatter, comment (HTML and MyST comments, block breaks),
-      html, label (a MyST target), option (a directive option line) and
-      rst (a reStructuredText directive and its indented body): structure
-      the prose rules skip.
+    * blank, frontmatter, comment (an HTML comment), html, label (a MyST
+      target), option (a directive option line) and rst (a
+      reStructuredText directive and its indented body): structure the
+      prose rules skip.
     * fence (a code fence's opening or closing line), code (a line inside
       a code fence) and directive (a colon fence's opening or closing line,
       whose body stays Markdown).
@@ -305,8 +323,8 @@ class Document:
     * table (a pipe table row) and prose (paragraph and list item text,
       blockquotes included)."""
 
-    def __init__(self, path, kind, text):
-        self.path, self.kind = path, kind
+    def __init__(self, path, docs_type, text):
+        self.path, self.type = path, docs_type
         self.rst = path.endswith(".rst")
         self.lines = [Line(n, t) for n, t in enumerate(text.splitlines(), 1)]
         # The literal style the page was written in, as the number of
@@ -363,8 +381,6 @@ class Document:
                 comment = "-->" not in stripped
             elif self.rst and stripped.startswith(".."):
                 line.kind, rst = "rst", True
-            elif stripped.startswith(("%", "+++")):
-                line.kind = "comment"
             elif HTML.match(stripped):
                 line.kind = "html"
             elif LABEL.match(text):
@@ -382,7 +398,7 @@ class Document:
             else:
                 line.kind = "prose"
                 line.quote = stripped.startswith(">")
-                m = LIST_ITEM.match(re.sub(r"^\s*(>\s?)+", "", text))
+                m = LIST_ITEM.match(QUOTE.sub("", text))
                 if m:
                     marker = m.group(1)
                     if marker in "*+-":
@@ -444,16 +460,23 @@ def check_banned_characters(doc):
 
 def check_banned_words(doc):
     for line in doc.prose_lines():
-        text = line.prose
         for pattern, word in BANNED_WORDS:
-            if re.search(pattern, text, re.I):
+            if re.search(pattern, line.prose, re.I):
                 yield Finding(line.n, "banned-word", "'%s'" % word)
+
+
+def check_banned_openers(doc):
+    for line in doc.prose_lines():
         for opener in BANNED_OPENERS:
-            if re.search(r"(^|[.:]\s)\W*%s\b" % opener, text):
+            if re.search(r"(^|[.:]\s)\W*%s\b" % opener, line.prose):
                 yield Finding(line.n, "banned-opener",
                               "sentence opens '%s'" % opener)
+
+
+def check_spellings(doc):
+    for line in doc.prose_lines():
         for pattern, instead in SPELLINGS:
-            for m in re.finditer(pattern, text, re.I):
+            for m in re.finditer(pattern, line.prose, re.I):
                 yield Finding(line.n, "spelling",
                               "'%s', write '%s'" % (m.group(0), instead))
 
@@ -559,7 +582,7 @@ def check_loose_lists(doc):
             blank = item is not None
             continue
         if line.kind == "prose" and line.item and not line.quote:
-            indent = len(line.text) - len(line.text.lstrip())
+            indent = indentation(line.text)
             if item is not None and blank and item == indent:
                 yield Finding(line.n, "loose-list",
                               "blank line between list items, keep a list "
@@ -619,8 +642,8 @@ def written_style(doc):
 
 
 def check_literal_style(doc):
-    if doc.kind in SINGLE_BACKTICKS:
-        style, why = 1, "%s use single backticks" % TYPE_NAMES[doc.kind]
+    if doc.type.single_backticks:
+        style, why = 1, "%s use single backticks" % doc.type.name
     elif doc.literal_style:
         style = doc.literal_style
         why = "this page uses %s backticks" % ("single" if style == 1
@@ -648,19 +671,19 @@ def looks_like_yaml(fence):
 
 def check_fences(doc):
     for line, fence in doc.code_fences():
-        tag = fence.language
-        if doc.kind in UNTAGGED_FENCES:
-            if fence.info:
+        tag = fence.info
+        if doc.type.untagged_fences:
+            if tag:
                 yield Finding(line.n, "fence-tag",
                               "'%s' fence, %s leave every fence untagged"
-                              % (fence.info, TYPE_NAMES[doc.kind]))
+                              % (tag, doc.type.name))
         elif tag in SHELL_TAGS:
             yield Finding(line.n, "fence-tag",
                           "'%s' fence, leave command fences untagged" % tag)
         elif tag == "yml":
             yield Finding(line.n, "fence-tag",
                           "'yml' fence, tag YAML fences 'yaml'")
-        elif not fence.info and looks_like_yaml(fence):
+        elif not tag and looks_like_yaml(fence):
             yield Finding(line.n, "fence-tag",
                           "untagged YAML, tag YAML fences 'yaml'")
         if not tag or tag in SHELL_TAGS:
@@ -668,7 +691,7 @@ def check_fences(doc):
                 if re.match(r"^\s*\$ ", code.text):
                     yield Finding(code.n, "prompt",
                                   "'$ ' prompt, give the command alone")
-        if tag == "yaml" or (doc.kind in UNTAGGED_FENCES and not fence.info
+        if tag == "yaml" or (doc.type.untagged_fences and not tag
                              and looks_like_yaml(fence)):
             for finding in check_yaml_sequences(fence):
                 yield finding
@@ -682,7 +705,7 @@ def check_yaml_sequences(fence):
         text = line.text
         if not text.strip() or text.lstrip().startswith("#"):
             continue
-        indent = len(text) - len(text.lstrip())
+        indent = indentation(text)
         if scalar is not None:
             if indent > scalar:
                 continue
@@ -717,7 +740,7 @@ CLAUSE_COLON = re.compile(r"[\w)'\"]: [a-z]")
 def check_clause_colons(doc):
     for line in doc.prose_lines():
         text = line.prose
-        if line.item and re.match(r"^CODE\s*:", text):
+        if line.item and re.match(r"^%s\s*:" % CODE_PLACEHOLDER, text):
             continue    # a field written with a colon, which field-list reports
         if CLAUSE_COLON.search(text):
             yield Finding(line.n, "clause-colon",
@@ -777,7 +800,7 @@ def check_hanging_indent(doc):
             continue
         if line.kind == "code":
             continue
-        indent = len(line.text) - len(line.text.lstrip())
+        indent = indentation(line.text)
         if line.item and indent == 0:
             inside = True
         elif line.kind in ("heading", "underline") or (blank and not indent):
@@ -842,30 +865,31 @@ def check_entry_length(doc):
                           also=[line.n for line in entry])
 
 
-CHECKS = [check_banned_characters, check_banned_words, check_banned_headings,
-          check_emphasis, check_admonitions, check_oxford_commas,
-          check_headings, check_lists, check_loose_lists,
-          check_one_line_paragraphs, check_line_length,
-          check_literal_style, check_fences, check_field_lists,
-          check_resource_page_opening, check_clause_colons,
+CHECKS = [check_banned_characters, check_banned_words, check_banned_openers,
+          check_spellings, check_banned_headings, check_emphasis,
+          check_admonitions, check_oxford_commas, check_headings,
+          check_lists, check_loose_lists, check_one_line_paragraphs,
+          check_line_length, check_literal_style, check_fences,
+          check_field_lists, check_resource_page_opening, check_clause_colons,
           check_paragraph_lengths, check_hanging_indent,
           check_bullet_spacing, check_entry_length]
 
 
-def check_file(path, kind, text, changed=None, base=None):
+def check_file(path, type_id, text, changed=None, base=None):
     """Findings for a file of a type, as (finding, severity). With changed,
     a set of line numbers, only findings on those lines are kept, and base,
     the file's text at the base commit, sets the page's literal style. A
     file the base has no copy of, base None, is a new page."""
-    rules = TYPES[kind]
-    doc = Document(path, kind, text)
+    docs_type = TYPES[type_id]
+    rules = docs_type.rules
+    doc = Document(path, docs_type, text)
     if changed is None:
         doc.literal_style = written_style(doc)
     elif base is not None:
         # A page with no literals at the base takes the style of the ones
         # the change adds.
-        doc.literal_style = written_style(Document(path, kind, base)) or \
-            written_style(doc)
+        doc.literal_style = written_style(Document(path, docs_type, base)) \
+            or written_style(doc)
     found = []
     for check in CHECKS:
         for finding in check(doc):
@@ -907,8 +931,8 @@ def main(argv=None):
     errors = warnings = 0
     for path in args.paths:
         name = repository_path(path, root)
-        kind = route(name)
-        if kind is None:
+        type_id = route(name)
+        if type_id is None:
             print("check_docs_style: %s: skipped, not a type of docs text"
                   % path, file=sys.stderr)
             continue
@@ -924,7 +948,7 @@ def main(argv=None):
                 changed = set(range(1, len(text.splitlines()) + 1))
             else:
                 original = git("show", "%s:%s" % (base, name))
-        for finding, severity in check_file(name, kind, text, changed,
+        for finding, severity in check_file(name, type_id, text, changed,
                                             original):
             message = finding.message
             if severity == WARNING:

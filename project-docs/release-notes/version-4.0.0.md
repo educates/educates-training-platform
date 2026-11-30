@@ -1259,189 +1259,114 @@ Bugs Fixed
   a warning about permissions. They no longer make the requests, and what they
   serve is unchanged.
 
-* ``LookupService.status.url`` always gave the lookup service's URL with
-  ``https``, also on an installation whose ingress is served over plain HTTP,
-  where that URL could not be reached. It now takes the scheme of the
-  installation's ingress, as ``EducatesClusterConfig.status.ingress.protocol``
-  publishes it, so it is ``http`` on a plain HTTP installation.
+* When the ingress of an installation was served over plain HTTP,
+  `LookupService.status.url` still gave the URL of the lookup service with
+  `https`, which could not be reached. It now takes the scheme of the ingress,
+  so it is `http` on a plain HTTP installation. For more details see [Enabling
+  the lookup service](enabling-the-lookup-service).
 
-* With ``spec.remoteAccess.mode`` set to ``Disabled`` on the
-  ``SessionManager`` resource, the lookup service pod could not start. It
-  mounted the secret ``remote-access-token``, the token of the
-  ``remote-access`` service account, which exists only while remote access is
-  installed, and Kubernetes does not start a pod while a secret it mounts is
-  missing. The secret is now mounted as optional, so the pod starts without
-  it. The lookup service uses that token only to monitor the cluster it runs
-  on, so without remote access a ``ClusterConfig`` for the local cluster, one
-  without ``spec.credentials``, is not connected and the local cluster's
-  training portals are not offered, while remote clusters are monitored as
-  before.
+* When `spec.remoteAccess.mode` was set to `Disabled` on the `SessionManager`
+  resource, the lookup service pod could not start. It now starts and monitors
+  remote clusters, while a `ClusterConfig` for the local cluster, one without
+  `spec.credentials`, is not connected. For more details see [Local cluster
+  monitoring](lookup-service-local-cluster-monitoring).
 
-* With the same workshop offered by training portals on several clusters,
-  the lookup service placed every new session on one of them: with equal
-  capacity on the cluster configured first, and with unequal capacity on the
-  larger one, even once the other had more room left. It counted as taken
-  only the sessions in use, while a session requested through its REST API
-  awaits activation by its user until it is in use, so the counts it ordered
-  candidates by did not move as sessions were requested, and candidates
-  which ranked equally were always tried in the order the clusters were
-  configured. It now counts as taken the sessions awaiting activation, in
-  use or stopping, as well as the session requests it has sent whose
-  sessions it has not yet seen, and orders candidates which rank equally at
-  random for each request. A request which a training portal did not answer
-  in time counts for up to a minute too, since the training portal may have
-  created its session all the same. New sessions therefore alternate between clusters
-  of equal capacity, and with unequal capacity the cluster with more room
-  takes new sessions until both have the same room left. The ``allocated``
-  counts the admin endpoints of the REST API give for training portals and
-  workshop environments include sessions awaiting activation and stopping
-  too.
+* When the same workshop was offered on several clusters, the lookup service
+  placed every new session on one of them, even once another had more room
+  left. New sessions now alternate between clusters with the same room left,
+  and otherwise go to the cluster with more room. For more details see [Session
+  allocation](lookup-service-session-allocation).
 
-* Deleting a ``ClusterConfig`` could leave the lookup service placing
-  sessions on that cluster until the lookup service restarted, and a change
-  to the secret holding a cluster's kubeconfig, as when the credentials of
-  the cluster are rotated, was never picked up. The lookup service now stops
-  placing sessions on a cluster as soon as its ``ClusterConfig`` is deleted,
-  and connects to a cluster again whenever its ``ClusterConfig`` or
-  kubeconfig secret changes.
+* When a `ClusterConfig` was deleted, the lookup service could go on placing
+  sessions on its cluster until it restarted, and it never picked up a change
+  to the secret holding the kubeconfig of a cluster, as when its credentials
+  were rotated. Both changes now take effect at once, without a restart. For
+  more details see [Managing resources](lookup-service-managing-resources).
 
-* A cluster which stopped answering after the lookup service had connected
-  to it, as when the cluster was decommissioned or the token of its
-  kubeconfig was revoked, kept its training portals in the lookup service,
-  which went on placing sessions on them by the counts it had last seen. The
-  lookup service now checks every 10 seconds that each cluster still answers
-  and still lets it list training portals. A cluster which has failed every
-  check for about 30 seconds contributes no training portals, and gets no
-  session, until the lookup service has listed its resources again, and the
-  lookup service logs why. A cluster which stays down is logged at ``error``
-  level when it goes down and once every 10 minutes after that, and at
-  ``info`` level when it is back. The attempts in between are logged at
-  ``debug`` level.
+* When a cluster stopped answering after the lookup service had connected to
+  it, as when the token of its kubeconfig was revoked, sessions went on being
+  placed on its training portals by the counts last seen. A cluster which fails
+  every check for about 30 seconds now contributes no training portals until
+  its resources can be listed again. For more details see [Clusters which
+  cannot be reached](lookup-service-clusters-which-cannot-be-reached).
 
-* ``educates admin lookup kubeconfig`` wrote the API server address of the
-  kube context it read the token through, which for a local cluster is a
-  port on the loopback address of the host that a lookup service on another
-  local cluster cannot reach, so the kubeconfig did not work until that
-  address was edited. For a local cluster it now writes port 6443 of the
-  router address, such as ``https://10.10.10.1:6443``, with the name of the
-  cluster's control plane container as ``tls-server-name``,
-  ``educates-control-plane`` for the default local cluster and
-  ``educates-<name>-control-plane`` for a named one, which the host and the
-  pods of every local cluster reach through the router. When the router
-  does not serve the cluster, it writes the cluster's control plane
-  container on Docker's ``kind`` network, such as
-  ``https://educates-control-plane:6443``, which only the pods of the other
-  local clusters reach, and says so. The new ``--server`` option names
-  the address for any cluster, as when a lookup service reaches its API
-  server at an address other than the kube context's. The command also read
-  the ``remote-access-token`` secret from the ``educates`` namespace only.
-  The new ``--namespace`` option names another, for the runtime chart
-  installed without the operator, and a missing secret now gives an error
-  saying that remote access is not installed and how to install it. The
-  file ``--output`` writes is now readable by its owner only, since the
-  kubeconfig holds the token.
+* When `educates admin lookup kubeconfig` was run for a local cluster, the
+  kubeconfig named a loopback port that a lookup service on another local
+  cluster could not reach. It now names port 6443 of the router address, and the
+  file `--output` writes, which holds the token, is now readable only by its
+  owner. For more details see [Generating a
+  kubeconfig](lookup-service-generating-a-kubeconfig).
 
-* ``educates admin lookup kubeconfig`` left out the ``tls-server-name`` of
-  the kube context it read the token through, so a kubeconfig for an API
-  server whose certificate does not name the address of the kube context,
-  as behind a gateway that routes several clusters by server name, failed
-  TLS verification. When the kubeconfig names the kube context's own
-  server, without ``--server``, it now gives the kube context's
-  ``tls-server-name``, and the new ``--tls-server-name`` option names it for
-  any server. The new
-  ``--proxy-url`` option names an ``http``, ``https`` or ``socks5`` proxy
-  the lookup service reaches the API server through. The proxy of the kube
-  context is never copied, since a lookup service seldom reaches it, and
-  the command says so when it leaves one out.
+* When `educates admin lookup kubeconfig` read the token through a kube context
+  giving a `tls-server-name`, the kubeconfig it wrote left it out, so the lookup
+  service could fail to verify the certificate of the API server. The kubeconfig
+  now keeps it, and the new `--server`, `--tls-server-name`, `--proxy-url` and
+  `--namespace` options name the address, server name and proxy of the API
+  server, and the namespace remote access is installed in. For more details see
+  [Generating a kubeconfig](lookup-service-generating-a-kubeconfig).
 
-* A workshop environment with a capacity of 0 no longer receives sessions.
-  The lookup service treated a capacity of 0 as no limit, so it sent session
-  requests to such a workshop environment, and preferred it to one which was
-  full.
+* When a workshop environment had a capacity of 0, the lookup service treated
+  it as having no limit, sent session requests to it and preferred it to one
+  which was full. Such a workshop environment now never receives sessions. For
+  more details see [Session allocation](lookup-service-session-allocation).
 
-* A session request for a user who already had a session of the workshop,
-  named by ``clientUserId`` or by ``spec.user`` of the client's
-  ``ClientConfig``, got that session back from whichever training portal
-  held it, on any cluster and in any state. Two tenants whose clients used
-  the same user identifier could therefore reach each other's sessions, also
-  on training portals outside their reach, and a user could be handed a
-  session which was already stopping. The lookup service now looks for the
-  user's session only on the training portals the requesting tenant can
-  reach, and only among sessions awaiting activation or in use.
+* When a session request named a user who already had a session of the
+  workshop, the lookup service returned it from any training portal, so tenants
+  whose clients used the same user identifier could reach each other's
+  sessions. It now looks only on the training portals the tenant can reach,
+  among sessions awaiting activation or in use. For more details see [End user
+  identification](end-user-identification).
 
-* A session request could take up to five minutes and then fail with HTTP
-  500 when a training portal did not answer, since a timeout, or any error
-  other than a refused connection, while logging in to a training portal
-  ended the request instead of moving on to the next candidate. Every call
-  to a training portal now times out after 10 seconds, and a training portal
-  which refuses the request, answers with an error, cannot be reached or
-  times out is passed over for the next candidate. A training portal which
-  cannot be reached or times out is not contacted again for the same
-  request, and a session request is answered within 12 seconds, however
-  many training portals it contacts. The request fails, with HTTP 503 and
-  the message ``Workshop not available``, once no candidate gave a session
-  or its 12 seconds ran out, and the lookup service logs why each candidate
-  failed, naming the cluster, training portal and workshop environment, and
-  when a request ran out of time. The lookup service also closes a
-  connection whose request takes more than 10 seconds to arrive, and one
-  left idle for two minutes, so a client which stops sending cannot hold a
-  connection open.
+* When a training portal did not answer, a session request could take up to
+  five minutes and then fail with HTTP 500. A training portal which fails, or
+  does not answer within 10 seconds, is now passed over for the next
+  candidate, and a request is answered within 12 seconds, with HTTP 503 when no
+  candidate gave a session. For more details see [Session
+  allocation](lookup-service-session-allocation).
 
-* A session request without ``clientIndexUrl`` was sent to every candidate
-  training portal, each of which refused it, and then failed with HTTP 503
-  and the message ``Workshop not available``. It now fails at once with HTTP
-  400 and the message ``Missing clientIndexUrl``, before any training portal
-  is contacted. A request to log in, or to request a session, whose body was
-  malformed JSON, or JSON other than an object, failed with HTTP 500. It now
-  fails with HTTP 400, as the documentation said.
+* When a session request had no `clientIndexUrl`, it was sent to every
+  candidate training portal and failed with HTTP 503, and a login or session
+  request whose body was not a JSON object, such as malformed JSON, failed with
+  HTTP 500. Both now fail at once with HTTP 400. For more details see
+  [Requesting a workshop session](requesting-a-workshop-session).
 
-* A ``ClusterConfig`` whose ``spec.credentials.kubeconfig.context`` named a
-  context the kubeconfig did not hold silently connected to the cluster of
-  another context. Such a ``ClusterConfig`` is now refused: the cluster is
-  not connected, and the lookup service logs the reason. A kubeconfig was
-  also refused when any of its users authenticated with an exec plugin or a
-  client certificate, even when the selected context used a token, so a
-  kubeconfig holding other contexts could not be used. Only the selected
-  context is now checked: its user must authenticate with a token, and its
-  cluster must give its CA certificate data. A kubeconfig which passes those
-  checks and still cannot be used, such as one whose CA certificate data is
-  not a certificate, is refused the same way. A label without a value on a
-  ``ClusterConfig`` or a ``TrainingPortal`` broke matching tenants against
-  that cluster or training portal, so a request which needed it failed with
-  HTTP 500. Such a label now matches as a label whose value is the empty
-  string.
+* When `spec.credentials.kubeconfig.context` of a `ClusterConfig` named a
+  context the kubeconfig did not hold, the lookup service connected to the
+  cluster of another context, and a kubeconfig was refused when any of its
+  users, even one the context did not use, had an exec plugin or a client
+  certificate. A missing context is now refused, and only the selected context
+  is checked. For more details see [Remote cluster
+  access](lookup-service-remote-cluster-access).
 
-* The lookup service ignored the ``tls-server-name`` of the cluster in a
-  ``ClusterConfig``'s kubeconfig, and verified the certificate of the API
-  server against the host of ``server`` instead. A kubeconfig which reaches
-  the API server at an address its certificate does not name, as through a
-  gateway that routes several clusters by server name, therefore failed TLS
-  verification, and nothing said the field was ignored. The lookup service
-  now sends ``tls-server-name`` as the TLS server name and verifies the
-  certificate against it, as ``kubectl`` does, and the kubeconfig the REST
-  API gives an admin for the cluster keeps it. A ``tls-server-name`` which
-  is not a string is refused: the cluster is not connected, and the lookup
-  service logs the reason.
+* When a `ClusterConfig` or a `TrainingPortal` had a label without a value,
+  matching tenants against it failed, so a session request which needed it
+  failed with HTTP 500. Such a label now matches as a label whose value is the
+  empty string. For more details see
+  [TenantConfig](lookup-service-tenantconfig).
 
-* The lookup service ignored the ``proxy-url`` of the cluster in a
-  ``ClusterConfig``'s kubeconfig, and connected to the API server directly,
-  or through the proxy its environment named, so a cluster reached only
-  through a proxy could not be connected, and nothing said the field was
-  ignored. The lookup service now sends its requests to the API server
-  through the ``proxy-url``, as ``kubectl`` does, and the kubeconfig the
-  REST API gives an admin for the cluster keeps it. A ``proxy-url`` which is
-  not an ``http``, ``https`` or ``socks5`` URL with a host is refused: the
-  cluster is not connected, and the lookup service logs the reason.
+* When the kubeconfig of a `ClusterConfig` gave its cluster a
+  `tls-server-name`, the lookup service ignored it, so a cluster reached through
+  a gateway that routes clusters by server name failed TLS verification. The
+  lookup service now verifies the certificate of the API server against
+  `tls-server-name`, as `kubectl` does. For more details see [Remote cluster
+  access](lookup-service-remote-cluster-access).
 
-* Updating a ``ClientConfig``, for example to change its roles or tenants,
-  made the tokens which its client had revoked by logging out valid again.
-  An update which keeps the password now leaves revoked tokens revoked, and
-  one which changes the password revokes every token of the client.
+* When the kubeconfig of a `ClusterConfig` gave its cluster a `proxy-url`, the
+  lookup service ignored it, so a cluster reached only through a proxy could
+  not be connected. The lookup service now sends its requests through that
+  proxy, as `kubectl` does. For more details see [Remote cluster
+  access](lookup-service-remote-cluster-access).
 
-* The ``spec.logLevel`` of the ``LookupService`` resource never reached the
-  lookup service, which always logged at its default level. The operator now
-  passes it to the lookup service, so setting it to ``debug`` makes the
-  lookup service log more detail, such as a line for every REST API request.
+* When a `ClientConfig` was updated, for example to change its roles or
+  tenants, the tokens its client had revoked by logging out became valid again.
+  Revoked tokens now stay revoked. For more details see [Token
+  revocation](lookup-service-token-revocation).
+
+* When `spec.logLevel` was set on the `LookupService` resource, the level never
+  reached the lookup service, which always logged at its default level. The
+  lookup service now logs at the level set, so `debug` gives more detail, such
+  as a line for every REST API request. For more details see [Managing
+  resources](lookup-service-managing-resources).
 
 * When the role of a workshop session did not allow creating and updating
   secrets in the session namespace, as with `session.namespaces.role` set to

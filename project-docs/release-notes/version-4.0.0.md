@@ -632,7 +632,7 @@ Features Changed
   more details see [Enabling session image
   registry](enabling-session-image-registry).
 
-* Updated the versions of `kubectl` in the workshop base image, which now covers
+* Updated the versions of `kubectl` in the workshop base image, which now cover
   Kubernetes 1.34 to 1.37, adding 1.35, 1.36 and 1.37 and dropping 1.31, 1.32
   and 1.33. A workshop session on a cluster older than 1.34 uses `kubectl` 1.34,
   so a workshop targeting Kubernetes 1.33 or older should be checked against a

@@ -106,6 +106,8 @@ For any docs change, including the docs a code change needs.
 
 1. Name what the change touched: each option, command, flag, custom resource
    field, value or behaviour, by the identifier a reader would search for.
+   The step is done when every identifier the change adds, alters or removes
+   is named.
 2. Find every file that names each identifier, or should. Search all four
    types, with the identifier's synonyms and former names:
 
@@ -117,8 +119,11 @@ For any docs change, including the docs a code change needs.
    still true as it stands, and every page that should name the change but
    does not is on the list.
 3. Route each file to its type and read that type's `STYLE.md` and
-   `EXAMPLES.md`.
-4. Write or update the text.
+   `EXAMPLES.md`. The step is done when every file on the list is routed, and
+   you have read both files of each type among them.
+4. Write or update the text. The step is done when every file on the list
+   states what holds now for each identifier, and none still describes what
+   the change replaced.
 5. When the change is user-facing, add or update its entry in the release
    notes of the version under development, following
    `release-notes/STYLE.md`. A purely internal change, such as a refactor, CI,

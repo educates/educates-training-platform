@@ -381,8 +381,8 @@ Features Changed
 
 * Updated the `dnsmasq` version used by the local DNS resolver to 2.93. A
   resolver created by an earlier release keeps its image, so to move it to the
-  new one, run `educates local resolver delete` and then `educates local
-  resolver deploy`. For more details see [Local DNS
+  new one, run `educates local resolver delete` and then
+  `educates local resolver deploy`. For more details see [Local DNS
   resolver](local-dns-resolver).
 
 * The table of contents of the workshop instructions is now a panel which slides
@@ -509,11 +509,11 @@ Features Changed
   needs declaring again with a version 4 kind. For more details see [Laptop
   installs migrate automatically](laptop-installs-migrate-automatically).
 
-* When a local configuration sets a custom ingress domain, `educates local
-  cluster create` now stops before creating anything unless a root CA or a
-  wildcard certificate for the domain is cached, and prints the commands that
-  cache one. To serve the domain over plain HTTP instead, set `ingress.insecure`
-  to `true`. For more details see [Custom ingress
+* When a local configuration sets a custom ingress domain,
+  `educates local cluster create` now stops before creating anything unless a
+  root CA or a wildcard certificate for the domain is cached, and prints the
+  commands that cache one. To serve the domain over plain HTTP instead, set
+  `ingress.insecure` to `true`. For more details see [Custom ingress
   domain](custom-ingress-domain).
 
 * The `educates local secrets add ca` and `educates local secrets add tls`
@@ -660,9 +660,9 @@ Features Changed
 
 * The `gradle init` command of the JDK workshop base images now aborts when the
   target directory already holds any files, hidden files included. As the home
-  directory of a workshop session is never empty, a workshop which runs `gradle
-  init` there needs to pass it the `--overwrite` option, or to create the
-  project in a new empty directory.
+  directory of a workshop session is never empty, a workshop which runs
+  `gradle init` there needs to pass it the `--overwrite` option, or to create
+  the project in a new empty directory.
 
 * Updated Miniconda version to 26.7.1-1 in the `conda-environment` workshop base
   image, whose default conda environment is now based on Python 3.14 rather than
@@ -697,18 +697,19 @@ Features Changed
 * Workshop users can no longer list the namespaces of the cluster, which showed
   every other workshop and tenant sharing it, so `kubectl get namespaces` in a
   workshop session is now forbidden. Instructions which list namespaces should
-  name the session namespace instead, as `kubectl get namespace
-  $SESSION_NAMESPACE` does. For more details see [Overriding default RBAC
-  rules](overriding-default-rbac-rules).
+  name the session namespace instead, as
+  `kubectl get namespace $SESSION_NAMESPACE` does. For more details see
+  [Overriding default RBAC rules](overriding-default-rbac-rules).
 
 * Each training portal now gets admin and robot credentials of its own, in place
   of the ones every training portal shared, and keeps them in secrets in its
-  namespace rather than in its status. To get the admin password, which `kubectl
-  get trainingportals` no longer shows, run `educates cluster portal password
-  --admin`, and change a script which read the credentials from the status to
-  read the secrets. The version 3 `trainingPortal.credentials` and
-  `trainingPortal.clients` settings no longer exist. For more details see
-  [Overriding portal credentials](overriding-portal-credentials).
+  namespace rather than in its status. To get the admin password, which
+  `kubectl get trainingportals` no longer shows, run
+  `educates cluster portal password --admin`, and change a script which read the
+  credentials from the status to read the secrets. The version 3
+  `trainingPortal.credentials` and `trainingPortal.clients` settings no longer
+  exist. For more details see [Overriding portal
+  credentials](overriding-portal-credentials).
 
 * `kubectl get workshopsessions` no longer shows the `Username` and `Password`
   columns, which showed the login username and password of a workshop session
@@ -717,9 +718,9 @@ Features Changed
   workshop session's login credentials.
 
 * The `educates` CLI now reads the credentials of a training portal from its
-  secrets rather than its status, so commands which use them, such as `educates
-  cluster portal password --admin`, `educates cluster session status` and
-  `educates cluster workshop request`, need `get` access on secrets in the
+  secrets rather than its status, so commands which use them, such as
+  `educates cluster portal password --admin`, `educates cluster session status`
+  and `educates cluster workshop request`, need `get` access on secrets in the
   namespace of the training portal. The `educates cluster workshop serve`
   command needs the same access in the namespace of the workshop environment.
   For more details see [Overriding portal
@@ -954,8 +955,8 @@ Bugs Fixed
 * When the help of an `educates` command was shown, its usage line ended in
   `[options]`, and below a command group it pointed at an `options` command for
   global options, which do not exist. Both are now gone, and the help of a
-  command group names the group in full, as in `Use "educates cluster portal
-  <command> --help"`.
+  command group names the group in full, as in
+  `Use "educates cluster portal <command> --help"`.
 
 * When a workshop was deleted with `educates docker workshop delete`, which the
   Docker Desktop extension also uses, the network and named volumes of its
@@ -973,9 +974,9 @@ Bugs Fixed
 * When `educates cluster workshop serve` failed to apply the workshop definition
   again as it stopped, it still printed `Restored workshop`, so a patched
   workshop could go on proxying to a local server which no longer ran. The
-  command now reports the failure and says to run `educates cluster workshop
-  update` with the same options. For more details see [Proxy to local workshop
-  content](proxy-to-local-workshop-content).
+  command now reports the failure and says to run
+  `educates cluster workshop update` with the same options. For more details see
+  [Proxy to local workshop content](proxy-to-local-workshop-content).
 
 * When `educates cluster workshop deploy --open-browser` found no URL for the
   training portal within 60 seconds, it waited five more minutes and then opened
@@ -996,11 +997,11 @@ Bugs Fixed
   component and cluster service to roll out before reporting it ready. For more
   details see [Deploying the platform](cli-based-installation-deploy).
 
-* When something else changed the training portal while `educates cluster
-  workshop deploy` was adding a workshop to it, such as the session manager or
-  another deploy run at the same time, the command could fail with `the object
-  has been modified`. The command now reads the training portal again and
-  retries, keeping the other change.
+* When something else changed the training portal while
+  `educates cluster workshop deploy` was adding a workshop to it, such as the
+  session manager or another deploy run at the same time, the command could fail
+  with `the object has been modified`. The command now reads the training portal
+  again and retries, keeping the other change.
 
 * When a cluster had more than one training portal, the bundle written by
   `educates admin diagnostics collect` held the logs and workshop catalog of
@@ -1163,8 +1164,8 @@ Bugs Fixed
   come back at other addresses on the `kind` network, so pulls from
   `registry.default.svc.cluster.local` inside the cluster could fail or reach a
   mirror. They now have fixed addresses, which an existing registry or mirror
-  moves to the next time `educates local registry deploy` or `educates local
-  mirror deploy` runs for it. For more details see [Local image
+  moves to the next time `educates local registry deploy` or
+  `educates local mirror deploy` runs for it. For more details see [Local image
   registry](local-image-registry).
 
 * When `educates admin platform deploy` was run with any configuration kind but
@@ -1175,10 +1176,10 @@ Bugs Fixed
   `EducatesClusterConfig`.
 
 * When an `EducatesGKEConfig`, `EducatesEKSConfig` or `EducatesInlineConfig`
-  left `operator.image` unset, `educates admin platform render` and `educates
-  admin platform deploy` named no operator image, so a CLI built from source
-  deployed the default image of its embedded chart rather than its own. The
-  image now defaults from the CLI for these kinds too, as it does for
+  left `operator.image` unset, `educates admin platform render` and
+  `educates admin platform deploy` named no operator image, so a CLI built from
+  source deployed the default image of its embedded chart rather than its own.
+  The image now defaults from the CLI for these kinds too, as it does for
   `EducatesLocalConfig`. For more details see
   [EducatesLocalConfig](educates-local-config).
 

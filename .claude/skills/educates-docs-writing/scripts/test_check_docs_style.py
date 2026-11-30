@@ -147,6 +147,8 @@ NOTES_RULE_FIXTURES = [
     ("prompt.md", "prompt", 10, "error"),
     ("yaml-sequence.md", "yaml-sequence", 13, "error"),
     ("clause-colon.md", "clause-colon", 8, "error"),
+    ("section-heading-name.md", "section-heading", 9, "error"),
+    ("section-heading-order.md", "section-heading", 10, "error"),
 ]
 
 DEVELOPER_DOCS_RULE_FIXTURES = [
@@ -499,6 +501,13 @@ class ReleaseNotesDiffModeTest(CheckerTestCase):
         self.assertEqual(self.check(NOTES).rules(),
                          [(NOTES, 8, "bullet-spacing")])
 
+    def test_a_section_added_above_one_it_follows_is_reported(self):
+        self.lines[3:3] = ["Bugs Fixed\n", "----------\n", "\n",
+                           "* Updated Helm version to 3.14.0.\n", "\n"]
+        self.write(NOTES, "".join(self.lines))
+        self.assertEqual(self.check(NOTES).rules(),
+                         [(NOTES, 9, "section-heading")])
+
 
 def bullet(path, opening):
     """The text of the bullet in a skill file that starts with opening,
@@ -609,6 +618,16 @@ class WordListTest(CheckerTestCase):
         numbers, reported = self.probe(
             ["```%s\nkubectl get pods\n```" % tag for tag in listed])
         self.assertEqual([n for n, _ in reported["fence-tag"]], numbers)
+
+    def test_release_notes_sections(self):
+        text = bullet("release-notes/STYLE.md", "Use the sections")
+        listed = re.search(r"in this order: ([^.]*)\.", text).group(1)
+        self.assertEqual(listed.split(", "), self.checker.NOTES_SECTIONS)
+        notes = NOTES_TITLE + "".join(
+            "%s\n%s\n\n* Updated Helm version to 3.14.0.\n\n"
+            % (section, "-" * len(section)) for section in listed.split(", "))
+        self.write(NOTES, notes)
+        self.assertEqual(self.check("--all", NOTES).rules(), [])
 
 
 class RoutingTableTest(unittest.TestCase):

@@ -15,9 +15,10 @@ have to do about it. The docs page it links carries the detail.
 * Title the file `Version X.Y.Z`, underlined with `=` exactly as long as the
   title, and underline each section with `-`. The file has these two levels
   only, so each change is an entry, never a subsection.
-* Use the sections that have entries, in this order: New Features, Features
-  Changed, Features Deprecated, Features Removed, Bugs Fixed. Known Issues and
-  Upcoming Changes, when present, come before them, in that order.
+* Use the sections that have entries, in this order: Known Issues, Upcoming
+  Changes, New Features, Features Changed, Features Deprecated, Features
+  Removed, Bugs Fixed. A release has Known Issues and Upcoming Changes only
+  when it has something to say under them, and no section of another name.
 * Write Upcoming Changes as one paragraph pointing at the roadmap: "For details
   on significant changes in future versions, including feature deprecations
   and removals which may necessitate updates to existing workshops, see

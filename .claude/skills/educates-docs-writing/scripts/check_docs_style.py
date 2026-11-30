@@ -124,6 +124,7 @@ NOTES_RULES = {
     "hanging-indent": ERROR,
     "bullet-spacing": ERROR,
     "entry-length": WARNING,
+    "section-heading": ERROR,
 }
 
 # Developer docs and READMEs are plain GitHub Markdown, read on GitHub. They
@@ -215,6 +216,11 @@ BANNED_HEADINGS = ["Overview", "Introduction", "Summary", "Conclusion",
 ADMONITIONS = ["admonition", "attention", "caution", "danger", "error",
                "hint", "important", "note", "seealso", "tip", "warning",
                "deprecated", "versionadded", "versionchanged"]
+
+# The sections of a release notes file, in the order they come in.
+NOTES_SECTIONS = ["Known Issues", "Upcoming Changes", "New Features",
+                  "Features Changed", "Features Deprecated", "Features Removed",
+                  "Bugs Fixed"]
 
 # Fence tags for shell commands, which are left untagged.
 SHELL_TAGS = ["bash", "console", "sh", "shell", "shell-session", "zsh"]
@@ -875,6 +881,30 @@ def check_entry_length(doc):
                           also=[line.n for line in entry])
 
 
+def check_section_headings(doc):
+    """Report a release notes section NOTES_SECTIONS does not name, or one
+    out of its order. A section out of order is reported on its heading and
+    on the heading of the section it follows."""
+    order = "use the sections in this order: " + ", ".join(NOTES_SECTIONS)
+    last = None
+    for line in doc.headings():
+        if not line.underline or \
+                not line.underline.text.strip().startswith("-"):
+            continue
+        name = line.content.strip()
+        if name not in NOTES_SECTIONS:
+            yield Finding(line.n, "section-heading",
+                          "'%s' section, %s" % (name, order))
+            continue
+        if last and NOTES_SECTIONS.index(name) <= \
+                NOTES_SECTIONS.index(last.content.strip()):
+            yield Finding(line.n, "section-heading",
+                          "'%s' section after '%s', %s"
+                          % (name, last.content.strip(), order),
+                          also=[last.n])
+        last = line
+
+
 CHECKS = [check_banned_characters, check_banned_words, check_banned_openers,
           check_spellings, check_banned_headings, check_emphasis,
           check_admonitions, check_oxford_commas, check_headings,
@@ -882,7 +912,7 @@ CHECKS = [check_banned_characters, check_banned_words, check_banned_openers,
           check_line_length, check_literal_style, check_fences,
           check_field_lists, check_resource_page_opening, check_clause_colons,
           check_paragraph_lengths, check_hanging_indent,
-          check_bullet_spacing, check_entry_length]
+          check_bullet_spacing, check_entry_length, check_section_headings]
 
 
 def check_file(path, type_id, text, changed=None, base=None):

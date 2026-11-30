@@ -9,6 +9,7 @@ The raw custom resource definition for the ``SecretImporter`` custom resource ca
 kubectl get crd/secretimporters.secrets.educates.dev -o yaml
 ```
 
+(secret-importer-authorization)=
 Providing authorization to copy
 -------------------------------
 
@@ -117,6 +118,8 @@ Deletion of the secret importer
 When a secret is copied into a namespace due to use of paired ``SecretExporter`` and ``SecretImporter``, the target secret is owned by the ``SecretImporter`` custom resource instance, through an owner reference which marks it as the controller of the copy. If the ``SecretImporter`` custom resource instance is deleted, then the target secret will also be deleted.
 
 A copy made by a ``SecretCopier`` is owned by the ``SecretCopier``, or by nothing under the ``Retain`` reclaim policy, so deleting a ``SecretImporter`` which authorized it leaves the copy in place, and the rule which made it no longer updates it.
+
+The secrets manager adds no finalizer to a ``SecretImporter``, so deleting a ``SecretImporter``, or its namespace, never waits for the secrets manager, even when it is not running.
 
 Status of the secret importer
 -----------------------------

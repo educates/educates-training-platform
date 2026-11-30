@@ -9,6 +9,7 @@ The raw custom resource definition for the ``SecretCopier`` custom resource can 
 kubectl get crd/secretcopiers.secrets.educates.dev -o yaml
 ```
 
+(secret-copier-source-secret)=
 Specifying the source secret
 ----------------------------
 
@@ -51,6 +52,7 @@ spec:
 
 The secret will still never be copied into the same namespace even though the name is different.
 
+(secret-copier-labels)=
 Adding labels to the target secret
 ----------------------------------
 
@@ -266,6 +268,7 @@ A namespace matches when one of its owner references has the ``apiVersion``, ``k
 
 Only namespaces which are active are targeted, so a namespace which is being deleted receives no copy. When a namespace is created after the ``SecretCopier``, or its labels or owners change so that a rule selects it, it receives its copy within seconds.
 
+(secret-copier-reserved-namespaces)=
 Kubernetes reserved namespaces
 ------------------------------
 
@@ -359,6 +362,7 @@ Once no rule of the resource targets the copy, the copy is left in place. This h
 
 When the resource is deleted, the copy is deleted or left in place as the reclaim policy of its rule says, described below. Within seconds another rule which targets the copy then creates it again, or takes over the copy left in place in the same way.
 
+(secret-copier-deletion)=
 Deletion of the secret copier
 -----------------------------
 
@@ -385,6 +389,7 @@ The owner reference marks the ``SecretCopier`` as the controller of the copy, an
 
 The secrets manager adds no finalizer to a ``SecretCopier``, so deleting a ``SecretCopier`` never waits for the secrets manager, even when it is not running.
 
+(secret-copier-changes)=
 Changes to a copy
 -----------------
 
@@ -480,6 +485,8 @@ status:
 ```
 
 A copy which cannot be written in one namespace never stops copies into the other namespaces. It is retried with an increasing delay, at most 5 minutes apart, so a problem which is fixed clears without restarting anything. Every ``SecretCopier`` is also checked again 5 minutes after it was last checked, which repairs any copy a missed change left out of sync.
+
+A write of a copy which conflicts with another write of the same copy is retried after a moment, and is not counted as a failure.
 
 (secret-copier-events)=
 Events of the secret copier

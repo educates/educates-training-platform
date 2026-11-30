@@ -107,6 +107,7 @@ PAGE_RULE_FIXTURES = [
     ("fence-tag-yml.md", "fence-tag", 6),
     ("fence-tag-untagged-yaml.md", "fence-tag", 6),
     ("prompt.md", "prompt", 7),
+    ("prompt-text.md", "prompt", 7),
     ("yaml-sequence.md", "yaml-sequence", 10),
     ("field-list.md", "field-list", 6),
     ("resource-page-opening.md", "resource-page-opening", 4),

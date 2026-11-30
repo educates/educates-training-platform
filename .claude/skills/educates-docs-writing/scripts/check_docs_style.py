@@ -743,11 +743,10 @@ def check_fences(doc):
         elif not tag and looks_like_yaml(fence):
             yield Finding(line.n, "fence-tag",
                           "untagged YAML, tag YAML fences 'yaml'")
-        if not tag or tag in SHELL_TAGS:
-            for code in fence.body:
-                if re.match(r"^\s*\$ ", code.text):
-                    yield Finding(code.n, "prompt",
-                                  "'$ ' prompt, give the command alone")
+        for code in fence.body:
+            if re.match(r"^\s*\$ ", code.text):
+                yield Finding(code.n, "prompt",
+                              "'$ ' prompt, give the command alone")
         if tag == "yaml" or (doc.type.untagged_fences and not tag
                              and looks_like_yaml(fence)):
             for finding in check_yaml_sequences(fence):

@@ -44,6 +44,7 @@ kubectl apply -f cluster-config.yaml
 
 The name given to the cluster (``local-cluster`` in this example) is used to identify the cluster in tenant configurations and in REST API responses. You can choose any name that is meaningful to you.
 
+(lookup-service-remote-cluster-access)=
 Remote cluster access
 ---------------------
 

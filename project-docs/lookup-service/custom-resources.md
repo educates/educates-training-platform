@@ -168,6 +168,7 @@ spec:
   - "*"
 ```
 
+(lookup-service-managing-resources)=
 Managing resources
 ------------------
 

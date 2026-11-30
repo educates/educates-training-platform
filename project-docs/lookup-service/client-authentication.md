@@ -61,6 +61,7 @@ curl -X GET -H "Authorization: Bearer ${ACCESS_TOKEN}" \
 
 If the token is valid, the response will be HTTP 200. If the token has expired or been revoked, the response will be HTTP 401. A request without a token gets HTTP 400.
 
+(lookup-service-token-revocation)=
 Token revocation
 ----------------
 

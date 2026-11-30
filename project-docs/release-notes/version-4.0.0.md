@@ -319,366 +319,181 @@ New Features
 Features Changed
 ----------------
 
-* ``educates admin diagnostics collect`` also collects the Educates platform
-  resources the operator reconciles, ``EducatesClusterConfig``,
-  ``SecretsManager``, ``LookupService`` and ``SessionManager``, whose status
-  conditions say which part of an install is not ready and why, in
-  ``educates-cluster-configs.yaml``, ``secrets-managers.yaml``,
-  ``lookup-services.yaml`` and ``session-managers.yaml``. It also collects
-  the logs of the Educates operator, in ``educates-installer.log``, finding
-  its pods by their labels in whichever namespace it runs in, and the logs
-  of the lookup service, in ``lookup-service.log``.
+* The `educates admin diagnostics collect` command now also collects the
+  `EducatesClusterConfig`, `SecretsManager`, `LookupService` and
+  `SessionManager` resources, whose status conditions say which part of an
+  install is not ready and why, and the logs of the Educates operator and of the
+  lookup service. The bundle now holds no secrets, and the credentials a
+  `TrainingPortal` resource sets are replaced in it with `REDACTED`.
 
-* When deploying a workshop with ``educates docker workshop deploy``, a
-  workshop image using the ``:main``, ``:master``, ``:develop`` or ``:latest``
-  tag, or no tag, is now pulled each time the workshop is deployed, as it is
-  when the workshop is deployed to a cluster. Previously a copy of the image
-  already held by the local Docker daemon was always used, so a newer version
-  pushed under the same tag was not picked up. If the pull fails but a copy of
-  the image is already held locally, a warning is printed and that copy is
-  used, so a workshop can still be deployed without access to the registry.
+* When using `educates docker workshop deploy`, a workshop image with the
+  `:main`, `:master`, `:develop` or `:latest` tag, or no tag, is now pulled each
+  time the workshop is deployed, as on a cluster, so that a newer image pushed
+  under the same tag is used. For more details see [Container image for the
+  workshop](container-image-for-the-workshop).
 
-* An extension package declared as an image is now delivered to a workshop
-  session by a purpose built package fetcher rather than by ``vendir``. The
-  fetcher resolves a multi architecture image to the architecture the session
-  runs on, so an author writes one image reference whichever architecture the
-  node uses, and it preserves the file permissions the package was published
-  with, which ``vendir`` does not. Packages declared with ``files`` continue to
-  be downloaded by ``vendir`` exactly as before, and a workshop can mix the
-  two.
+* An extension package declared as an image whose contents are fetched, rather
+  than mounted, is now fetched by a purpose built package fetcher in place of
+  `vendir`. It selects the image for the architecture of the node and keeps the
+  file permissions the package was published with. For more details see
+  [Declaring an extension package as an
+  image](declaring-an-extension-package-as-an-image).
 
-* The bundled Kyverno security policies are now ``ValidatingPolicy`` resources
-  (``policies.kyverno.io``), the policy type recommended from Kyverno 1.18,
-  replacing the previous CEL ``ClusterPolicy`` form. This covers the cluster-wide
-  Pod Security Standards profiles and the per-workshop rules. The per-workshop
-  rules are now applied as ``ValidatingPolicy`` objects scoped to each workshop
-  environment's session namespaces. There is no action required for workshops
-  that rely on the built-in rules.
+* The Kyverno security policies of Educates, for the Pod Security Standards
+  profiles of the cluster and for the rules of each workshop environment, are
+  now `ValidatingPolicy` resources in place of `ClusterPolicy` resources. A
+  workshop relying on the builtin rules needs no change, and a Kyverno you
+  install yourself needs to serve `ValidatingPolicy`. For more details see
+  [Installing the cluster services](installing-the-cluster-services).
 
-* The training portal has been made more resilient when allocating and
-  managing workshop sessions under load. Previously, when many sessions were
-  being requested at the same time, or when the Kubernetes REST API was slow
-  to respond or applying throttling, session allocation could fail or requests
-  could back up, sometimes surfacing as a ``database is locked`` error or as
-  failed or timed out session requests. Updates the training portal makes to
-  Kubernetes are now performed in a way that no longer blocks other session
-  activity while waiting on the Kubernetes API, reducing failed sessions and
-  improving reliability under high traffic.
+* The training portal is now more resilient when many workshop sessions are
+  requested at once, or when the Kubernetes REST API is slow to respond or is
+  throttling requests. Updates it makes to Kubernetes no longer block other
+  session activity, so fewer session requests fail or time out, which could show
+  as a `database is locked` error.
 
-* The ``educates`` CLI commands now give clearer feedback when invoked
-  incorrectly and document themselves more consistently. Commands that take a
-  positional argument — such as ``educates local mirror deploy``,
-  ``educates local secrets add``, ``educates cluster session status`` and
-  ``educates workshop new`` — now report a specific message naming the
-  missing, extra or invalid argument along with a pointer to ``--help``,
-  instead of a generic ``accepts 1 arg(s), received 0`` error. Every
-  ``educates`` command now also includes usage examples in its ``--help``
-  output.
+* When a command of the `educates` CLI which takes a positional argument, such
+  as `educates local secrets add`, is given a missing, extra or invalid
+  argument, it now names the argument and points at `--help`, in place of a
+  generic error. The `--help` output of each command now also includes examples
+  of its use.
 
-* ``educates local secrets list`` now shows what each cached secret is and
-  what a deploy uses it for, where it previously printed only names. It
-  prints a table with the columns ``NAME``, ``TYPE``, ``DOMAINS`` and
-  ``EXPIRES``. ``TYPE`` is the role of the secret, decided the same way a
-  deploy decides it: ``CA certificate``, ``CA root key pair``,
-  ``CA intermediate key pair``, ``TLS certificate``,
-  ``Registry credentials`` or ``Generic``. A secret to remove from the cache
-  is shown as ``invalid`` while the rest of the list still prints: a file
-  that cannot be read or decoded, or a CA certificate with its private key
-  that is neither a CA root key pair nor a CA key pair, such as a CA cached
-  by a 4.0.0 alpha release, which a deploy does not use. ``DOMAINS`` is
-  what the secret is valid for: every wildcard domain of a TLS certificate,
-  the ingress domain of a CA key pair, and the permitted DNS name
-  constraints of a CA certificate or CA root key pair, or ``any`` when it
-  has none. ``EXPIRES`` is the date the certificate expires, or
-  ``expired``. The new ``educates local secrets view NAME`` command shows
-  the details of one secret, such as the subject and issuer of its
-  certificates or why it is ``invalid``.
+* The `educates local secrets list` command now shows a table of the cached
+  secrets, with the type of each as a deploy decides it, the domains it is valid
+  for and when it expires, where it printed only their names. A secret a deploy
+  cannot use is shown as `invalid`. For more details see [Managing cached
+  secrets](local-secrets-cache-managing).
 
-* The bundled ``external-dns`` cluster service has been updated to version
-  0.22.0. This version only recognizes annotations carrying the
-  ``external-dns.kubernetes.io/`` prefix and no longer reads the older
-  ``external-dns.alpha.kubernetes.io/`` prefix. The operator now annotates
-  the Envoy service of the ingress controller with both
-  ``external-dns.kubernetes.io/hostname`` and the older
-  ``external-dns.alpha.kubernetes.io/hostname``, so the wildcard DNS record
-  for the ingress domain is published whether it is picked up by the bundled
-  ``external-dns`` or by an ``external-dns`` you run yourself, including
-  versions before 0.22. If you annotate your own ``Service`` or ``Ingress``
-  resources for the bundled ``external-dns`` to act on, for example when its
-  ``sources`` include ``ingress``, those annotations must be changed to the
-  new prefix. Otherwise ``external-dns`` no longer sees those resources and
-  removes the DNS records it previously created for them.
+* Updated the bundled external-dns version to 0.22.0. It no longer reads
+  annotations with the `external-dns.alpha.kubernetes.io/` prefix, so a
+  `Service` or `Ingress` resource you annotate for it to act on, such as when
+  its `sources` include `ingress`, needs the `external-dns.kubernetes.io/`
+  prefix instead, or external-dns removes the DNS records it created for it. For
+  more details see [Installing the cluster
+  services](installing-the-cluster-services).
 
-* The ``dnsmasq`` image run by ``educates local resolver deploy`` has been
-  updated from version 2.90 to 2.93. The configuration the CLI generates for
-  the local DNS resolver is unchanged. A resolver container created by an
-  earlier release keeps the image it was created with, since neither
-  ``educates local resolver deploy`` nor ``educates local resolver update``
-  replaces an existing resolver container. To move it to the new image, run
-  ``educates local resolver delete`` followed by ``educates local resolver
-  deploy``.
+* Updated the `dnsmasq` version used by the local DNS resolver to 2.93. A
+  resolver created by an earlier release keeps its image, so to move it to the
+  new one, run `educates local resolver delete` and then `educates local
+  resolver deploy`. For more details see [Local DNS
+  resolver](local-dns-resolver).
 
-* The table of contents for workshop instructions rendered with the default
-  ``educates`` Hugo theme is now a panel which slides up from behind the
-  navigation bar at the bottom of the instructions, instead of a pop-up
-  dialog. The table of contents button in the navigation bar opens and closes
-  the panel, which lists every page with its step number and highlights the
-  page currently being viewed. Clicking anywhere on the entry for a page
-  navigates to that page. When viewing the workshop instructions in the
-  workshop dashboard, pages which have not yet been visited remain dimmed and
-  cannot be selected, as before. When a workshop has more pages than fit in
-  the panel, the list scrolls, with a scroll bar that is always shown so it is
-  apparent there are further pages. The panel can also be closed using the
-  ``Escape`` key or by clicking outside of it. A custom
-  ``workshop-instructions.css`` file which styled the table of contents
-  through the Bootstrap modal classes needs to be updated. The panel keeps
-  the ``table-of-contents`` element ID, and the ``modules``, ``page`` and
-  ``toc-step`` classes for its list of pages. The colors of the panel, and of
-  the navigation bar at the bottom of the instructions, are taken from the
-  Bootstrap theme variables, so a custom theme which sets the Bootstrap
-  primary color using ``--bs-primary`` and ``--bs-primary-rgb`` also changes
-  the highlight for the current page, the step progress indicator, and the
-  step number shown with the page title.
+* The table of contents of the workshop instructions is now a panel which slides
+  up from the navigation bar at the bottom of the instructions, in place of a
+  pop-up dialog. A `workshop-instructions.css` file which styled it through the
+  Bootstrap modal classes needs updating, as the panel keeps only the
+  `table-of-contents` element ID and the `modules`, `page` and `toc-step`
+  classes, and takes its highlight from `--bs-primary-rgb`.
 
-* The body of the ``editor:replace-matching-text`` clickable action now shows
-  the ``match`` and ``replacement`` values as two separate blocks of
-  preformatted text, each under a label, instead of a single line joining them
-  with an arrow. Multi-line values keep their line breaks and indentation, so
-  it is clear where the text to match ends and its replacement starts. When
-  ``isRegex`` is ``true`` the ``match`` value is labelled as a pattern, and if
-  ``group`` also selects a match group other than ``0``, the label of the
-  ``replacement`` value names that group. An empty ``replacement`` is shown as
-  ``(empty)``. Holding down shift while clicking on the action now copies
-  only the replacement text. Setting ``description`` still replaces the body
-  with that text. A custom ``workshop-instructions.css`` file can style the
-  blocks through the ``clickable-action__section``,
-  ``clickable-action__label`` and ``clickable-action__text`` classes.
+* The body of the `editor:replace-matching-text` clickable action now shows the
+  `match` and `replacement` values as two blocks of preformatted text in place
+  of one line joining them with an arrow, and holding down shift while clicking
+  on the action copies only the replacement text. A `workshop-instructions.css`
+  file can style the blocks through the `clickable-action__section`,
+  `clickable-action__label` and `clickable-action__text` classes. For more
+  details see [Clickable actions for the
+  editor](clickable-actions-for-the-editor).
 
-* Expanding the collapsed panel holding the workshop instructions in the
-  workshop dashboard now restores the width the panel had before it was
-  collapsed, instead of resetting it to the default width. This applies
-  whether the panel is expanded using the button at the start of the
-  dashboard tabs, by double clicking on the divider, by holding down shift
-  while clicking on the reload button, or from the workshop instructions.
+* Expanding the collapsed panel holding the workshop instructions now restores
+  the width it had before it was collapsed, rather than the default width. For
+  more details see [Workshop instructions layout](workshop-instructions-layout).
 
-* The ``ClusterRole`` and ``ClusterRoleBinding`` resources created by Educates
-  have been renamed to follow the Kubernetes convention of an application
-  prefix separated by colons. Service roles are now named after their
-  component: ``educates:session-manager``, ``educates:secrets-manager``,
-  ``educates:training-portal``, ``educates:tunnel-manager``,
-  ``educates:remote-access``, ``educates:node-ca-injector`` and the operator's
-  ``educates:installer:manager`` and ``educates:installer:charts``. The roles
-  bound to workshop session service accounts are now
-  ``educates:session:admin``, ``educates:session:edit`` and
-  ``educates:session:view``, replacing ``educates-admin-session-role``,
-  ``educates-edit-session-role`` and ``educates-view-session-role``. The
-  OpenShift security context constraints roles are now
-  ``educates:scc:privileged``, ``educates:scc:baseline`` and
-  ``educates:scc:restricted``, and are installed together with the
-  ``educates-privileged``, ``educates-baseline`` and ``educates-restricted``
-  ``SecurityContextConstraints`` when the cluster security policy engine is
-  ``OpenShiftSCC``. All references within the platform have been updated, but
-  any workshop definitions or external tooling that reference the old names
-  directly, for example a ``session.objects`` entry binding
-  ``educates-admin-session-role``, need to be updated to the new names.
+* The cluster roles Educates creates are now named with an `educates:` prefix,
+  and those bound to the service account of a workshop session are now
+  `educates:session:admin`, `educates:session:edit` and `educates:session:view`.
+  A workshop definition which names the old `educates-admin-session-role`,
+  `educates-edit-session-role` or `educates-view-session-role`, such as in a
+  binding in `session.objects`, needs to use the new names. For more details see
+  [Overriding default RBAC rules](overriding-default-rbac-rules).
 
-* The ``session-manager`` and ``training-portal`` containers no longer rely
-  on an init container running as ``root`` to install the cluster ingress CA
-  into the operating system trust store when a private certificate authority
-  is in use. The CA secret is instead mounted
-  into the container and, on start-up, appended to a copy of the system CA
-  bundle at ``/opt/app-root/ca-bundle.crt``. The ``SSL_CERT_FILE``,
-  ``REQUESTS_CA_BUNDLE``, ``CURL_CA_BUNDLE``, ``GIT_SSL_CAINFO`` and
-  ``NODE_EXTRA_CA_CERTS`` environment variables are set in the container
-  images to point at that bundle, so the CA is trusted by the application and
-  also by tools such as ``curl`` when using ``kubectl exec`` to debug from
-  inside the container. The ``tunnel-manager`` image carries the same
-  environment variables for consistency. The same mechanism
-  applies regardless of whether a CA is configured, in which case the bundle
-  holds only the system roots. Workshop session containers are unaffected and
-  continue to use an init container, as the many command line tools they
-  provide need the CA in the operating system trust store.
+* The `session-manager` and `training-portal` containers no longer run an init
+  container as `root` to install a private CA into the operating system trust
+  store. They now add the CA to a copy of the system CA bundle when they start,
+  and environment variables such as `SSL_CERT_FILE` point at it, so tools run in
+  them with `kubectl exec` trust the CA too. For more details see [Trusting the
+  ingress CA](trusting-the-ingress-ca).
 
-* Every pod that mounts the CA trust Secret of the cluster ingress, being the
-  ``session-manager``, ``lookup-service`` and ``node-ca-injector``
-  deployments, the training portal and workshop sessions, now mounts only its
-  ``ca.crt`` key, the only key these components read. Previously the
-  ``session-manager``, ``lookup-service`` and ``node-ca-injector``
-  deployments and the training portal mounted every key the secret held, so
-  a CA secret which also carried a private key exposed that key inside their
-  containers. The CA trust Secret is still mounted as a directory rather than
-  as a single file, so a replaced CA certificate is picked up when the pod
-  next restarts.
+* The pods which mount the CA trust secret of the cluster ingress, those of the
+  session manager, lookup service, node CA injector, training portals and
+  workshop sessions, now mount only its `ca.crt` key, so a private key the
+  secret also holds never reaches their containers. For more details see
+  [Installing the runtime chart without the
+  operator](helm-based-installation-runtime-chart).
 
-* The container images for the ``session-manager``, ``tunnel-manager`` and
-  ``training-portal`` components are now based on Debian
-  (``debian:trixie-slim``) instead of Fedora, and the ``image-cache`` image
-  is now based on a distroless base image. The Python
-  components run on a Python interpreter installed by ``uv`` rather than the
-  distribution's Python, and are built in two stages so that the published
-  images contain no compiler, package build tooling or ``uv`` binary. The
-  ``training-portal`` image uses the Debian Apache HTTPD packages for
-  ``mod_wsgi``. Debian stable receives security updates for a given release
-  for far longer than a Fedora release, so the base image no longer needs to
-  be moved forward twice a year. The images are smaller as a result of these
-  changes. The workshop base environment image and the images derived from it
-  remain based on Fedora for now.
+* The images of the session manager, training portal and tunnel manager are now
+  based on Debian in place of Fedora, and the image of the OCI image cache on a
+  distroless image, which makes them smaller and keeps them on a base with
+  longer security support. The workshop base environment image, and the images
+  built from it, are still based on Fedora.
 
-* How each cluster service of an ``EducatesClusterConfig`` is provided can no
-  longer be changed once the resource exists, in the same way as
-  ``spec.mode``. The Kubernetes API server rejects an update that changes the
-  certificates provider, ``spec.ingress.certificates.provider``, the ingress
-  controller provider, ``spec.ingress.controller.provider``, the DNS provider,
-  ``spec.dns.provider``, or the policy enforcement settings, which are the
-  ``clusterPolicy`` and ``workshopPolicy`` engines and ``kyverno.provider``
-  under ``spec.policyEnforcement``. It also rejects removing ``spec.ingress``
-  once it has been set, adding or removing a ``spec.dns`` whose provider is not
-  ``None``, and adding or removing ``spec.policyEnforcement`` or its
-  ``kyverno`` block. Switching how a service is provided in place could leave
-  a bundled cluster service installed beside its replacement, or certificates
-  half switched. Settings within a bundled service, such as the Route53
-  options of the bundled external-dns, can still be changed. To change how a
-  service is provided, delete the ``EducatesClusterConfig`` and create it
-  again, for example with ``educates admin platform delete`` followed by a new
-  deploy, or install into a new cluster. When ``educates admin platform
-  deploy`` would make such a change to an existing installation, for example
-  because ``ingress.insecure`` was set or cleared in the local configuration,
-  it now fails with a message naming the setting that cannot change and
-  pointing at ``educates admin platform delete`` or recreating the cluster.
+* How each cluster service of an `EducatesClusterConfig` is provided, being the
+  certificates provider, the ingress controller provider, the DNS provider, the
+  policy enforcement engines and the Kyverno provider, can no longer be changed
+  once the resource exists, as for `spec.mode`. To change one, delete the
+  installation with `educates admin platform delete` and deploy it again, or
+  install into a new cluster. For more details see [Updating
+  settings](updating-settings).
 
-* The custom CA of the ``BundledCertManager`` certificates provider in
-  ``Managed`` mode is now named by
-  ``ingress.certificates.bundledCertManager.customCA.caKeyPairSecretRef``,
-  which replaces ``caCertificateRef``. It references the CA key pair
-  cert-manager signs the wildcard certificate with: a secret holding the CA
-  certificate under ``tls.crt`` and its private key under ``tls.key``, and
-  optionally the root certificate under ``ca.crt``. The operator now checks
-  that the secret holds both keys and that its certificate is a CA before
-  cert-manager is involved, and reports a problem on the
-  ``CertificatesReady`` condition with a reason naming it, being
-  ``CAKeyPairNotFound``, ``CAKeyPairIncomplete``, ``CAKeyPairUnparseable``
-  or ``CAKeyPairNotCA``. A new optional field,
-  ``customCA.caCertificateSecretRef``, references a CA trust Secret holding,
-  under ``ca.crt``, the certificate Educates components should trust, for
-  example the root of an intermediate CA used as the key pair. Both
-  references take an optional ``namespace``, which defaults to the operator
-  namespace.
+* The CA key pair of a custom CA is now named by `customCA.caKeyPairSecretRef`,
+  which replaces the `caCertificateRef` of the 4.0.0 alpha releases, and the
+  operator checks it before cert-manager uses it. The new optional
+  `customCA.caCertificateSecretRef` names the CA trust secret Educates
+  components trust, such as the root of an intermediate CA. For more details see
+  [Certificates from a custom CA](certificates-from-a-custom-ca).
 
-* Whenever a CA is configured, being a custom CA or a CA trust Secret named
-  by ``staticCertificate.caCertificateSecretRef`` in ``Managed`` mode, or a
-  CA trust Secret named by ``inline.ingress.caCertificateSecretRef`` in
-  ``Inline`` mode, Educates components now receive the CA certificate
-  through a secret named ``educates-ingress-ca`` that the operator creates
-  and owns in its own namespace, and publishes as
-  ``status.ingress.caCertificateSecretRef`` of the
-  ``EducatesClusterConfig``. The secret holds a single key, ``ca.crt``, and
-  never a private key, whatever the source secret holds. The certificate
-  comes from the ``ca.crt`` key of the CA trust Secret when one is
-  referenced. A custom CA without one uses the ``ca.crt`` key of the CA key
-  pair, otherwise the root-most certificate of the key pair's ``tls.crt``
-  chain. Any other key a CA trust Secret holds is ignored, so an ``Inline``
-  mode CA secret that also holds a private key keeps working without the key
-  reaching any component. The secret is updated when its source secret
-  changes. A referenced CA trust Secret that is missing, has no ``ca.crt``
-  key, or whose ``ca.crt`` does not parse sets the ``CertificatesReady``
-  condition to ``False`` with the reason ``CATrustSecretNotFound``,
-  ``CATrustSecretIncomplete`` or ``CATrustSecretUnparseable``. Previously no
-  CA was published in ``Managed`` mode, so the session manager, lookup
-  service, training portals, workshop sessions and cluster nodes did not
-  trust certificates issued from a custom CA, and workshops calling their
-  own ingress over HTTPS failed, while ``Inline`` mode published the
-  referenced CA secret itself, with whatever keys it held. With a custom CA
-  the CA's private key now stays in the namespace of the CA key pair and in
-  the ``cert-manager`` namespace.
+* Whenever a CA is configured, Educates components now receive its certificate
+  through a secret named `educates-ingress-ca`, which the operator derives in
+  its own namespace and which holds only `ca.crt`, so a private key held by the
+  secret you name never reaches them. A CA trust secret which is missing or
+  holds no valid `ca.crt` sets `CertificatesReady` to `False`. For more details
+  see [Trusting the ingress CA](trusting-the-ingress-ca).
 
-* The ``inline.ingress.wildcardCertificateSecretRef`` field of the
-  ``EducatesClusterConfig`` now takes an optional ``namespace``, which
-  defaults to the operator namespace, as
-  ``inline.ingress.caCertificateSecretRef`` already did, so the wildcard
-  certificate can be kept outside the operator namespace.
-  ``status.ingress.wildcardCertificateSecretRef`` names the referenced secret
-  with its namespace, and changes to either referenced secret are reflected
-  in the status. The ``EducatesInlineConfig`` configuration kind still names
-  secrets in the operator namespace; use the ``EducatesConfig`` escape hatch
-  to name another namespace.
+* In `Inline` mode, the wildcard certificate named by
+  `inline.ingress.wildcardCertificateSecretRef` can now be kept outside the
+  operator namespace, by giving its optional `namespace`, and is now checked as
+  a `StaticCertificate` is. A certificate which does not cover `*.<domain>`, has
+  expired or was not issued by the CA named in
+  `inline.ingress.caCertificateSecretRef` now leaves the `EducatesClusterConfig`
+  not ready. For more details see [Certificates in Inline
+  mode](certificates-in-inline-mode).
 
-* In ``Inline`` mode the wildcard certificate named by
-  ``inline.ingress.wildcardCertificateSecretRef`` is now checked in the same
-  way as one served with the ``StaticCertificate`` provider, against the CA
-  trust Secret named by ``inline.ingress.caCertificateSecretRef`` when there
-  is one. Previously only the presence of its ``tls.crt`` and ``tls.key``
-  keys was checked. ``Inline`` mode now also sets the ``CertificatesReady``
-  condition: ``True`` once the wildcard certificate and CA trust Secret pass
-  validation, and ``False`` with the same reasons as ``StaticCertificate``
-  when the certificate is not usable, or with a reason such as
-  ``CATrustSecretIncomplete`` when the CA trust Secret is not. A wildcard
-  certificate that does not cover ``*.<domain>``, has expired, or was not
-  issued by the named CA now leaves the ``EducatesClusterConfig`` not ready.
+* The `ingressOverrides.caCertificateSecretRef` field of the `SessionManager`
+  resource now looks for its secret in the operator namespace, or in the one its
+  new optional `namespace` names, in place of the namespace of the wildcard
+  certificate. The session manager now receives only the `ca.crt` of the secret,
+  through a copy named `educates-session-manager-ingress-ca`. For more details
+  see [Trusting the ingress CA](trusting-the-ingress-ca).
 
-* The ``ingressOverrides.caCertificateSecretRef`` field of the
-  ``SessionManager`` resource, which names a CA trust Secret, now takes an
-  optional ``namespace``, which defaults to the operator namespace.
-  Previously the secret was looked up in the namespace of the cluster's
-  wildcard certificate. The session manager no longer receives the
-  referenced secret itself: the operator copies its ``ca.crt`` key, and
-  nothing else, into a secret named ``educates-session-manager-ingress-ca``
-  that it creates and owns in its own namespace, keeps it updated when the
-  referenced secret changes, and passes that secret to the session manager
-  in place of ``educates-ingress-ca``. When the referenced secret is missing
-  or holds no valid certificate under ``ca.crt``, the ``SessionManager``
-  reports ``Ready`` as ``False`` with the same reasons as a CA trust Secret
-  of the ``EducatesClusterConfig``, being ``CATrustSecretNotFound``,
-  ``CATrustSecretIncomplete`` or ``CATrustSecretUnparseable``.
+* With `nodeCATrust.mode` left at `Auto` on the `SessionManager` resource, the
+  node CA injector is now installed whenever the cluster publishes a CA, as a
+  local cluster with certificates from the local root CA does, or
+  `ingressOverrides.caCertificateSecretRef` is set, so the cluster nodes trust
+  registries served through the cluster ingress. Set the mode to `Disabled` to
+  keep the privileged daemon set off. For more details see [Session manager
+  settings](session-manager-settings).
 
-* With ``nodeCATrust.mode`` left at ``Auto`` in the ``SessionManager``
-  resource, the node CA injector is now installed on every cluster that
-  publishes a CA: a ``Managed`` mode cluster with a custom CA, a
-  ``StaticCertificate`` cluster that names a CA trust Secret, and an
-  ``Inline`` mode cluster that names a CA trust Secret. This includes every
-  local cluster whose certificates are issued from a cached root CA, and
-  every local cluster serving a cached wildcard certificate that a cached CA
-  certificate verifies, since such a cluster now publishes its CA. Cluster
-  nodes then trust registries served through the cluster ingress, such as
-  the image registry of a workshop session. A ``SessionManager`` that sets
-  ``ingressOverrides.caCertificateSecretRef`` also gets the node CA
-  injector, even on a cluster that publishes no CA, and nodes then trust the
-  override's ``educates-session-manager-ingress-ca`` in place of the
-  cluster's CA, the same CA the session manager and the workshop sessions it
-  creates trust. With ``nodeCATrust.mode`` set to
-  ``Enabled``, the ``SessionManager`` reports ``Ready`` as ``False`` only
-  when neither the cluster nor an override provides a CA. Set
-  ``nodeCATrust.mode`` to ``Disabled`` to keep the privileged node CA
-  injector daemon set off.
+* Workshop images published by `educates workshop publish` are now OCI images,
+  with one layer holding the workshop files, in place of the Docker media types
+  used before. Publishing unchanged content again with the same version of the
+  CLI gives the same digest, but the first publish with this version gives a
+  different digest from a 3.x publish. For more details see [Publishing of
+  workshop content](publishing-of-workshop-content).
 
-* Workshop images published by ``educates workshop publish`` are now OCI
-  images: a single OCI image manifest, with an OCI image config and one OCI
-  layer holding the workshop files at its root, in place of the Docker media
-  types used before. In the layer, files are ``0755`` when they have any
-  execute bit set and ``0644`` otherwise, directories are ``0755``,
-  everything is owned by ``root``, and every entry carries the time given by
-  ``SOURCE_DATE_EPOCH``, or 1 January 2000 when it is not set. A directory
-  holding no files is left out. Publishing unchanged content again with the
-  same version of the CLI gives the same digest, but the first publish with
-  this version gives a different digest from a 3.x publish of the same
-  content.
+* The `educates workshop publish` command now leaves `.DS_Store` and `._*`
+  AppleDouble files out of the workshop image, and fails on a symbolic link or a
+  hard-linked file among the workshop files, naming every one it found. For more
+  details see [Publishing of workshop content](publishing-of-workshop-content).
 
-* ``educates workshop publish`` now leaves ``.DS_Store`` files and ``._*``
-  AppleDouble files out of the workshop image, wherever they are in the
-  workshop files. A symbolic link or a hard-linked file in the workshop files
-  fails the publish, and the error names every one found, so they can all be
-  fixed at once. Hard-linked files were previously published as separate
-  copies.
+* The `educates workshop publish` command now pushes the workshop image under
+  the requested tag only, and no longer also writes a `sha256-<hex>.imgpkg` tag
+  to the image repository.
 
-* ``educates workshop publish`` now pushes the workshop image under the
-  requested tag only. The extra ``sha256-<hex>.imgpkg`` tag that was also
-  written to the image repository is no longer created.
-
-* In the ``includePaths``, ``excludePaths`` and ``legalPaths`` patterns of
-  ``spec.publish.files``, a class written as ``[!x]`` now matches any
-  character other than ``x``, the same as ``[^x]``, where it previously
-  matched ``!`` or ``x``. A pattern ending in ``dir/**`` now also matches a
-  file named ``dir``, as well as the files under a directory of that name.
-  Every other pattern matches the same files as before.
+* In the `includePaths`, `excludePaths` and `legalPaths` patterns of
+  `spec.publish.files`, a class written as `[!x]` now matches any character
+  other than `x`, as `[^x]` does, and a pattern ending in `dir/**` now also
+  matches a file named `dir`. Every other pattern matches the same files as
+  before. For more details see [Publishing of workshop
+  content](publishing-of-workshop-content).
 
 * The local CLI configuration file is now ``config.yaml`` in the CLI data
   home, using the new ``EducatesLocalConfig`` format, replacing the version 3

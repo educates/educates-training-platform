@@ -495,316 +495,84 @@ Features Changed
   before. For more details see [Publishing of workshop
   content](publishing-of-workshop-content).
 
-* The local CLI configuration file is now ``config.yaml`` in the CLI data
-  home, using the new ``EducatesLocalConfig`` format, replacing the version 3
-  ``values.yaml``. On first use the CLI migrates an existing version 3
-  ``values.yaml`` automatically when the configured provider was ``kind`` (or
-  unset); configurations for other providers must be re-declared using the
-  new configuration kinds. As part of the new format some top-level keys have
-  been renamed, including ``localKindCluster`` to ``cluster``,
-  ``localDNSResolver`` to ``resolver``, and the kind cluster networking
-  fields ``podCIDR`` and ``serviceCIDR`` to ``podSubnet`` and
-  ``serviceSubnet``. The migration carries ``sessionManager.clusterAdmin``
-  over to ``clusterAdmin``, a set ``lookupService.enabled`` over to
-  ``lookupService``, and the ``clusterSecrets.pullSecretRefs`` entries in
-  the ``educates-secrets`` namespace, secrets of the local secrets cache, over
-  to ``imageRegistry.pullSecrets``. Its notice names
-  every setting it drops, each top-level setting it does not carry over and
-  each setting dropped from a block it carries in part, and says where the
-  setting's version 4 equivalent lives, often a field of an
-  ``EducatesConfig``. See [laptop installs migrate
-  automatically](laptop-installs-migrate-automatically).
+* The local configuration of the CLI is now `config.yaml` in the CLI data home,
+  of kind `EducatesLocalConfig`, in place of the version 3 `values.yaml`. The
+  CLI migrates a version 3 `values.yaml` the first time it is used when its
+  provider was `kind` or unset, while a configuration for any other provider
+  needs declaring again with a version 4 kind. For more details see [Laptop
+  installs migrate automatically](laptop-installs-migrate-automatically).
 
-* Workshop sessions are served over HTTPS when the cluster configuration
-  provides certificate settings, which is a wildcard certificate, a
-  certificate authority, or ACME issuer details. On local clusters with a
-  custom ingress domain, ``educates local cluster create`` stops before
-  creating anything when neither a root CA nor a wildcard certificate for the
-  domain is cached, and prints the commands that generate a root CA,
-  register the root CA of ``mkcert``, or cache a ``mkcert`` wildcard
-  certificate. A local configuration with no ingress domain set instead
-  defaults to a plain HTTP install on the ``nip.io`` name of the router
-  address and needs no CA, since that address cannot obtain a trusted
-  certificate. Set
-  ``ingress.insecure`` to request plain HTTP explicitly for a custom domain.
-  The CLI's first-run migration of a version 3 ``values.yaml`` leaves a
-  ``clusterIngress.domain`` that is the ``nip.io`` name of an IPv4 address,
-  such as ``10.10.10.1.nip.io``, to this default when version 3 served it
-  over plain HTTP, with no wildcard certificate for it cached and no
-  certificate settings or ``clusterIngress.protocol`` in the file, and its
-  notice says how to keep the domain. See the New Features entry on
-  installing without in-cluster TLS for the full picture.
+* When a local configuration sets a custom ingress domain, `educates local
+  cluster create` now stops before creating anything unless a root CA or a
+  wildcard certificate for the domain is cached, and prints the commands that
+  cache one. To serve the domain over plain HTTP instead, set `ingress.insecure`
+  to `true`. For more details see [Custom ingress
+  domain](custom-ingress-domain).
 
-* The local secrets cache stores certificate authorities in a new shape,
-  and ``educates local secrets add ca`` and ``educates local secrets add tls``
-  no longer take a ``--domain`` option: a root CA serves every ingress
-  domain, a TLS certificate serves the domains of its wildcard DNS names,
-  and a deploy decides the domain from ``ingress.domain``.
-  ``educates local secrets add tls`` now requires both ``--cert`` and
-  ``--key`` and refuses a certificate it cannot serve. A root CA named
-  ``NAME`` is cached as the CA trust Secret ``NAME``, an ``Opaque`` secret
-  holding the root certificate as ``ca.crt``, and the CA root key pair
-  ``NAME-root-key-pair``, a ``kubernetes.io/tls`` secret holding the root
-  certificate and its private key, which is never copied to a cluster. Each
-  ingress domain gets the CA key pair ``<domain>-ca-key-pair``, a
-  ``kubernetes.io/tls`` secret holding the intermediate CA followed by the
-  root as ``tls.crt``, the intermediate's private key as ``tls.key`` and the
-  root as ``ca.crt``, annotated with ``training.educates.dev/domain`` and
-  ``training.educates.dev/root-ca``. A local deploy references the CA key
-  pair as ``customCA.caKeyPairSecretRef`` and the root's CA trust Secret as
-  ``customCA.caCertificateSecretRef``. A deploy and
-  ``educates local secrets sync`` now copy into the operator namespace
-  every cached secret except CA root key pairs and any other
-  secret holding a CA private key, apart from the CA key pair selected for
-  the ingress domain. ``educates local secrets sync`` selects that CA key
-  pair from the ``ingress.domain`` of the local configuration, minting it
-  when needed, and without a local configuration copies none. When the
-  certificates of the local configuration cannot be decided, such as a
-  secure ``ingress.domain`` with neither a root CA nor a wildcard
-  certificate for it cached, ``educates local secrets sync`` warns why and
-  still copies every secret that holds no CA private key, while a deploy of
-  that configuration fails.
+* The `educates local secrets add ca` and `educates local secrets add tls`
+  commands no longer take a `--domain` option, since a root CA serves every
+  ingress domain and a TLS certificate serves the domains of its wildcard DNS
+  names. The `add tls` command now requires both `--cert` and `--key`, and
+  refuses a certificate it cannot serve. For more details see [Managing cached
+  secrets](local-secrets-cache-managing).
 
-  CAs cached by 4.0.0 alpha releases, ``kubernetes.io/tls`` secrets holding
-  a CA certificate and its private key, are not migrated automatically, and
-  a deploy no longer uses them: ``educates local secrets list`` shows them as
-  ``invalid``. To keep a CA you have already imported into your trust store,
-  re-register it as the root CA, then remove the old entry. With ``NAME``
-  the name of the cached CA and ``ROOT`` a name for the root CA other than
-  ``NAME``, such as ``educates-ca``, export the certificate and key of the
-  cached CA, register them as the root CA, delete the exported key and
-  remove the old entry:
+* A CA cached by a 4.0.0 alpha release, a `kubernetes.io/tls` secret holding a
+  CA certificate and its private key, is no longer used by a deploy. To keep it,
+  register it as the root CA with `educates local secrets add ca`, remove the
+  old entry, and create again any local cluster an alpha release created, as
+  that cluster holds the CA's private key. For more details see [CAs cached by
+  alpha releases](local-secrets-cache-alpha-cas).
 
-  ```
-  educates local secrets export NAME --pem > NAME.crt
-  educates local secrets export NAME | awk '$1 == "tls.key:" {print $2}' | base64 --decode > NAME.key
-  educates local secrets add ca ROOT --cert NAME.crt --key NAME.key
-  rm NAME.key
-  educates local secrets remove NAME
-  ```
+* The `imagePuller` setting of version 3 is replaced by the `imagePrePuller`
+  block, whose `images` list and `includeDefaultImages` field take the place of
+  `imagePuller.prePullImages`. The migration of a version 3 local configuration
+  carries the setting over, leaving out the names the version 4 image inventory
+  does not hold, while any other configuration needs it written again. For more
+  details see [Translating your version 3
+  configuration](migrating-from-v3-configuration).
 
-  If the CA was the root CA of ``mkcert``, register it straight from
-  ``mkcert`` instead, then remove the old entry:
+* The `localDNSResolver.targetAddress` setting of version 3 has been removed, as
+  the names of every local cluster now resolve to the router address. To have
+  them resolve to an alias added to a network interface, make the alias the
+  router address with `educates local router update --address`, and put names of
+  your own in `*.conf` files in the `dnsmasq.d` folder of the CLI data home. For
+  more details see [Local DNS resolver](local-dns-resolver).
 
-  ```
-  educates local secrets add ca ROOT --cert "$(mkcert -CAROOT)/rootCA.pem" --key "$(mkcert -CAROOT)/rootCA-key.pem"
-  educates local secrets remove NAME
-  ```
+* Registry mirrors for local clusters are now declared once, for every local
+  cluster, in `mirrors.yaml` in the CLI data home, in place of
+  `localKindCluster.registryMirrors` of the version 3 `values.yaml`. The
+  `educates local mirror deploy` and `educates local mirror delete` commands
+  record and remove a mirror there, so a deployed mirror stays until it is
+  deleted. For more details see [Declaring mirrors for every
+  cluster](local-mirrors-file).
 
-  The cache holds one root CA, so if you cached a CA for each of several
-  domains, re-register only one of them and remove the others with
-  ``educates local secrets remove``: deploys for their domains mint their
-  CAs from the root. Remove those CAs from your trust store too. Then delete
-  and recreate the local cluster with ``educates local cluster delete`` and
-  ``educates local cluster create``: an alpha cluster received the CA's
-  private key, and still holds it in the old CA secret.
+* Every local cluster is now served through one router, the `educates-router`
+  container, which publishes ports 80 and 443 on the router address, an IP
+  address of the host kept in `router.yaml` in the CLI data home in place of
+  `localKindCluster.listenAddress`. A cluster created by an earlier release
+  can't run beside the router, so delete it and create it again. For more
+  details see [Router address](local-router-address).
 
-* The version 3 ``imagePuller`` configuration setting is replaced by
-  ``imagePrePuller``, and in the CLI configuration kinds
-  (``EducatesLocalConfig``, ``EducatesGKEConfig``, ``EducatesEKSConfig`` and
-  ``EducatesInlineConfig``) it is now an object, with the same ``enabled``,
-  ``includeDefaultImages`` and ``images`` fields, and the same meaning, as the
-  ``imagePrePuller`` block of the ``SessionManager`` custom resource. The CLI
-  passes the block to the ``SessionManager`` as written. The pre-puller is
-  enabled by default in these kinds, so installs created with the CLI
-  pre-pull the training portal and workshop base environment images onto
-  every node ahead of time unless ``imagePrePuller.enabled`` is set to
-  ``false``, which ``educates local config set imagePrePuller.enabled false``
-  does for the local configuration. A ``SessionManager`` custom resource
-  applied directly, ``EducatesConfig``, which passes the custom resource on as
-  written, and the runtime Helm chart installed without the operator keep the
-  default of disabled. The CLI rejects, when it loads the configuration, an
-  ``images`` entry giving both or neither of ``name`` and ``image``, and
-  ``includeDefaultImages`` set to ``false`` with no ``images`` while
-  ``enabled`` is ``true`` or left unset. The boolean form is no longer
-  accepted: a configuration holding ``imagePrePuller: true`` or
-  ``imagePrePuller: false`` fails to load with an error naming the object
-  form. Write ``imagePrePuller: {enabled: false}`` in place of
-  ``imagePrePuller: false``, and drop ``imagePrePuller: true``, which is the
-  default. See [pre-pulling workshop images](pre-pulling-workshop-images).
+* When using Docker Desktop 4.97 or later, creating the router for local
+  clusters now needs "Allow privileged port forwarding to external machines"
+  turned on under Settings->Advanced, since Docker Desktop otherwise serves
+  ports below 1024 on loopback addresses only. `educates local cluster create`
+  and `educates local cluster start` refuse to run while it is off. For more
+  details see [Creating the router](local-router-create).
 
-* The local DNS resolver's ``targetAddress`` setting,
-  ``localDNSResolver.targetAddress`` in a version 3 ``values.yaml``, is
-  gone. A local cluster's names, its ingress domain and
-  ``resolver.extraDomains``, now resolve to the router address, where the
-  router serves every local cluster. To have them resolve to an alias added
-  to a network interface, make the alias the router address with
-  ``educates local router update --address``.
-  Names that resolve to anything other
-  than a local cluster, such as a virtual machine, go in ``*.conf`` files of
-  your own in the ``dnsmasq.d`` folder of the CLI data home, which the
-  resolver reads. The CLI's first-run migration of a version 3
-  ``values.yaml`` drops ``localDNSResolver.targetAddress``, without making
-  it the router address, and its notice says how to keep resolving the
-  cluster at that address. A version 4 configuration that
-  still sets ``resolver.targetAddress``, or ``target.resolver.targetAddress``
-  in an ``EducatesConfig``, fails to load with an error saying what
-  replaces it. See [local DNS resolver](local-dns-resolver).
+* The image pre-puller no longer runs anything from the images it pulls, so an
+  image without `/bin/true`, such as a distroless or `scratch` image, no longer
+  stops the images after it from being pulled. It now runs its own helper image,
+  `educates-image-puller`, in place of the `educates-pause-container` image, so
+  an image override named `pause-container` no longer has any effect. For more
+  details see [The pre-puller's own image](pre-puller-helper-image).
 
-* Registry mirrors for local clusters are now declared once, for every
-  local cluster, in ``mirrors.yaml`` in the CLI data home, a file of its
-  own of kind ``EducatesLocalMirrors``, where version 3 declared them in
-  ``localKindCluster.registryMirrors`` of ``values.yaml``. Each entry takes
-  the same fields as before, ``mirror``, ``url``, ``username`` and
-  ``password``, except ``port`` and ``bindIP``, which never had any effect,
-  since a mirror's container is published on a port Docker picks on
-  ``127.0.0.1``, and which a ``mirrors.yaml`` entry no longer accepts. The
-  CLI's migration of a version 3 ``values.yaml``, and the move of a
-  configuration's mirrors described below, drop them, saying so for each
-  mirror. ``educates local cluster create`` and
-  ``educates local cluster start`` create any mirror the file declares
-  which does not exist yet, and link every mirror into every node of the
-  cluster. ``educates local mirror deploy`` now records the mirror in
-  ``mirrors.yaml``, creating the file the first time, before it deploys the
-  container, so the mirror stays until it is deleted, where in version 3 a
-  deployed mirror was gone once its container was. It refuses a mirror the
-  file records with another URL or username, or whose container exists
-  with another URL or username, until the mirror is deleted, and given
-  another password for a recorded mirror, it records the new password and
-  warns that the existing container keeps the old one until the mirror is
-  deleted and deployed again. ``educates local mirror delete`` removes the
-  mirror from ``mirrors.yaml`` with its container, removes a mirror the
-  file records that has no container from the file, and fails for a mirror
-  neither recorded nor deployed. Both commands rewrite only the entry of
-  the mirror they act on, keeping the rest of the file and its comments, so
-  the file can also be edited by hand. The CLI's first-run migration of a
-  version 3 ``values.yaml`` writes ``localKindCluster.registryMirrors`` to
-  ``mirrors.yaml``, saying so in its notice. When ``mirrors.yaml`` already
-  exists, the migration leaves it as it is, and the notice names the
-  mirrors to add to it. A configuration in the data home that still
-  declares ``cluster.registryMirrors``, or ``target.cluster.registryMirrors``
-  in an ``EducatesConfig``, has its mirrors moved to ``mirrors.yaml`` the
-  first time a command reads it, keeping the previous configuration as
-  ``config.yaml.bak`` beside it, and a configuration given with
-  ``--config`` from anywhere else fails to load, showing the ``educates
-  local mirror deploy`` commands that record its mirrors. See
-  [declaring mirrors for every cluster](local-mirrors-file).
-
-* Every local cluster is now served through one router, the Docker
-  container ``educates-router``, which publishes ports 80 and 443 once, on
-  the router address, and sends each request to the local cluster that owns
-  the name it asks for, plain HTTP by its ``Host`` header and HTTPS by the
-  server name in its TLS handshake, passed through untouched, so that each
-  cluster presents its own certificate and the router holds no keys, unless
-  the cluster has the router end its TLS with
-  ``ingress.externalTLSTermination``. An HTTPS connection for a name no
-  local cluster serves, with no server name, or for a stopped cluster whose
-  TLS passes through is closed, as the router has no certificate to answer
-  with. The router also publishes port 6443 on the router address, and
-  sends each connection on it to the API server of the cluster whose
-  control plane container the server name of its TLS handshake names, such
-  as ``educates-control-plane``, passed through untouched, so the host and
-  the pods of every local cluster reach every cluster's API server there,
-  and ``educates local cluster create`` refuses a
-  ``cluster.apiServer.port`` of 6443 on the router address or on every host
-  address. Version 3
-  published a cluster's ports from its Kind node, on every host address
-  unless ``localKindCluster.listenAddress`` named one, and Kind nodes now
-  publish no ports but their API server's, on a loopback port that the
-  cluster's kube context uses. The router runs HAProxy, from the long-term
-  support branch the CLI pins, and reaches each cluster's ingress on its
-  control-plane node over Docker's ``kind`` network. The router address
-  lives in ``router.yaml`` in the CLI data home: ``educates local config
-  init``, ``educates local cluster create`` and ``educates local cluster
-  start`` write it when it is missing, with the host's IP address and a
-  comment saying that an alias added to a network interface, such as
-  ``10.10.10.1``, survives network changes. It must be a specific IP address
-  of a network interface of the host: ``0.0.0.0``, ``::`` and loopback
-  addresses such as ``127.0.0.1`` are refused, since workshop sessions and
-  nodes resolve every cluster's names to it. Without an ``ingress.domain``,
-  the default cluster's domain is the ``nip.io`` name of the router address,
-  and the local DNS resolver answers every cluster's names with the router
-  address. A name no local cluster serves gets a plain-text 404 listing the
-  domains the router serves, a stopped cluster's name a plain-text 503
-  naming the command that starts it, and a workshop terminal may stay idle
-  for an hour. ``educates local cluster create`` and ``start`` create the
-  router when it is missing and re-create it when it runs another image or
-  listens on another address, and otherwise, as ``educates local cluster
-  delete`` does, reload it, which keeps open terminals.
-  ``educates local cluster delete --all`` removes it, with the last local
-  cluster, keeping ``router.yaml``. A cluster has no host address of its
-  own, so ``cluster.listenAddress`` is gone from ``EducatesLocalConfig``
-  and from the ``target.cluster`` of an ``EducatesConfig``, and so is the
-  ``--listen-address`` option of ``educates local config init`` and
-  ``educates local cluster create``. A configuration in the CLI data home,
-  the default cluster's or a named one's, that still declares
-  ``cluster.listenAddress`` is moved once, the first time a command reads
-  it: the default cluster's address becomes the router address in
-  ``router.yaml`` when that file is missing and the address is a specific
-  IP address, a named cluster's address is dropped, the previous
-  configuration is kept as a backup beside it, and a note says so. A
-  command that needs the router address while ``router.yaml`` is missing
-  moves the default cluster's address first, whichever cluster it acts on.
-  A configuration elsewhere, such as one given with ``--config``, that
-  declares it is never rewritten, and fails to load with an error naming
-  ``router.yaml`` and ``educates local router update --address``. The CLI's
-  first-run migration of a version 3 ``values.yaml`` writes a specific
-  ``localKindCluster.listenAddress`` to ``router.yaml``, and the host's IP
-  address for a missing, ``0.0.0.0`` or loopback one, with a line of its
-  notice saying so. Clusters created by an earlier release of the CLI
-  publish ports 80 and 443 from their node and can't run beside the
-  router: creating the router
-  fails while one exists, naming it, so delete such a cluster and create it
-  again. On Docker Desktop 4.97 or later, creating the router refuses to run
-  while "Allow privileged port forwarding to external machines", under
-  **Settings > Advanced**, is off, since Docker Desktop then serves ports
-  below 1024 on loopback addresses only, and warns when it can't read the
-  setting. See [router address](local-router-address).
-
-* The CLI's first-run migration of a version 3 ``values.yaml`` carries
-  ``imagePuller`` over to ``imagePrePuller``, so the pre-puller keeps its
-  switch and pulls the same images. ``imagePuller.enabled`` becomes
-  ``imagePrePuller.enabled``. A ``prePullImages`` list that includes
-  ``base-environment``, or no list, keeps the default images and adds each
-  of its other names as a ``name`` entry of ``imagePrePuller.images``. Any
-  other list, an empty one included, sets ``includeDefaultImages`` to
-  ``false`` and lists ``training-portal`` followed by its names, the images
-  version 3 pulled. A ``prePullImages`` name the version 4 image inventory
-  does not hold is dropped: ``session-manager``, ``secrets-manager``,
-  ``lookup-service``, ``node-ca-injector`` and ``pause-container`` always,
-  and ``loftsh-kubernetes-v1.31`` and ``loftsh-kubernetes-v1.32`` unless
-  ``imageVersions`` defines them. An ``imageVersions`` entry named
-  ``pause-container`` is dropped too. The migration's notice lists the
-  ``imagePrePuller`` fields it set and each entry it dropped. A version 3
-  file without ``imagePuller`` leaves ``imagePrePuller`` unset, so the
-  defaults apply. See [laptop installs migrate
-  automatically](laptop-installs-migrate-automatically).
-
-* The image pre-puller no longer runs anything from the images it pulls.
-  Each pulled image used to run its own ``/bin/true``, so an image without
-  one, such as a distroless or ``scratch`` image, failed to start and stopped
-  every image after it from being pulled. The pre-puller now has a small
-  helper of its own, ``image-puller``, which a first init container copies
-  into a shared volume and every pulled image runs from there, and which is
-  also the long-running container in place of the pause container. The
-  ``educates-pause-container`` image is no longer built or published, and is
-  replaced by ``educates-image-puller``, which the release image list
-  includes for mirroring. An image override named ``image-puller``, in
-  ``imageVersions`` in the CLI configuration or in
-  ``SessionManager.spec.images.overrides``, sets the helper image and takes
-  a ``repository:tag`` reference. An override named ``pause-container`` no
-  longer has any effect. In the session-manager Helm chart, the
-  ``imagePrePuller.pauseImage`` value is replaced by ``imagePrePuller.image``,
-  with the same ``repository``, ``tag`` and ``pullPolicy`` fields. See
-  [pre-pulling workshop images](pre-pulling-workshop-images).
-
-* In the session-manager Helm chart, the ``imagePrePuller`` values take the
-  same fields, with the same meaning, as the ``imagePrePuller`` block of the
-  ``SessionManager`` custom resource. The ``imagePrePuller.images`` value no
-  longer takes full image references that replace the default images: each
-  entry gives either a ``name``, resolved through the chart's image inventory
-  including the ``imageVersions`` overrides, or an ``image``, a full reference
-  pulled as written, and the entries are pulled after the default images. A
-  new ``imagePrePuller.includeDefaultImages`` value, ``true`` by default,
-  drops the default images when set to ``false``. To keep a list written for
-  the old value, write each reference as an ``image`` entry and set
-  ``includeDefaultImages`` to ``false``. The chart's values schema rejects an
-  entry giving both or neither of ``name`` and ``image``, and
-  ``includeDefaultImages`` set to ``false`` with no ``images`` while
-  ``enabled`` is ``true``. A ``name`` the inventory does not hold fails the
-  install or upgrade with a message naming the entry, but only while
-  ``enabled`` is ``true``. See [pre-pulling workshop
-  images](pre-pulling-workshop-images).
+* In the session-manager chart, `imagePrePuller.images` now takes entries giving
+  a `name` from the image inventory or a full `image` reference, pulled after
+  the default images, where in the 4.0.0 alpha releases it took image references
+  that replaced the default images. To keep such a list, write each reference as
+  an `image` entry and set `includeDefaultImages` to `false`. For more details
+  see [Choosing the images to pre-pull](choosing-the-images-to-pre-pull).
 
 * The browser JavaScript bundle for the workshop gateway application in the
   workshop base environment image is now generated using esbuild instead of

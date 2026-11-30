@@ -14,6 +14,9 @@ Markdown, read on GitHub, so they carry no MyST labels or directives.
 * Title the file in Title Case, then open with one paragraph that puts the
   contributor in context or tells them what to do first, as "If you are hoping
   to contribute to Educates, ..." does. The first section follows it.
+* Open the first paragraph on the contributor or the task rather than on the
+  document. The checker reports the sentence opener `This document covers` in
+  developer docs, as it does the openers the voice rules ban in every type.
 * Order the sections as the contributor works through them, and end the
   document on its last topic, often a limitation or a constraint.
 * In an index such as `developer-docs/README.md`, give each linked document a

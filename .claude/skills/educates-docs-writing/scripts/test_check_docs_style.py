@@ -166,6 +166,7 @@ DEVELOPER_DOCS_RULE_FIXTURES = [
     ("heading-underline.md", "heading-underline", 6, "error"),
     ("bullet-marker.md", "bullet-marker", 7, "error"),
     ("clause-colon.md", "clause-colon", 4, "error"),
+    ("banned-opener.md", "banned-opener", 4, "error"),
 ]
 
 README_RULE_FIXTURES = [
@@ -575,6 +576,18 @@ class WordListTest(CheckerTestCase):
         numbers, reported = self.probe(
             ["%s covers workshop sessions." % opener for opener in listed])
         self.assertEqual([n for n, _ in reported["banned-opener"]], numbers)
+
+    def test_developer_docs_openers(self):
+        listed = literals(bullet("developer-docs/STYLE.md",
+                                 "Open the first paragraph on"))
+        self.assertEqual(listed, self.checker.DEVELOPER_DOCS_OPENERS)
+        text = "Example\n=======\n\n%s the build.\n" % listed[0]
+        for path, rules in (("developer-docs/example.md", ["banned-opener"]),
+                            (PAGE, [])):
+            with self.subTest(path=path):
+                self.write(path, text)
+                self.assertEqual(self.check("--all", path).rules(),
+                                 [(path, 4, rule) for rule in rules])
 
     def test_banned_headings(self):
         listed = literals(bullet("SKILL.md", "Section headings:"))

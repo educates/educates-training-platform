@@ -147,22 +147,28 @@ GITHUB_MARKDOWN_RULES = {
 
 DEVELOPER_DOCS_RULES = {**GITHUB_MARKDOWN_RULES, "one-line-paragraph": ERROR}
 
+# Sentence openers developer docs ban beyond BANNED_OPENERS. The reference
+# uses this one once, in a user docs page.
+DEVELOPER_DOCS_OPENERS = ["This document covers"]
+
 README_RULES = {**GITHUB_MARKDOWN_RULES, "line-length": ERROR,
                 "split-literal": ERROR}
 
 
 class DocsType:
     """A type of docs text: its name in messages, the rules it applies with
-    their severity, and the markup the reference keeps the same across the
-    whole type. A type that sets neither flag takes the user docs pages'
-    behaviour: a page keeps the literal style it was written in, and a YAML
-    fence is tagged 'yaml'."""
+    their severity, the markup the reference keeps the same across the whole
+    type, and the sentence openers it bans beyond BANNED_OPENERS. A type
+    that sets neither flag takes the user docs pages' behaviour: a page
+    keeps the literal style it was written in, and a YAML fence is tagged
+    'yaml'."""
 
     def __init__(self, name, rules, single_backticks=False,
-                 untagged_fences=False):
+                 untagged_fences=False, openers=()):
         self.name, self.rules = name, rules
         self.single_backticks = single_backticks
         self.untagged_fences = untagged_fences
+        self.openers = list(openers)
 
 
 # Keyed by the type id route() gives.
@@ -174,7 +180,8 @@ TYPES = {
                               single_backticks=True),
     "developer-docs": DocsType("developer docs",
                                dict(SHARED_RULES, **DEVELOPER_DOCS_RULES),
-                               single_backticks=True, untagged_fences=True),
+                               single_backticks=True, untagged_fences=True,
+                               openers=DEVELOPER_DOCS_OPENERS),
     "readmes": DocsType("READMEs", dict(SHARED_RULES, **README_RULES),
                         single_backticks=True, untagged_fences=True),
 }
@@ -494,7 +501,7 @@ def check_banned_words(doc):
 
 def check_banned_openers(doc):
     for line in doc.prose_lines():
-        for opener in BANNED_OPENERS:
+        for opener in BANNED_OPENERS + doc.type.openers:
             if re.search(r"(^|[.:]\s)\W*%s\b" % opener, line.prose):
                 yield Finding(line.n, "banned-opener",
                               "sentence opens '%s'" % opener)

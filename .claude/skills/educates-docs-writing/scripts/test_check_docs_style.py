@@ -167,6 +167,7 @@ DEVELOPER_DOCS_RULE_FIXTURES = [
     ("bullet-marker.md", "bullet-marker", 7, "error"),
     ("clause-colon.md", "clause-colon", 4, "error"),
     ("banned-opener.md", "banned-opener", 4, "error"),
+    ("table.md", "table", 6, "error"),
 ]
 
 README_RULE_FIXTURES = [
@@ -182,6 +183,7 @@ README_RULE_FIXTURES = [
     ("bullet-marker.md", "bullet-marker", 7, "error"),
     ("clause-colon.md", "clause-colon", 4, "error"),
     ("split-literal.md", "split-literal", 6, "error"),
+    ("table.md", "table", 7, "error"),
 ]
 
 

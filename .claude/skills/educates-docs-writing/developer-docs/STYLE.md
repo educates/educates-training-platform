@@ -62,6 +62,9 @@ Markdown, read on GitHub, so they carry no MyST labels or directives.
 * Keep a numbered list for a strict ordered procedure, where a step done out
   of turn breaks the result. The checker warns on each numbered item, so that
   you judge whether the order is that strict.
+* Keep to prose, `*` bullets and code blocks. Developer docs carry no tables,
+  so write what a table would hold as prose or a list, such as one bullet for
+  each row, its term and description joined by a spaced hyphen.
 
 ## Literals and links
 

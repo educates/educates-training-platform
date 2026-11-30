@@ -92,7 +92,14 @@ reference following them.
   where YAML allows.
 * Introduce a block with a sentence ending in ":" or ".", and follow it with
   what the example does or a "Note that" caveat.
-* Put a table in a `text` fence as aligned ASCII columns.
+* Put a table in a `text` fence as aligned ASCII columns, each row between
+  `|` bars and a row of hyphens under the header, as the resource budget
+  tables of the workshop definition page are.
+* A fence never wraps, and reads well up to 80 to 100 columns. A table whose
+  rows would run past 100 columns in a `text` fence is too wide for one, and
+  goes outside a fence as a Markdown pipe table in the same layout, which the
+  docs render as a table that wraps its cells. Keep its cells plain text, with
+  no bold, and write a range in a cell with "to", as in "$$$ to $$$$".
 
 ## Documenting a property, field or command
 

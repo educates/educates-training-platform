@@ -143,6 +143,7 @@ GITHUB_MARKDOWN_RULES = {
     "fence-tag": ERROR,
     "prompt": ERROR,
     "yaml-sequence": ERROR,
+    "table": ERROR,
 }
 
 DEVELOPER_DOCS_RULES = {**GITHUB_MARKDOWN_RULES, "one-line-paragraph": ERROR}
@@ -674,6 +675,21 @@ def check_split_literals(doc):
                           "one line")
 
 
+def check_tables(doc):
+    """Report a pipe table on its first row."""
+    rows = []
+    for line in doc.lines + [None]:
+        if line is not None and line.kind == "table":
+            rows.append(line)
+            continue
+        if rows:
+            yield Finding(rows[0].n, "table",
+                          "pipe table, %s carry no tables, write it as prose "
+                          "or a list" % doc.type.name,
+                          also=[row.n for row in rows])
+        rows = []
+
+
 def literal_spans(doc):
     """(line number, backticks) for each literal in single or double
     backticks."""
@@ -975,10 +991,11 @@ CHECKS = [check_banned_characters, check_banned_words, check_banned_openers,
           check_spellings, check_banned_headings, check_emphasis,
           check_admonitions, check_oxford_commas, check_headings,
           check_lists, check_loose_lists, check_one_line_paragraphs,
-          check_line_length, check_split_literals, check_literal_style,
-          check_fences, check_field_lists, check_resource_page_opening,
-          check_clause_colons, check_paragraph_lengths, check_hanging_indent,
-          check_bullet_spacing, check_entry_length, check_section_headings]
+          check_line_length, check_split_literals, check_tables,
+          check_literal_style, check_fences, check_field_lists,
+          check_resource_page_opening, check_clause_colons,
+          check_paragraph_lengths, check_hanging_indent, check_bullet_spacing,
+          check_entry_length, check_section_headings]
 
 
 def check_file(path, type_id, text, changed=None, base=None):

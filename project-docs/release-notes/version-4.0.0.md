@@ -1099,15 +1099,11 @@ Bugs Fixed
   time since it was allocated to the user now counts. For more details see
   [Expiring of workshop sessions](expiring-of-workshop-sessions).
 
-* The custom resource definition for the ``SecretImporter`` resource declared
-  a ``sourceSecret`` property in its schema, and the documentation described
-  it as a way of qualifying by name which source secret could be copied. This
-  property was never consulted by the secrets manager, as the name of the
-  secret a ``SecretImporter`` accepts is always determined from the name of
-  the ``SecretImporter`` resource itself. The unused property has been
-  removed from the custom resource definition and the documentation. If you
-  had set ``sourceSecret`` in a ``SecretImporter`` resource it had no effect,
-  and the field should be removed from your manifests.
+* When a `SecretImporter` set `sourceSecret`, which its custom resource
+  definition declared and the documentation described, the property had no
+  effect, since a `SecretImporter` accepts the secret it is named after. The
+  property has now been removed, so remove it from your manifests. For more
+  details see [Providing authorization to copy](secret-importer-authorization).
 
 * Updated the Node.js packages bundled with the workshop gateway and editor
   helper of the workshop base environment image, to fix vulnerabilities
@@ -1379,124 +1375,88 @@ Bugs Fixed
   container, it printed an error and the usage message of `ps` on standard
   error. The shell profile no longer prints them.
 
-* A key removed from a source secret never left its copies, and every copy of
-  it was then updated every minute, without end. The same held for a label
-  dropped from ``targetSecret.labels`` of a rule, and for a label someone else
-  added to a copy. The data of a copy now always equals what its rule selects
-  from the source secret, so a key which the source secret drops, or which
-  someone else adds to a copy, is removed. A label which the source secret or
-  ``targetSecret.labels`` drops is removed from the copies, labels and
-  annotations which other tools add to a copy are left alone, and a copy is
-  written only when what it should hold changes. This fixes
-  [#50](https://github.com/educates/educates-training-platform/issues/50).
+* When a key was removed from a source secret, it stayed in the copies, which
+  were then updated every minute without end. The data of a copy now always
+  equals what its rule selects, and a label which the source secret or
+  `targetSecret.labels` drops is removed from the copies too. For more details
+  see [Selecting the keys copied](secret-copier-keys).
 
-* A copy was created with only the labels of the ``targetSecret.labels`` of
-  its rule, and got the labels of its source secret when it was first updated,
-  while the documentation said the labels of a source secret were never
-  copied. A copy now carries the labels of its source secret together with
-  ``targetSecret.labels`` from the moment it is created, the value from
-  ``targetSecret.labels`` winning where both give a label, and the
-  documentation says so.
+* When a copy was created, it got only the labels of `targetSecret.labels`, and
+  those of its source secret only on its first update, although the
+  documentation said they were never copied. A copy now carries both from the
+  moment it is created, with `targetSecret.labels` winning where both give a
+  label. For more details see [Adding labels to the target
+  secret](secret-copier-labels).
 
-* When a source secret was replaced by one of another ``type``, its copies
-  were never updated again, since Kubernetes does not let the type of a secret
-  change, and updating them failed on every pass. The copies are now deleted
-  and created again with the new type. A copy which someone else has marked
-  ``immutable: true`` is never deleted, and is reported as a failure for its
-  namespace instead, with a ``CopyNotUpdated`` Warning Event for each change
-  of its source secret it cannot follow.
+* When a source secret was replaced by one of another `type`, its copies were
+  never updated again, since Kubernetes does not let the type of a secret
+  change. The copies are now deleted and created again with the new type,
+  except a copy someone has marked `immutable: true`, which is kept and reported
+  as a failure. For more details see [Changes to a copy](secret-copier-changes).
 
-* Any unexpected error from the Kubernetes API, such as a copy which could not
-  be updated, or a conflict when two updates of the same copy raced, stopped
-  the rest of a pass over the namespaces of a rule, so the namespaces which
-  sorted after a failing one got no updates for as long as it failed. A copier
-  failure on a secret change also kept that change from reaching the
-  ``SecretInjector`` rules. A failure in one namespace, or on one service
-  account, now never stops the others: it is reported in the status of the
-  resource and retried with an increasing delay, at most 5 minutes apart. A
-  write which conflicts with another is retried shortly, and is not reported
-  as a failure. This fixes
-  [#392](https://github.com/educates/educates-training-platform/issues/392),
-  and what
-  [#323](https://github.com/educates/educates-training-platform/issues/323)
-  left open: one namespace which fails no longer holds up the others.
+* When a copy could not be written in one namespace, the namespaces after it
+  got no updates for as long as it failed. A failure in one namespace, or on one
+  service account, now never stops the others, and is reported in the status of
+  the resource and retried with an increasing delay. For more details see
+  [Status of the secret copier](secret-copier-status).
 
-* A copy kept after its ``SecretCopier`` was deleted, under the ``Retain``
-  reclaim policy, blocked every other ``SecretCopier`` from managing it,
-  without end, and so did a copy whose ``SecretCopier`` no longer copied to
-  it, such as one in a namespace its rule no longer selected. A copy whose
-  ``SecretCopier`` or ``SecretExporter`` no longer exists, or none of whose
-  rules targets the copy any more, is now taken over within seconds by a rule
-  which targets it, and updated from the source secret of that rule.
+* When a `SecretCopier` was deleted under the `Retain` reclaim policy, or no
+  longer copied to a namespace, the copy it left blocked every other rule from
+  managing it, without end. A copy which no rule of its resource targets any
+  more is now taken over within seconds by another rule which targets it. For
+  more details see [Overlapping rules for target
+  secret](secret-copier-overlapping-rules).
 
-* Two rules which copied the same source secret under the same name into a
-  namespace, as the copiers of the session manager, lookup service and node CA
-  injector charts do with the ingress secrets in the ``educates`` namespace,
-  had all but the first warn every minute. They now agree: the resource whose
-  rule created the copy keeps it, the other rules count it as in sync, and
-  nothing is logged. When the resource which created the copy is deleted, or
-  none of its rules targets the copy any more, another rule recreates or takes
-  over the copy within seconds.
+* When two rules copied the same source secret under the same name into a
+  namespace, all but the one which created the copy logged a warning every
+  minute. The rules now agree, as the resource whose rule created the copy keeps
+  it and the others count it as in sync. For more details see [Overlapping rules
+  for target secret](secret-copier-overlapping-rules).
 
-* The secrets manager put a finalizer on every ``SecretCopier``,
-  ``SecretExporter`` and ``SecretInjector``, so deleting one waited, without
-  end, whenever the secrets manager was not running, and after the secrets
-  manager was uninstalled a namespace holding a ``SecretExporter`` stayed
-  ``Terminating``. The secrets manager now adds no finalizer to any of the
-  four resources, and copies are removed only through their owner references,
-  which Kubernetes acts on by itself. This fixes
-  [#208](https://github.com/educates/educates-training-platform/issues/208)
-  and
-  [#291](https://github.com/educates/educates-training-platform/issues/291).
+* When the secrets manager was not running, deleting a `SecretCopier`,
+  `SecretExporter` or `SecretInjector` waited without end, and once it was
+  uninstalled a namespace holding a `SecretExporter` stayed `Terminating`. The
+  secrets manager now adds no finalizer to any of its resources, and Kubernetes
+  deletes copies through their owner references alone. For more details see
+  [Deletion of the secret copier](secret-copier-deletion).
 
-* A watch of the Kubernetes API which stopped delivering events could go
-  unnoticed, leaving the secrets manager no longer reacting to the changes it
-  watched, and its liveness probe did not check its watches. Its watches now
-  come from the Kubernetes client's informers, which start a watch again
-  whenever it ends or fails, and each resource is checked again 5 minutes
-  after its last check, which repairs a change that was missed. This fixes
-  [#202](https://github.com/educates/educates-training-platform/issues/202).
+* When a watch of the Kubernetes API stopped delivering events, the secrets
+  manager could stop reacting to changes without anything noticing. Its watches
+  are now started again whenever they end or fail, and each resource is checked
+  again 5 minutes after its last check, which repairs a change that was missed.
+  For more details see [Status of the secret copier](secret-copier-status).
 
-* A ``SecretInjector`` added every secret but one of type
-  ``kubernetes.io/dockerconfigjson`` to the ``secrets`` of a service account,
-  a ``kubernetes.io/dockercfg`` secret included, so a secret of the legacy
-  image pull secret type did not serve image pulls. It could add a name a
-  second time, when the entry already there carried more fields than its name,
-  and a namespace relabelled so that a rule selected it was injected only on
-  the next pass, up to a minute later. A ``kubernetes.io/dockercfg`` secret
-  now goes into ``imagePullSecrets``. Entries are compared by name, so a name
-  is never added twice, a service account is updated at most once for each
-  change, with every name it lacks, and a namespace, service account or secret
-  which is created, or relabelled so that a rule selects it, is injected
-  within seconds. The injector still never removes a name.
+* When a `SecretInjector` injected a `kubernetes.io/dockercfg` secret, it added
+  it to the `secrets` of the service account, so the secret did not serve image
+  pulls. Such a secret now goes into `imagePullSecrets`, a name is never added
+  twice, and a namespace, service account or secret a rule comes to select is
+  injected within seconds. For more details see [Specifying the source
+  secrets](secret-injector-source-secrets).
 
-* An explicit empty ``matchNames`` in ``targetNamespaces.nameSelector``
-  targeted every namespace, ``kube-system`` included, while a rule without one
-  excluded the namespaces whose names start with ``kube-``. An empty list now
-  excludes them too. A ``SecretExporter`` rule which selected its target
-  namespaces only with an ``ownerSelector``, as the documentation showed, was
-  rejected when the ``SecretExporter`` was created, and is now accepted.
+* When the `targetNamespaces.nameSelector` of a rule gave an empty `matchNames`
+  list, the rule targeted every namespace, `kube-system` included, while a rule
+  without one left out the namespaces starting with `kube-`. An empty list now
+  leaves them out too, and a `SecretExporter` rule selecting its namespaces with
+  only an `ownerSelector` is now accepted. For more details see [Kubernetes
+  reserved namespaces](secret-copier-reserved-namespaces).
 
-* Changing the ``reclaimPolicy`` of a ``SecretCopier`` rule had no effect on
-  the copies it had already made. The owner reference which has Kubernetes
-  delete a copy with its ``SecretCopier`` is now added to the existing copies
-  of the rule, or removed from them, when the policy changes.
+* When the `reclaimPolicy` of a `SecretCopier` rule was changed, the copies the
+  rule had already made kept the old policy. The owner reference which has
+  Kubernetes delete a copy with its `SecretCopier` is now added to or removed
+  from the existing copies when the policy changes. For more details see
+  [Deletion of the secret copier](secret-copier-deletion).
 
-* A source secret in a namespace which was being deleted went on being copied,
-  so the teardown of a namespace raced against copies being made from it. Such
-  a source secret is no longer copied, and no copy is created or updated from
-  it.
+* When a source secret was in a namespace which was being deleted, it went on
+  being copied, so the deletion of the namespace raced against copies made from
+  it. Such a source secret is no longer copied. For more details see
+  [Specifying the source secret](secret-copier-source-secret).
 
-* The documentation of the ``SecretCopier`` resource said that
-  ``reclaimPolicy`` defaults to ``Retain``, while it defaults to ``Delete``,
-  so the copies of a rule which sets no policy are deleted with their
-  ``SecretCopier``. The documentation of the ``SecretExporter`` and
-  ``SecretImporter`` resources named the UID of the ``SecretImporter`` as the
-  shared secret to use when a ``SecretExporter`` rule gives none, while it is
-  the UID of the ``SecretExporter``. Examples gave the entry excluding the
-  Kubernetes reserved namespaces unquoted, as ``- !kube-*``, which YAML reads
-  as a tag rather than a name, and an example of a ``SecretCopier`` lacked a
-  colon. The documentation of the four resources has been corrected.
+* When a `SecretCopier` rule set no `reclaimPolicy`, its copies were deleted
+  with the `SecretCopier`, while the documentation said the policy defaulted to
+  `Retain`. The documentation of the secret resources now gives `Delete` as the
+  default, names the UID of the `SecretExporter` rather than of the
+  `SecretImporter` as the shared secret of a `SecretExporter` rule which gives
+  none, and quotes the `"!kube-*"` entry, which YAML reads unquoted as a tag.
 
 * When `operator.logLevel` was set in a CLI configuration, the operator ignored
   it and always logged at `debug`, since the `educates-installer` chart had no

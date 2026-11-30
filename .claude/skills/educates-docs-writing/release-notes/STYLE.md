@@ -44,10 +44,6 @@ have to do about it. The docs page it links carries the detail.
   the entry links, and goes there before it leaves the entry. The checker
   warns on an entry over 100 words. Keep one that long only when no docs page
   can hold its detail.
-* Use a colon only at the end of a sentence, to introduce the summary list or
-  the fence that follows. Where two clauses meet, write two sentences or join
-  them with a conjunction: "Octant is no longer available as the web console.
-  A workshop which asks for it is given the Kubernetes dashboard instead."
 * Open a new feature with "Added ..." or "It is now possible to ...", or for a
   feature of something that already exists, "When using ..., it is now
   possible to ...".

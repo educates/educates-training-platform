@@ -86,6 +86,7 @@ SHARED_RULES = {
     "spelling": ERROR,
     "emphasis": ERROR,
     "admonition": ERROR,
+    "clause-colon": ERROR,
     "oxford-comma": WARNING,
 }
 
@@ -102,7 +103,6 @@ PAGE_RULES = {
     "yaml-sequence": ERROR,
     "field-list": ERROR,
     "resource-page-opening": ERROR,
-    "clause-colon": ERROR,
     "loose-list": ERROR,
     "paragraph-length": WARNING,
 }
@@ -122,7 +122,6 @@ NOTES_RULES = {
     "line-length": ERROR,
     "hanging-indent": ERROR,
     "bullet-spacing": ERROR,
-    "clause-colon": ERROR,
     "entry-length": WARNING,
 }
 
@@ -141,8 +140,7 @@ GITHUB_MARKDOWN_RULES = {
     "yaml-sequence": ERROR,
 }
 
-DEVELOPER_DOCS_RULES = {**GITHUB_MARKDOWN_RULES, "one-line-paragraph": ERROR,
-                        "clause-colon": ERROR}
+DEVELOPER_DOCS_RULES = {**GITHUB_MARKDOWN_RULES, "one-line-paragraph": ERROR}
 
 README_RULES = {**GITHUB_MARKDOWN_RULES, "line-length": ERROR}
 

@@ -63,6 +63,10 @@ A type's `STYLE.md` adds to these rules and never overrides them.
   enumeration.
 * Punctuate with commas and full stops. Write a list of three without a comma
   before the "and" or "or": "tenants, clusters and clients".
+* Use a colon only at the end of a sentence, to introduce the block or list
+  that follows. Where two clauses meet, write two sentences or join them with
+  a conjunction: "Octant is no longer available as the web console. A
+  workshop which asks for it is given the Kubernetes dashboard instead."
 * Let the wording carry the weight. Text is never bold or italic, and a caveat
   is a sentence, never an admonition box or a "Note:" label.
 * Write platform concepts in lower case (training portal, workshop session,

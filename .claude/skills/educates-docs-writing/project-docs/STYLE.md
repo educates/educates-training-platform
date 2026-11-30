@@ -52,10 +52,6 @@ reference following them.
 
 ## Sentences
 
-* Use a colon only at the end of a sentence, to introduce the block or list
-  that follows. Where two clauses meet, write two sentences or join them with
-  a conjunction: "The source secret need not exist when the ``SecretCopier``
-  is created. It is copied as soon as it is created."
 * Open a sentence with its condition, "If ..." or "When ...", and keep its
   subject a plain noun phrase: "If the source secret drops a label, the label
   is removed from the copies."

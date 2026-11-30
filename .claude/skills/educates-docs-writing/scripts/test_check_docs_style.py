@@ -173,6 +173,7 @@ README_RULE_FIXTURES = [
     ("heading-level.md", "heading-level", 7, "error"),
     ("heading-underline.md", "heading-underline", 7, "error"),
     ("bullet-marker.md", "bullet-marker", 7, "error"),
+    ("clause-colon.md", "clause-colon", 4, "error"),
 ]
 
 

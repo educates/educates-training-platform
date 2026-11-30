@@ -1028,18 +1028,12 @@ Bugs Fixed
   `privileged`. For more details see [Cluster security
   enforcement](cluster-security-enforcement).
 
-* When no reserved workshop session was available and the training portal
-  created a new one for a user, it reported the ``Session/Started`` analytics
-  event twice. For a workshop session requested through the training portal
-  web interface, the event was reported when the user requested it and again
-  when it was deployed. For one requested via the REST API, the event was
-  reported when it was deployed, before the user had activated it, and again
-  on activation. Its ``WorkshopSession`` resource was also given the
-  ``Allocated`` phase when deployed, where a reserved workshop session
-  requested via the REST API has the ``Allocating`` phase until activated.
-  The event is now reported once, after ``Session/Created`` for a workshop
-  session requested through the web interface, and on activation for one
-  requested via the REST API, which has the ``Allocating`` phase until then.
+* When no reserved workshop session was available for a user, the training
+  portal reported the `Session/Started` analytics event twice, and for a
+  workshop session requested via the REST API it reported the event before the
+  user had activated the workshop session. The event is now reported once, when
+  the workshop session is allocated to the user. For more details see
+  [Collecting analytics on workshops](collecting-analytics-on-workshops).
 
 * When using a 4.0.0 alpha release, `educates cluster workshop serve` previewed
   workshop instructions without the `workshop-instructions.css`,
@@ -1076,19 +1070,19 @@ Bugs Fixed
   directory an earlier release created is fixed the next time the CLI writes to
   the cache. For more details see [Local secrets cache](local-secrets-cache).
 
-* When a CA secret was configured for the cluster ingress without a wildcard
-  TLS secret, the session manager did not copy the CA secret into the
-  namespace of each workshop environment, as the copy was only made together
-  with the wildcard TLS secret. Workshop sessions still mounted the CA secret,
-  so their pods could not start. The CA secret is now copied into the
-  workshop environment namespace whenever a CA is configured.
+* When a CA was configured for the cluster ingress without a wildcard TLS
+  secret, the secret holding the CA certificate was not copied into the
+  namespace of each workshop environment, so workshop session pods, which mount
+  it, could not start. It is now copied whenever a CA is configured. For more
+  details see [Trusting the ingress CA](trusting-the-ingress-ca).
 
-* When a ``TrainingPortal`` named its own TLS secret using
-  ``portal.ingress.tlsCertificateRef`` without giving a different namespace
-  for it, and a CA secret was configured for the cluster ingress, the session
-  manager failed with an error while creating the training portal and kept
-  retrying. The CA secret is now copied into the training portal namespace in
-  this case as well.
+* When a `TrainingPortal` named its own TLS secret in
+  `portal.ingress.tlsCertificateRef` without naming another namespace for it,
+  and a CA was configured for the cluster ingress, the session manager failed
+  to create the training portal and kept retrying. The secret holding the CA
+  certificate is now copied into the training portal namespace in this case
+  too. For more details see [Overriding the portal
+  hostname](overiding-the-portal-hostname).
 
 * When the `vcluster` application of a workshop session enabled ingress, the
   Contour and Envoy images inside the virtual cluster could not be relocated and
@@ -1098,16 +1092,12 @@ Bugs Fixed
   inventory, which `imageVersions` can override. For more details see [Pointing
   the installation at the mirror](pointing-the-installation-at-the-mirror).
 
-* When reserved workshop sessions were enabled for a workshop environment
-  along with a timeout for deleting orphaned workshop sessions, a workshop
-  session which had sat in reserve for longer than the orphaned timeout could
-  be deleted moments after being allocated to a user. This was because the
-  idle time reported by a workshop session is measured from when the workshop
-  session was created, so the whole period a workshop session spent in
-  reserve was counted as idle time. The reported idle time is now capped at
-  the time which has elapsed since the workshop session was allocated to the
-  user when checking whether a workshop session should be deleted due to
-  being orphaned or inactive.
+* When reserved workshop sessions were enabled along with a timeout for
+  deleting orphaned workshop sessions, a workshop session which had sat in
+  reserve for longer than the timeout could be deleted moments after being
+  allocated to a user, as its time in reserve counted as idle time. Only the
+  time since it was allocated to the user now counts. For more details see
+  [Expiring of workshop sessions](expiring-of-workshop-sessions).
 
 * The custom resource definition for the ``SecretImporter`` resource declared
   a ``sourceSecret`` property in its schema, and the documentation described
@@ -1119,33 +1109,27 @@ Bugs Fixed
   had set ``sourceSecret`` in a ``SecretImporter`` resource it had no effect,
   and the field should be removed from your manifests.
 
-* The Node.js packages bundled with the workshop gateway and editor helper in
-  the workshop base environment image have been updated to their latest
-  upstream releases, being ``axios`` 1.20.0, ``express`` 4.22.3, ``js-yaml``
-  4.3.2, ``morgan`` 1.12.1, ``multer`` 2.4.0, ``joi`` 17.13.7 and
-  ``fast-uri`` 3.1.8. These updates pick up fixes for vulnerabilities
-  reported against the previously bundled versions. The behavior of the
-  workshop dashboard is unchanged.
+* Updated the Node.js packages bundled with the workshop gateway and editor
+  helper of the workshop base environment image, to fix vulnerabilities
+  reported against the earlier versions, including `axios` 1.20.0, `express`
+  4.22.3, `js-yaml` 4.3.2, `morgan` 1.12.1, `multer` 2.5.0 and `joi` 17.13.9.
 
-* The Python packages bundled with the session manager, training portal and
-  tunnel manager have been updated to releases which fix vulnerabilities
-  reported against the previously bundled versions, being ``urllib3`` 2.8.0
-  and ``oauthlib`` 4.0.0 in all three components, and
-  ``Django`` 5.2.17 in the training portal. The behavior of these components
-  is unchanged.
+* Updated the Python packages bundled with the session manager, training
+  portal and tunnel manager, to fix vulnerabilities reported against the
+  earlier versions, including `urllib3` 2.8.0 and `oauthlib` 4.0.1 in all three
+  and `Django` 5.2.17 in the training portal.
 
 * When an extension package listed under `spec.workshop.packages` declared no
   `files`, `educates docker workshop deploy` crashed. The command now leaves
   such a package out of the files it downloads, and a malformed `files` property
   gives an error naming the package.
 
-* The workshop session init container which downloads content only ran when a
-  workshop declared assets under ``spec.workshop.files``. A workshop whose only
-  downloads were extension packages therefore downloaded them in the main
-  workshop container instead, where the secrets holding any registry
-  credentials are not mounted, so a package held in a registry requiring
-  authentication could not be downloaded. The init container now runs whenever
-  there is anything to download.
+* When the only downloads of a workshop were extension packages, with no
+  `spec.workshop.files`, a package held in a registry requiring authentication
+  could not be downloaded, as the secrets holding the registry credentials were
+  not mounted where the packages were downloaded. They are now mounted whenever
+  there is anything to download. For more details see [Adding extension
+  packages](adding-extension-packages).
 
 * When a custom workshop image given as `$(image_repository)/...` was deployed
   with `educates docker workshop deploy`, it could not be pulled from the local
@@ -1154,45 +1138,30 @@ Bugs Fixed
   registry by. For more details see [Container image for the
   workshop](container-image-for-the-workshop).
 
-* When workshop instructions were rendered using the Hugo renderer with the
-  default ``educates`` theme and the workshop provided no instructions pages,
-  generation of the instructions failed with a division by zero error while
-  rendering the progress bar in the page header. This caused the workshop
-  setup scripts to be reported as having failed, and every workshop session
-  displayed a dialog warning that workshop content may not be setup correctly.
-  The progress bar is now omitted when there are no pages to show, so the
-  instructions render successfully.
+* When using a 4.0.0 alpha release, the default `educates` Hugo theme failed to
+  generate the instructions of a workshop which provided no instructions pages,
+  so the workshop setup scripts were reported as failed and every workshop
+  session showed a warning dialog. The instructions are now generated, without
+  the progress bar in the page header.
 
-* When static workshop instructions were enabled by setting
-  ``session.applications.workshop.path`` in the ``Workshop`` definition, the
-  workshop gateway ignored the value and always served the static HTML files
-  from the ``public`` subdirectory of the workshop files. This only worked for
-  the documented example value of ``public``, and any other relative or
-  absolute path resulted in the wrong content, or no content, being displayed
-  for the workshop instructions. The gateway now serves the static HTML files
-  from the directory given by ``path``, with a relative path being interpreted
-  relative to the directory holding the workshop files, normally
-  ``/opt/workshop``. Workshops using the value ``public`` are unaffected.
+* When `session.applications.workshop.path` was set in a `Workshop` definition
+  to serve static workshop instructions, the workshop gateway ignored it and
+  always served the `public` subdirectory of the workshop files. The static
+  HTML files are now served from the directory `path` gives. For more details
+  see [Static workshop instructions](static-workshop-instructions).
 
-* When workshop instructions rendered using the default ``educates`` Hugo
-  theme were made narrow in the workshop dashboard, by dragging the divider
-  between the instructions and the terminals, the buttons in the navigation
-  bar at the bottom of the instructions were squashed, overlapped each other,
-  or had their labels wrapped onto a second line. As the instructions become
-  narrower, the navigation bar now shows the back button as an arrow only,
-  shortens the ``Finish Workshop`` button to ``Finish``, hides the step
-  progress indicator, and at the narrowest widths shows the continue button
-  as an arrow only.
+* When using a 4.0.0 alpha release, the buttons of the navigation bar at the
+  bottom of the workshop instructions were squashed, overlapped or had their
+  labels wrapped when the instructions were made narrow in the workshop
+  dashboard. As the instructions narrow, the navigation bar now shows the back
+  and continue buttons as arrows, shortens "Finish Workshop" to "Finish" and
+  hides the step indicator.
 
-* When workshop instructions were rendered using the Hugo renderer with the
-  default ``educates`` theme, the ``workshop-instructions.css``,
-  ``workshop-instructions.js`` and ``workshop-instructions.html`` files of a
-  custom theme configured for the training portal were not applied. The
-  theme files are mounted into the workshop session from a secret, where each
-  file is a symbolic link, and Hugo skips symbolic links when copying files
-  into the generated instructions. The theme files are now copied, with the
-  symbolic links resolved, before the instructions are generated, so the
-  custom styles, scripts and additional page head content are applied.
+* When using a 4.0.0 alpha release, the default `educates` Hugo theme did not
+  apply the `workshop-instructions.css`, `workshop-instructions.js` and
+  `workshop-instructions.html` files of a theme configured for the training
+  portal to the workshop instructions. Their styles, scripts and page head
+  content are now applied.
 
 * When Docker was restarted, the local image registry and registry mirrors could
   come back at other addresses on the `kind` network, so pulls from
@@ -1277,30 +1246,18 @@ Bugs Fixed
   releases can now be changed at once. For more details see [Releases which fail
   to install](failed-helm-releases).
 
-* When the workshop image already had a ``workshop`` directory in the home
-  directory, workshop content downloaded using ``spec.workshop.files`` was
-  copied into the home directory rather than into ``/opt/workshop``, but only
-  the ``setup.d`` scripts under ``/opt/workshop`` were made executable after
-  the download. A script under ``$HOME/workshop/setup.d`` which lost its
-  execute permission when ``vendir`` unpacked an archive was skipped without
-  any message. Scripts under ``$HOME/workshop/setup.d`` are now made
-  executable as well.
+* When the workshop image already had a `workshop` directory in the home
+  directory, the `setup.d` scripts of workshop files downloaded with
+  `spec.workshop.files` were not made executable after the download, so a
+  script which lost its execute permission when `vendir` unpacked an archive
+  was skipped without any message. They are now made executable. For more
+  details see [Hosting using a HTTP server](hosting-using-a-http-server).
 
-* For about a minute after starting, the training portal, session manager
-  and tunnel manager each logged nine ``ERROR`` messages for
-  failed requests to list ``customresourcedefinitions.apiextensions.k8s.io``,
-  followed by the warning ``Not enough permissions to watch for resources``.
-  The kopf operator framework they run on watches custom resource
-  definitions to notice ones created or changed while it runs, and their
-  service accounts are not permitted to read them, so kopf fell back to
-  serving the custom resources it found at startup.
-  They now tell kopf to work that way from the start, so it no longer makes
-  the requests or logs the errors and the warning, and what they serve is
-  unchanged. An upgrade of Educates restarts them, which picks up any changed
-  Educates custom resource definitions. The ``educates:remote-access``
-  cluster role no longer has a rule for ``customresourcedefinitions`` in the
-  core API group, which granted nothing, since custom resource definitions
-  belong to the ``apiextensions.k8s.io`` API group.
+* When the training portal, session manager and tunnel manager started, each
+  logged nine `ERROR` messages over about a minute for requests to list custom
+  resource definitions, which their service accounts may not read, followed by
+  a warning about permissions. They no longer make the requests, and what they
+  serve is unchanged.
 
 * ``LookupService.status.url`` always gave the lookup service's URL with
   ``https``, also on an installation whose ingress is served over plain HTTP,
@@ -1486,24 +1443,16 @@ Bugs Fixed
   passes it to the lookup service, so setting it to ``debug`` makes the
   lookup service log more detail, such as a line for every REST API request.
 
-* The Kubernetes console of a workshop session failed to start, and could
-  not be opened, when the session's role did not allow reading, creating and
-  updating secrets in the session namespace, as with
-  ``session.namespaces.role`` set to ``view``, or a ``custom`` role which
-  does not grant them. The console keeps a CSRF key and an encryption key in
-  secrets in the session namespace, and wrote them itself as it started.
-  These secrets are now created with their keys when the workshop session is
-  created, and the session's service account can always get them, and the
-  console's settings, by name. The console only reads them, so it now works
-  under any role, without workshop users being able to create or update
-  secrets.
+* When the role of a workshop session did not allow creating and updating
+  secrets in the session namespace, as with `session.namespaces.role` set to
+  `view`, the Kubernetes console failed to start. The console now works under
+  any role, without workshop users being able to create or update secrets. For
+  more details see [Enabling the Kubernetes
+  console](enabling-the-kubernetes-console).
 
-* A login shell started with ``kubectl exec`` in a workshop session container
-  printed an error and the usage message of ``ps`` on standard error. The
-  shell profile checks whether the shell was started by ``sshd`` by looking
-  up its parent process, and a process started by ``kubectl exec`` has no
-  parent process in the container. The profile now skips that check when
-  there is no parent process, so nothing is printed.
+* When a login shell was started with `kubectl exec` in a workshop session
+  container, it printed an error and the usage message of `ps` on standard
+  error. The shell profile no longer prints them.
 
 * A key removed from a source secret never left its copies, and every copy of
   it was then updated every minute, without end. The same held for a label

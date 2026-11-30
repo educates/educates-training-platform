@@ -577,170 +577,115 @@ Features Changed
 * The browser JavaScript bundle for the workshop gateway application in the
   workshop base environment image is now generated using esbuild instead of
   browserify. This eliminates security alerts arising from the deprecated
-  elliptic package which was an indirect dependency of browserify, but for
-  which no fixed version is available.
+  elliptic package which was an indirect dependency of browserify, but for which
+  no fixed version is available.
 
-* The ``educates`` Hugo theme used when rendering workshop instructions has
-  been replaced with a new self contained implementation which no longer
-  depends on JavaScript code generated from the classic renderer. The original
-  theme is not included, and workshop instructions are always rendered with
-  the new theme.
+* The `educates` Hugo theme, which renders the instructions of every workshop,
+  has been replaced with a new implementation which no longer depends on code
+  from the classic renderer. The original theme is not included, so a workshop
+  cannot select it. For more details see [Instructions
+  rendering](instructions-rendering).
 
-* The ``baseurl`` short code for the Hugo renderer no longer includes a
-  trailing slash when expanded, so the documented usage of
-  ``{{<baseurl>}}/path`` now produces a URL with a single slash. Previously the
-  expansion always ended in a slash, resulting in a repeated slash. Although
-  web servers will generally collapse the repeated slash when workshop
-  instructions are served from a workshop session, in the case of static HTML
-  files generated using ``educates render-workshop``, where URLs are relative
-  to the root, the result was a URL starting with a double slash, which a
-  browser would incorrectly interpret as a scheme relative URL. Note that if
-  workshop instructions relied on the undocumented form ``{{<baseurl>}}path``,
-  without a slash after the short code, they will need to be updated to use the
-  documented form.
+* The `baseurl` shortcode of the Hugo renderer no longer expands with a trailing
+  slash, so the documented `{{<baseurl>}}/path` now gives a URL with a single
+  slash, which static HTML rendered by `educates workshop render` needs.
+  Instructions which wrote `{{<baseurl>}}path`, with no slash after the
+  shortcode, need to add one. For more details see [Embedding images and static
+  assets](embedding-images-and-static-assets).
 
-* If a user ends a workshop session, or attempts to return to one, after their
-  training portal login session has already expired, for example after leaving
-  the browser window open for a long period after the workshop session had
-  finished, they are now shown the workshop session finished page rather than
-  being redirected to the portal login page. Previously an expired login in
-  this situation could result in the portal login page being displayed, which
-  was undesirable when workshop sessions are coordinated by a custom front end
-  through the training portal REST API.
+* When a user ends a workshop session, or returns to one, after their training
+  portal login has expired, the training portal now shows the workshop session
+  finished page rather than its login page. The login page was unwanted when a
+  custom front end coordinates workshop sessions through the training portal
+  REST API.
 
-* The ``helm`` CLI included in the workshop base environment image has been
-  updated from the 3.x series to 4.x. Helm 4 is a new major release which
-  introduces breaking changes relative to Helm 3, so any workshops which use
-  the ``helm`` CLI should be verified against the newer Helm version to ensure
-  they still behave as expected.
+* Updated Helm version to 4.3.1. Helm 4 is a new major release which introduces
+  breaking changes relative to Helm 3, so any workshops which use the `helm` CLI
+  should be verified against it to ensure they still behave as expected.
 
-* A number of the command line tools bundled in the workshop base environment
-  image have been updated to their latest upstream releases, being ``helm``
-  4.3.1, ``hugo`` 0.167.0, ``skaffold`` 2.25.0 and ``kctrl`` 0.60.4. These
-  updates pick up releases built with a patched Go toolchain and updated
-  dependencies which resolve critical vulnerabilities reported against the
-  previously bundled versions.
+* Updated Hugo version to 0.167.0.
 
-* The ``code-server`` release which provides the workshop editor has been
-  updated from 4.125.0 to 4.141.0, bringing the embedded VS Code version from
-  1.125.0 to 1.141.0. The update resolves a critical vulnerability and a number
-  of high severity vulnerabilities reported against packages bundled with the
-  editor.
+* Updated Skaffold version to 2.25.0.
 
-* The Kubernetes dashboard backend used for the workshop console is now
-  rebuilt from the upstream 2.7.0 sources with a current Go toolchain and
-  patched dependency versions, rather than being copied as a prebuilt binary
-  from the upstream container image. This resolves all critical and the
-  majority of high severity vulnerabilities reported against the previously
-  bundled binary. The dashboard version and its behavior within workshop
-  sessions are unchanged.
+* Updated code-server version to 4.141.0, which provides VS Code 1.141.0 for the
+  workshop editor.
 
-* The ``vendir``, ``k9s`` and ``kustomize`` command line tools bundled in the
-  workshop base environment image are now rebuilt from their upstream release
-  sources with a current Go toolchain and patched dependency versions, rather
-  than using the prebuilt release binaries. Each of these tools is already at
-  the newest release its authors have published, and those releases still
-  carry critical vulnerabilities in their bundled dependencies, so rebuilding
-  is the only way to resolve them. The tool versions and their behavior are
-  unchanged.
+* The Kubernetes dashboard used for the workshop console is now built from its
+  2.7.0 sources with a current Go toolchain and patched dependencies, resolving
+  the critical vulnerabilities reported against the released binary. Its version
+  and behaviour are unchanged.
 
-* The Zot Registry used by the OCI image cache for workshop environments has
-  been updated from version 1.4.3 to 2.1.18, resolving a large number of
-  critical and high severity vulnerabilities reported against the old
-  version. The format of the synchronization rules able to be supplied under
-  ``environment.images.registries`` in the workshop definition is unchanged.
-  Any image cache contents from an existing deployment are re-indexed or
-  re-synchronized on demand, so no action is required when upgrading.
+* Updated `vendir` version to 0.46.2, `k9s` version to 0.51.0 and `kustomize`
+  version to 5.8.3. Each is now built from its release sources with patched
+  dependencies, as the published binaries carry critical vulnerabilities which
+  no newer release fixes.
 
-* The image registry deployed for workshop sessions and for workshop
-  environment image mirrors has been updated from the CNCF Distribution
-  registry version 2.8.3 to 3.1.2, with the registry binary additionally
-  rebuilt against a patched Go toolchain and updated dependencies so that no
-  known critical or high severity vulnerabilities remain. The registry
-  continues to be configured through the same environment variables, so
-  workshop definitions which enable a session image registry or an image
-  mirror require no changes. Note that registry 3.x no longer serves
-  manifests in the legacy Docker schema 1 format, which has been deprecated
-  since Docker 1.10 and does not affect images pushed by current tooling.
+* Updated Zot version to 2.1.22 for the shared OCI image cache of workshop
+  environments. The synchronization rules given under
+  `environment.images.registries` of a workshop definition take the same form as
+  before. For more details see [Shared OCI image cache](shared-oci-image-cache).
 
-* The set of ``kubectl`` versions bundled in the workshop base environment
-  image has changed. The 1.31, 1.32 and 1.33 versions have been dropped and
-  1.35, 1.36 and 1.37 have been added, so the supported range is now 1.34 to
-  1.37. The ``kubectl`` version is still selected automatically to match the
-  Kubernetes cluster the workshop session is connected to. For clusters older
-  than the supported range the oldest bundled version, 1.34, is used, and for
-  clusters newer than the supported range the most recent bundled version,
-  1.37, is used. Workshops which target clusters running Kubernetes 1.33 or
-  older may therefore see a larger client/server version skew and should be
-  verified against a supported cluster version.
+* Updated the version of the CNCF Distribution registry, deployed for the image
+  registry of a workshop session and for the image mirror of a workshop
+  environment, to 3.1.2. Workshop definitions need no change, but note that the
+  registry no longer serves images in the legacy Docker schema 1 format. For
+  more details see [Enabling session image
+  registry](enabling-session-image-registry).
 
-* The JDK versions included in the ``jdk8-environment``, ``jdk11-environment``,
-  ``jdk17-environment`` and ``jdk21-environment`` workshop base images have
-  been updated to the latest Eclipse Temurin patch releases, being 8u504-b01,
-  11.0.32.1+1, 17.0.20.1+1 and 21.0.12.1+1 respectively. The bundled Maven
-  and Gradle versions have also been updated. All four images now include
-  Maven 3.9.16. The ``jdk8-environment`` and ``jdk11-environment`` images
-  include Gradle 8.14.6, the latest version able to run on those JDK
-  versions, while the ``jdk17-environment`` and ``jdk21-environment`` images
-  include Gradle 9.8.1. Gradle 9 is a new major release which introduces
+* Updated the versions of `kubectl` in the workshop base image, which now covers
+  Kubernetes 1.34 to 1.37, adding 1.35, 1.36 and 1.37 and dropping 1.31, 1.32
+  and 1.33. A workshop session on a cluster older than 1.34 uses `kubectl` 1.34,
+  so a workshop targeting Kubernetes 1.33 or older should be checked against a
+  supported version.
+
+* Updated the JDK versions of the `jdk8-environment`, `jdk11-environment`,
+  `jdk17-environment` and `jdk21-environment` workshop base images to the
+  Eclipse Temurin releases 8u504-b01, 11.0.32.1+1, 17.0.20.1+1 and 21.0.12.1+1.
+
+* Updated Maven version to 3.9.16 in the JDK workshop base images.
+
+* Updated Gradle version to 8.14.6 in the `jdk8-environment` and
+  `jdk11-environment` workshop base images, the latest version able to run on
+  those JDK versions, and to 9.8.1 in the `jdk17-environment` and
+  `jdk21-environment` images. Gradle 9 is a new major release which introduces
   breaking changes relative to Gradle 8, so any workshops which use Gradle in
-  the JDK 17 or JDK 21 images should be verified against the newer Gradle
-  version to ensure they still behave as expected. One behaviour change
-  affects all four images: ``gradle init`` now aborts if the target directory
-  already contains any files, including hidden files, where previously it
-  would generate the new project alongside them. Since the home directory of
-  a workshop session is never empty, any workshop which has users run
-  ``gradle init`` directly in the home directory, or any other non-empty
-  directory, will need its instructions updated to either pass the
-  ``--overwrite`` option to ``gradle init`` or create the project in a new
-  empty subdirectory.
+  those images should be verified against it.
 
-* The ``conda-environment`` workshop base image has been updated to use
-  Miniconda 26.7.1-1, with the conda environment it provides now based on
-  Python 3.14 rather than Python 3.13. The bundled ``notebook`` and
-  ``jupyterlab`` packages have also been updated, to versions 7.6.3 and 4.6.4
-  respectively. Workshops which install additional conda or pip packages into
-  the default conda environment should be verified against the newer Python
-  version in case any of the packages they depend on do not yet support
-  Python 3.14.
+* The `gradle init` command of the JDK workshop base images now aborts when the
+  target directory already holds any files, hidden files included. As the home
+  directory of a workshop session is never empty, a workshop which runs `gradle
+  init` there needs to pass it the `--overwrite` option, or to create the
+  project in a new empty directory.
 
-* The ``vcluster`` software used by the ``vcluster`` workshop application has
-  been updated from 0.30.2 to 0.35.2, and the set of Kubernetes versions the
-  virtual cluster can provision has been updated. The 1.31 and 1.32 versions
-  have been dropped and 1.35 and 1.36 have been added, so the supported range
-  is now 1.33 to 1.36 with 1.36 the default. Workshops which pin the virtual
-  cluster to Kubernetes 1.31 or 1.32 through the ``vcluster`` application
-  ``version`` property must be updated to a supported version. Note that the
-  ``vcluster`` application can still provision Kubernetes 1.33, which is no
-  longer available for local Kind clusters, and cannot yet provision 1.37.
+* Updated Miniconda version to 26.7.1-1 in the `conda-environment` workshop base
+  image, whose default conda environment is now based on Python 3.14 rather than
+  3.13, with `notebook` 7.6.3 and `jupyterlab` 4.6.4. A workshop which installs
+  further conda or pip packages into it should check that they support Python
+  3.14.
 
-* The virtual cluster of the ``vcluster`` workshop application no longer
-  syncs its service accounts to the host cluster. Every pod it runs on the
-  host now runs under the one service account ``vc-workload-my-vcluster``
-  in the virtual cluster's namespace, which the session manager creates
-  naming the installation's image pull secrets. A host service account
-  synced for each virtual one was created together with the pods using it,
-  so a pod could start before it named the pull secrets, and the virtual
-  cluster's CoreDNS then failed to pull from a registry that requires them.
-  Synced pods do not mount a host service account token, so this changes
-  only host-side policies or identities that a workshop keyed on the host
-  service account of a virtual one.
+* Updated vcluster version to 0.35.2 for the `vcluster` workshop application.
+  Virtual clusters now default to Kubernetes 1.36, and the versions which can be
+  selected are 1.33 to 1.36, so a workshop which sets `version` to 1.31 or 1.32
+  needs to select a supported version. For more details see [Provisioning a
+  virtual cluster](provisioning-a-virtual-cluster).
 
-* The version of ``kind`` embedded in the ``educates`` CLI has been updated
-  from 0.29 to 0.33. As a result the default Kubernetes version used when
-  creating a local cluster with ``educates local cluster create`` has changed
-  from 1.33 to 1.36. A specific node image can still be selected using the
-  ``--kind-cluster-image`` option if a different Kubernetes version is required.
-  Note that ``kind`` 0.33 no longer publishes a node image for Kubernetes
-  1.33, so that version can no longer be selected through
-  ``--kubernetes-version``.
+* The virtual cluster of the `vcluster` workshop application no longer syncs its
+  service accounts to the host cluster, and every pod it runs on the host now
+  runs under the service account `vc-workload-my-vcluster`, which names the
+  image pull secrets of the installation. Only a host side policy or identity
+  keyed on a synced service account is affected. For more details see
+  [Provisioning a virtual cluster](provisioning-a-virtual-cluster).
 
-* ``educates version`` now also reports the git commit the binary was built
-  from, with a ``-dirty`` suffix when it was built from a modified working
-  tree. This makes otherwise-identical development builds — which all report
-  the floating ``latest`` or ``develop`` version — distinguishable. Release
-  binaries continue to report their release version and additionally show the
-  commit they were built from.
+* Updated the version of Kind embedded in the `educates` CLI to 0.33, so
+  `educates local cluster create` now creates a Kubernetes 1.36 cluster by
+  default, where it created 1.33 before. For more details see [Creating the
+  cluster](local-cluster-create).
+
+* The `educates version` command now takes a `--full` option, which also shows
+  the git commit the CLI was built from and the date of that commit, with a
+  `-dirty` suffix on a commit built from a modified working tree. Development
+  builds, which all report `latest` or `develop` as their version, can then be
+  told apart.
 
 * Workshop users can no longer list the namespaces of the cluster. The
   service account of every workshop session was bound to a cluster role

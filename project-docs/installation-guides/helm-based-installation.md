@@ -131,6 +131,8 @@ Installing the runtime chart without the operator
 
 The `educates-training-platform` chart installs the runtime components, `secrets-manager`, `lookup-service` and `session-manager`, straight from Helm with no operator. You then provide the cluster services yourself and set the chart's values directly, as `helm show values` lists them.
 
+The CA trust secret named by `global.clusterIngress.caCertificateRef` needs to hold the certificate of the CA under `ca.crt`. That is the only key of the secret the runtime components mount, so a private key it also holds does not reach their containers.
+
 The chart's subcharts carry the custom resource definitions of the runtime components, the `secrets.educates.dev`, `lookup.educates.dev` and `training.educates.dev` kinds, in their `crds/` directories. Helm applies a chart's custom resource definitions only when it installs a release, never when it upgrades or uninstalls one.
 
 You therefore need to apply them yourself before every install and upgrade, and tell Helm to leave them alone. To do this for an install, run:
@@ -153,6 +155,8 @@ The `--force-conflicts` option lets `kubectl` take over the fields set by Helm, 
 Note that `helm uninstall` leaves the custom resource definitions in place, together with every resource of their kinds. If you want those resources gone as well, you can delete the custom resource definitions with `helm show crds ... | kubectl delete -f -`.
 
 With Flux, the same is done by setting `spec.install.crds` and `spec.upgrade.crds` to `CreateReplace` on the `HelmRelease`. This is because the default for both, `Create`, never updates a custom resource definition that already exists.
+
+The `secrets-manager.replicas` value sets how many replicas of the secrets manager run, 1 by default. The replicas elect a leader, so that one copies secrets while the others stand by to take over, and above 1 the chart also renders a `PodDisruptionBudget`. The operator does not set the value, so an install through the `SecretsManager` resource runs one replica.
 
 Air-gapped and mirrored registries
 ----------------------------------

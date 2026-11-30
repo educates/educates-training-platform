@@ -21,6 +21,7 @@ educates local config explain gcp.project --kind gke
 
 The argument is a dotted field path, and with no argument the top-level fields are listed. The kind defaults to ``EducatesLocalConfig`` and is chosen with ``--kind``, which accepts a kind name or one of the short aliases ``local``, ``gke``, ``eks``, ``inline`` and ``escape``. The descriptions are the same ones the schema gives editors on hover, so a field documented here is documented in your editor too.
 
+(educates-local-config)=
 EducatesLocalConfig
 -------------------
 
@@ -316,6 +317,7 @@ This setting applies to workshops deployed to a cluster. A workshop deployed loc
 (overriding-styling-of-the-workshop)=
 (allowing-sites-to-embed-workshops)=
 (overriding-session-cookie-domain)=
+(session-manager-settings)=
 Session manager settings
 ------------------------
 
@@ -513,6 +515,7 @@ If an image cannot be pulled, such as a tag that does not exist or an image from
 kubectl describe pod -n educates -l app=image-puller
 ```
 
+(pre-puller-helper-image)=
 The pre-puller's own image
 --------------------------
 
@@ -539,6 +542,8 @@ Updating settings
 Configuration is applied by re-running ``educates admin platform deploy`` with the changed file, or by re-applying the custom resources in a GitOps flow. The operator reconciles differences in place. Configuration changes will not necessarily affect training portals or workshop environments which already exist.
 
 The mode of the ``EducatesClusterConfig`` (``Managed`` or ``Inline``) and how each of its cluster services is provided are immutable once set. These are the certificates provider (``ingress.certificates.provider``), the ingress controller provider (``ingress.controller.provider``), the DNS provider (``dns.provider``) and the policy enforcement engines and Kyverno provider (``policyEnforcement``). Switching any of them requires deleting and re-creating the installation, for example with ``educates admin platform delete`` followed by a new deploy.
+
+Removing ``ingress``, ``policyEnforcement`` or its ``kyverno`` block once set is rejected too, as is adding or removing a ``dns`` whose provider is not ``None``. Settings within a bundled cluster service, such as the Route53 options of the bundled external-dns, can still be changed in place. When a deploy would make a change the API server rejects, ``educates admin platform deploy`` fails with a message naming the setting that cannot change.
 
 Note that on the local configuration, switching between plain HTTP and HTTPS, by setting or clearing ``ingress.insecure`` or by setting a custom ``ingress.domain`` in place of the ``nip.io`` default, changes the certificates provider.
 

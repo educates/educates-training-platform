@@ -121,6 +121,8 @@ The external-dns chart carries two custom resource definitions, `DNSEndpoint` an
 
 Note that custom resource definitions are shared by the whole cluster, and the operator always replaces these with the version it bundles. Any other external-dns installation on the same cluster therefore runs against that version too.
 
+Note that the bundled external-dns reads only annotations with the `external-dns.kubernetes.io/` prefix. If its `sources` include resources of your own, such as `ingress`, annotate them with that prefix rather than `external-dns.alpha.kubernetes.io/`, or external-dns removes the DNS records it created for them.
+
 The charts for cert-manager, Contour and Kyverno ship their custom resource definitions as part of their releases, which upgrade them along with everything else.
 
 After it installs or upgrades a cluster service, the reconciler waits for the workloads of the service to roll out before the service counts as ready. These are the three cert-manager deployments, the Contour deployment and its Envoy daemon set, the external-dns deployment and the four Kyverno controller deployments.

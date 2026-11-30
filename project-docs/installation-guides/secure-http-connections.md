@@ -37,10 +37,11 @@ With the ``BundledCertManager`` provider and an ACME issuer, the operator instal
 
 Wildcard certificates require the DNS01 challenge, as Let's Encrypt does not issue wildcards through HTTP01. This is why these scenarios need DNS provider credentials, through Workload Identity on GKE or IRSA on EKS.
 
+(certificates-from-a-custom-ca)=
 Certificates from a custom CA
 -----------------------------
 
-With the ``BundledCertManager`` provider and a ``CustomCA`` issuer, the operator installs cert-manager and issues the wildcard certificate from a CA you supply as a secret. The CA key pair cert-manager signs with is named in ``customCA.caKeyPairSecretRef``, a secret holding the CA certificate under ``tls.crt`` and its private key under ``tls.key``, and optionally the root certificate under ``ca.crt``. The operator checks that the secret holds both keys and that its certificate is a CA before installing anything, and reports a problem on the ``CertificatesReady`` condition.
+With the ``BundledCertManager`` provider and a ``CustomCA`` issuer, the operator installs cert-manager and issues the wildcard certificate from a CA you supply as a secret. The CA key pair cert-manager signs with is named in ``customCA.caKeyPairSecretRef``, a secret holding the CA certificate under ``tls.crt`` and its private key under ``tls.key``, and optionally the root certificate under ``ca.crt``. The operator checks that the secret holds both keys and that its certificate is a CA before installing anything, and reports a problem on the ``CertificatesReady`` condition with the reason ``CAKeyPairNotFound``, ``CAKeyPairIncomplete``, ``CAKeyPairUnparseable`` or ``CAKeyPairNotCA``.
 
 If the CA is an intermediate and Educates components should trust a different certificate, such as its root, you can name a CA trust secret holding that certificate under ``ca.crt`` in the optional ``customCA.caCertificateSecretRef``. Both references take an optional ``namespace``, which defaults to the operator namespace.
 
@@ -89,6 +90,7 @@ If TLS is terminated outside the cluster, as described under external proxies an
 
 If the certificate presented outside the cluster was issued by a CA that is not publicly trusted, name a CA trust secret holding the certificate of that CA under ``ca.crt`` in ``none.caCertificateSecretRef``, so Educates components trust it. It takes an optional ``namespace``, which defaults to the operator namespace. Note that the ``none`` block is accepted only with the ``None`` provider.
 
+(certificates-in-inline-mode)=
 Certificates in Inline mode
 ---------------------------
 
@@ -98,6 +100,7 @@ Both references take an optional ``namespace``, which defaults to the operator n
 
 The operator checks the wildcard certificate as it checks a ``StaticCertificate``, against the CA trust secret when you name one, and reports a problem on the ``CertificatesReady`` condition with the same reasons. It publishes the wildcard certificate secret, with its namespace, as ``status.ingress.wildcardCertificateSecretRef``, and updates the status when either secret changes.
 
+(trusting-the-ingress-ca)=
 Trusting the ingress CA
 -----------------------
 
@@ -107,11 +110,15 @@ With a custom CA in Managed mode, its certificate comes from the CA trust secret
 
 The operator keeps it up to date when that source secret changes, and publishes it as ``status.ingress.caCertificateSecretRef`` of the ``EducatesClusterConfig``. The session manager, lookup service, training portals and workshop sessions trust the ingress certificates through it. So do the cluster nodes, through the node CA injector that the session manager installs whenever a CA is configured, unless ``nodeCATrust.mode`` on the ``SessionManager`` resource is ``Disabled``.
 
+If a CA trust secret you name is missing, has no ``ca.crt`` or holds no valid certificate under it, ``CertificatesReady`` turns ``False`` with the reason ``CATrustSecretNotFound``, ``CATrustSecretIncomplete`` or ``CATrustSecretUnparseable``.
+
+The session manager and the training portals add the CA certificate to a copy of the system CA bundle when they start, and the ``SSL_CERT_FILE``, ``REQUESTS_CA_BUNDLE``, ``CURL_CA_BUNDLE``, ``GIT_SSL_CAINFO`` and ``NODE_EXTRA_CA_CERTS`` environment variables of their containers point at it, so a tool such as ``curl`` run in them with ``kubectl exec`` trusts the CA too. Workshop session containers instead have an init container install the CA into the operating system trust store, as the command line tools they provide need it there.
+
 With a custom CA the CA's private key stays in the namespace of the CA key pair and in the ``cert-manager`` namespace, where the operator copies it for cert-manager's issuer. With a ``StaticCertificate`` or the ``None`` provider no CA private key is involved at all.
 
 A CA override on the ``SessionManager`` resource, ``ingressOverrides.caCertificateSecretRef``, follows the same rule. It names a CA trust secret holding ``ca.crt``, with an optional ``namespace`` that defaults to the operator namespace. The operator copies its ``ca.crt`` alone into a secret named ``educates-session-manager-ingress-ca`` in its own namespace, which the session manager, and the training portals and workshop sessions it creates, receive in place of ``educates-ingress-ca``.
 
-The cluster nodes follow the override too. The node CA injector receives ``educates-session-manager-ingress-ca`` in place of ``educates-ingress-ca``, and is installed even when the cluster itself publishes no CA. If that secret is missing or holds no valid certificate under ``ca.crt``, the ``SessionManager`` reports ``Ready`` as ``False`` with a reason naming the problem.
+The cluster nodes follow the override too. The node CA injector receives ``educates-session-manager-ingress-ca`` in place of ``educates-ingress-ca``, and is installed even when the cluster itself publishes no CA. If that secret is missing or holds no valid certificate under ``ca.crt``, the ``SessionManager`` reports ``Ready`` as ``False`` with the same reasons as a CA trust secret of the ``EducatesClusterConfig``.
 
 Changing the certificate provider
 ---------------------------------

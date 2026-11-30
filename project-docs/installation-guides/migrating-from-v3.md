@@ -28,6 +28,7 @@ You can then write a version 4 configuration file for your scenario, as describe
 
 The last step is to apply your workshop resources again. Before applying the exported resources, remove from them `status`, `metadata.uid`, `metadata.resourceVersion` and similar fields set by the server, which is not needed when applying them from your own files. Training portals will create their workshop environments again from scratch, and any workshop sessions in progress on the version 3 installation are not preserved.
 
+(migrating-from-v3-configuration)=
 Translating your version 3 configuration
 ----------------------------------------
 
@@ -62,10 +63,15 @@ Common version 3 values map to version 4 fields as follows:
 |                                         | gcp.externalDNSServiceAccount (GKE kind)                   |
 | clusterSecurity / policy engines        | policyEnforcement.clusterEngine / workshopEngine (Inline)  |
 | imageRegistry (mirror)                  | imageRegistry.prefix (Inline / EducatesClusterConfig)      |
+| clusterSecrets.pullSecretRefs           | imageRegistry.pullSecrets, Secrets in the                  |
+|                                         | operator namespace / local secrets cache (Local)           |
 | imageVersions                           | imageVersions (same shape)                                 |
 | imagePuller.enabled                     | imagePrePuller.enabled                                     |
 | imagePuller.prePullImages               | imagePrePuller.images and includeDefaultImages, see below  |
 | lookupService.enabled                   | lookupService (boolean toggle)                             |
+| localKindCluster                        | cluster (Local), apart from listenAddress and              |
+|                                         | registryMirrors, see below                                 |
+| localDNSResolver                        | resolver (Local), apart from targetAddress, see below      |
 ```
 
 Version 3 pre-pulled the training portal image and then each name in `imagePuller.prePullImages`, which defaulted to `base-environment`. Version 4 pre-pulls its default images, the training portal and the workshop base environment, and then each entry of `imagePrePuller.images`, which is either the short `name` of an image or its full `image` reference. To pre-pull the same images as before:
@@ -82,6 +88,8 @@ In version 3, `imageRegistry` replaced the registry host and namespace of the Ed
 A version 3 mirror whose namespace ends in `educates` is reached with the host and the rest of the namespace as the prefix. This is the host alone for the namespace `educates`, and `registry.internal/mirror` for the namespace `mirror/educates` on `registry.internal`. Any other mirror needs the images copied into the layout the [air-gapped installation](airgapped-installation) guide describes.
 
 In Managed mode the prefix also moves the cluster services the operator installs, such as cert-manager to `<prefix>/jetstack/cert-manager-controller`, so their images need copying under the same prefix too.
+
+The version 3 `trainingPortal.credentials` and `trainingPortal.clients` settings, which set the credentials every training portal shared, have no version 4 equivalent. Each training portal gets credentials of its own, which you can set by referencing secrets from its `TrainingPortal` resource, as described in [overriding portal credentials](overriding-portal-credentials).
 
 Anything a scenario kind cannot express can be set through `EducatesConfig`, which carries the four custom resource specs as they are. While declaring your configuration again, it helps to keep your version 3 `values.yaml` open beside the [configuration settings](configuration-settings) reference. The JSON schemas give completion and validation in your editor as you go.
 

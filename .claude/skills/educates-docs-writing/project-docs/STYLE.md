@@ -32,8 +32,11 @@ reference following them.
   sentence case ("Enabling the local Git server"), as a gerund or a noun
   phrase ("Overriding the ingress domain", "Resource budget for namespaces").
 * Put a MyST label `(slug)=` on the line directly above a heading only when
-  something links to it, its slug the heading text in lower case with hyphens.
-  Link to it as `[Heading text](slug)`, as in "see [Workshop
+  something links to it. On a page whose labels share a prefix, the slug takes
+  that prefix and the heading's main words, as `secret-copier-keys` does for
+  "Selecting the keys copied" on the `SecretCopier` page. On a page without
+  one, the slug is the heading text in lower case with hyphens. Link to it as
+  `[Heading text](slug)`, as in "see [Workshop
   definition](workshop-definition)", and link sparingly.
 
 ## Paragraphs and lists

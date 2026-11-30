@@ -8,57 +8,23 @@ Note that the information here is believed to be accurate at the time of writing
 Comparison summary
 ------------------
 
-```text
-|                | Educates           | Instruqt        | Killercoda      | Strigo          | CloudShare      |
-|----------------|--------------------|-----------------|-----------------|-----------------|-----------------|
-| Open source    | Yes (Apache 2.0)   | No              | No              | No              | No              |
-|----------------|--------------------|-----------------|-----------------|-----------------|-----------------|
-| Hosting model  | Self-hosted        | SaaS only       | SaaS only       | SaaS only       | SaaS only       |
-|----------------|--------------------|-----------------|-----------------|-----------------|-----------------|
-| Initial setup  | $ (your            | $$$             | Free            | $$$             | $$$$            |
-| cost           | infrastructure)    |                 |                 |                 |                 |
-|----------------|--------------------|-----------------|-----------------|-----------------|-----------------|
-| Ongoing cost   | $ (infrastructure  | $$$ to $$$$     | Free to $       | $$$ to $$$$     | $$$$            |
-|                | and management)    |                 |                 |                 |                 |
-|----------------|--------------------|-----------------|-----------------|-----------------|-----------------|
-| Content as     | Yes (Markdown in   | Yes (Markdown   | Yes (Markdown   | Partial (GitHub | No              |
-| code           | Git)               | and YAML)       | in Git)         | integration)    |                 |
-|----------------|--------------------|-----------------|-----------------|-----------------|-----------------|
-| Content        | Git, OCI registry  | Platform-hosted | Git repository  | Platform-hosted | Platform-hosted |
-| distribution   | or web server      |                 |                 |                 |                 |
-|----------------|--------------------|-----------------|-----------------|-----------------|-----------------|
-| Learner        | Container,         | Cloud VMs (AWS, | Linux VMs,      | Cloud VMs (AWS, | Cloud VMs,      |
-| environment    | Kubernetes         | Azure, GCP),    | Docker,         | Azure, GCP),    | complex         |
-|                | namespace,         | containers,     | Kubernetes      | Linux, Windows  | multi-VM        |
-|                | vcluster, VM       | Kubernetes      |                 |                 | environments    |
-|                | (KubeVirt), remote |                 |                 |                 |                 |
-|                | VM (Crossplane)    |                 |                 |                 |                 |
-|----------------|--------------------|-----------------|-----------------|-----------------|-----------------|
-| Kubernetes     | Yes (runs on       | No              | No              | No              | No              |
-| native         | Kubernetes)        |                 |                 |                 |                 |
-|----------------|--------------------|-----------------|-----------------|-----------------|-----------------|
-| Embedded       | Yes                | Yes             | Yes             | Yes             | Yes             |
-| terminal       |                    |                 |                 |                 |                 |
-|----------------|--------------------|-----------------|-----------------|-----------------|-----------------|
-| Embedded IDE   | Yes (VS Code)      | Yes             | Yes             | Yes (code       | No              |
-|                |                    |                 |                 | editor)         |                 |
-|----------------|--------------------|-----------------|-----------------|-----------------|-----------------|
-| Instructor-led | Yes (training      | Yes (instructor | No              | Yes (full       | Yes (video,     |
-| support        | portal, shared     | dashboard,      |                 | virtual         | chat, over the  |
-|                | sessions)          | messaging)      |                 | classroom with  | shoulder)       |
-|                |                    |                 |                 | video)          |                 |
-|----------------|--------------------|-----------------|-----------------|-----------------|-----------------|
-| Training       | Yes (builtin)      | Yes             | Yes (public     | Yes             | Yes             |
-| portal         |                    |                 | catalog)        |                 |                 |
-|----------------|--------------------|-----------------|-----------------|-----------------|-----------------|
-| REST API       | Yes                | Yes (GraphQL)   | No              | Yes             | Yes             |
-|----------------|--------------------|-----------------|-----------------|-----------------|-----------------|
-| Custom         | Full control       | Yes (via API)   | No              | Yes (branded    | Limited (logo   |
-| branding       | (self-hosted)      |                 |                 | courses)        | only)           |
-|----------------|--------------------|-----------------|-----------------|-----------------|-----------------|
-| Data           | Full control (your | Vendor-managed  | Vendor-managed  | Vendor-managed  | Vendor-managed  |
-| sovereignty    | cluster)           |                 |                 |                 |                 |
-```
+|                        | Educates                                                                         | Instruqt                                            | Killercoda                    | Strigo                                      | CloudShare                               |
+|------------------------|----------------------------------------------------------------------------------|-----------------------------------------------------|-------------------------------|---------------------------------------------|------------------------------------------|
+| Open source            | Yes (Apache 2.0)                                                                 | No                                                  | No                            | No                                          | No                                       |
+| Hosting model          | Self-hosted                                                                      | SaaS only                                           | SaaS only                     | SaaS only                                   | SaaS only                                |
+| Initial setup cost     | $ (your infrastructure)                                                          | $$$                                                 | Free                          | $$$                                         | $$$$                                     |
+| Ongoing cost           | $ (infrastructure and management)                                                | $$$ to $$$$                                         | Free to $                     | $$$ to $$$$                                 | $$$$                                     |
+| Content as code        | Yes (Markdown in Git)                                                            | Yes (Markdown and YAML)                             | Yes (Markdown in Git)         | Partial (GitHub integration)                | No                                       |
+| Content distribution   | Git, OCI registry or web server                                                  | Platform-hosted                                     | Git repository                | Platform-hosted                             | Platform-hosted                          |
+| Learner environment    | Container, Kubernetes namespace, vcluster, VM (KubeVirt), remote VM (Crossplane) | Cloud VMs (AWS, Azure, GCP), containers, Kubernetes | Linux VMs, Docker, Kubernetes | Cloud VMs (AWS, Azure, GCP), Linux, Windows | Cloud VMs, complex multi-VM environments |
+| Kubernetes native      | Yes (runs on Kubernetes)                                                         | No                                                  | No                            | No                                          | No                                       |
+| Embedded terminal      | Yes                                                                              | Yes                                                 | Yes                           | Yes                                         | Yes                                      |
+| Embedded IDE           | Yes (VS Code)                                                                    | Yes                                                 | Yes                           | Yes (code editor)                           | No                                       |
+| Instructor-led support | Yes (training portal, shared sessions)                                           | Yes (instructor dashboard, messaging)               | No                            | Yes (full virtual classroom with video)     | Yes (video, chat, over the shoulder)     |
+| Training portal        | Yes (builtin)                                                                    | Yes                                                 | Yes (public catalog)          | Yes                                         | Yes                                      |
+| REST API               | Yes                                                                              | Yes (GraphQL)                                       | No                            | Yes                                         | Yes                                      |
+| Custom branding        | Full control (self-hosted)                                                       | Yes (via API)                                       | No                            | Yes (branded courses)                       | Limited (logo only)                      |
+| Data sovereignty       | Full control (your cluster)                                                      | Vendor-managed                                      | Vendor-managed                | Vendor-managed                              | Vendor-managed                           |
 
 Educates
 --------

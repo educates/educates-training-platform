@@ -5,8 +5,8 @@ description: >
   user docs pages and release notes under project-docs/, developer docs under
   developer-docs/, and READMEs. Use for any change to those files: a new or
   edited page, a release-notes entry, a README, a docs review or rewrite, or
-  the docs a code change needs. Not for code, code comments, CLI help text or
-  workshop content, which the educates-workshop-authoring skill covers.
+  the docs a code change needs. Not for code, code comments or CLI help text.
+  Workshop content is for the educates-workshop-authoring skill.
 ---
 
 # Educates Docs Writing

@@ -39,6 +39,7 @@ Depending on the Docker Desktop version you are running, you may also need to en
 
 * Use kernel networking for UDP (Settings->Resources->Network).
 
+(downloading-the-cli)=
 Downloading the CLI
 -------------------
 
@@ -85,7 +86,7 @@ curl -o educates -sL https://github.com/educates/educates-training-platform/rele
 
 ::::
 
-If you are running macOS with Apple silicon (arm64), the Intel 64 (amd64) binary will still work and be run under Rosetta emulation, however, by using it you will be able to use both `amd64` and `arm64` images in the Kubernetes cluster. If you use the Apple silicon (arm64) binary you will only be able to use `amd64` images in the Kubernetes cluster. Neither of the macOS binaries are signed so you will need to tell macOS to trust it before you can run it.
+If you are running macOS with Apple silicon (arm64), the Intel 64 (amd64) binary will still work and be run under Rosetta emulation, however, by using it you will be able to use both `amd64` and `arm64` images in the Kubernetes cluster. If you use the Apple silicon (arm64) binary you will only be able to use `arm64` images in the Kubernetes cluster. Neither of the macOS binaries are signed so you will need to tell macOS to trust it before you can run it.
 
 The `educates` CLI is also published as the `educates-cli` container image, a multi-architecture (amd64/arm64) Linux image with the binary at `/educates`. It can be run directly, or used in a `Dockerfile` if needing to embed the `educates` CLI in a container image:
 
@@ -95,16 +96,18 @@ FROM fedora:42
 COPY --from=ghcr.io/educates/educates-cli:X.Y.Z /educates /usr/local/bin/educates
 ```
 
-Replace `X.Y.Z` with the version of Educates you want to use. The image is public; if you get an authentication failure make sure you haven't previously logged into GitHub container registry with a GitHub personal access token which has since expired, as that will cause a failure even though the image is public.
+Replace `X.Y.Z` with the version of Educates you want to use. Note that the image is public, so if you get an authentication failure, check that you haven't previously logged into GitHub container registry with a GitHub personal access token which has since expired. An expired token causes a failure even though the image is public.
 
 Default ingress domain
 ----------------------
 
 Educates requires a valid fully qualified domain name (FQDN) to use with Kubernetes ingresses which it creates.
 
-Every local cluster is served through one router, which listens on an IP address of your local machine, the router address, kept in `router.yaml` in the data home. `educates local config init`, or `educates local cluster create` when `router.yaml` does not exist yet, writes the IP address of your local machine there, with a comment saying so. By default, the `educates` CLI then uses the `nip.io` name of that address as the ingress domain. For example `192-168-1-1.nip.io`.
+Every local cluster is served through one router, which listens on an IP address of your local machine, the router address, kept in `router.yaml` in the data home. `educates local config init`, or `educates local cluster create` when `router.yaml` does not exist yet, writes the IP address of your local machine there, with a comment saying so. By default, the `educates` CLI then uses the `nip.io` name of that address as the ingress domain, such as `192-168-1-1.nip.io`.
 
-The IP address of your local machine can change when you move between networks, and the router then no longer listens on an address your machine has. An alias such as `10.10.10.1`, added to a network interface as [router address](local-router-address) describes, survives network changes. Set `address` in `router.yaml` to it before creating the cluster. A loopback address such as `127.0.0.1` can't be used, since pods inside the cluster would resolve the ingress domain to themselves, and neither can `0.0.0.0`.
+The IP address of your local machine can change when you move between networks, and the router then no longer listens on an address your machine has. An alias such as `10.10.10.1`, added to a network interface as [router address](local-router-address) describes, survives network changes. Set `address` in `router.yaml` to it before creating the cluster.
+
+Note that a loopback address such as `127.0.0.1` can't be used, since pods inside the cluster would resolve the ingress domain to themselves, and neither can `0.0.0.0`.
 
 If a `nip.io` address is relied upon, some features of Educates may not be able to be used. This is because those features require that you also have access to a wildcard TLS certificate for the ingress domain. Since you don't control the `nip.io` domain, there is no way for you to generate the required TLS certificate using a service such as LetsEncrypt. You could however using your own self signed certificate authority (CA) create a wildcard TLS certificate for the `nip.io` domain but you will need to configure macOS to use the CA, as well as configure Educates to know about the CA.
 
@@ -121,9 +124,13 @@ To create a local Kubernetes cluster using Kind and deploy Educates, run the com
 educates local cluster create
 ```
 
-If no local configuration file exists yet, this command creates a default one for you, prints where it wrote it, and continues with the default settings, so you do not need to initialise anything first. It also writes the IP address of your local machine as the router address, when none is set yet. If it can't detect the IP address of your local machine, it writes the file without one and stops, saying what to set. To view or change that configuration afterwards use `educates local config view` or `educates local config edit`; to write it out ahead of time (for example to customise it before the first install) run `educates local config init`.
+If no local configuration file exists yet, this command creates a default one for you, prints where it wrote it and continues with the default settings, so you do not need to initialize anything first. It also writes the IP address of your local machine as the router address, when none is set yet. If it can't detect the IP address of your local machine, it writes nothing and stops, saying how to set the router address.
 
-With the default configuration the cluster is served over plain HTTP using a `nip.io` ingress domain, so no TLS certificate or certificate authority is needed and the cluster comes up ready to use. This is the quickest way to start experimenting. Some browser features that require a secure context, such as clipboard access, may be limited over plain HTTP, and a few Educates features such as the per session image registry require a trusted secure ingress. When you want trusted HTTPS, see [Serving workshops over HTTPS](serving-workshops-over-https) below.
+To view or change that configuration afterwards, use `educates local config view` or `educates local config edit`. To write it out ahead of time, for example to customize it before the first install, run `educates local config init`.
+
+With the default configuration the cluster is served over plain HTTP using a `nip.io` ingress domain, so no TLS certificate or certificate authority is needed and the cluster comes up ready to use. This is the quickest way to start experimenting.
+
+Note that some browser features that require a secure context, such as clipboard access, may be limited over plain HTTP, and a few Educates features such as the per session image registry require a trusted secure ingress. When you want trusted HTTPS, see [Serving workshops over HTTPS](serving-workshops-over-https) below.
 
 This command will perform the following steps:
 
@@ -131,7 +138,7 @@ This command will perform the following steps:
 
 * Deploy an image registry accessible via port 5001 on the local machine, and configure the cluster to trust it.
 
-* Install the Educates operator, which in turn installs the required cluster services: Contour as the ingress controller exposed via ports 80/443 on the local machine, and a security policy engine. When you configure trusted HTTPS with a local root CA, cert-manager is also installed to issue TLS certificates from a CA minted from that root.
+* Install the Educates operator, which in turn installs the required cluster services. These are Contour as the ingress controller, exposed via ports 80 and 443 on the local machine, and a security policy engine. When you configure trusted HTTPS with a local root CA, cert-manager is also installed to issue TLS certificates from a CA minted from that root.
 
 * Deploy the Educates training platform components.
 
@@ -161,11 +168,15 @@ Next, set the ingress domain in the configuration. Setting a domain turns off th
 educates local config set ingress.domain educates-local-dev.test
 ```
 
-Then create a root certificate authority (CA). With no `--cert`/`--key` arguments a root CA is generated for you and cached locally. Its private key never leaves your machine: each cluster receives only a CA that Educates mints from the root for the cluster's ingress domain, so you trust the root once and it covers every ingress domain you use locally. If you use `mkcert`, you can register its root CA with its key instead, so that you do not trust a second root, or serve a `mkcert` wildcard certificate, which installs no cert-manager; see [the local environment guide](custom-ingress-domain) for both. Create the root CA with:
+Then create a root certificate authority (CA). With no `--cert` and `--key` options a root CA is generated for you and cached locally. Create the root CA with:
 
 ```
 educates local secrets add ca educates-local-ca
 ```
+
+The private key of the root CA never leaves your machine. Each cluster receives only a CA that Educates mints from the root for the cluster's ingress domain, so you trust the root once and it covers every ingress domain you use locally.
+
+If you use `mkcert`, you can instead register its root CA with its key, so that you do not trust a second root, or serve a `mkcert` wildcard certificate, which installs no cert-manager. Both are described under [custom ingress domain](custom-ingress-domain) in the local environment guide.
 
 Finally create the cluster, running `educates local cluster delete` first if you already created the plain HTTP cluster:
 
@@ -173,7 +184,7 @@ Finally create the cluster, running `educates local cluster delete` first if you
 educates local cluster create
 ```
 
-Educates mints a CA for `educates-local-dev.test` from your root CA, installs cert-manager, issues the wildcard certificate from that CA, and serves workshop URLs over HTTPS.
+Educates mints a CA for `educates-local-dev.test` from your root CA, installs cert-manager, issues the wildcard certificate from that CA and serves workshop URLs over HTTPS.
 
 (trusting-the-workshop-certificates)=
 Trusting the workshop certificates
@@ -205,7 +216,7 @@ sudo cp educates-local-ca.pem /usr/local/share/ca-certificates/educates-local-ca
 sudo update-ca-certificates
 ```
 
-Note that Chrome on Linux does not use the system trust store; it reads the NSS database in your home directory instead:
+Note that Chrome on Linux does not use the system trust store. It reads the NSS database in your home directory instead, which you can import the certificate into with:
 
 ```
 certutil -d sql:$HOME/.pki/nssdb -A -t "C,," -n educates-local-ca -i educates-local-ca.pem
@@ -218,7 +229,7 @@ sudo cp educates-local-ca.pem /etc/pki/ca-trust/source/anchors/educates-local-ca
 sudo update-ca-trust
 ```
 
-Note that Chrome on Linux does not use the system trust store; it reads the NSS database in your home directory instead:
+Note that Chrome on Linux does not use the system trust store. It reads the NSS database in your home directory instead, which you can import the certificate into with:
 
 ```
 certutil -d sql:$HOME/.pki/nssdb -A -t "C,," -n educates-local-ca -i educates-local-ca.pem
@@ -227,9 +238,9 @@ certutil -d sql:$HOME/.pki/nssdb -A -t "C,," -n educates-local-ca -i educates-lo
 
 ::::
 
-Firefox maintains its own certificate store on every platform. Import the PEM file via Settings → Privacy & Security → Certificates → View Certificates → Authorities → Import, and check "Trust this CA to identify websites".
+Firefox maintains its own certificate store on every platform. To have Firefox trust the root CA, import the PEM file (Settings->Privacy & Security->Certificates->View Certificates->Authorities->Import), and select the option to trust the CA to identify web sites.
 
-Restart your browser after importing for the change to take effect. The import only needs to be done once: the CA of every future cluster is minted from the same root, whatever its ingress domain.
+Restart your browser after importing for the change to take effect. The import only needs to be done once, since the CA of every future cluster is minted from the same root, whatever its ingress domain.
 
 Deploying a workshop
 --------------------

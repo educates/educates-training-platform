@@ -36,7 +36,8 @@ After the universal pre-flight:
   commit the user thinks it will. Show the target commit (sha + subject line) as part
   of the confirmation.
 - For **rc tags only**: check the release notes exist on the release branch
-  (`project-docs/release-notes/version-X.Y.Z.md`, referenced from
+  (`project-docs/release-notes/version-X.Y.Z.md`, written with the
+  `educates-docs-writing` skill and referenced from
   `project-docs/index.rst`). Missing notes do not block an rc, but warn: an rc is a
   concrete candidate to become the final release, and the finish-release checks
   refuse to ship without the notes, so an rc cut without them cannot be the build

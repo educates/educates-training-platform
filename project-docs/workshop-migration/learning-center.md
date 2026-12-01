@@ -103,7 +103,7 @@ spec:
     files: github.com/{organization}/{repository}
 ```
 
-This entry is no longer supported, and is replaced with a new format, where a configuration snippet for ``vendir`` is instead supplied.
+This entry is no longer supported, and is replaced with a new format, where a configuration snippet for ``vendir`` is instead supplied. A ``Workshop`` which still sets ``spec.content.files`` is rejected when it is applied, since the property is not in the custom resource definition.
 
 For the case of downloading workshop content hosted on GitHub you now need to use:
 
@@ -320,15 +320,9 @@ Note that one of the reasons that editor extensions are no longer installed by d
 Workshop instructions renderer
 ------------------------------
 
-In Learning Center workshop instructions could be provided as either Markdown
-or AsciiDoc. These were rendered using a custom HTML renderer implemented as
-part of the platform, which Educates called the classic renderer.
+In Learning Center workshop instructions could be provided as either Markdown or AsciiDoc. These were rendered using a custom HTML renderer implemented as part of the platform, which Educates called the classic renderer.
 
-Educates renders workshop instructions with the Hugo static site generator,
-and the classic renderer was removed in Educates 4.0. The instructions of a
-Learning Center workshop therefore need to be converted to the format Hugo
-uses, as described in [converting a classic workshop to
-Hugo](converting-a-classic-workshop).
+Educates now renders workshop instructions only with the Hugo static site generator, and no longer supports the classic renderer. The instructions of a Learning Center workshop therefore need to be converted to the format Hugo uses, as described in [converting a classic workshop to Hugo](converting-a-classic-workshop).
 
 Portal default workshop settings
 --------------------------------

@@ -63,88 +63,97 @@ git log --merges <previous-tag-or-commit>..HEAD
 
 ## Step 4: Categorize Changes
 
-Map changes to sections by scanning commits and file diffs:
+Map each user-facing change to a section by scanning commits and file diffs.
+The sections, in the order the file holds them:
 
-| Category | What to look for |
+| Section | What to look for |
 |---|---|
-| **New Features** | New files, new commands, new config options; commit keywords: "add", "new", "feature", "support for" |
-| **Features Changed** | Modified existing files, version bumps, config changes; keywords: "update", "change", "modify", "improve", "refactor" |
-| **Removed Features** | A feature, property, binary or bundled version that is gone in this release, as opposed to deprecated (still works) or changed (works differently); keywords: "remove", "drop", "no longer included". The entry's point must be the removal: when a removal is incidental to a change, such as versions dropped by an upgrade, the entry stays in Features Changed. Say what to use instead. |
-| **Deprecations** | Things still supported but on the way out; keywords: "deprecate", "deprecated". Note the removal timeline (and any upstream timeline it tracks). |
-| **Bugs Fixed** | Error handling, corrections; keywords: "fix", "bug", "error", "issue", "correct" |
-| **Known Issues** | Manual entry — from issue tracker or known limitations |
+| **Known Issues** | A limitation the release ships with, from the issue tracker or the person releasing. Added by hand. |
+| **Upcoming Changes** | Deprecations and removals planned for a later version, on the roadmap page `project-docs/project-details/project-roadmap.md`. Added by hand. |
+| **New Features** | New commands, options, fields or behaviour; commit keywords: "add", "new", "feature", "support for" |
+| **Features Changed** | Existing behaviour that now works differently, version bumps, config changes; keywords: "update", "change", "modify", "improve" |
+| **Features Deprecated** | Something that still works but is on the way out; keywords: "deprecate", "deprecated" |
+| **Features Removed** | A feature, property, binary or bundled version that is gone in this release; keywords: "remove", "drop", "no longer included". When a removal comes with another change, such as versions dropped by an upgrade, the entry stays with that change. |
+| **Bugs Fixed** | Behaviour that was wrong and is now right; keywords: "fix", "bug", "error", "correct" |
 
-A user-facing change is only "done" when it has a release-notes entry — this is a
-project norm (see `CLAUDE.md`), so the running `version-*.md` may already carry
-many entries. Treat your job as filling gaps and tidying, not writing from scratch.
+A purely internal change, such as a refactor, CI, tests or developer docs, gets
+no entry.
+
+A user-facing change is only "done" when it has a release-notes entry. This is
+a project norm (see `AGENTS.md`), so the running `version-*.md` may already
+carry many entries. Treat your job as filling gaps and tidying, not writing from
+scratch.
 
 Common patterns:
 - `go.mod`/`go.sum` changes → dependency updates (Features Changed)
 - `Dockerfile` changes → base image or tool version updates (Features Changed)
-- A tool dropped from a `Dockerfile`, or a property dropped from a CRD → Removed Features
+- A tool dropped from a `Dockerfile`, or a property dropped from a CRD → Features Removed
 - New files in `project-docs/` → documentation (New Features or Features Changed)
 - kubectl version blocks in `workshop-images/base-environment/Dockerfile` → Kubernetes version support change
 
 ## Step 5: Create the Release Notes File
 
-Create `project-docs/release-notes/version-{x.y.z}.md` using this exact format:
+Create `project-docs/release-notes/version-X.Y.Z.md` from this skeleton, with
+the version in the title and the underline as long as the title:
 
 ```markdown
-Version {x.y.z}
+Version X.Y.Z
 =============
-
-New Features
-------------
-
-* Description of new feature.
-
-Features Changed
-----------------
-
-* Description of changed feature.
-
-Removed Features
-----------------
-
-* Description of a feature, property, binary or bundled version that is no
-  longer available, and what to use instead.
-
-Deprecations
-------------
-
-* Description of a feature that still works but is slated for removal, with the
-  removal timeline (if any).
-
-Bugs Fixed
-----------
-
-* Description of bug fix.
 
 Known Issues
 ------------
 
-* Description of known issue (if any).
+* A limitation the release ships with.
+
+Upcoming Changes
+----------------
+
+For details on significant changes in future versions, including feature
+deprecations and removals which may necessitate updates to existing workshops,
+see [Upcoming changes](upcoming-changes).
+
+New Features
+------------
+
+* A new feature.
+
+Features Changed
+----------------
+
+* A changed feature.
+
+Features Deprecated
+-------------------
+
+* A deprecated feature and what replaces it.
+
+Features Removed
+----------------
+
+* A removed feature and what to use instead.
+
+Bugs Fixed
+----------
+
+* A fixed bug.
 ```
 
-Formatting rules:
-- Main heading uses `=` underline (same length as the heading text)
-- Section headings use `-` underline
-- Bullet points use `*`
-- Omit sections that have no entries
-- Write in third person, concise, specific
-- Include version numbers for dependency updates
-- Clearly flag breaking changes
+Keep only the sections that apply, in this order. Load the
+`educates-docs-writing` skill before writing any entry or opening paragraph:
+its `release-notes/STYLE.md` sets how the file is laid out, how each kind of
+change is worded and how entries are wrapped, and its
+`release-notes/EXAMPLES.md` quotes entries of each kind.
 
 ## Step 6: Update `project-docs/index.rst`
 
-Read `project-docs/index.rst` and find the `Release Notes:` toctree section (around line 80–82). Add the new entry at the **top** of the list (newest first):
+Read `project-docs/index.rst` and find the `Release Notes:` toctree section. Add the new entry at the **top** of the list (newest first):
 
 ```rst
 .. toctree::
   :maxdepth: 2
   :caption: Release Notes:
 
-  release-notes/version-{x.y.z}
+  release-notes/version-X.Y.Z
   release-notes/version-{previous}
   ...
 ```
@@ -155,5 +164,5 @@ Maintain 2-space indentation and keep entries sorted newest first.
 
 - Verify version number is correct and consistent in filename and heading
 - Confirm all major changes from git log are covered
-- Check formatting matches existing release notes files (read one for comparison)
+- Run the `educates-docs-writing` checker on the file as that skill says, fix every error and judge every warning
 - Verify the `index.rst` entry was added correctly and the file renders as valid RST

@@ -119,14 +119,17 @@ How I expect to collaborate:
 - **Every user-facing change needs a release-notes entry to be complete.** Before
   considering a change done, add or update the matching entry in
   `project-docs/release-notes/version-4.0.0.md` (New Features / Features Changed /
+  Features Deprecated / Features Removed /
   Bugs Fixed). Purely internal changes — refactors, CI, tests, developer docs —
-  are exempt. Match the file's prose style: full sentences, double-backtick
-  literals, wrapped lines.
+  are exempt. Write the entry with the `educates-docs-writing` skill, whose
+  rules live in `.claude/skills/educates-docs-writing/`: `SKILL.md`, then
+  `release-notes/STYLE.md`.
 - **Every user-facing change needs a documentation review for completeness.** Before
   considering a change done, review the user facing documentation
   `project-docs`. Purely internal changes — refactors, CI, tests —
-  are exempt. Match the documentations's prose style: full sentences, double-backtick
-  literals, wrapped lines, **NEVER USE** emdashes.
+  are exempt. Write and review the docs with the `educates-docs-writing` skill,
+  whose rules live in `.claude/skills/educates-docs-writing/`: `SKILL.md`
+  routes each file to its type's `STYLE.md` and `EXAMPLES.md`.
 ---
 
 ## Build and run commands

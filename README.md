@@ -1,86 +1,71 @@
 Educates Training Platform
 ==========================
 
-Educates is a platform for hosting hands-on, interactive workshop environments.
-Each workshop user gets their own isolated session with step-by-step
-instructions, integrated terminals, an embedded VS Code editor, and access to
-whatever runtime environment the workshop requires — from a simple container
-through to a full virtual machine.
+Educates is a platform for hosting interactive workshop environments, in a
+Kubernetes cluster to host workshops at scale, or on a local container runtime
+such as Docker to run a single workshop. Each workshop user gets their own
+workshop session, with the workshop instructions alongside terminals, an
+embedded VS Code editor and whatever environment the workshop needs, from a
+single container through to a virtual machine. It can be used for supervised or
+self paced workshops on any topic, and for packaging up demos of a product as a
+live environment rather than slides and screenshots.
 
-Educates can be deployed to a Kubernetes cluster to host workshops at scale, or
-a single workshop can be run locally using a container runtime such as Docker.
-Whether you are running a supervised workshop at a conference, providing
-self-paced training through a public learning portal, or packaging up a product
-demo, Educates gives every user a real, live environment to work in rather than
-just slides and screenshots.
-
-Although Educates was originally created for Kubernetes-focused training, it can
-be used to teach any topic — web applications, databases, programming languages,
-DevOps tooling, or anything else that benefits from a hands-on environment.
+![Workshop dashboard with
+terminal](project-docs/project-details/dashboard-terminal.png)
 
 Key capabilities
 ----------------
 
-Workshop content is authored as Markdown files and can be distributed from a
-hosted Git repository, an OCI-compatible image registry, or a plain web server.
-The instructions are rendered alongside the user's live environment in an
-integrated dashboard, and can include clickable commands that execute
-automatically in the correct terminal, copyable text snippets, and embedded
-slide decks.
+Workshop content is written as Markdown files and can be distributed from a Git
+repository, an OCI image registry or a web server. The workshop instructions are
+shown in a workshop dashboard beside the workshop user's live environment. They
+can include clickable actions which run commands in a terminal, embedded slide
+presentations and text snippets the workshop user can copy.
 
-Each workshop session can be configured with the level of infrastructure access
-that the topic requires:
+Each workshop session can be given the access to infrastructure that the topic
+of the workshop needs:
 
-* **Container only** — the user works inside a single container, suitable for
-  workshops on programming languages, CLI tools, or applications that don't
-  need Kubernetes.
+* A single container, for workshops on programming languages, command line
+  tools or applications which do not need Kubernetes.
+* A namespace of its own in a shared Kubernetes cluster, with resource quotas
+  and RBAC applied, for workshops which deploy workloads to Kubernetes.
+* A virtual Kubernetes cluster for each workshop session, using
+  [vcluster](https://www.vcluster.com/), giving access at cluster level without
+  the cost of a separate cluster.
+* A virtual machine running on the Kubernetes nodes, using
+  [KubeVirt](https://kubevirt.io/), giving the workshop user a full Linux
+  environment with administrator access.
+* A virtual machine on an external infrastructure provider, provisioned from
+  the workshop session through an operator such as
+  [Crossplane](https://www.crossplane.io/).
 
-* **Kubernetes namespace** — the user gets a dedicated namespace in a shared
-  Kubernetes cluster, with resource quotas and RBAC applied, suitable for
-  workshops that involve deploying workloads to Kubernetes.
+These can be combined, so that one workshop can give the workshop user a
+container, a Kubernetes namespace and a virtual machine at the same time.
 
-* **Virtual Kubernetes cluster** — a per-session virtual cluster (using
-  [vcluster](https://www.vcluster.com/)) provides full cluster-level access
-  without the cost of provisioning a separate physical cluster.
-
-* **Local virtual machine** — a VM running on the Kubernetes nodes can be
-  provisioned using [KubeVirt](https://kubevirt.io/), giving users a complete
-  Linux environment with administrator access.
-
-* **Remote virtual machine** — integrations with infrastructure-management
-  operators such as [Crossplane](https://www.crossplane.io/) can be used from a
-  workshop session to provision a distinct VM on an external infrastructure
-  provider.
-
-These options can be combined, so a single workshop can give users access to a
-container, a Kubernetes namespace, and a VM at the same time if the training
-material calls for it.
-
-When deployed to Kubernetes, Educates provides a training portal where users can
-browse available workshops and launch sessions on demand. A REST API is also
-available, allowing custom front ends or integration with external identity
-providers.
+When deployed to Kubernetes, Educates provides a training portal where workshop
+users can browse the available workshops and start workshop sessions on demand.
+A REST API lets you build a custom front end for the training portal, or
+integrate it with an external identity provider.
 
 Quick start
 -----------
 
-Install the Educates CLI and create a local environment:
+To create a local Educates environment, install the Educates CLI and run:
 
 ```
-educates create-cluster
+educates local cluster create
 ```
 
-Deploy a sample workshop and open it in your browser:
+To deploy a sample workshop and open the training portal in your browser, run:
 
 ```
 educates deploy-workshop -f https://github.com/educates/lab-k8s-fundamentals/releases/latest/download/workshop.yaml
 educates browse-workshops
 ```
 
-See the [quick start guide](https://docs.educates.dev/) for full details,
-including host requirements and configuration options.
-
-![Workshop dashboard with terminal](project-docs/project-details/dashboard-terminal.png)
+The quick start guide in the [Educates user
+documentation](https://docs.educates.dev/) covers the host requirements and the
+configuration options.
 
 Educates documentation
 ----------------------
@@ -106,6 +91,7 @@ guidelines](CONTRIBUTING.md) and [developer
 documentation](developer-docs/README.md).
 
 Adopters of Educates
-------------------------
+--------------------
 
-If you're using Educates Training Platform in your organization, please [let us know](./ADOPTERS.md).
+If you are using Educates in your organization, you can let us know by adding it
+to our [list of adopters](ADOPTERS.md).

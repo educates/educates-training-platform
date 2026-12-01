@@ -83,7 +83,7 @@ The secret will still never be copied into the same namespace even though the na
 Adding labels to the target secret
 ----------------------------------
 
-A copy carries the labels of the secret exported. To set further labels on the copies, set ``targetSecret.labels``.
+A copy carries the labels of the exported secret. To set further labels on the copies, set ``targetSecret.labels``.
 
 ```yaml
 apiVersion: secrets.educates.dev/v1beta1
@@ -104,14 +104,14 @@ spec:
         registry-pull-secret: ""
 ```
 
-Where ``targetSecret.labels`` and the secret exported give a label with the same key, the value from ``targetSecret.labels`` is used. A copy has these labels from the moment it is created.
+Where ``targetSecret.labels`` and the exported secret give a label with the same key, the value from ``targetSecret.labels`` is used. A copy has these labels from the moment it is created.
 
-A label which the secret exported drops, or which is removed from ``targetSecret.labels``, is removed from the copies. Labels which other tools, such as admission webhooks, add to a copy are left alone. A label which another tool also sets on a copy using server-side apply is shared with that tool, and stays on the copy when the rule no longer sets it.
+If the exported secret drops a label, or the label is removed from ``targetSecret.labels``, it is removed from the copies. Labels which other tools, such as admission webhooks, add to a copy are left alone. A label which another tool also sets on a copy using server-side apply is shared with that tool, and stays on the copy when the rule no longer sets it.
 
 Adding annotations to the target secret
 ---------------------------------------
 
-The annotations of the secret exported are never copied. To set annotations on the copies, set ``targetSecret.annotations``.
+The annotations of the exported secret are never copied. To set annotations on the copies, set ``targetSecret.annotations``.
 
 ```yaml
 apiVersion: secrets.educates.dev/v1beta1
@@ -139,7 +139,7 @@ Annotation keys starting with ``secrets.educates.dev/`` are reserved for the ann
 Selecting the keys copied
 -------------------------
 
-A copy holds every key of the secret exported. To copy only some of the keys, list them in ``sourceSecret.keys``. The name and namespace of the ``SecretExporter`` name the secret exported, so the ``sourceSecret`` of a rule holds only ``keys``.
+A copy holds every key of the exported secret. To copy only some of the keys, list them in ``sourceSecret.keys``. The name and namespace of the ``SecretExporter`` name the exported secret, so the ``sourceSecret`` of a rule holds only ``keys``.
 
 ```yaml
 apiVersion: secrets.educates.dev/v1beta1
@@ -161,11 +161,15 @@ spec:
       sharedSecret: my-shared-secret
 ```
 
-A listed key which the secret exported does not hold is not copied, and the ``SecretExporter`` reports it: its ``Ready`` condition is ``False``, with reason ``SourceKeysMissing``, and its message names the rule, the secret exported and the keys it lacks. The copies still hold the listed keys which the secret exported has, and count as in sync, and once the secret exported holds every listed key, the ``SecretExporter`` is ``Ready`` again. When ``sourceSecret`` is set, its ``keys`` must list at least one key, and a ``SecretExporter`` with a ``sourceSecret`` that has no ``keys``, or an empty ``keys`` list, is rejected when it is created or updated. To copy every key, leave ``sourceSecret`` out.
+If the exported secret does not hold a listed key, the key is not copied and the ``SecretExporter`` reports it. Its ``Ready`` condition is ``False`` with reason ``SourceKeysMissing``, and the message of the condition names the rule, the exported secret and the keys it lacks.
 
-The data of a copy always equals what the rule selects from the secret exported. A key which the secret exported drops, or which is no longer listed, is removed from the copies, and so is a key which anything else adds to a copy.
+The copies still hold the listed keys the exported secret has, and count as in sync. Once the exported secret holds every listed key, the ``SecretExporter`` is ``Ready`` again.
 
-The type of a copy is that of the secret exported, and Kubernetes requires a secret of some types to hold certain keys. A copy of a ``kubernetes.io/tls`` secret must keep both ``tls.crt`` and ``tls.key``, so ``keys`` must list both for such a secret, beside any other key wanted, such as ``ca.crt``. Where the keys selected leave out a key the type requires, Kubernetes rejects the copy, and the ``SecretExporter`` reports the failure for each namespace the copy could not be written to.
+Note that when ``sourceSecret`` is set, its ``keys`` must list at least one key, and a ``SecretExporter`` with a ``sourceSecret`` that has no ``keys``, or an empty ``keys`` list, is rejected when it is created or updated. To copy every key, leave ``sourceSecret`` out.
+
+The data of a copy always equals what the rule selects from the exported secret. If the exported secret drops a key, or the key is no longer listed, it is removed from the copies, as is any key which something else adds to a copy.
+
+The type of a copy is that of the exported secret, and Kubernetes requires a secret of some types to hold certain keys. A copy of a ``kubernetes.io/tls`` secret must keep both ``tls.crt`` and ``tls.key``, so ``keys`` must list both for such a secret, beside any other key wanted, such as ``ca.crt``. Where the keys selected leave out a key the type requires, Kubernetes rejects the copy, and the ``SecretExporter`` reports the failure for each namespace the copy could not be written to.
 
 Limiting set of target namespaces
 ---------------------------------
@@ -207,7 +211,9 @@ spec:
       sharedSecret: my-shared-secret
 ```
 
-In a glob expression ``*`` matches any sequence of characters, ``?`` any single character, and ``[seq]`` any character in ``seq``. A name or glob expression with a leading ``!`` excludes the namespaces it matches. A namespace is selected when it matches one of the entries without a leading ``!``, or when every entry has one, and matches none of the entries with a leading ``!``. As YAML reads a value starting with ``!`` as a tag, such an entry must be quoted, as in ``- "!kube-*"``.
+In a glob expression ``*`` matches any sequence of characters, ``?`` any single character and ``[seq]`` any character in ``seq``. A name or glob expression with a leading ``!`` excludes the namespaces it matches.
+
+A namespace is selected when it matches one of the entries without a leading ``!``, or when every entry has one, and matches none of the entries with a leading ``!``. Note that as YAML reads a value starting with ``!`` as a tag, such an entry must be quoted, as in ``- "!kube-*"``.
 
 Alternatively, you can match on labels on the namespace by setting a ``targetNamespaces.labelSelector.matchLabels``.
 
@@ -248,7 +254,9 @@ spec:
       sharedSecret: my-shared-secret
 ```
 
-A ``labelSelector`` behaves as a Kubernetes label selector does. For an expression the list of operators is ``In``, ``NotIn``, ``Exists`` and ``DoesNotExist``. For ``In`` and ``NotIn`` a non empty list of values must be supplied, and ``Exists`` and ``DoesNotExist``, which only pertain to the existence of the label key, take no values. A rule whose ``labelSelector`` Kubernetes would not accept as a label selector, such as one with an ``In`` expression without values, an ``Exists`` expression with values, or a label key or value which is not valid, selects no namespace, and the ``SecretExporter`` reports ``InvalidSelector`` in its status.
+A ``labelSelector`` behaves as a Kubernetes label selector does. For an expression the list of operators is ``In``, ``NotIn``, ``Exists`` and ``DoesNotExist``. For ``In`` and ``NotIn`` a non empty list of values must be supplied, and ``Exists`` and ``DoesNotExist``, which only pertain to the existence of the label key, take no values.
+
+If Kubernetes would not accept the ``labelSelector`` of a rule as a label selector, such as one with an ``In`` expression without values, an ``Exists`` expression with values or an invalid label key or value, the rule selects no namespace and the ``SecretExporter`` reports ``InvalidSelector`` in its status.
 
 When targeting a specific namespace and the namespace is deleted, then recreated, the rule will still match the new instance of the namespace if selectors match the new instance of the namespace, even though it may notionally be used for a different purpose and the secret shouldn't be copied there.
 
@@ -295,7 +303,7 @@ spec:
 
 A namespace matches when one of its owner references has the ``apiVersion``, ``kind``, ``name`` and ``uid`` of one of the owners listed.
 
-Only namespaces which are active are targeted, so a namespace which is being deleted receives no copy. A namespace created after the ``SecretExporter``, or whose labels or owners change so that a rule selects it, receives its copy within seconds, once it holds the ``SecretImporter``.
+Only namespaces which are active are targeted, so a namespace which is being deleted receives no copy. When a namespace is created after the ``SecretExporter``, or its labels or owners change so that a rule selects it, it receives its copy within seconds, once it holds the ``SecretImporter``.
 
 Kubernetes reserved namespaces
 ------------------------------
@@ -360,7 +368,7 @@ spec:
 
 That is, the shared secret value would be the ``uid`` from the ``metadata`` section of the ``SecretExporter``, which can be read by running:
 
-```shell
+```
 kubectl get secretexporter registry-credentials -n registry -o jsonpath='{.metadata.uid}'
 ```
 
@@ -379,27 +387,35 @@ The ``rules`` property is a list, so rules for more than one set of target names
 Overlapping rules for target secret
 -----------------------------------
 
-A copy is managed by the rule which created it, or took it over, which records itself in the copy's tracking annotations, described below. A ``SecretExporter`` and a ``SecretCopier`` which copy the same secret under the same name into a namespace agree, whatever keys their rules select: the one which created the copy keeps it and decides what it holds, and the other counts the copy as in sync. A rule which would copy another secret under the name of the copy leaves the copy untouched and reports a ``Conflict``, as a rule does for a secret the secrets manager did not create. A copy stays with the resource whose rule created it only while one of that resource's rules still targets the copy, which for a ``SecretExporter`` also needs the ``SecretImporter`` to still accept the rule, and while that resource is not being deleted. Once none does, such as when the rule no longer selects the namespace of the copy, was removed, or is no longer accepted by the ``SecretImporter``, another rule which targets the copy takes it over within seconds.
+A copy is managed by the rule which created it or took it over, and that rule records itself in the tracking annotations of the copy, described below. A ``SecretExporter`` and a ``SecretCopier`` which copy the same secret under the same name into a namespace agree, whatever keys their rules select. The one which created the copy keeps it and decides what it holds, and the other counts the copy as in sync.
+
+A rule which would copy another secret under the name of the copy leaves the copy untouched and reports a ``Conflict``, as a rule does for a secret the secrets manager did not create.
+
+A copy stays with the resource whose rule created it only while one of the rules of that resource still targets the copy, and while that resource is not being deleted. For a ``SecretExporter`` the rule also needs the ``SecretImporter`` to still accept it. Once no rule does, such as when the rule no longer selects the namespace of the copy, was removed or is no longer accepted by the ``SecretImporter``, another rule which targets the copy takes it over within seconds.
 
 The page for the ``SecretCopier`` custom resource describes overlapping rules in full.
 
 Deletion of the target secret
 -----------------------------
 
-The secrets manager never deletes a copy because the secret exported is deleted, or because the rules defined in the ``SecretExporter`` change such that it wouldn't have been copied in the first place. Such a copy stays as it is, and is no longer updated, unless another rule which targets it takes it over, as described above.
+The secrets manager never deletes a copy because the exported secret is deleted, or because the rules defined in the ``SecretExporter`` change such that it wouldn't have been copied in the first place. Such a copy stays as it is, and is no longer updated, unless another rule which targets it takes it over, as described above.
 
 When a secret is copied into a namespace due to use of paired ``SecretExporter`` and ``SecretImporter``, the target secret is owned by the ``SecretImporter`` custom resource instance, through an owner reference which marks it as the controller of the copy. If the ``SecretImporter`` custom resource instance is deleted, then the target secret will also be deleted.
 
-Deleting the ``SecretExporter``, or changing the shared secret of the ``SecretImporter`` so that it no longer matches, leaves a copy already made in place, and the copy is no longer updated. A rule of another resource which targets such a copy, and which the ``SecretImporter`` accepts, takes it over within seconds and updates it from its own source secret.
+Deleting the ``SecretExporter``, or changing the shared secret of the ``SecretImporter`` so that it no longer matches, leaves a copy already made in place, and the copy is no longer updated. If a rule of another resource targets such a copy, and the ``SecretImporter`` accepts that rule, it takes the copy over within seconds and updates it from its own source secret.
 
 The secrets manager adds no finalizer to a ``SecretExporter``, so deleting a ``SecretExporter``, or its namespace, never waits for the secrets manager, even when it is not running or has been uninstalled.
 
 Changes to a copy
 -----------------
 
-A copy which is deleted is created again within seconds. A copy whose data, or whose labels or annotations set by its rule, are changed by someone else, is restored within seconds.
+A copy which is deleted is created again within seconds. If someone else changes the data of a copy, or the labels or annotations its rule sets, the copy is restored within seconds.
 
-When the secret exported is replaced by one of a different ``type``, its copies are deleted and created again with the new type, since Kubernetes does not let the type of a secret change. A copy is deleted only once Kubernetes has said it would accept the new one. Where it would not, such as when ``sourceSecret.keys`` leaves out a key the new type requires, the copy is kept as it is and the rule reports a failure for that namespace. A copy which someone else has marked with ``immutable: true`` is never deleted: when its data or type must change, the rule reports a failure for that namespace, retried until someone deletes the copy, as Kubernetes never lets the data of an immutable secret change, and the rule then creates it again. The message of the ``Ready`` condition says that the copy is immutable and was not updated, and the secrets manager records a ``Warning`` Event with reason ``CopyNotUpdated``, described below.
+When the exported secret is replaced by one of a different ``type``, its copies are deleted and created again with the new type, since Kubernetes does not let the type of a secret change. A copy is deleted only once Kubernetes has said it would accept the new one. Where it would not, such as when ``sourceSecret.keys`` leaves out a key the new type requires, the copy is kept as it is and the rule reports a failure for that namespace.
+
+A copy which someone else has marked with ``immutable: true`` is never deleted. When the data or type of such a copy must change, the rule reports a failure for that namespace, since Kubernetes never lets the data of an immutable secret change. The rule retries until someone deletes the copy, and then creates it again.
+
+The message of the ``Ready`` condition then says that the copy is immutable and was not updated, and the secrets manager records a ``Warning`` event with reason ``CopyNotUpdated``, described below.
 
 Tracking the source of a secret
 -------------------------------
@@ -416,20 +432,20 @@ The ``SecretExporter`` instance containing the rules which resulted in the secre
 secrets.educates.dev/copier-rule: secretexporter/name
 ```
 
-The ``resourceVersion`` of the secret exported the copy was last written from is recorded using the annotation:
+The ``resourceVersion`` of the exported secret the copy was last written from is recorded using the annotation:
 
 ```
 secrets.educates.dev/source-version: "123456"
 ```
 
-A copy is written only when what it should hold changes, so a change to the secret exported which alters nothing the copy holds leaves the copy as it is, recording an earlier version.
+A copy is written only when what it should hold changes. If a change to the exported secret alters nothing the copy holds, the copy is left as it is, and still records an earlier version of the exported secret.
 
 Status of the secret exporter
 -----------------------------
 
-The status of a ``SecretExporter`` says whether every copy its rules make is in sync with the secret exported, and why not. Listing ``SecretExporter`` resources shows the ``Ready`` condition, its reason, and how many of the target namespaces selected hold a copy which is in sync:
+The status of a ``SecretExporter`` says whether every copy its rules make is in sync with the exported secret, and why not. Listing ``SecretExporter`` resources shows the ``Ready`` condition, its reason and how many of the selected target namespaces hold a copy which is in sync:
 
-```shell
+```
 kubectl get secretexporters -n registry
 ```
 
@@ -438,34 +454,45 @@ NAME                   READY   REASON                  IN SYNC   AGE
 registry-credentials   False   AwaitingAuthorization   2/3       5m
 ```
 
-The ``Ready`` condition is ``True``, with reason ``InSync``, when every target namespace each rule selects holds a copy in sync with the secret exported, and the secret exported holds every key each rule lists. Otherwise it is ``False``, with the reason of the first of these problems which applies:
+The ``Ready`` condition is ``True``, with reason ``InSync``, when every target namespace each rule selects holds a copy in sync with the exported secret, and the exported secret holds every key each rule lists. Otherwise it is ``False``, with the reason of the first of these problems which applies:
 
-* ``InvalidSelector``: a rule's ``targetNamespaces`` is not valid, so the rule selects no namespace.
+* ``InvalidSelector`` - A rule's ``targetNamespaces`` is not valid, so the rule selects no namespace.
+* ``SourceMissing`` - The exported secret does not exist, or its namespace is being deleted, so it is not copied.
+* ``SourceKeysMissing`` - The exported secret lacks keys a rule's ``sourceSecret.keys`` lists. The copies hold the listed keys it has, and count as in sync.
+* ``TargetErrors`` - A copy could not be written in some namespaces, and is retried.
+* ``Conflict`` - In some namespaces a secret with the name of the copy exists which the secrets manager did not create, or which another rule copies from another secret. That secret is left untouched.
+* ``AwaitingAuthorization`` - In some namespaces no ``SecretImporter`` accepts the copy, as none is named after the copy, or the one named after it holds another shared secret or does not admit the namespace of the ``SecretExporter``.
 
-* ``SourceMissing``: the secret exported does not exist, or its namespace is being deleted, so it is not copied.
+The message of the condition names up to five of the namespaces affected, what failed where a copy could not be written and the keys the exported secret lacks. The ``status.sourceExists`` field says whether the exported secret exists.
 
-* ``SourceKeysMissing``: the secret exported lacks keys a rule's ``sourceSecret.keys`` lists. The copies hold the listed keys it has, and count as in sync.
+The ``status.summary`` counts, for all the rules together, the ``targetNamespaces`` selected and, of them, those whose copy is ``inSync``, those in ``conflicts``, those ``awaitingAuthorization`` and the ``failures``. Its ``inSyncRatio`` is the ``In Sync`` column. The ``status.rules`` list gives the same counts for each rule, in the order of ``spec.rules``.
 
-* ``TargetErrors``: a copy could not be written in some namespaces, and is retried.
-
-* ``Conflict``: in some namespaces a secret with the name of the copy exists which the secrets manager did not create, or which another rule copies from another secret, and it is left untouched.
-
-* ``AwaitingAuthorization``: in some namespaces no ``SecretImporter`` accepts the copy, as none is named after the copy, or the one named after it holds another shared secret or does not admit the namespace of the ``SecretExporter``.
-
-The message of the condition names up to five of the namespaces affected, what failed where a copy could not be written, and the keys the secret exported lacks. ``status.sourceExists`` says whether the secret exported exists. The ``status.summary`` counts, for all the rules together, the ``targetNamespaces`` selected and, of them, those whose copy is ``inSync``, those in ``conflicts``, those ``awaitingAuthorization`` and the ``failures``. Its ``inSyncRatio`` is the ``In Sync`` column. The ``status.rules`` list gives the same counts for each rule, in the order of ``spec.rules``.
+The status holds counts rather than names, so its size grows with the number of rules, never with the number of namespaces.
 
 A copy which cannot be written in one namespace never stops copies into the other namespaces. It is retried with an increasing delay, at most 5 minutes apart. Every ``SecretExporter`` is also checked again 5 minutes after it was last checked, which repairs any copy a missed change left out of sync.
 
 Events of the secret exporter
 -----------------------------
 
-When a ``SecretExporter`` has not been ``Ready`` for a minute, the secrets manager records a ``Warning`` Event with reason ``NotReady`` in its namespace, giving the reason and message of the ``Ready`` condition. When a ``SecretExporter`` which got that Event is ``Ready`` again, it records a ``Normal`` Event with reason ``Recovered``. No Event is recorded for a ``SecretExporter`` which is ``Ready`` again within a minute, while its status shows the problem at once. When the secrets manager restarts, or another of its replicas takes over, it records the ``NotReady`` Event again for a resource which has still not been ``Ready`` for a minute, and the ``Recovered`` Event only follows a ``NotReady`` Event the running secrets manager recorded.
+When a ``SecretExporter`` has not been ``Ready`` for a minute, the secrets manager records a ``Warning`` event with reason ``NotReady`` in its namespace, giving the reason and message of the ``Ready`` condition. When a ``SecretExporter`` which got that event is ``Ready`` again, the secrets manager records a ``Normal`` event with reason ``Recovered``.
 
-When a copy which someone else has marked with ``immutable: true`` cannot follow a change of the secret exported, the secrets manager records a ``Warning`` Event with reason ``CopyNotUpdated``, naming the copy, as ``namespace/name``, the secret exported, and whether its data or its type changed. The Event is recorded once for each change of the secret exported the copy cannot follow, not each time the copy is retried, nor when the change alters nothing the copy would hold, and once more after the secrets manager restarts.
+No event is recorded for a ``SecretExporter`` which is ``Ready`` again within a minute, but its status shows the problem at once.
 
-Run ``kubectl describe secretexporter <name> -n <namespace>`` to see the Events.
+When the secrets manager restarts, or another of its replicas takes over, it records the ``NotReady`` event again for a resource which has still not been ``Ready`` for a minute. The ``Recovered`` event only follows a ``NotReady`` event which the running secrets manager recorded.
+
+When a copy which someone else has marked with ``immutable: true`` cannot follow a change of the exported secret, the secrets manager records a ``Warning`` event with reason ``CopyNotUpdated``. The event names the copy, as ``namespace/name``, the exported secret and whether its data or its type changed.
+
+The event is recorded once for each change of the exported secret the copy cannot follow, and once more after the secrets manager restarts. It is not recorded each time the copy is retried, nor when the change alters nothing the copy would hold.
+
+To see the events, run:
+
+```
+kubectl describe secretexporter <name> -n <namespace>
+```
+
+The secrets manager records these events through the ``events.k8s.io`` API.
 
 Access to secret exporters
 --------------------------
 
-The shared secret of a ``SecretExporter`` is what authorizes the import of its secret, so the roles for viewing resources do not cover ``SecretExporter`` resources. The ``educates:rbac:view:secrets`` cluster role, and the built-in ``view`` cluster role into which it is aggregated, grant no access to them, so a user who can only view a namespace cannot read the shared secrets of its exporters. The ``educates:rbac:admin:secrets`` cluster role grants full access to them, and is aggregated into the built-in ``admin`` cluster role.
+The shared secret of a ``SecretExporter`` is what authorizes the import of its secret, so the roles for viewing resources do not cover ``SecretExporter`` resources. The ``educates:rbac:view:secrets`` cluster role, and the builtin ``view`` cluster role into which it is aggregated, grant no access to them, so a user who can only view a namespace cannot read the shared secrets of its exporters. The ``educates:rbac:admin:secrets`` cluster role grants full access to them, and is aggregated into the builtin ``admin`` cluster role.

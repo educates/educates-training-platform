@@ -13,27 +13,12 @@ Changes already completed
 
 The following changes were made in Educates 3.0.0:
 
-* Supply of Carvel repository packages for Educates has been stopped. You can
-  still install Educates using Carvel packages using supplied `App` resource
-  definitions, but the `PackageRepository` resource type which bundled access
-  to multiple versions has been removed. This was done because in-place rolling
-  updates of the Educates version isn't always feasible and it is always
-  recommended to install from scratch rather than upgrading.
-
-* The `educates` CLI's ability to install Educates and create a local Kind
-  Kubernetes cluster has been overhauled. The experience is similar, but the
-  requirement for `kapp-controller` to exist in the Kubernetes cluster has been
-  removed. The `kapp-controller` package can still be optionally installed as
-  it may be required by workshops that depend on it. The CLI also supports
-  opinionated installs of Educates to IaaS providers such as AWS, GCP and
-  Azure.
+* Supply of Carvel repository packages for Educates was stopped. You could still install Educates using Carvel packages using supplied `App` resource definitions, but the `PackageRepository` resource type which bundled access to multiple versions was removed. This was done because in-place rolling updates of the Educates version isn't always feasible and it is always recommended to install from scratch rather than upgrading.
+* The `educates` CLI's ability to install Educates and create a local Kind Kubernetes cluster was overhauled. The experience was similar, but `kapp-controller` was no longer required in the Kubernetes cluster, though it could still be installed for workshops which depend on it. The CLI also supported opinionated installs of Educates to IaaS providers such as AWS, GCP and Azure.
 
 The following change was made in Educates 4.0.0:
 
-* The classic renderer for workshop instructions (Markdown and AsciiDoc) has
-  been removed. Hugo is the only renderer for workshop instructions, and
-  workshops still using the classic renderer need to be converted as described
-  in [converting a classic workshop to Hugo](converting-a-classic-workshop).
+* The classic renderer for workshop instructions (Markdown and AsciiDoc) has been removed. Hugo is the only renderer for workshop instructions, and workshops still using the classic renderer need to be converted as described in [converting a classic workshop to Hugo](converting-a-classic-workshop).
 
 Upcoming changes
 ----------------
@@ -41,12 +26,7 @@ Upcoming changes
 Note that the following features are deprecated and the current plan is that
 they will be removed sometime in the 4.X series of Educates releases:
 
-* The use of `profile.d` files has been superseded by adding environment
-  variables to the `WORKSHOP_ENV` file from `setup.d` scripts. Support for
-  `profile.d` files will be removed to more easily allow the set of shell
-  scripts used to initialize a workshop container to be re-implemented as a
-  standalone Go application. Workshops should switch to setting environment
-  variables from `setup.d` scripts.
+* The use of `profile.d` files has been superseded by adding environment variables to the `WORKSHOP_ENV` file from `setup.d` scripts. Support for `profile.d` files will be removed to more easily allow the set of shell scripts used to initialize a workshop container to be re-implemented as a standalone Go application. Workshops should switch to setting environment variables from `setup.d` scripts.
 
 * Support for deploying Educates to a Kubernetes cluster which uses Pod Security
   Policies will be removed.

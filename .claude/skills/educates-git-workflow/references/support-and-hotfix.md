@@ -65,7 +65,8 @@ Then, gated:
 2. [confirm] `gh pr create --base support/3.7.x --head hotfix/3.7.1 --title "Fix ... (3.7.1)"`
 
 Stop; human reviews and merges in the UI. Merges to `support/*` go through PRs, the
-same as `main` and `develop`. Then tag the patch release (see "Tag the patch release").
+same as `main` and `develop`. Then tag the patch release and copy its notes onto
+`develop` (see "Tag the patch release").
 
 ## Path B — stabilized patch release
 
@@ -104,7 +105,8 @@ Assemble the patch here as ordinary stabilization work:
   `references/propagate-fixes.md`. If a cherry-pick carries a newer version's
   release-notes file, see "Back-porting changes that carry newer-version release
   notes" below.
-- Add the `version-X.Y.Z.md` release notes and the `project-docs/index.rst` entry.
+- Add the `version-X.Y.Z.md` release notes, written with the
+  `educates-docs-writing` skill, and the `project-docs/index.rst` entry.
 
 rc builds are tagged on this `release/X.Y.Z` branch via `references/tag-prerelease.md`.
 No change to the tag-placement rule is needed: the rc sits on a `release/*` branch,
@@ -121,8 +123,8 @@ is the support branch, not `main`:
    The `--base` is the **support branch**, not `main` and not `develop`. Double-check
    it; this is the classic slip. Stop; a human reviews and merges in the UI.
 
-After the PR merges, tag the final release on the support branch (see "Tag the patch
-release"), then, gated:
+After the PR merges, tag the final release on the support branch and copy its notes
+onto `develop` (see "Tag the patch release"), then, gated:
 
 2. [confirm] `git push origin --delete release/3.7.3`
 
@@ -133,7 +135,9 @@ release"), then, gated:
 support-line release does not. develop is a separate, later line, so propagation to it
 (and to other maintained lines) is handled deliberately via
 `references/propagate-fixes.md`, not by merging the support branch. In the common case
-the changes were back-ported *from* develop and are already there.
+the changes were back-ported *from* develop and are already there. The release's notes
+file is the one thing that always goes to develop, by the copy in "Tag the patch
+release".
 
 ## Tag the patch release
 
@@ -141,8 +145,8 @@ Used by both paths, after the fix/PR is merged into `support/X.Y.x`. Patch relea
 release notes like any other release, so before tagging, check
 `git show origin/support/3.7.x:project-docs/release-notes/version-3.7.1.md` succeeds
 and `project-docs/index.rst` on that branch references `release-notes/version-3.7.1`.
-If missing, stop; add the notes through the hotfix/PR (Path A) or release-branch
-(Path B) flow first.
+If missing, stop; add the notes, written with the `educates-docs-writing` skill,
+through the hotfix/PR (Path A) or release-branch (Path B) flow first.
 
 ```
 git switch support/3.7.x
@@ -154,6 +158,37 @@ git tag 3.7.1
 
 Placement check applies: a final-format tag on a support branch must sit on that
 support branch. The pushed tag triggers the same CI release build as any release.
+
+### Copy the release notes onto develop
+
+The support branch is never merged into `develop`, so the release's notes reach the
+`latest` docs, which are built from `develop`, only by this copy. Once the tag is
+pushed, take the notes file as tagged onto a `bugfix/*` branch off `develop`:
+
+```
+git switch develop
+git pull --ff-only
+git switch -c bugfix/release-notes-3.7.1
+git show 3.7.1:project-docs/release-notes/version-3.7.1.md > project-docs/release-notes/version-3.7.1.md
+```
+
+List `release-notes/version-3.7.1` in the Release Notes toctree of `develop`'s
+`project-docs/index.rst`, in version order, newest first, as the list already runs.
+Commit both files. The copy is verbatim when
+`git rev-parse 3.7.1:project-docs/release-notes/version-3.7.1.md` and
+`git rev-parse HEAD:project-docs/release-notes/version-3.7.1.md` print the same blob
+hash.
+
+The copy is the record of what was released, so it stays byte for byte as tagged: the
+`educates-docs-writing` skill and its checker have no part in this step, even where the
+file falls short of that skill's rules.
+
+Then, gated:
+
+1. [confirm] `git push -u origin bugfix/release-notes-3.7.1`
+2. [confirm] `gh pr create --base develop --head bugfix/release-notes-3.7.1 --title "Add the 3.7.1 release notes"`
+
+Stop; a human reviews and merges in the UI.
 
 ## Back-porting changes that carry newer-version release notes
 
@@ -189,15 +224,16 @@ Separate the code change from the notes:
 Only apply this to commits that actually touch a notes file; cherry-pick the rest
 normally.
 
-Adapting the note for `X.Y.Z`:
+Adapting the note for `X.Y.Z`, written with the `educates-docs-writing` skill like
+any release-notes entry:
 
 - Write it as a **first-class change in the release being shipped**, not as a
   back-port. Release notes describe what changed for the reader; provenance (that it
   was back-ported, and from where) belongs in the commit message and PR, not the notes.
 - **Do not forward-reference.** Strip wording tied to the newer version — feature
   names, "new in X.Y", or a version number the reader of the older line is not running.
-- **Keep shared identifiers.** Carry over issue or CVE references (e.g. `#1073`, an
-  advisory ID); they let users correlate the same fix across lines.
+- **Keep shared identifiers.** Carry over CVE references (e.g. an advisory ID); they
+  let users correlate the same fix across lines.
 - **Keep wording consistent across lines.** When the same fix ships on several
   maintained lines and develop, phrase each line's note the same way so readers
   recognize it as the same underlying fix — this does the job "back-ported" would,

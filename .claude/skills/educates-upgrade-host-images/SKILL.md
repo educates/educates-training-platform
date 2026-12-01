@@ -130,8 +130,8 @@ vulnerabilities it fixes. For the router, say that the CLI re-creates the
 router once, on the next `educates local cluster create` or `start` or
 `educates local router update`, closing open terminals. For a rebuild of
 the registry's or the resolver's tag, give the commands that create the
-container again. Match the file's prose: full sentences, wrapped lines,
-double-backtick literals, and never an em dash.
+container again. Write the entry, and any docs change from step 5, with the
+`educates-docs-writing` skill.
 
 ### 7. Verify and report
 

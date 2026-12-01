@@ -9,6 +9,7 @@ The raw custom resource definition for the ``SecretImporter`` custom resource ca
 kubectl get crd/secretimporters.secrets.educates.dev -o yaml
 ```
 
+(secret-importer-authorization)=
 Providing authorization to copy
 -------------------------------
 
@@ -107,7 +108,9 @@ The ``SecretImporter`` refuses a copy of a source secret from a namespace its ``
 Revoking authorization to copy
 ------------------------------
 
-Changing the shared secret of the ``SecretImporter`` so that it no longer matches that of the rule which made the copy, or deleting the ``SecretExporter`` which made the copy, leaves a copy already made in place, and that rule no longer updates the copy. A rule of another resource which targets the copy, and which the ``SecretImporter`` accepts, takes the copy over within seconds and updates it from its own source secret. What happens to a copy made by a ``SecretCopier`` when the ``SecretCopier`` is deleted is set by the reclaim policy of its rule.
+If you change the shared secret of the ``SecretImporter`` so that it no longer matches that of the rule which made the copy, or delete the ``SecretExporter`` which made the copy, the copy already made is left in place and that rule no longer updates it. If a rule of another resource targets the copy, and the ``SecretImporter`` accepts that rule, it takes the copy over within seconds and updates it from its own source secret.
+
+What happens to a copy made by a ``SecretCopier`` when the ``SecretCopier`` is deleted is set by the reclaim policy of its rule.
 
 Deletion of the secret importer
 -------------------------------
@@ -116,12 +119,14 @@ When a secret is copied into a namespace due to use of paired ``SecretExporter``
 
 A copy made by a ``SecretCopier`` is owned by the ``SecretCopier``, or by nothing under the ``Retain`` reclaim policy, so deleting a ``SecretImporter`` which authorized it leaves the copy in place, and the rule which made it no longer updates it.
 
+The secrets manager adds no finalizer to a ``SecretImporter``, so deleting a ``SecretImporter``, or its namespace, never waits for the secrets manager, even when it is not running.
+
 Status of the secret importer
 -----------------------------
 
 The status of a ``SecretImporter`` says whether its secret has been imported, from which ``SecretExporter`` or ``SecretCopier``, or why not. Listing ``SecretImporter`` resources shows the ``Ready`` condition and its reason:
 
-```shell
+```
 kubectl get secretimporters -n developer-namespace
 ```
 
@@ -132,13 +137,13 @@ registry-credentials   True    Imported   5m
 
 The ``Ready`` condition is ``True``, with reason ``Imported``, when the secret named after the ``SecretImporter`` exists in its namespace, written by a ``SecretExporter`` or ``SecretCopier`` rule whose offer of the secret the ``SecretImporter`` accepts. Otherwise it is ``False``, with one of these reasons:
 
-* ``AwaitingCopy``: the ``SecretImporter`` accepts the offer of a ``SecretExporter`` or ``SecretCopier``, and the copy is not there yet. Either it is about to be written, or it cannot be, such as when the source secret does not exist or another secret has the name of the copy, as the status of the offering resource says.
+* ``AwaitingCopy`` - The ``SecretImporter`` accepts the offer of a ``SecretExporter`` or ``SecretCopier``, and the copy is not there yet. Either it is about to be written, or it cannot be, such as when the source secret does not exist or another secret has the name of the copy, as the status of the offering resource says.
+* ``AwaitingAuthorization`` - ``SecretExporter`` or ``SecretCopier`` rules offer the secret to the namespace, and the ``SecretImporter`` accepts none of the offers, as it holds another shared secret, or its ``sourceNamespaces`` do not admit the namespace of the source secret. The message names each offer and why it is refused.
+* ``NoMatchingExporter`` - No ``SecretExporter`` or ``SecretCopier`` rule offers a secret of that name to the namespace.
 
-* ``AwaitingAuthorization``: ``SecretExporter`` or ``SecretCopier`` rules offer the secret to the namespace, and the ``SecretImporter`` accepts none of the offers, as it holds another shared secret, or its ``sourceNamespaces`` do not admit the namespace of the source secret. The message names each offer and why it is refused.
+The ``status.boundTo`` field names the ``SecretExporter`` or ``SecretCopier`` the copy comes from, by its ``kind``, ``name`` and, for a ``SecretExporter``, ``namespace``. Once the secret is imported, it names the one which wrote the copy. While the copy is not there yet, it names one whose offer the ``SecretImporter`` accepts.
 
-* ``NoMatchingExporter``: no ``SecretExporter`` or ``SecretCopier`` rule offers a secret of that name to the namespace.
-
-``status.boundTo`` names the ``SecretExporter`` or ``SecretCopier`` the copy comes from, by its ``kind``, ``name`` and, for a ``SecretExporter``, ``namespace``: the one which wrote the copy once imported, or one whose offer the ``SecretImporter`` accepts while the copy is not there yet. ``status.targetSecretName`` is the name of the secret imported.
+The ``status.targetSecretName`` field is the name of the imported secret.
 
 ```yaml
 status:
@@ -160,9 +165,21 @@ status:
 Events of the secret importer
 -----------------------------
 
-When a ``SecretImporter`` imports its secret, the secrets manager records a ``Normal`` Event with reason ``Imported`` in its namespace. When a ``SecretImporter`` has not been ``Ready`` for a minute, it records a ``Warning`` Event with reason ``NotReady``, giving the reason and message of the ``Ready`` condition, and when a ``SecretImporter`` which got that Event is ``Ready`` again, a ``Normal`` Event with reason ``Recovered``. No ``Warning`` is recorded for a ``SecretImporter`` which imports within a minute, such as one created moments before its ``SecretExporter``, while its status shows where it stands at once. Run ``kubectl describe secretimporter <name> -n <namespace>`` to see them.
+When a ``SecretImporter`` imports its secret, the secrets manager records a ``Normal`` event with reason ``Imported`` in its namespace.
+
+When a ``SecretImporter`` has not been ``Ready`` for a minute, the secrets manager records a ``Warning`` event with reason ``NotReady``, giving the reason and message of the ``Ready`` condition. When a ``SecretImporter`` which got that event is ``Ready`` again, the secrets manager records a ``Normal`` event with reason ``Recovered``.
+
+No ``Warning`` event is recorded for a ``SecretImporter`` which imports within a minute, such as one created moments before its ``SecretExporter``, but its status shows where it stands at once.
+
+To see the events, run:
+
+```
+kubectl describe secretimporter <name> -n <namespace>
+```
+
+The secrets manager records these events through the ``events.k8s.io`` API.
 
 Access to secret importers
 --------------------------
 
-The shared secret of a ``SecretImporter`` is what authorizes the import of a secret, so the roles for viewing resources do not cover ``SecretImporter`` resources. The ``educates:rbac:view:secrets`` cluster role, and the built-in ``view`` cluster role into which it is aggregated, grant no access to them, so a user who can only view a namespace cannot read the shared secrets of its importers. The ``educates:rbac:admin:secrets`` cluster role grants full access to them, and is aggregated into the built-in ``admin`` cluster role.
+The shared secret of a ``SecretImporter`` is what authorizes the import of a secret, so the roles for viewing resources do not cover ``SecretImporter`` resources. The ``educates:rbac:view:secrets`` cluster role, and the builtin ``view`` cluster role into which it is aggregated, grant no access to them, so a user who can only view a namespace cannot read the shared secrets of its importers. The ``educates:rbac:admin:secrets`` cluster role grants full access to them, and is aggregated into the builtin ``admin`` cluster role.

@@ -1,47 +1,65 @@
-# educates-installer operator
+Installer Operator
+==================
 
-Go operator that reconciles the four v4 Educates CRDs
-(`EducatesClusterConfig`, `SecretsManager`, `LookupService`,
-`SessionManager`) and is shipped as the `educates-installer` Helm chart at
-[`installer/charts/educates-installer/`](../charts/educates-installer/).
+This directory holds the source code for the Educates installer operator, a Go
+operator that reconciles the four Educates custom resources,
+`EducatesClusterConfig`, `SecretsManager`, `LookupService` and `SessionManager`.
+It is shipped as the `educates-installer` Helm chart in
+[installer/charts/educates-installer](../charts/educates-installer/).
 
-## Architecture
+The installer architecture and an overview of the custom resources are described
+in [AGENTS.md](../../AGENTS.md) at the root of the repository.
 
-See the repository-root [`AGENTS.md`](../../AGENTS.md) for the installer
-architecture and CRD overview.
+Layout
+------
 
-## Layout
+* `api/config/v1alpha1/` - The `EducatesClusterConfig` types.
+* `api/platform/v1alpha1/` - The `SecretsManager`, `LookupService` and
+  `SessionManager` types, and the types they share.
+* `internal/controller/config/` and `internal/controller/platform/` - The
+  reconcilers for the config and platform custom resources.
+* `internal/runtimeadmission/` - The envtest suite for the admission policies
+  the session-manager chart ships. It applies the chart's CRDs, policies and
+  roles to a real API server and checks what each policy admits and refuses,
+  impersonating the service accounts involved.
+* `cmd/main.go` - The manager, which wires up all four controllers.
 
-- `api/config/v1alpha1/` — `EducatesClusterConfig` types.
-- `api/platform/v1alpha1/` — `SecretsManager`, `LookupService`,
-  `SessionManager` types + shared common types.
-- `internal/controller/{config,platform}/` — reconcilers for the config
-  and platform CRDs.
-- `internal/runtimeadmission/`: the envtest suite for the admission
-  policies the session-manager chart ships. It applies the chart's CRDs,
-  policies and roles to a real API server and checks what each policy
-  admits and refuses, impersonating the service accounts involved.
-- `cmd/main.go` — manager wiring all four controllers.
+The `config/` kustomize tree a kubebuilder project has by default is left out on
+purpose. Instead `controller-gen` writes the CRDs and RBAC directly into the
+chart.
 
-The kubebuilder-default `config/` kustomize tree is intentionally absent;
-`controller-gen` writes CRDs and RBAC directly into the chart.
+Make targets
+------------
 
-## Make targets
+The Makefile in this directory has the following targets:
 
-| Target | What |
-|---|---|
-| `make manifests` | Regenerate CRDs + ClusterRole into the `educates-installer` chart |
-| `make generate` | Regenerate DeepCopy methods |
-| `make test` | Run envtest (downloads `setup-envtest` binaries on first run) |
-| `make envtest` | Download envtest binaries only |
-| `make docker-build` | Build the operator image (`IMG=…` to override) |
-| `make smoke-test` | Local kind-based smoke test |
-| `make rbac-verify` | Local kind install+teardown under the fine-grained role (cluster-admin off), asserting no RBAC-forbidden errors. Builds the operator and runtime images it runs from the checkout, tagged `rbac-verify`; `SKIP_BUILD=true` reuses them |
-| `make lint` | golangci-lint |
-| `make build` | Build the manager binary |
-| `make run` | Run the manager against `~/.kube/config` |
+* `make manifests` - Regenerates the CRDs and the ClusterRole into the
+  `educates-installer` chart.
+* `make generate` - Regenerates the DeepCopy methods.
+* `make test` - Runs the tests against envtest, downloading the envtest binaries
+  on the first run.
+* `make setup-envtest` - Downloads the envtest binaries only.
+* `make docker-build` - Builds the operator image, named by `IMG`, which
+  defaults to `controller:latest`.
+* `make smoke-test` - Runs a smoke test on a local kind cluster.
+* `make rbac-verify` - Installs and tears down the platform on a local kind
+  cluster with the operator under its fine-grained role and cluster-admin off,
+  and checks that no request is refused by RBAC. It builds the operator and
+  runtime images it runs from the checkout, tagged `rbac-verify`, and
+  `SKIP_BUILD=true` reuses them.
+* `make lint` - Runs `golangci-lint`.
+* `make build` - Builds the manager binary.
+* `make run` - Runs the manager from your host against the current kubeconfig
+  context.
 
-To reproduce the full installer-operator CI job locally (chart-version
-lint, `go vet`/`build`, CRD/RBAC + DeepCopy drift checks, envtest and
-`golangci-lint`) in one command, run `make ci-operator` from the
-repository root. See [Running CI checks locally](../../developer-docs/build-instructions.md#running-ci-checks-locally).
+To reproduce the full installer operator CI job locally in one command, run from
+the root of the repository:
+
+```
+make ci-operator
+```
+
+This will run the chart version lint, `go vet` and `go build`, the drift checks
+of the CRDs, RBAC and DeepCopy methods, envtest and `golangci-lint`. For more
+details see "Running CI checks locally" in the [build
+instructions](../../developer-docs/build-instructions.md#running-ci-checks-locally).

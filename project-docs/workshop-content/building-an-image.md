@@ -1,3 +1,4 @@
+(building-a-workshop-image)=
 Building an Image
 =================
 

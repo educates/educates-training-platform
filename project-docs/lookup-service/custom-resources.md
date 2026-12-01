@@ -55,7 +55,9 @@ The full set of fields in the ``spec`` is:
 * ``spec.labels`` - An optional list of label objects for categorizing the cluster. Each label has a ``name`` field (required) and a ``value`` field (optional). These labels are used by tenant configurations to select which clusters are accessible through a given tenant. A label without a value is matched as a label whose value is the empty string.
 * ``spec.credentials.kubeconfig.secretRef.name`` - The name of a Kubernetes secret in the ``educates-config`` namespace containing the kubeconfig for accessing the remote cluster. Required for remote clusters.
 * ``spec.credentials.kubeconfig.secretRef.key`` - The key within the secret that contains the kubeconfig data. Defaults to ``config`` if not specified.
-* ``spec.credentials.kubeconfig.context`` - The name of the context to use from the kubeconfig file. If not specified, the current context in the kubeconfig will be used, or the first context when the kubeconfig names no current context. If the kubeconfig does not hold the context, the cluster is not connected and the lookup service logs the reason. Only the context used is checked, so the kubeconfig can hold other contexts which the lookup service could not use. See [Cluster Monitoring](cluster-monitoring) for what the context must provide.
+* ``spec.credentials.kubeconfig.context`` - The name of the context to use from the kubeconfig file. If not specified, the current context in the kubeconfig will be used, or the first context when the kubeconfig names no current context. See [Cluster Monitoring](cluster-monitoring) for what the context must provide.
+
+If the kubeconfig does not hold the context ``spec.credentials.kubeconfig.context`` names, the cluster is not connected and the lookup service logs the reason. Only the context used is checked, so the kubeconfig can hold other contexts which the lookup service could not use.
 
 (lookup-service-tenantconfig)=
 TenantConfig
@@ -86,7 +88,7 @@ The fields for selecting clusters are:
 
 * ``spec.clusters.nameSelector.matchNames`` - A list of cluster names to include. A cluster matches when its name matches any of them. Names can contain wildcard patterns, such as ``cluster-*``, where ``*`` matches any run of characters, ``?`` any single character and ``[...]`` any one of the characters in the brackets.
 * ``spec.clusters.labelSelector.matchLabels`` - A map of key-value pairs. A cluster must have all specified labels, with the specified values, to match.
-* ``spec.clusters.labelSelector.matchExpressions`` - A list of label match expressions for more advanced selection. Each expression has a ``key``, an ``operator`` and, for the ``In`` and ``NotIn`` operators, a ``values`` list. The operator is one of ``In``, ``NotIn``, ``Exists`` or ``DoesNotExist``. A cluster must meet every expression to match.
+* ``spec.clusters.labelSelector.matchExpressions`` - A list of label match expressions for more advanced selection, every one of which a cluster must meet to match. Each expression has a ``key``, an ``operator`` and, for the ``In`` and ``NotIn`` operators, a ``values`` list. The operator is one of ``In``, ``NotIn``, ``Exists`` or ``DoesNotExist``.
 
 The fields for selecting portals are:
 
@@ -149,8 +151,10 @@ The full set of fields in the ``spec`` is:
 
 * ``spec.client.password`` - The password for the client. Must be at least 8 characters. This is used together with the resource name (``metadata.name``) as the username when authenticating via the REST API. Changing the password revokes every access token the client holds, as [Client Authentication](./client-authentication) describes.
 * ``spec.roles`` - A list of roles assigned to the client. At least one role must be specified. Supported roles are ``admin`` and ``tenant``.
-* ``spec.tenants`` - A list of tenant names the client is permitted to access. Wildcard patterns, such as ``customer-*``, are supported, matched as for the names in a ``TenantConfig`` selector. Every client, whatever its roles, can request sessions only through the tenants this list matches. For a client with the ``tenant`` role, it also restricts which tenants it can list workshops for, even when the client has the ``admin`` role too. A client with only the ``admin`` role can list the workshops of any tenant, and is typically given ``["*"]`` so that it can request sessions through every tenant.
+* ``spec.tenants`` - A list of tenant names the client is permitted to access. Wildcard patterns, such as ``customer-*``, are supported, matched as for the names in a ``TenantConfig`` selector.
 * ``spec.user`` - An optional user identifier for the client. When set, every session request of the client is made for this user, in place of the ``clientUserId`` the request gives. This suits a client which acts for a single user.
+
+Every client, whatever its roles, can request sessions only through the tenants its ``spec.tenants`` matches. For a client with the ``tenant`` role, the list also restricts which tenants it can list workshops for, even when the client has the ``admin`` role too. A client with only the ``admin`` role can list the workshops of any tenant, and is typically given ``["*"]`` so that it can request sessions through every tenant.
 
 An admin client typically uses a wildcard for tenant access:
 

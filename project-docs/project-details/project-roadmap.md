@@ -14,7 +14,7 @@ Changes already completed
 The following changes were made in Educates 3.0.0:
 
 * Supply of Carvel repository packages for Educates was stopped. You could still install Educates using Carvel packages using supplied `App` resource definitions, but the `PackageRepository` resource type which bundled access to multiple versions was removed. This was done because in-place rolling updates of the Educates version isn't always feasible and it is always recommended to install from scratch rather than upgrading.
-* The `educates` CLI's ability to install Educates and create a local Kind Kubernetes cluster was overhauled. The experience was similar, but the requirement for `kapp-controller` to exist in the Kubernetes cluster was removed. The `kapp-controller` package could still be optionally installed as it might be required by workshops that depend on it. The CLI also supported opinionated installs of Educates to IaaS providers such as AWS, GCP and Azure.
+* The `educates` CLI's ability to install Educates and create a local Kind Kubernetes cluster was overhauled. The experience was similar, but `kapp-controller` was no longer required in the Kubernetes cluster, though it could still be installed for workshops which depend on it. The CLI also supported opinionated installs of Educates to IaaS providers such as AWS, GCP and Azure.
 
 The following change was made in Educates 4.0.0:
 

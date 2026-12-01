@@ -288,8 +288,8 @@ spec:
 
 Each entry in ``publish.files`` can have the following properties:
 
-* ``directory.path`` - The directory to take files from. A relative path is taken from the workshop directory, whatever directory the command is run from, and an absolute path is used as it is. The directory can lie outside of the workshop directory, so content shared by several workshops can be kept elsewhere, and it can be named through a symbolic link. This property is required.
-* ``path`` - Where to place the files in the image, relative to the root of the image. A leading ``/`` also stands for the root of the image. When it is not given, the files are placed at the root of the image. A path which leads outside of the image, such as ``../files``, is an error.
+* ``directory.path`` - The directory to take files from, which is required. A relative path is taken from the workshop directory, whatever directory the command is run from, and an absolute path is used as it is. The directory can lie outside of the workshop directory, so content shared by several workshops can be kept elsewhere, and it can be named through a symbolic link.
+* ``path`` - Where to place the files in the image, relative to the root of the image whether or not it starts with ``/``. When it is not given, the files are placed at the root of the image. A path which leads outside of the image, such as ``../files``, is an error.
 * ``includePaths`` - Patterns for the files to include. When it is not given, every file is included.
 * ``excludePaths`` - Patterns for the files to leave out, even when they match ``includePaths``.
 * ``legalPaths`` - Patterns for files to include whatever ``includePaths`` and ``excludePaths`` say. When it is not given, any of the files ``LICENSE``, ``LICENCE``, ``License``, ``Licence``, ``COPYRIGHT``, ``Copyright``, ``NOTICE`` and ``Notice``, with no extension or with a ``.md``, ``.txt`` or ``.rst`` extension, found at the top of the directory is included in this way. To include no file in this way, set ``legalPaths`` to an empty list, ``[]``.

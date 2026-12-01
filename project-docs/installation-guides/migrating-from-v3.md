@@ -238,7 +238,8 @@ A removed command fails as an unknown command, and a removed option as an unknow
 
 The workshop tooling, such as ``educates publish-workshop``, ``deploy-workshop`` and ``browse-workshops``, keeps its commands and options, but publishing a workshop changed in ways which can need action:
 
-* ``spec.publish.files`` in a workshop definition accepts only ``directory`` entries. The remote source types, such as ``git``, ``http`` and ``image``, were removed, so files fetched from a remote source need to be placed in the workshop directory before publishing. In its patterns, ``[!x]`` now negates a character class and ``dir/**`` also matches a file named ``dir``. See [publishing of workshop content](publishing-of-workshop-content).
+* ``spec.publish.files`` in a workshop definition accepts only ``directory`` entries. The remote source types, such as ``git``, ``http`` and ``image``, were removed, so files fetched from a remote source need to be placed in the workshop directory before publishing. See [publishing of workshop content](publishing-of-workshop-content).
+* In the patterns of ``spec.publish.files``, ``[!x]`` now negates a character class and ``dir/**`` also matches a file named ``dir``.
 * The ``IMGPKG_*`` environment variables, such as ``IMGPKG_USERNAME`` and ``IMGPKG_ENABLE_IAAS_AUTH``, are no longer read by ``educates publish-workshop`` or ``educates package publish``, and nothing is printed when one is set. Registry credentials come from the ``--registry-*`` options, or from the Docker configuration that ``docker login`` writes and the credential helpers it names, such as ``ecr-login`` for Amazon ECR or ``gcloud`` for Google Artifact Registry.
 * Workshop images are published as OCI images, so the first publish gives a different image digest from a version 3 publish of the same content. The files ``.DS_Store`` and ``._*`` are left out, and a symbolic link or a hard-linked file in the published files fails the publish.
 

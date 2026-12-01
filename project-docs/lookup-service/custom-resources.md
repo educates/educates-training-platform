@@ -52,7 +52,7 @@ spec:
 
 The full set of fields in the ``spec`` is:
 
-* ``spec.labels`` - An optional list of label objects for categorizing the cluster. Each label has a ``name`` field (required) and a ``value`` field (optional). These labels are used by tenant configurations to select which clusters are accessible through a given tenant. A label without a value is matched as a label whose value is the empty string.
+* ``spec.labels`` - An optional list of label objects for categorizing the cluster. Each label has a ``name`` field (required) and a ``value`` field (optional). These labels are used by tenant configurations to select which clusters are accessible through a given tenant.
 * ``spec.credentials.kubeconfig.secretRef.name`` - The name of a Kubernetes secret in the ``educates-config`` namespace containing the kubeconfig for accessing the remote cluster. Required for remote clusters.
 * ``spec.credentials.kubeconfig.secretRef.key`` - The key within the secret that contains the kubeconfig data. Defaults to ``config`` if not specified.
 * ``spec.credentials.kubeconfig.context`` - The name of the context to use from the kubeconfig file. If not specified, the current context in the kubeconfig will be used, or the first context when the kubeconfig names no current context. See [Cluster Monitoring](cluster-monitoring) for what the context must provide.
@@ -149,7 +149,7 @@ spec:
 
 The full set of fields in the ``spec`` is:
 
-* ``spec.client.password`` - The password for the client. Must be at least 8 characters. This is used together with the resource name (``metadata.name``) as the username when authenticating via the REST API. Changing the password revokes every access token the client holds, as [Client Authentication](./client-authentication) describes.
+* ``spec.client.password`` - The password for the client, at least 8 characters long. This is used together with the resource name (``metadata.name``) as the username when authenticating via the REST API. Changing the password revokes every access token the client holds, as [Client Authentication](./client-authentication) describes.
 * ``spec.roles`` - A list of roles assigned to the client. At least one role must be specified. Supported roles are ``admin`` and ``tenant``.
 * ``spec.tenants`` - A list of tenant names the client is permitted to access. Wildcard patterns, such as ``customer-*``, are supported, matched as for the names in a ``TenantConfig`` selector.
 * ``spec.user`` - An optional user identifier for the client. When set, every session request of the client is made for this user, in place of the ``clientUserId`` the request gives. This suits a client which acts for a single user.

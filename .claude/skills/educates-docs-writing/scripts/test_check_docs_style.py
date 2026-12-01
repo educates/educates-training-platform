@@ -243,12 +243,12 @@ class ReleaseNotesTest(CheckerTestCase):
         self.assertEqual(self.check("--all", NOTES).rules(), [])
 
 
-# Verbatim passages of Graham Dumpleton's pre-2026 text, read from the
+# Verbatim passages of a core maintainer's pre-2026 text, read from the
 # support/3.7.x branch at 98fe1681, placed at the path they came from.
-# Entries are (fixture under testdata/graham, source lines), the lines
+# Entries are (fixture under testdata/core-maintainer, source lines), the lines
 # prefixed with the commit on that line of history when a later rewrite
 # replaced the text by 98fe1681.
-GRAHAM_FIXTURES = [
+CORE_MAINTAINER_FIXTURES = [
     ("README.md", "0f2a5533:1-31"),
     ("developer-docs/README.md", "e4cffaa0:1-19"),
     ("developer-docs/build-instructions.md", "1-104"),
@@ -268,10 +268,10 @@ GRAHAM_FIXTURES = [
 
 
 class ReferenceTextTest(CheckerTestCase):
-    def test_graham_pages_report_no_errors(self):
+    def test_core_maintainer_pages_report_no_errors(self):
         paths = []
-        for fixture, _ in GRAHAM_FIXTURES:
-            self.copy(os.path.join("graham", fixture), fixture)
+        for fixture, _ in CORE_MAINTAINER_FIXTURES:
+            self.copy(os.path.join("core-maintainer", fixture), fixture)
             paths.append(fixture)
         result = self.check("--all", *paths)
         errors = [f for f in result.findings

@@ -19,7 +19,7 @@ each file to its type, and finish with the checker.
 
 The style is the one the Educates docs were written in up to 2025, read from
 the `support/3.7.x` branch at commit `98fe1681`. Almost all of that text was
-written by Graham Dumpleton, and it is the one large body of Educates text
+written by a core maintainer, and it is the one large body of Educates text
 that reads consistently: second person, plain conditionals, two heading
 levels, no emphasis, release-notes entries of two short sentences. Matching it
 makes new text read like the bulk of the manual, which is why the docs say

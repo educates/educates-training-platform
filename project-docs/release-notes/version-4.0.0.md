@@ -830,6 +830,13 @@ Features Changed
   namespace, `educates-installer`, before deploying. For more details see
   [Configuration Settings](configuration-settings).
 
+* The local image registry and the local registry mirrors now run the
+  `educates-docker-registry` image of the same version as the command line
+  tool, in place of `registry:3` from Docker Hub, which carries vulnerabilities
+  this image fixes. A registry or mirror created earlier keeps its old image
+  until you delete it and deploy it again, which empties it. For more details
+  see [Local image registry](local-image-registry).
+
 * When a remote registry other than Docker Hub serves its tokens from another
   host, such as `registry.gitlab.com` or `docker.elastic.co`, a local registry
   mirror of it now caches nothing, and the nodes pull its images from the

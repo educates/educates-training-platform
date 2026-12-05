@@ -31,11 +31,16 @@ added there, and everything below reads it.
   included, on every local cluster, so the pin moves only to an image that
   fixes something or brings a newer patch release. Moving to another LTS
   branch is a deliberate change: make it only when the user asks.
-- **registry**: `docker.io/library/registry:3`, a major tag, used by the
-  local registry and every registry mirror. The CLI pulls it when it
-  creates one of those containers, so a rebuild or a 3.x release reaches a
-  developer once they create the container again. Its constant changes
-  only for a new major, and only when the user asks.
+- **registry**: a released CLI runs
+  `<image repository>/educates-docker-registry:<version>` for the local
+  registry and every registry mirror, the image its own release builds
+  from `docker-registry/Dockerfile`, so a fix to that image reaches
+  developers with the next release (step 4). The pin, `FallbackImage`, is
+  the image a CLI built against `localhost:5001` runs, since that registry
+  can't serve its own image: either the newest released
+  `ghcr.io/educates/educates-docker-registry`, pinned by tag and index
+  digest, or `docker.io/library/registry:3`, a major tag. The CLI pulls the
+  image when it creates one of those containers.
 - **resolver**: `ghcr.io/dockur/dnsmasq:<dnsmasq version>`. Its image tags
   follow the `v<version>-r<n>` releases of `dockur/dnsmasq` on GitHub, and
   the CLI pulls it when it creates the resolver container.
@@ -78,7 +83,14 @@ High and Critical vulnerabilities.
   `gh api repos/dockur/dnsmasq/releases/latest --jq .tag_name`, gives the
   tag `ghcr.io/dockur/dnsmasq:<version>`; confirm it resolves with
   `docker buildx imagetools inspect`.
-- **registry**: `docker.io/library/registry:3` as it resolves today.
+- **registry**: two candidates. One is
+  `ghcr.io/educates/educates-docker-registry:<tag>@<index digest>`, `<tag>`
+  being the newest release of the major version being prepared, which
+  `gh release list --repo educates/educates-training-platform --exclude-drafts`
+  lists newest first; pin its index digest as for the router, and confirm
+  the index lists `linux/amd64` and `linux/arm64`. The other is
+  `docker.io/library/registry:3` as it resolves today. For each, note the
+  Distribution release `docker run --rm <image> --version` prints.
 
 Done when each image has a candidate, or keeps its pin because nothing
 newer exists.
@@ -90,13 +102,38 @@ GRYPE_CACHE_DIR=<the same folder> hack/scan-host-images.sh <candidate>...
 ```
 
 A candidate replaces its pin when it differs from it and fixes a
-vulnerability or brings a newer release. When the newest image still
-carries a vulnerability, upstream has not shipped its fix yet: record it
-and keep the pin, since only upstream rebuilds these images. Done when each
-image reads "moves to `<candidate>`, fixing `<CVEs>`" or "stays, because
-`<reason>`".
+vulnerability or brings a newer release. The registry pin takes the
+`educates-docker-registry` candidate when it runs a Distribution release no
+older than `registry:3`'s and has no more fixable High or Critical
+vulnerabilities, and `registry:3` otherwise. When the newest router or
+resolver image still carries a vulnerability, upstream has not shipped its
+fix yet: record it and keep the pin, since only upstream rebuilds those
+images. Done when each image reads "moves to `<candidate>`, fixing
+`<CVEs>`" or "stays, because `<reason>`".
 
-### 4. Check a router candidate
+### 4. Fix the registry image
+
+When the `educates-docker-registry` candidate has a fixable vulnerability,
+fix it in `docker-registry/Dockerfile`: move `DISTRIBUTION_VERSION` and its
+commit to a newer Distribution release, `GOTOOLCHAIN` to the newest patch
+of its Go minor, or a flagged module in the `go get` list to its fixed
+version. The final stage's `apk upgrade` takes Alpine's fixes at build
+time. Build the image for this host and scan the archive with the Grype
+image `hack/scan-host-images.sh` pins in `GRYPE_IMAGE`:
+
+```bash
+docker buildx build --load -t educates-docker-registry:check docker-registry
+docker save educates-docker-registry:check -o <cache folder>/tmp/registry.tar
+docker run --rm --user "$(id -u):$(id -g)" --env HOME=/cache --env TMPDIR=/cache/tmp \
+  --env GRYPE_DB_CACHE_DIR=/cache/db --volume <cache folder>:/cache \
+  <GRYPE_IMAGE> docker-archive:/cache/tmp/registry.tar --only-fixed
+```
+
+Done when the build has no fixable vulnerability of High or above, or each
+one left has no fix upstream. The fix ships in the next release, and the
+registry pin moves to that release's image on the next run of this skill.
+
+### 5. Check a router candidate
 
 From `client-programs/`, with the Go version `go.work` names:
 
@@ -110,7 +147,7 @@ every kind of route. Done when it passes. When it fails, the new HAProxy
 refuses what the router renders: stop and report its output, since
 changing the rendering is a change of its own.
 
-### 5. Move the pins
+### 6. Move the pins
 
 Edit each moving constant where `hack/list-host-images.sh` says it lives,
 then search the repository for the old reference and the old version, and
@@ -119,7 +156,7 @@ sample in `project-docs/getting-started/local-environment.md`. Done when
 `hack/list-host-images.sh` prints the new references and the search finds
 the old ones nowhere.
 
-### 6. Release notes
+### 7. Release notes
 
 In the release notes of the version being prepared
 (`project-docs/release-notes/version-<X.Y.Z>.md`; the
@@ -128,18 +165,19 @@ Fixed for a vulnerability fix, or Features Changed for a new version,
 naming the image, its old and new versions, and the High and Critical
 vulnerabilities it fixes. For the router, say that the CLI re-creates the
 router once, on the next `educates local cluster create` or `start` or
-`educates local router update`, closing open terminals. For a rebuild of
-the registry's or the resolver's tag, give the commands that create the
-container again. Write the entry, and any docs change from step 5, with the
-`educates-docs-writing` skill.
+`educates local router update`, closing open terminals. For the registry
+or the resolver, give the commands that create the container again, since
+an existing container keeps its image. Write the entry, and any docs change
+from step 6, with the `educates-docs-writing` skill.
 
-### 7. Verify and report
+### 8. Verify and report
 
 Run `make ci-cli` from the repository root with the same `GOTOOLCHAIN`.
 Report a table of each image, its old and new reference, and the
 vulnerabilities fixed, followed by the images that stay and why. Commit
-only when the user asks, as `fix(cli): ...` for a vulnerability fix or
-`chore(cli): ...` for a version bump.
+only when the user asks, as `fix(cli): ...` for a vulnerability fix,
+`chore(cli): ...` for a version bump, or `build(docker-registry): ...` for
+a change to `docker-registry/Dockerfile`.
 
 ## The scanner
 

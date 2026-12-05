@@ -33,6 +33,8 @@ The `educates` CLI runs three images as shared host services on a developer's Do
 
 No dependency bot reads those constants, so an image rebuilt with security fixes reaches developers only once its pin moves, and a pin moves only by hand.
 
+For the local registry and its mirrors, a released CLI runs the `educates-docker-registry` image of its own release in place of the registry pin. That image is built from [docker-registry/Dockerfile](../docker-registry/Dockerfile), so a vulnerability in it is fixed there, and the fix reaches developers with the next release. Only a CLI built against `localhost:5001` runs the image of the registry pin, since the local registry can't serve the image it runs itself.
+
 Before any release, each pin whose image has a fixable vulnerability or a newer release should be moved, and a release notes entry added for it. To see what each pinned image carries, you can run:
 
 ```

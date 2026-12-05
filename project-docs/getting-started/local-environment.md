@@ -329,6 +329,10 @@ To deploy the registry again, you can then run:
 educates local registry deploy
 ```
 
+The local image registry runs the `educates-docker-registry` image of the same version as the command line tool, which the command pulls from `ghcr.io` when it creates the container. Every registry mirror runs the same image.
+
+If you upgrade the command line tool, a registry which already exists keeps the image it was created with until you delete it and deploy it again. Note that the registry is empty when deployed again, so you will need to publish again any workshops and images it held.
+
 The local image registry, and any registry mirrors, are given fixed addresses at the top of the subnet of the `kind` Docker network, so that restarting Docker does not change the address `registry.default.svc.cluster.local` maps to.
 
 Docker Engine 29.0.0 to 29.0.3 refuse fixed addresses on the `kind` network, as do older versions until Docker is restarted for the first time after the network is created. In that case Docker picks the address instead, a warning is shown and the address can still change when Docker restarts. If pulls from `registry.default.svc.cluster.local` inside the cluster fail, or reach a registry mirror, after Docker restarts, upgrade Docker or restart it, then run `educates local registry deploy` again.
@@ -864,6 +868,8 @@ If `mirrors.yaml` already records the mirror, running the command again keeps th
 Given the same URL and username with another `--password`, the command records the new password, and warns that the mirror's existing container keeps the password it was created with until you delete the mirror and deploy it again. Without `--password`, the recorded password is kept, and is the one a new container gets.
 
 To clear the images a mirror has cached, delete the mirror, which removes its contents, then deploy it again with this command. Give its `--url`, `--username` and `--password` again, since deleting the mirror removes it from `mirrors.yaml`.
+
+If you upgrade the command line tool, a mirror which already exists keeps the image it was created with. To move it to the image of the new version, delete the mirror and deploy it again in the same way.
 
 (local-mirror-delete)=
 Deleting a local registry mirror

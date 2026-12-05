@@ -57,7 +57,7 @@ when a declared mirror's container exists with another URL or username.`,
 			if err != nil {
 				return err
 			}
-			return runLocalClusterStart(cmd.Context(), cmd.OutOrStdout(), cmd.ErrOrStderr(), id)
+			return p.runLocalClusterStart(cmd.Context(), cmd.OutOrStdout(), cmd.ErrOrStderr(), id)
 		},
 	}
 
@@ -68,7 +68,7 @@ when a declared mirror's container exists with another URL or username.`,
 
 // runLocalClusterStart starts the stopped local cluster id, writing what
 // it does to w and warnings to errW.
-func runLocalClusterStart(ctx context.Context, w, errW io.Writer, id localclusters.Identity) error {
+func (p *ProjectInfo) runLocalClusterStart(ctx context.Context, w, errW io.Writer, id localclusters.Identity) error {
 	// The router file holds the router address, which the router is
 	// created on: a missing one is written as local cluster create writes
 	// it.
@@ -118,13 +118,13 @@ func runLocalClusterStart(ctx context.Context, w, errW io.Writer, id localcluste
 	if err := cluster.NewKindClusterConfig("", id).StartCluster(); err != nil {
 		return err
 	}
-	return linkMirrorsToStartedCluster(ctx, w, id, inventory.MirrorsToLink(declared))
+	return linkMirrorsToStartedCluster(ctx, w, id, p.registryImage(), inventory.MirrorsToLink(declared))
 }
 
 // linkMirrorsToStartedCluster links each of mirrors into every node of
 // the local cluster id, whose nodes run, creating first a mirror whose
-// container is missing.
-func linkMirrorsToStartedCluster(ctx context.Context, w io.Writer, id localclusters.Identity, mirrors []v1alpha1.RegistryMirror) error {
+// container is missing, from image.
+func linkMirrorsToStartedCluster(ctx context.Context, w io.Writer, id localclusters.Identity, image string, mirrors []v1alpha1.RegistryMirror) error {
 	if len(mirrors) == 0 {
 		return nil
 	}
@@ -132,5 +132,5 @@ func linkMirrorsToStartedCluster(ctx context.Context, w io.Writer, id localclust
 	if err != nil {
 		return err
 	}
-	return linkRegistryMirrors(progress.New(w, 0, isStdoutTTY(w)), mirrors, nodes)
+	return linkRegistryMirrors(progress.New(w, 0, isStdoutTTY(w)), image, mirrors, nodes)
 }

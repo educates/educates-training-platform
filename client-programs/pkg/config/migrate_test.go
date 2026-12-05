@@ -1065,14 +1065,16 @@ func TestMaybeMigrateV3_PrePullNamesMissingFromV4Inventory_AreDroppedAndNoted(t 
   prePullImages:
     - base-environment
     - loftsh-kubernetes-v1.31
+    - loftsh-kubernetes-v1.33
+    - loftsh-kubernetes-v1.34
     - jdk21-environment
     - session-manager
 `,
 			want: v1alpha1.ImagePrePullerConfig{
 				Enabled: boolPtr(true),
-				Images:  []v1alpha1.PrePulledImage{{Name: "jdk21-environment"}},
+				Images:  []v1alpha1.PrePulledImage{{Name: "loftsh-kubernetes-v1.34"}, {Name: "jdk21-environment"}},
 			},
-			wantLine: "dropped imagePuller.prePullImages names the v4 image inventory does not hold: loftsh-kubernetes-v1.31, session-manager; to pull one, add its full reference to imagePrePuller.images as an image entry\n",
+			wantLine: "dropped imagePuller.prePullImages names the v4 image inventory does not hold: loftsh-kubernetes-v1.31, loftsh-kubernetes-v1.33, session-manager; to pull one, add its full reference to imagePrePuller.images as an image entry\n",
 		},
 		{
 			name: "every name dropped with the default images",

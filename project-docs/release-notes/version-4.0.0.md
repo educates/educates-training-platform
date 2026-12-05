@@ -830,6 +830,13 @@ Features Changed
   namespace, `educates-installer`, before deploying. For more details see
   [Configuration Settings](configuration-settings).
 
+* When a remote registry other than Docker Hub serves its tokens from another
+  host, such as `registry.gitlab.com` or `docker.elastic.co`, a local registry
+  mirror of it now caches nothing, and the nodes pull its images from the
+  registry itself. A mirror of `reg.kyverno.io` caches its images when deployed
+  with `--url ghcr.io`. For more details see [Deploying a local registry
+  mirror](local-mirror-deploy).
+
 Features Deprecated
 -------------------
 
@@ -1478,3 +1485,8 @@ Bugs Fixed
   `imageRegistry.pullSecrets` in its place, and a configuration in the CLI data
   home is moved to it the first time a command reads it. For more details see
   [EducatesLocalConfig](educates-local-config).
+
+* When a local registry mirror was created, it ran whichever `registry:3` image
+  Docker already held, which could be older than the image of the local image
+  registry, and if Docker held none, creating the mirror failed. Creating a
+  mirror now pulls its image first, as creating the local image registry does.

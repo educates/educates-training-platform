@@ -182,7 +182,10 @@ func createRegistryContainer(bindIP string, p Progress) error {
 }
 
 // prepareRegistryContainer pulls the registry image and creates the
-// educates network, which the registry container needs.
+// educates network, which the registry container and every registry
+// mirror container need. Pulling before each create means a container
+// created again runs the image the tag names now, not an older one an
+// earlier pull left on the Docker host.
 func prepareRegistryContainer(ctx context.Context, cli *client.Client, p Progress) error {
 	report(p, "pulling registry image")
 
@@ -321,7 +324,7 @@ func createMirrorContainer(mirrorConfig *MirrorConfig, p Progress) error {
 			return containerState(ctx, cli, mirrorContainerName)
 		},
 		prepare: func(ctx context.Context) error {
-			return EnsureEducatesNetwork(ctx, cli)
+			return prepareRegistryContainer(ctx, cli, p)
 		},
 		create: func(ctx context.Context) error {
 			return newMirrorContainer(ctx, cli, mirrorConfig, mirrorContainerName)

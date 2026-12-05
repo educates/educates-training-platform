@@ -847,6 +847,16 @@ The mirror is linked to every node of every local cluster, as described in [runn
 
 Optionally, you can also provide credentials, via `--username` and `--password`, for authenticating to the remote registry. Use these if you are mirroring a private registry, or to provide DockerHub credentials to avoid request throttling.
 
+Note that a mirror caches the images of a remote registry only when the registry serves its tokens from its own host, as `ghcr.io`, `quay.io` and `registry.k8s.io` do. This is because the mirror requests tokens only from the host it pulls from, so that the credentials you give it never reach another host. Docker Hub, which serves its tokens from `auth.docker.io`, is the one exception.
+
+If a remote registry serves its tokens from another host, as `registry.gitlab.com` and `docker.elastic.co` do, a mirror of it caches nothing, and the nodes pull its images from the registry itself.
+
+The Kyverno cluster service pulls its images from `reg.kyverno.io`, which serves the images `ghcr.io` holds. If you want a mirror to cache them, you can deploy it for `reg.kyverno.io` with `ghcr.io` as its URL:
+
+```
+educates local mirror deploy reg.kyverno.io --url ghcr.io
+```
+
 The command records the mirror in [`mirrors.yaml`](local-mirrors-file) before it deploys the container, creating the file the first time, with the mirror's name, and its `url`, `username` and `password` when you give them. Every local cluster you create or start later needs the mirrors the file declares, so the mirror stays until you delete it. A cluster created later gets it, and should its container go, the next `educates local cluster create` or `educates local cluster start` deploys it again.
 
 If `mirrors.yaml` already records the mirror, running the command again keeps the recorded entry. If the file records it with another `--url` or `--username`, or its container already exists with another URL or username, the command refuses it, with an error saying to run `educates local mirror delete` first.

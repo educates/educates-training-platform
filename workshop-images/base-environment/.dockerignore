@@ -4,3 +4,4 @@ opt/renderer/build
 opt/renderer/node_modules
 opt/helper/node_modules
 opt/helper/out
+opt/helper/*.vsix

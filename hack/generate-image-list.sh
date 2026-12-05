@@ -87,7 +87,6 @@ operator
 # image registry prefix, the session manager makes it vcluster's default
 # image registry, so these land under it at their upstream path.
 VCLUSTER_OWN_IMAGES="
-docker.io/coredns/coredns:1.12.0
 docker.io/coredns/coredns:1.12.1
 docker.io/coredns/coredns:1.14.1
 docker.io/coredns/coredns:1.14.2

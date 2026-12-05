@@ -2152,7 +2152,7 @@ spec:
         enabled: true
 ```
 
-The version of Kubernetes used by the virtual cluster will be whatever is the latest version supported by the bundled support for virtual clusters. If you need to have a specific version of Kubernetes from among the supported versions used, you can define the version by setting ``session.application.vcluster.version``.
+The version of Kubernetes used by the virtual cluster will be whatever is the latest version supported by the bundled support for virtual clusters, currently 1.36. If you need to have a specific version of Kubernetes from among the supported versions, 1.34, 1.35 and 1.36, you can define the version by setting ``session.applications.vcluster.version``.
 
 ```yaml
 spec:
@@ -2160,8 +2160,10 @@ spec:
     applications:
       vcluster:
         enabled: true
-        version: "1.27"
+        version: "1.35"
 ```
+
+Note that a version which is not supported is replaced with the latest version, so the virtual cluster is created using Kubernetes 1.36.
 
 When a virtual cluster is used the workshop session user only has access to the virtual cluster, there is no direct access to the underlying host Kubernetes cluster REST API. The ``kubeconfig`` file provided to the workshop user will be preconfigured to point at the virtual cluster and the workshop user will have cluster admin access to the virtual cluster.
 

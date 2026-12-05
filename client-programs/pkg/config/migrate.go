@@ -811,11 +811,14 @@ func carriedImagePullerNote(c v1alpha1.ImagePrePullerConfig) string {
 }
 
 // v3OnlyImageNames are the names of the v3 image inventory that the v4
-// image inventory does not hold. The v3 inventory no longer changes, so
-// the list is fixed.
+// image inventory does not hold. The v3 inventory no longer changes, but
+// a name the v4 inventory drops, such as the loftsh-kubernetes image of a
+// Kubernetes version the vcluster workshop application stops offering,
+// belongs here.
 var v3OnlyImageNames = map[string]bool{
 	"loftsh-kubernetes-v1.31": true,
 	"loftsh-kubernetes-v1.32": true,
+	"loftsh-kubernetes-v1.33": true,
 	"session-manager":         true,
 	"secrets-manager":         true,
 	"lookup-service":          true,

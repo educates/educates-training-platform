@@ -6,7 +6,6 @@ from .helpers import APPLICATION_LABEL, VCLUSTER_APPLICATION, xget
 
 from .operator_config import (
     LOFTSH_VCLUSTER_IMAGE,
-    LOFTSH_KUBERNETES_V1_33_IMAGE,
     LOFTSH_KUBERNETES_V1_34_IMAGE,
     LOFTSH_KUBERNETES_V1_35_IMAGE,
     LOFTSH_KUBERNETES_V1_36_IMAGE,
@@ -41,7 +40,6 @@ def relocate_contour_images(objects):
 K8S_DEFAULT_VERSION = "1.36"
 
 K8S_VERSIONS = {
-    "1.33": LOFTSH_KUBERNETES_V1_33_IMAGE,
     "1.34": LOFTSH_KUBERNETES_V1_34_IMAGE,
     "1.35": LOFTSH_KUBERNETES_V1_35_IMAGE,
     "1.36": LOFTSH_KUBERNETES_V1_36_IMAGE,
@@ -481,7 +479,7 @@ def vcluster_session_objects_list(workshop_spec, application_properties):
                     ],
                 },
                 {
-                    # patch/update-only pod subresources the vcluster 0.35.2
+                    # patch/update-only pod subresources the vcluster
                     # syncer needs (in-place resize + ephemeral containers).
                     "apiGroups": [""],
                     "resources": ["pods/ephemeralcontainers", "pods/resize"],
@@ -512,6 +510,23 @@ def vcluster_session_objects_list(workshop_spec, application_properties):
                         "list",
                         "patch",
                         "update",
+                        "watch",
+                    ],
+                },
+                {
+                    # The syncer always elects a leader, through the Lease
+                    # vcluster-my-vcluster-controller in this namespace.
+                    # Without access it runs without leader election and
+                    # logs a warning.
+                    "apiGroups": ["coordination.k8s.io"],
+                    "resources": ["leases"],
+                    "verbs": [
+                        "create",
+                        "delete",
+                        "patch",
+                        "update",
+                        "get",
+                        "list",
                         "watch",
                     ],
                 },

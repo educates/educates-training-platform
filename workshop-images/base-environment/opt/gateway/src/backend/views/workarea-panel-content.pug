@@ -12,7 +12,9 @@ div#workarea-content
 
             if (config.enable_workshop || config.workshop_url) && config.workshop_layout == "tab"
                 li.nav-item
-                    a.nav-link#workshop-tab(data-bs-toggle="tab" href="#workshop-tab-panel" role="tab" aria-controls="workshop-tab-panel" aria-selected=false) Workshop
+                    //- Clickable actions find a tab by the id derived from the
+                    //- name they give, so this tab answers to "Workshop".
+                    a.nav-link#workshop-tab(data-bs-toggle="tab" href="#workshop-tab-panel" role="tab" aria-controls="workshop-tab-panel" aria-selected=false) Instructions
 
             if config.enable_terminal
                 if config.terminal_layout != "none" && config.terminal_layout != "lower"
@@ -50,7 +52,7 @@ div#workarea-content
 
                     div.dropdown-menu.dropdown-menu-right
                         if config.enable_workshop
-                            a.btn.dropdown-item.open-window(role="menuitem", data-url="/workshop/") Open Workshop
+                            a.btn.dropdown-item.open-window(role="menuitem", data-url="/workshop/") Open Instructions
 
                         if config.enable_terminal
                             a.btn.dropdown-item.open-window(role="menuitem", data-url="/terminal/session/") Open Terminal

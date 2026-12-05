@@ -1910,6 +1910,13 @@ class Dashboard {
 
         let self = this
 
+        // Seconds between requests for the session schedule, and the time,
+        // in seconds, the schedule was last requested.
+
+        const schedule_request_interval = 15
+
+        let schedule_request_time = 0
+
         async function check_countdown() {
             function current_time() {
                 return Math.floor(new Date().getTime() / 1000)
@@ -1992,7 +1999,18 @@ class Dashboard {
                     update_countdown_button_tooltip("Session time remaining")
                 }
 
-                if (countdown && !((countdown + 2) % 15))
+                // The portal's warning thresholds are multiples of 15 seconds
+                // when the session's durations are given in minutes, so the
+                // schedule is requested 2 seconds after each multiple of 15
+                // seconds of countdown. A browser throttles the timers of a
+                // page it doesn't show, Chrome to once a minute, which can
+                // skip every such tick, so the schedule is also requested
+                // once the interval passes without a request.
+
+                if (countdown && !((countdown + 2) % schedule_request_interval))
+                    update = true
+
+                if (current_time() - schedule_request_time >= schedule_request_interval)
                     update = true
 
                 if (countdown <= 0) {
@@ -2019,6 +2037,8 @@ class Dashboard {
             }
 
             if (update) {
+                schedule_request_time = current_time()
+
                 $.ajax({
                     type: 'GET',
                     url: "/session/schedule",
@@ -2046,6 +2066,15 @@ class Dashboard {
 
         if ($("#countdown-button").length) {
             setTimeout(check_countdown, 500)
+
+            // When the page is shown again, have the next tick request the
+            // schedule at once, so the button shows a warning the portal
+            // began while the page was hidden.
+
+            document.addEventListener("visibilitychange", () => {
+                if (document.visibilityState == "visible")
+                    schedule_request_time = 0
+            })
 
             $("#countdown-button").on("click", () => {
                 $.ajax({

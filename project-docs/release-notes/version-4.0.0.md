@@ -1515,3 +1515,9 @@ Bugs Fixed
   are now removed, while files the workshop content did not deliver are left in
   place. For more details see [Live updates to the
   content](live-updates-to-the-content).
+
+* When the browser page of a workshop dashboard was hidden as the workshop
+  session neared its expiration time, the countdown timer could keep its usual
+  colour for up to 15 seconds after the page was shown again. It now turns
+  orange or red as soon as the page is shown. For more details see [Expiring of
+  workshop sessions](expiring-of-workshop-sessions).

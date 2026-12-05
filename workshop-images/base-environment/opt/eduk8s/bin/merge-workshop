@@ -17,7 +17,23 @@ fi
 
 shopt -s dotglob
 
+# The workshop files are copied over whatever is already in place. A file which
+# was renamed or removed in the workshop files would therefore stay behind in
+# the workshop session, as delivered by an earlier merge. Each merge records the
+# path of everything it delivers, and removes what the previous merge delivered
+# which the workshop files no longer have. Files it did not deliver, such as
+# those built into a custom workshop image or created during the workshop
+# session, are left alone.
+
+MERGE_RECORD=$HOME/.local/share/workshop/merge-record
+
 if [ -d $WORKSPACE_DIRECTORY/workshop ]; then
+    WORKSHOP_IN_WORKSPACE=true
+else
+    WORKSHOP_IN_WORKSPACE=false
+fi
+
+if [ $WORKSHOP_IN_WORKSPACE == true ]; then
     cp -rp $SOURCE_DIRECTORY/* $WORKSPACE_DIRECTORY/
 else
     mkdir -p $ALTERNATE_DIRECTORY
@@ -25,6 +41,113 @@ else
     cp -rp $SOURCE_DIRECTORY/* $WORKSPACE_DIRECTORY/
     rm -rf $WORKSPACE_DIRECTORY/workshop
 fi
+
+# Tracing is turned off while working through the paths, so the output only
+# names what is removed rather than every path delivered.
+
+{ set +x; } 2>/dev/null
+
+# Work out the path each file or directory of the workshop files was delivered
+# to. The workshop subdirectory goes to the alternate directory unless the
+# workspace directory already had one.
+
+declare -A DELIVERED_PATHS=()
+
+while IFS= read -r -d '' path; do
+    if [ $WORKSHOP_IN_WORKSPACE == true ]; then
+        DELIVERED_PATHS["$WORKSPACE_DIRECTORY/$path"]=1
+    else
+        case "$path" in
+            workshop)
+                ;;
+            workshop/*)
+                DELIVERED_PATHS["$ALTERNATE_DIRECTORY/${path#workshop/}"]=1
+                ;;
+            *)
+                DELIVERED_PATHS["$WORKSPACE_DIRECTORY/$path"]=1
+                ;;
+        esac
+    fi
+done < <(cd $SOURCE_DIRECTORY && find . -mindepth 1 -printf '%P\0')
+
+# A download which did not complete leaves a marker beside the workshop files,
+# since they can then lack files which the download would have delivered. While
+# it is present nothing is removed, and what earlier merges delivered is kept in
+# the record, so a later merge of complete workshop files still removes it.
+
+if [ -e $SOURCE_DIRECTORY.incomplete ]; then
+    WORKSHOP_FILES_COMPLETE=false
+else
+    WORKSHOP_FILES_COMPLETE=true
+fi
+
+# A path is removed only when the directory holding it resolves to inside the
+# workspace or alternate directory, so a removal never reaches through a
+# symbolic link to files elsewhere.
+
+WORKSPACE_REALPATH=$(realpath -e $WORKSPACE_DIRECTORY 2>/dev/null)
+ALTERNATE_REALPATH=$(realpath -e $ALTERNATE_DIRECTORY 2>/dev/null)
+
+function inside_merge_directories() {
+    local parent root
+
+    parent=$(realpath -e -- "$(dirname -- "$1")" 2>/dev/null) || return 1
+
+    for root in "$WORKSPACE_REALPATH" "$ALTERNATE_REALPATH"; do
+        if [ -n "$root" ]; then
+            case "$parent/" in
+                "$root"/*)
+                    return 0
+                    ;;
+            esac
+        fi
+    done
+
+    return 1
+}
+
+# Remove what the previous merge delivered which this merge did not. Paths are
+# visited in reverse order, so the contents of a directory come before the
+# directory itself, and a directory is removed only once it is empty, leaving
+# it in place when it still holds files this merge did not deliver.
+
+if [ -f $MERGE_RECORD ]; then
+    while IFS= read -r -d '' path; do
+        if [ -z "$path" -o -n "${DELIVERED_PATHS["$path"]}" ]; then
+            continue
+        fi
+
+        if [ $WORKSHOP_FILES_COMPLETE != true ]; then
+            DELIVERED_PATHS["$path"]=1
+            continue
+        fi
+
+        if ! inside_merge_directories "$path"; then
+            continue
+        fi
+
+        if [ -L "$path" -o -f "$path" ]; then
+            echo "Removing: $path"
+            rm -f "$path"
+        elif [ -d "$path" ]; then
+            rmdir "$path" 2>/dev/null && echo "Removing: $path"
+        fi
+    done < <(LC_ALL=C sort -rz $MERGE_RECORD)
+fi
+
+# Record what this merge delivered for the next merge. The record is replaced
+# only once it is written in full. A record which could not be replaced leaves
+# the previous one, from which the next merge removes no more than it should.
+
+mkdir -p $(dirname $MERGE_RECORD)
+
+if [ ${#DELIVERED_PATHS[@]} -ne 0 ]; then
+    printf '%s\0' "${!DELIVERED_PATHS[@]}" >$MERGE_RECORD.new
+else
+    : >$MERGE_RECORD.new
+fi && mv $MERGE_RECORD.new $MERGE_RECORD || rm -f $MERGE_RECORD.new
+
+set -x
 
 # As a workaround for vendir not preserving file mode bits when unpacking
 # tarballs downloaded via HTTP, always set setup.d scripts to be executable,

@@ -407,9 +407,9 @@ Features Changed
 
 * The workshop dashboard menu item which opens the instructions in a separate
   window is now named "Open Instructions", and the tab which holds them in the
-  `tab` layout is now named "Instructions". Workshop instructions which refer to
-  either by its old name need updating, though clickable actions still select
-  the tab by the name `Workshop`. For more details see [Workshop instructions
+  `tab` layout is now named "Instructions". Clickable actions accept either
+  `Instructions` or `Workshop` for the tab, but instructions which name the old
+  labels need updating. For more details see [Workshop instructions
   layout](workshop-instructions-layout).
 
 * The cluster roles Educates creates are now named with an `educates:` prefix,

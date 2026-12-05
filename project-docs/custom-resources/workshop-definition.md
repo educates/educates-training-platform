@@ -1888,9 +1888,9 @@ spec:
         layout: tab
 ```
 
-The name of the tab displayed in the workshop dashboard will be ``Instructions`` and it will appear first amongst any tabs.
+The name of the tab displayed in the workshop dashboard will be ``Instructions`` and it will appear first amongst any tabs. Clickable actions for the dashboard, such as ``dashboard:open-dashboard``, can refer to the tab as either ``Instructions`` or ``Workshop``.
 
-Note that the clickable actions for the dashboard, such as ``dashboard:open-dashboard``, identify this tab by the name ``Workshop``, rather than the name shown on the tab. This is because the actions find a tab by its internal name, and the internal name of this tab is ``Workshop``. A ``dashboard:reload-dashboard`` action which gives ``Instructions`` as the name will create a new tab of that name instead.
+Note that if you add a dashboard tab of your own named ``Instructions``, clickable actions which give that name refer to your tab instead. This is because an action looks for a tab of the exact name it gives first. In either case a ``dashboard:create-dashboard`` action cannot add a further tab named ``Instructions``.
 
 If you want to change the name of the tab, you will need to disable the standard layouts for the workshop instructions and configure your own additional dashboard tab.
 

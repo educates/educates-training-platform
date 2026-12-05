@@ -13,7 +13,9 @@ div#workarea-content
             if (config.enable_workshop || config.workshop_url) && config.workshop_layout == "tab"
                 li.nav-item
                     //- Clickable actions find a tab by the id derived from the
-                    //- name they give, so this tab answers to "Workshop".
+                    //- name they give, so this tab answers to "Workshop". It
+                    //- also answers to "Instructions" unless a dashboard of
+                    //- that name exists, through dashboard_id() in educates.ts.
                     a.nav-link#workshop-tab(data-bs-toggle="tab" href="#workshop-tab-panel" role="tab" aria-controls="workshop-tab-panel" aria-selected=false) Instructions
 
             if config.enable_terminal

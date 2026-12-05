@@ -77,6 +77,20 @@ function string_to_slug(str: string) {
         .replace(/-+$/, "") // trim - from end of text
 }
 
+// The id of the dashboard tab a name refers to, the tab being "#<id>-tab".
+// The tab holding the workshop instructions shows the label "Instructions"
+// but has the id "workshop-tab", so the name "Instructions" refers to it
+// unless a dashboard tab of that name exists.
+
+function dashboard_id(name: string): string {
+    let id = string_to_slug(name)
+
+    if (id == "instructions" && !document.getElementById("instructions-tab") && document.getElementById("workshop-tab"))
+        return "workshop"
+
+    return id
+}
+
 function update_refresh_button_tooltip() {
     // Keep the recycle button tooltip in sync with what it will currently do.
     // When a terminal has dropped, the button reconnects rather than reloads.
@@ -2185,7 +2199,7 @@ class Dashboard {
     }
 
     reload_dashboard(name: string, url: string = "", focus: boolean = true): boolean {
-        let id = string_to_slug(name)
+        let id = dashboard_id(name)
 
         let tab_anchor = document.querySelector(`#${id}-tab`)
 
@@ -2252,7 +2266,7 @@ class Dashboard {
     }
 
     expose_dashboard(name: string): boolean {
-        let id = string_to_slug(name)
+        let id = dashboard_id(name)
 
         let tab_anchor = $(`#${id}-tab`)
 
@@ -2273,7 +2287,7 @@ class Dashboard {
         if (!name)
             return
 
-        let id = string_to_slug(name)
+        let id = dashboard_id(name)
 
         // Make sure dashboard with desired name doesn't already exist.
 
@@ -2362,7 +2376,7 @@ class Dashboard {
     }
 
     delete_dashboard(name: string): boolean {
-        let id = string_to_slug(name)
+        let id = dashboard_id(name)
 
         let tab_anchor = $(`#${id}-tab`)
         let panel_div = $(`#${id}-panel`)

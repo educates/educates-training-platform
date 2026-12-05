@@ -1521,3 +1521,7 @@ Bugs Fixed
   colour for up to 15 seconds after the page was shown again. It now turns
   orange or red as soon as the page is shown. For more details see [Expiring of
   workshop sessions](expiring-of-workshop-sessions).
+
+* When the workshop dashboard could not get the schedule of a workshop session
+  from the training portal, such as while the training portal was unavailable,
+  it asked for it again twice a second. It now asks every 15 seconds.

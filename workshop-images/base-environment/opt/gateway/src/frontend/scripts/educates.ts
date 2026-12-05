@@ -2002,15 +2002,9 @@ class Dashboard {
                 // The portal's warning thresholds are multiples of 15 seconds
                 // when the session's durations are given in minutes, so the
                 // schedule is requested 2 seconds after each multiple of 15
-                // seconds of countdown. A browser throttles the timers of a
-                // page it doesn't show, Chrome to once a minute, which can
-                // skip every such tick, so the schedule is also requested
-                // once the interval passes without a request.
+                // seconds of countdown.
 
                 if (countdown && !((countdown + 2) % schedule_request_interval))
-                    update = true
-
-                if (current_time() - schedule_request_time >= schedule_request_interval)
                     update = true
 
                 if (countdown <= 0) {
@@ -2032,9 +2026,17 @@ class Dashboard {
             else {
                 button.addClass('d-none')
                 timer.html('')
-
-                update = true
             }
+
+            // The schedule is also requested once the interval passes without
+            // a request. This requests it on the first tick, and again while
+            // it is not known, as after a failed request or an answer without
+            // an expiration. It also requests it when a browser throttles the
+            // timers of a page it doesn't show, Chrome to once a minute,
+            // which can skip every tick above.
+
+            if (current_time() - schedule_request_time >= schedule_request_interval)
+                update = true
 
             if (update) {
                 schedule_request_time = current_time()

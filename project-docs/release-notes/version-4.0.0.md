@@ -670,11 +670,14 @@ Features Changed
   further conda or pip packages into it should check that they support Python
   3.14.
 
-* Updated vcluster version to 0.35.2 for the `vcluster` workshop application.
+* Updated vcluster version to 0.37.8 for the `vcluster` workshop application.
   Virtual clusters now default to Kubernetes 1.36, and the versions which can be
-  selected are 1.33 to 1.36, so a workshop which sets `version` to 1.31 or 1.32
-  needs to select a supported version. For more details see [Provisioning a
-  virtual cluster](provisioning-a-virtual-cluster).
+  selected are 1.34 to 1.36, so a workshop which sets `version` to 1.31, 1.32 or
+  1.33 needs to select a supported version. When using a 4.0.0 alpha release, an
+  `imagePrePuller.images` entry naming `loftsh-kubernetes-v1.33` should be
+  removed, as the image inventory no longer holds it and the session manager
+  would fail to install. For more details see [Provisioning a virtual
+  cluster](provisioning-a-virtual-cluster).
 
 * The virtual cluster of the `vcluster` workshop application no longer syncs its
   service accounts to the host cluster, and every pod it runs on the host now

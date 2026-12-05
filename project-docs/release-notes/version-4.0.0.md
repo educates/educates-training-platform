@@ -634,7 +634,7 @@ Features Changed
 
 * Updated the version of the CNCF Distribution registry, deployed for the image
   registry of a workshop session and for the image mirror of a workshop
-  environment, to 3.1.2. Workshop definitions need no change, but note that the
+  environment, to 3.1.3. Workshop definitions need no change, but note that the
   registry no longer serves images in the legacy Docker schema 1 format. For
   more details see [Enabling session image
   registry](enabling-session-image-registry).
@@ -829,6 +829,20 @@ Features Changed
   the local secrets cache, and otherwise secrets you create in the operator
   namespace, `educates-installer`, before deploying. For more details see
   [Configuration Settings](configuration-settings).
+
+* The local image registry and the local registry mirrors now run the
+  `educates-docker-registry` image of the same version as the command line
+  tool, in place of `registry:3` from Docker Hub, which carries vulnerabilities
+  this image fixes. A registry or mirror created earlier keeps its old image
+  until you delete it and deploy it again, which empties it. For more details
+  see [Local image registry](local-image-registry).
+
+* When a remote registry other than Docker Hub serves its tokens from another
+  host, such as `registry.gitlab.com` or `docker.elastic.co`, a local registry
+  mirror of it now caches nothing, and the nodes pull its images from the
+  registry itself. A mirror of `reg.kyverno.io` caches its images when deployed
+  with `--url ghcr.io`. For more details see [Deploying a local registry
+  mirror](local-mirror-deploy).
 
 Features Deprecated
 -------------------
@@ -1478,3 +1492,8 @@ Bugs Fixed
   `imageRegistry.pullSecrets` in its place, and a configuration in the CLI data
   home is moved to it the first time a command reads it. For more details see
   [EducatesLocalConfig](educates-local-config).
+
+* When a local registry mirror was created, it ran whichever `registry:3` image
+  Docker already held, which could be older than the image of the local image
+  registry, and if Docker held none, creating the mirror failed. Creating a
+  mirror now pulls its image first, as creating the local image registry does.

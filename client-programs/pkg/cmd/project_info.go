@@ -1,5 +1,7 @@
 package cmd
 
+import "github.com/educates/educates-training-platform/client-programs/pkg/registry"
+
 /*
 Project information.
 */
@@ -31,4 +33,11 @@ func NewProjectInfo(version string, imageRepository string, gitCommit string, bu
 		GitCommit:       gitCommit,
 		BuildDate:       buildDate,
 	}
+}
+
+// registryImage is the image the local image registry and the registry
+// mirrors run when this CLI creates them, from its compiled-in image
+// repository and version.
+func (p *ProjectInfo) registryImage() string {
+	return registry.Image(p.ImageRepository, p.Version)
 }

@@ -33,6 +33,10 @@ type LocalRegistryDeployOptions struct {
 	BindIP  string
 	Verbose bool
 
+	// Image is the image a new registry container runs, from the CLI's
+	// compiled-in image repository and version.
+	Image string
+
 	// KubeconfigOptions are the deprecated --kubeconfig and --context
 	// options, which name a cluster to create the registry Service and
 	// EndpointSlice in besides every local cluster. Neither set names
@@ -42,7 +46,7 @@ type LocalRegistryDeployOptions struct {
 
 func (o *LocalRegistryDeployOptions) Run(ctx context.Context) error {
 	err := stepOnStdout(o.Verbose, "deploy local registry", "ready", func(s progress.Step) error {
-		if err := registry.DeployRegistry(o.BindIP, s); err != nil {
+		if err := registry.DeployRegistry(o.Image, o.BindIP, s); err != nil {
 			return err
 		}
 
@@ -204,6 +208,7 @@ removed in a future release.`,
 				return fmt.Errorf("invalid registry bind IP: %w", err)
 			}
 			o.BindIP = ip
+			o.Image = p.registryImage()
 
 			return o.Run(cmd.Context())
 		},

@@ -320,7 +320,7 @@ func (p *ProjectInfo) runLocalClusterCreate(ctx context.Context, w io.Writer, o 
 
 	// 2. always-on local registry + k8s Service for imgpkg pulls.
 	if err := runStep(rep, "bringing up localhost:5001 registry", "ready", func(s progress.Step) error {
-		if err := registry.DeployRegistryAndLinkToCluster(o.RegistryBindIP, nodes, client, s); err != nil {
+		if err := registry.DeployRegistryAndLinkToCluster(p.registryImage(), o.RegistryBindIP, nodes, client, s); err != nil {
 			return err
 		}
 		s.Update("registering cluster service")
@@ -343,7 +343,7 @@ func (p *ProjectInfo) runLocalClusterCreate(ctx context.Context, w io.Writer, o 
 	// 4. registry mirrors (pull-through caches): every mirror container
 	//    that exists, whichever command created it, and every mirror the
 	//    registry mirrors file declares, created first when missing.
-	if err := linkRegistryMirrors(rep, inventory.MirrorsToLink(declaredMirrors), nodes); err != nil {
+	if err := linkRegistryMirrors(rep, p.registryImage(), inventory.MirrorsToLink(declaredMirrors), nodes); err != nil {
 		return err
 	}
 
@@ -552,10 +552,10 @@ func kindBootstrapFromConfig(clusterCfg v1alpha1.LocalClusterConfig) *cluster.Ki
 
 // linkRegistryMirrors links each of mirrors into the node containers
 // nodes of a local cluster, one step each, creating first a mirror whose
-// container is missing. A mirror that can't be linked into a node is a
-// warning; one whose container can't be created or joined to the cluster
-// network is an error.
-func linkRegistryMirrors(rep progress.Reporter, mirrors []v1alpha1.RegistryMirror, nodes []string) error {
+// container is missing, from image. A mirror that can't be linked into a
+// node is a warning; one whose container can't be created or joined to
+// the cluster network is an error.
+func linkRegistryMirrors(rep progress.Reporter, image string, mirrors []v1alpha1.RegistryMirror, nodes []string) error {
 	for _, m := range mirrors {
 		label := "registry mirror " + m.Mirror
 		if m.URL != "" {
@@ -563,7 +563,7 @@ func linkRegistryMirrors(rep progress.Reporter, mirrors []v1alpha1.RegistryMirro
 		}
 		mc := registryMirrorFromConfig(m)
 		if err := runStep(rep, label, "ready", func(s progress.Step) error {
-			return registry.DeployMirrorAndLinkToCluster(&mc, nodes, s)
+			return registry.DeployMirrorAndLinkToCluster(image, &mc, nodes, s)
 		}); err != nil {
 			return fmt.Errorf("mirror %s: %w", m.Mirror, err)
 		}

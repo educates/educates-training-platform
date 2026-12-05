@@ -66,7 +66,6 @@ func warn(p Progress, msg string) {
 }
 
 const (
-	RegistryImageV3           = "docker.io/library/registry:3"
 	RegistryConfigTargetPath  = "/etc/distribution/config.yml"
 	EducatesNetworkName       = "educates"
 	ClusterNetworkName        = "kind"
@@ -75,12 +74,13 @@ const (
 
 /**
  * This function is used to deploy the registry and link it to the cluster.
- * It is used when creating a new local cluster. nodes names the cluster's
+ * It is used when creating a new local cluster. image is the image a new
+ * registry container runs, as Image gives it. nodes names the cluster's
  * node containers that get the registry's containerd host config.
  */
-func DeployRegistryAndLinkToCluster(bindIP string, nodes []string, client *kubernetes.Clientset, p Progress) error {
+func DeployRegistryAndLinkToCluster(image string, bindIP string, nodes []string, client *kubernetes.Clientset, p Progress) error {
 
-	err := createRegistryContainer(bindIP, p)
+	err := createRegistryContainer(image, bindIP, p)
 	if err != nil {
 		return errors.Wrap(err, "failed to deploy registry")
 	}
@@ -120,10 +120,11 @@ func LinkRegistryToKindNodes(nodes []string, p Progress) error {
 /**
  * This function is used to deploy a registry.
  * It is used when creating a new local registry.
- * It will not link the registry to the cluster.
+ * It will not link the registry to the cluster. image is the image a new
+ * registry container runs, as Image gives it.
  */
-func DeployRegistry(bindIP string, p Progress) error {
-	err := createRegistryContainer(bindIP, p)
+func DeployRegistry(image string, bindIP string, p Progress) error {
+	err := createRegistryContainer(image, bindIP, p)
 	if err != nil {
 		return errors.Wrap(err, "failed to deploy registry")
 	}
@@ -137,7 +138,7 @@ func DeployRegistry(bindIP string, p Progress) error {
  * it up at the same time: sharedContainer waits for whichever command
  * creates it.
  */
-func createRegistryContainer(bindIP string, p Progress) error {
+func createRegistryContainer(image string, bindIP string, p Progress) error {
 	ctx := context.Background()
 
 	report(p, "deploying registry container")
@@ -155,10 +156,10 @@ func createRegistryContainer(bindIP string, p Progress) error {
 			return containerState(ctx, cli, EducatesRegistryContainer)
 		},
 		prepare: func(ctx context.Context) error {
-			return prepareRegistryContainer(ctx, cli, p)
+			return prepareRegistryContainer(ctx, cli, image, p)
 		},
 		create: func(ctx context.Context) error {
-			return newRegistryContainer(ctx, cli, bindIP)
+			return newRegistryContainer(ctx, cli, image, bindIP)
 		},
 		setUp: func(ctx context.Context) error {
 			return startOnNetworks(ctx, cli, EducatesRegistryContainer, "registry", registryFixedAddress, p)
@@ -181,14 +182,17 @@ func createRegistryContainer(bindIP string, p Progress) error {
 	return shared.ensure(ctx, p)
 }
 
-// prepareRegistryContainer pulls the registry image and creates the
-// educates network, which the registry container needs.
-func prepareRegistryContainer(ctx context.Context, cli *client.Client, p Progress) error {
-	report(p, "pulling registry image")
+// prepareRegistryContainer pulls the registry image, image, and creates
+// the educates network, which the registry container and every registry
+// mirror container need. Pulling before each create means a container
+// created again runs the image the tag names now, not an older one an
+// earlier pull left on the Docker host.
+func prepareRegistryContainer(ctx context.Context, cli *client.Client, image string, p Progress) error {
+	report(p, "pulling registry image "+image)
 
-	reader, err := cli.ImagePull(ctx, RegistryImageV3, client.ImagePullOptions{})
+	reader, err := cli.ImagePull(ctx, image, client.ImagePullOptions{})
 	if err != nil {
-		return errors.Wrap(err, "cannot pull registry image")
+		return errors.Wrapf(err, "cannot pull registry image %s", image)
 	}
 
 	defer reader.Close()
@@ -201,10 +205,10 @@ func prepareRegistryContainer(ctx context.Context, cli *client.Client, p Progres
 	return EnsureEducatesNetwork(ctx, cli)
 }
 
-// newRegistryContainer creates the registry container, bound to bindIP,
-// without starting it. A registry container that exists already fails it
-// with Docker's conflict error.
-func newRegistryContainer(ctx context.Context, cli *client.Client, bindIP string) error {
+// newRegistryContainer creates the registry container from image, bound
+// to bindIP, without starting it. A registry container that exists already
+// fails it with Docker's conflict error.
+func newRegistryContainer(ctx context.Context, cli *client.Client, image string, bindIP string) error {
 	// An empty bind address keeps the zero netip.Addr, which the daemon
 	// treats as binding to all interfaces, matching the previous string
 	// based behaviour.
@@ -240,7 +244,7 @@ func newRegistryContainer(ctx context.Context, cli *client.Client, bindIP string
 
 	_, err = cli.ContainerCreate(ctx, client.ContainerCreateOptions{
 		Config: &container.Config{
-			Image: RegistryImageV3,
+			Image: image,
 			Tty:   false,
 			ExposedPorts: network.PortSet{
 				network.MustParsePort("5000/tcp"): struct{}{},
@@ -267,10 +271,11 @@ func newRegistryContainer(ctx context.Context, cli *client.Client, bindIP string
  * reused as it is. Linking is idempotent: a node that already has the host
  * config gets it written again. The host config names only the mirror
  * container, so containerd falls back to the registry's own host for the
- * namespace when the mirror can't be reached.
+ * namespace when the mirror can't be reached. image is the image a new
+ * mirror container runs, as Image gives it.
  */
-func DeployMirrorAndLinkToCluster(mirrorConfig *MirrorConfig, nodes []string, p Progress) error {
-	err := createMirrorContainer(mirrorConfig, p)
+func DeployMirrorAndLinkToCluster(image string, mirrorConfig *MirrorConfig, nodes []string, p Progress) error {
+	err := createMirrorContainer(image, mirrorConfig, p)
 
 	if err != nil {
 		return errors.Wrap(err, "failed to deploy registry mirror "+mirrorConfig.Mirror)
@@ -297,7 +302,7 @@ func DeployMirrorAndLinkToCluster(mirrorConfig *MirrorConfig, nodes []string, p 
  * set it up at the same time: sharedContainer waits for whichever command
  * creates it.
  */
-func createMirrorContainer(mirrorConfig *MirrorConfig, p Progress) error {
+func createMirrorContainer(image string, mirrorConfig *MirrorConfig, p Progress) error {
 	ctx := context.Background()
 
 	report(p, "deploying mirror container")
@@ -321,10 +326,10 @@ func createMirrorContainer(mirrorConfig *MirrorConfig, p Progress) error {
 			return containerState(ctx, cli, mirrorContainerName)
 		},
 		prepare: func(ctx context.Context) error {
-			return EnsureEducatesNetwork(ctx, cli)
+			return prepareRegistryContainer(ctx, cli, image, p)
 		},
 		create: func(ctx context.Context) error {
-			return newMirrorContainer(ctx, cli, mirrorConfig, mirrorContainerName)
+			return newMirrorContainer(ctx, cli, image, mirrorConfig, mirrorContainerName)
 		},
 		setUp: func(ctx context.Context) error {
 			return startOnNetworks(ctx, cli, mirrorContainerName, "local registry mirror", mirrorFixedAddressFor, p)
@@ -350,9 +355,10 @@ func createMirrorContainer(mirrorConfig *MirrorConfig, p Progress) error {
 }
 
 // newMirrorContainer creates the container mirrorContainerName of the
-// registry mirror mirrorConfig, without starting it. A container of that
-// name that exists already fails it with Docker's conflict error.
-func newMirrorContainer(ctx context.Context, cli *client.Client, mirrorConfig *MirrorConfig, mirrorContainerName string) error {
+// registry mirror mirrorConfig from image, without starting it. A
+// container of that name that exists already fails it with Docker's
+// conflict error.
+func newMirrorContainer(ctx context.Context, cli *client.Client, image string, mirrorConfig *MirrorConfig, mirrorContainerName string) error {
 	// Prepare environment variables for the registry mirror
 	envs := []string{}
 	mirrorURL := mirrorConfig.URL
@@ -390,7 +396,7 @@ func newMirrorContainer(ctx context.Context, cli *client.Client, mirrorConfig *M
 
 	_, err := cli.ContainerCreate(ctx, client.ContainerCreateOptions{
 		Config: &container.Config{
-			Image: RegistryImageV3,
+			Image: image,
 			Tty:   false,
 			Env:   envs,
 			ExposedPorts: network.PortSet{

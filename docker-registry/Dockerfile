@@ -12,29 +12,30 @@ ARG TARGETARCH
 
 # Pin the exact Go release: the golang:1.26 image can lag a patch behind,
 # and the current patch carries stdlib security fixes the binary must have.
-ENV GOTOOLCHAIN=go1.26.10
+ENV GOTOOLCHAIN=go1.26.11
 
 RUN <<EOF
     set -eo pipefail
-    DISTRIBUTION_VERSION=3.1.2
-    DISTRIBUTION_COMMIT=3220848f15d9279c66a41aa0a257469e6aede1e9
+    DISTRIBUTION_VERSION=3.1.3
+    DISTRIBUTION_COMMIT=a25b4b887db66da3a0e7d07c7b297a3a6153dadf
     git clone --depth 1 --branch v${DISTRIBUTION_VERSION} https://github.com/distribution/distribution /distribution
     cd /distribution
     test "$(git rev-parse HEAD)" = "${DISTRIBUTION_COMMIT}"
     go get \
-        go.opentelemetry.io/otel/exporters/otlp/otlptrace@v1.45.0 \
-        go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc@v1.45.0 \
-        go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp@v1.45.0 \
+        github.com/klauspost/compress@v1.20.2 \
         golang.org/x/crypto@v0.58.0 \
         golang.org/x/net@v0.61.0 \
-        golang.org/x/text@v0.43.0 \
-        google.golang.org/grpc@v1.83.2
+        golang.org/x/text@v0.43.0
     go mod tidy
     go mod vendor
     CGO_ENABLED=0 GOOS=linux GOARCH=${TARGETARCH} \
         go build -trimpath -ldflags "-s -w" -o /registry-binary ./cmd/registry
 EOF
 
-FROM registry:3.1.2
+FROM registry:3.1.3
+
+# The official image takes Alpine's security fixes only when it is rebuilt,
+# so apply the ones Alpine has released since.
+RUN apk upgrade --no-cache
 
 COPY --from=registry-build /registry-binary /bin/registry

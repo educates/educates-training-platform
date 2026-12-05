@@ -4,7 +4,9 @@
 #
 #   <service> <file> <constant> <image reference>
 #
-#   registry  the local image registry and the registry mirrors
+#   registry  the local image registry and the registry mirrors of a CLI
+#             built against the local image registry; a released CLI
+#             runs the educates-docker-registry image of its own release
 #   resolver  the local DNS resolver
 #   router    the router that serves every local cluster
 #
@@ -17,7 +19,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 PINS=(
-  "registry client-programs/pkg/registry/registry.go RegistryImageV3"
+  "registry client-programs/pkg/registry/image.go FallbackImage"
   "resolver client-programs/pkg/resolver/resolver.go dnsmasqImage"
   "router client-programs/pkg/router/router.go Image"
 )

@@ -33,6 +33,10 @@ type LocalMirrorDeployOptions struct {
 	Username   string
 	Password   string
 	Verbose    bool
+
+	// Image is the image a new mirror container runs, from the CLI's
+	// compiled-in image repository and version.
+	Image string
 }
 
 func (o *LocalMirrorDeployOptions) Run() error {
@@ -58,7 +62,7 @@ func (o *LocalMirrorDeployOptions) Run() error {
 		// Every local cluster shares the mirror, so it is linked into every
 		// node of every one of them.
 		mirrorConfig := registryMirrorFromConfig(record.Mirror)
-		if err := registry.DeployMirrorAndLinkToCluster(&mirrorConfig, inventory.RegistryNodes(), s); err != nil {
+		if err := registry.DeployMirrorAndLinkToCluster(o.Image, &mirrorConfig, inventory.RegistryNodes(), s); err != nil {
 			return err
 		}
 		if record.Note != "" {
@@ -96,6 +100,7 @@ deleted and deployed again. Without --password, the recorded password is
 kept.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			o.MirrorName = args[0]
+			o.Image = p.registryImage()
 			return o.Run()
 		},
 		Example: localMirrorDeployExample,

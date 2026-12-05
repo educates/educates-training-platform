@@ -1126,7 +1126,8 @@ Bugs Fixed
 * Updated the Node.js packages bundled with the workshop gateway and editor
   helper of the workshop base environment image, to fix vulnerabilities
   reported against the earlier versions, including `axios` 1.20.0, `express`
-  4.22.3, `js-yaml` 4.3.2, `morgan` 1.12.1, `multer` 2.5.0 and `joi` 17.13.9.
+  4.22.3, `http-proxy-middleware` 2.0.12, `js-yaml` 4.3.2, `morgan` 1.12.1,
+  `multer` 2.5.0, `ws` 8.23.1 and `joi` 17.13.9.
 
 * Updated the Python packages bundled with the session manager, training
   portal and tunnel manager, to fix vulnerabilities reported against the

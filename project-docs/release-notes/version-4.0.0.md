@@ -1501,3 +1501,9 @@ Bugs Fixed
   Docker already held, which could be older than the image of the local image
   registry, and if Docker held none, creating the mirror failed. Creating a
   mirror now pulls its image first, as creating the local image registry does.
+
+* When Kyverno was the cluster security policy engine, or the cluster was
+  OpenShift, a pod in a restricted session namespace that used an `image`
+  volume was rejected, though the Pod Security `restricted` profile allows that
+  volume type. The `restrict-volume-types` policy and the `educates-baseline`
+  and `educates-restricted` security context constraints now allow it.

@@ -46,6 +46,12 @@ The upstream `pod-security-vpol` baseline drops the `disallow-host-ports-range`
 We follow that curation: `disallow-host-ports` rejects every non-zero
 `hostPort`, which covers everything the range policy rejected.
 
+`cluster-policies/restricted/restrict-volume-types.yaml` carries one local edit:
+it allows the `image` volume type, as the Pod Security `restricted` profile
+does since Kubernetes 1.33. The upstream `release-1.19` branch lacks it, so keep
+it when refreshing the file until the branch has it. The
+`securitycontextconstraints.yaml` template lists `image` for the same reason.
+
 ## `workshop-policies/` — bundled into the educates-config Secret
 
 Concatenated into the `kyverno-policies.yaml` Secret key when

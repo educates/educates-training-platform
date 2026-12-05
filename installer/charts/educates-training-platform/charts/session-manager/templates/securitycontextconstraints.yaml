@@ -81,6 +81,7 @@ volumes:
   - configMap
   - downwardAPI
   - emptyDir
+  - image
   - persistentVolumeClaim
   - projected
   - secret
@@ -123,6 +124,7 @@ volumes:
   - configMap
   - downwardAPI
   - emptyDir
+  - image
   - persistentVolumeClaim
   - projected
   - secret

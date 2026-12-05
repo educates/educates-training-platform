@@ -1917,6 +1917,13 @@ class Dashboard {
 
         let schedule_request_time = 0
 
+        // Number of extensions applied from the answer to a request to extend
+        // the session. The answer to a schedule request sent before the
+        // latest of them was applied may predate the extension, so it is
+        // ignored.
+
+        let schedule_extensions = 0
+
         async function check_countdown() {
             function current_time() {
                 return Math.floor(new Date().getTime() / 1000)
@@ -2041,12 +2048,14 @@ class Dashboard {
             if (update) {
                 schedule_request_time = current_time()
 
+                let extensions = schedule_extensions
+
                 $.ajax({
                     type: 'GET',
                     url: "/session/schedule",
                     cache: false,
                     success: (data, textStatus, xhr) => {
-                        if (data.expires) {
+                        if (data.expires && extensions == schedule_extensions) {
                             let now = current_time()
                             let countdown = Math.max(0, Math.floor(data.countdown))
                             self.expiration = now + countdown
@@ -2090,6 +2099,7 @@ class Dashboard {
                             self.expiration = now + countdown
                             self.extendable = data.extendable
                             self.expiring = data.expiring
+                            schedule_extensions++
                             let button = $("#countdown-button")
                             button.addClass("btn-default")
                             button.addClass("btn-transparent")

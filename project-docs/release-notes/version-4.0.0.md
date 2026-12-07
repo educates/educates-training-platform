@@ -1501,3 +1501,10 @@ Bugs Fixed
   Docker already held, which could be older than the image of the local image
   registry, and if Docker held none, creating the mirror failed. Creating a
   mirror now pulls its image first, as creating the local image registry does.
+
+* When `update-workshop` was run in a workshop session, files which the workshop
+  content had renamed or removed stayed behind, so a renamed page of the
+  workshop instructions appeared under both its old and its new name. Such files
+  are now removed, while files the workshop content did not deliver are left in
+  place. For more details see [Live updates to the
+  content](live-updates-to-the-content).

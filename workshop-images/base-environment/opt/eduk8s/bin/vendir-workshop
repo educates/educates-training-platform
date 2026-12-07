@@ -8,7 +8,7 @@ if [ -f /opt/eduk8s/config/vendir-assets-01.yaml ]; then
 
     download-assets
 
-    # Now copy the files into their final locations. This should overlay files.
+    # Now copy the files into their final locations.
 
     merge-workshop /opt/assets/files
 fi

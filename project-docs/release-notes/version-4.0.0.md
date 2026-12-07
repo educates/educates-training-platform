@@ -405,6 +405,13 @@ Features Changed
   the width it had before it was collapsed, rather than the default width. For
   more details see [Workshop instructions layout](workshop-instructions-layout).
 
+* The workshop dashboard menu item which opens the instructions in a separate
+  window is now named "Open Instructions", and the tab which holds them in the
+  `tab` layout is now named "Instructions". Clickable actions accept either
+  `Instructions` or `Workshop` for the tab, but instructions which name the old
+  labels need updating. For more details see [Workshop instructions
+  layout](workshop-instructions-layout).
+
 * The cluster roles Educates creates are now named with an `educates:` prefix,
   and those bound to the service account of a workshop session are now
   `educates:session:admin`, `educates:session:edit` and `educates:session:view`.

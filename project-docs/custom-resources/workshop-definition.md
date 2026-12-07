@@ -1888,7 +1888,11 @@ spec:
         layout: tab
 ```
 
-The name of the tab displayed in the workshop dashboard will be ``Workshop`` and it will appear first amongst any tabs. If you want to change the name of the tab, you will need to disable the standard layouts for the workshop instructions and configure your own additional dashboard tab.
+The name of the tab displayed in the workshop dashboard will be ``Instructions`` and it will appear first amongst any tabs. Clickable actions for the dashboard, such as ``dashboard:open-dashboard``, can refer to the tab as either ``Instructions`` or ``Workshop``.
+
+Note that if you add a dashboard tab of your own named ``Instructions``, clickable actions which give that name refer to your tab instead. This is because an action looks for a tab of the exact name it gives first. In either case a ``dashboard:create-dashboard`` action cannot add a further tab named ``Instructions``.
+
+If you want to change the name of the tab, you will need to disable the standard layouts for the workshop instructions and configure your own additional dashboard tab.
 
 ```yaml
 spec:

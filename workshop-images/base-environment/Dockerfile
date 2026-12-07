@@ -516,6 +516,8 @@ RUN cd /opt/httpd && \
 RUN cd /opt/gateway && \
     npm install && \
     npm run compile && \
+    npm test && \
+    rm -rf build-test && \
     npm prune --production && \
     npm cache clean --force && \
     find node_modules -type d  \( -name test -o -name tests -o -name __tests__ \) -prune -exec rm -rf {} +

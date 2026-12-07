@@ -1159,6 +1159,57 @@ spec:
 
 This setting applies to the primary session namespace and any secondary namespaces that may be created.
 
+(relaxing-the-workshop-security-rules)=
+Relaxing the workshop security rules
+------------------------------------
+
+When Kyverno is the workshop policy engine of the Educates installation, which it is by default, a set of security rules applies to the primary session namespace and any secondary namespaces. The rules are in addition to the security policy for pods, and block resources which could give a workshop user access to the node, expose services outside of the cluster, or interfere with other workshop sessions.
+
+The rules, each given by its name, are:
+
+* ``disallow-container-sock-mounts`` - Blocks pods which mount the socket of the Docker, containerd or CRI-O container runtime.
+* ``disallow-empty-ingress-host`` - Blocks ingresses with a rule which gives no host name.
+* ``disallow-ingress-nginx-custom-snippets`` - Blocks ingresses with an annotation ending in ``-snippet``, and config maps which set ``allow-snippet-annotations`` to other than ``false``.
+* ``no-localhost-service`` - Blocks services of type ``ExternalName`` whose external name is ``localhost``.
+* ``no-loadbalancer-service`` - Blocks services of type ``LoadBalancer``.
+* ``prevent-cr8escape`` - Blocks pods which set a sysctl with ``+`` or ``=`` in its value.
+* ``require-ingress-session-name`` - Blocks ingresses with a host name which does not include the name of the workshop session.
+* ``restrict-annotations`` - Blocks ingresses with annotation values which ingress-nginx could be made to act on unsafely, such as paths of files holding credentials.
+* ``restrict-external-ips`` - Blocks services which set ``externalIPs``.
+* ``restrict-ingress-paths`` - Blocks ingresses with paths which ingress-nginx could be made to serve files holding credentials from.
+* ``restrict-nodeport`` - Blocks services of type ``NodePort``.
+
+By default a request which breaks a rule is rejected. If you want the request to be allowed instead, with the violation only recorded in the policy reports of Kyverno, you can set ``session.namespaces.security.rules.action`` to ``audit``.
+
+```yaml
+spec:
+  session:
+    namespaces:
+      security:
+        rules:
+          action: audit
+```
+
+The other value of ``session.namespaces.security.rules.action`` is ``enforce``, the default. Setting ``audit`` can be useful while developing a workshop, to find out which rules its steps break without the steps failing.
+
+If a workshop needs a resource which one of the rules blocks, such as a service of type ``LoadBalancer``, you can leave that rule out by listing its name in ``session.namespaces.security.rules.exclude``.
+
+```yaml
+spec:
+  session:
+    namespaces:
+      security:
+        rules:
+          exclude:
+          - no-loadbalancer-service
+```
+
+The rules which are not excluded still apply, with the action ``session.namespaces.security.rules.action`` gives.
+
+Care should be taken when relaxing the rules. This is because each rule closes a way a workshop user could reach the node, expose services outside of the cluster or affect other workshop sessions.
+
+If the workshop policy engine of the Educates installation is ``None``, the rules do not apply and these settings have no effect.
+
 (creating-additional-namespaces)=
 Creating additional namespaces
 ------------------------------

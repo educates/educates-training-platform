@@ -52,8 +52,10 @@ def _session_namespace_selector(environment_name):
 
 def _validation_actions(action):
     """Map the workshop rules action onto ValidatingPolicy
-    spec.validationActions. Enforce blocks (Deny); Audit only records."""
-    if action == "Audit":
+    spec.validationActions: enforce blocks (Deny) and audit only records
+    (Audit). The Workshop CRD gives the action in lower case and the
+    default here is capitalised, so it is compared case-insensitively."""
+    if action.lower() == "audit":
         return ["Audit"]
     return ["Deny"]
 

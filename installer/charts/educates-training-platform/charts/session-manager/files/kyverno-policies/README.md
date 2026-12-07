@@ -55,7 +55,7 @@ environment's session namespaces via `spec.matchConstraints.namespaceSelector`
 (see `session-manager/handlers/kyverno_rules.py`). They are **not** applied
 cluster-wide — only as `educates-environment-<env>-<policy>` ValidatingPolicies
 once a workshop is created. The per-env action follows the workshop's
-`session.namespaces.security.rules.action` (`Enforce` → `Deny`, `Audit` →
+`session.namespaces.security.rules.action` (`enforce` → `Deny`, `audit` →
 `Audit`), overriding the bundled file's own action.
 
 | File pattern | Source |

@@ -6,6 +6,8 @@ synthetic policy documents so no cluster or config Secret is needed.
 of session-manager is added to sys.path by conftest.py).
 """
 
+import pytest
+
 from handlers.kyverno_rules import _environment_rules
 
 ENV = "lab-test-w01"
@@ -77,14 +79,21 @@ def test_validating_policy_is_scoped_per_environment():
     assert env_expr["values"] == [ENV]
 
 
-def test_action_maps_to_validation_actions():
-    # Default action (Enforce) -> Deny; the bundled file's own Audit is overridden.
-    enforce = _environment_rules([_validating_policy("p", "Audit")], {}, ENV)
-    assert enforce[0]["spec"]["validationActions"] == ["Deny"]
-
-    audit_spec = {"session": {"namespaces": {"security": {"rules": {"action": "Audit"}}}}}
-    audit = _environment_rules([_validating_policy("p")], audit_spec, ENV)
-    assert audit[0]["spec"]["validationActions"] == ["Audit"]
+@pytest.mark.parametrize(
+    "rules, bundled_action, expected",
+    [
+        ({}, "Audit", ["Deny"]),
+        ({"action": "enforce"}, "Audit", ["Deny"]),
+        ({"action": "audit"}, "Deny", ["Audit"]),
+    ],
+    ids=["unset", "enforce", "audit"],
+)
+def test_action_maps_to_validation_actions(rules, bundled_action, expected):
+    # Each action the Workshop CRD accepts, and none set. The workshop's
+    # action overrides the bundled policy's own validationActions.
+    spec = {"session": {"namespaces": {"security": {"rules": rules}}}}
+    out = _environment_rules([_validating_policy("p", bundled_action)], spec, ENV)
+    assert out[0]["spec"]["validationActions"] == expected
 
 
 def test_exclude_skips_validating_policy():

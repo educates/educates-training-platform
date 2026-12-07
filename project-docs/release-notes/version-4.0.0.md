@@ -1529,3 +1529,9 @@ Bugs Fixed
 * When a workshop user extended a workshop session by clicking the countdown
   timer, the timer could go back to its earlier time and colour for up to 15
   seconds. It now keeps the extended time.
+
+* When using a 4.0.0 alpha release, if a workshop definition set
+  `session.namespaces.security.rules.action` to `audit`, requests which broke
+  the workshop security rules were still rejected, as with `enforce`. Such
+  requests are now allowed, and Kyverno only reports them. For more details see
+  [Relaxing the workshop security rules](relaxing-the-workshop-security-rules).

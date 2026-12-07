@@ -10,6 +10,8 @@ import { ResizeSensor } from "css-element-queries"
 
 import * as amplitude from '@amplitude/analytics-browser'
 
+import { CountdownDisplay, SessionCountdown, format_countdown } from "./countdown"
+
 const FontFaceObserver = require("fontfaceobserver")
 
 const _ = require("lodash")
@@ -138,6 +140,70 @@ function update_countdown_button_tooltip(text: string) {
         return
 
     tooltip.setContent({ ".tooltip-inner": text })
+}
+
+function show_countdown_button(display: CountdownDisplay | undefined) {
+    // Show the time remaining in the workshop session on the countdown
+    // button, coloured for what it warns of, or hide the button while the
+    // session's schedule is not known.
+
+    let button = $("#countdown-button")
+    let timer = $("#countdown-timer")
+
+    if (display === undefined) {
+        button.addClass('d-none')
+        timer.html('')
+
+        return
+    }
+
+    timer.html(format_countdown(display.remaining))
+    button.removeClass('d-none')
+
+    if (display.warning == "extendable") {
+        button.addClass("btn-warning")
+        button.removeClass("btn-default")
+        button.removeClass("btn-transparent")
+        button.removeClass("btn-danger")
+
+        update_countdown_button_tooltip("Click to extend the session")
+    }
+    else if (display.warning == "ending") {
+        button.addClass("btn-danger")
+        button.removeClass("btn-default")
+        button.removeClass("btn-transparent")
+        button.removeClass("btn-warning")
+
+        update_countdown_button_tooltip("Session ending soon")
+    }
+    else {
+        button.addClass("btn-default")
+        button.addClass("btn-transparent")
+        button.removeClass("btn-warning")
+        button.removeClass("btn-danger")
+
+        update_countdown_button_tooltip("Session time remaining")
+    }
+}
+
+async function show_workshop_expired() {
+    // Show the dialog saying the workshop session has expired, the first
+    // time only.
+
+    if ($("#workshop-expired-dialog").data("expired"))
+        return
+
+    $("#workshop-expired-dialog").data("expired", "true")
+
+    let modal
+
+    modal = new bootstrap.Modal(document.getElementById("workshop-failed-dialog"))
+    modal.hide()
+
+    modal = new bootstrap.Modal(document.getElementById("workshop-expired-dialog"))
+    modal.show()
+
+    await send_analytics_event("Workshop/Expired", {}, 2500)
 }
 
 async function send_analytics_event(event: string, data = {}, timeout = 0) {
@@ -1523,9 +1589,6 @@ class Terminals {
 class Dashboard {
     private dashboard: any
     private workshop_panel_sizes: number[] = [...WORKSHOP_PANEL_DEFAULT_SIZES]
-    private expiration: number
-    private extendable: boolean
-    private expiring: boolean
     private messages: MessagesChannel
     private terminal_dialog_open: boolean = false
 
@@ -1908,183 +1971,33 @@ class Dashboard {
         // add a click action to the button so the workshop session can be
         // extended.
 
-        let self = this
+        if ($("#countdown-button").length) {
+            let countdown = new SessionCountdown({
+                now: () => Math.floor(new Date().getTime() / 1000),
+                request_schedule: () => new Promise((resolve, reject) => {
+                    $.ajax({
+                        type: 'GET',
+                        url: "/session/schedule",
+                        cache: false,
+                        success: (data) => resolve(data),
+                        error: (xhr, textStatus) => reject(new Error(textStatus))
+                    })
+                }),
+                show: show_countdown_button,
+                expired: show_workshop_expired
+            })
 
-        // Seconds between requests for the session schedule, and the time,
-        // in seconds, the schedule was last requested.
+            async function check_countdown() {
+                await countdown.tick()
 
-        const schedule_request_interval = 15
-
-        let schedule_request_time = 0
-
-        // Number of extensions applied from the answer to a request to extend
-        // the session. The answer to a schedule request sent before the
-        // latest of them was applied may predate the extension, so it is
-        // ignored.
-
-        let schedule_extensions = 0
-
-        async function check_countdown() {
-            function current_time() {
-                return Math.floor(new Date().getTime() / 1000)
-            }
-
-            function time_remaining() {
-                let now = current_time()
-                return Math.max(0, self.expiration - now)
-            }
-
-            function format_time_digits(num: number, pad: boolean = true) {
-                if (num < 10 && pad) {
-                    let s = "0" + num
-                    return s.substr(s.length - 2)
-                }
-                else {
-                    return num.toString()
-                }
-            }
-
-            function format_countdown(countdown: number) {
-                let text = ' '
-
-                let hours = Math.floor(countdown / (60 * 60))
-                let minutes = Math.floor((countdown - (hours * 60 * 60)) / 60)
-                let seconds = countdown % 60
-
-                if (hours) {
-                    text = text + format_time_digits(hours, false)
-                    text = text + ':' + format_time_digits(minutes)
-                }
-                else {
-                    text = text + format_time_digits(minutes)
-                }
-
-                text = text + ':' + format_time_digits(seconds)
-
-                return text
-            }
-
-            let button = $("#countdown-button")
-            let timer = $("#countdown-timer")
-            let update = false
-
-            if (self.expiration !== undefined) {
-                let countdown = time_remaining()
-
-                timer.html(format_countdown(countdown))
-                button.removeClass('d-none')
-
-                // let extendable = self.extendable
-
-                // if (extendable === undefined)
-                //     extendable = countdown <= 300
-
-                if (self.expiring) {
-                    if (self.extendable) {
-                        button.addClass("btn-warning")
-                        button.removeClass("btn-default")
-                        button.removeClass("btn-transparent")
-                        button.removeClass("btn-danger")
-
-                        update_countdown_button_tooltip("Click to extend the session")
-                    }
-                    else {
-                        button.addClass("btn-danger")
-                        button.removeClass("btn-default")
-                        button.removeClass("btn-transparent")
-                        button.removeClass("btn-warning")
-
-                        update_countdown_button_tooltip("Session ending soon")
-                    }
-                }
-                else {
-                    button.addClass("btn-default")
-                    button.addClass("btn-transparent")
-                    button.removeClass("btn-warning")
-                    button.removeClass("btn-danger")
-
-                    update_countdown_button_tooltip("Session time remaining")
-                }
-
-                // The portal's warning thresholds are multiples of 15 seconds
-                // when the session's durations are given in minutes, so the
-                // schedule is requested 2 seconds after each multiple of 15
-                // seconds of countdown.
-
-                if (countdown && !((countdown + 2) % schedule_request_interval))
-                    update = true
-
-                if (countdown <= 0) {
-                    if (!$("#workshop-expired-dialog").data("expired")) {
-                        $("#workshop-expired-dialog").data("expired", "true")
-
-                        let modal
-
-                        modal = new bootstrap.Modal(document.getElementById("workshop-failed-dialog"))
-                        modal.hide()
-
-                        modal = new bootstrap.Modal(document.getElementById("workshop-expired-dialog"))
-                        modal.show()
-
-                        await send_analytics_event("Workshop/Expired", {}, 2500)
-                    }
-                }
-            }
-            else {
-                button.addClass('d-none')
-                timer.html('')
-            }
-
-            // The schedule is also requested once the interval passes without
-            // a request. This requests it on the first tick, and again while
-            // it is not known, as after a failed request or an answer without
-            // an expiration. It also requests it when a browser throttles the
-            // timers of a page it doesn't show, Chrome to once a minute,
-            // which can skip every tick above.
-
-            if (current_time() - schedule_request_time >= schedule_request_interval)
-                update = true
-
-            if (update) {
-                schedule_request_time = current_time()
-
-                let extensions = schedule_extensions
-
-                $.ajax({
-                    type: 'GET',
-                    url: "/session/schedule",
-                    cache: false,
-                    success: (data, textStatus, xhr) => {
-                        if (data.expires && extensions == schedule_extensions) {
-                            let now = current_time()
-                            let countdown = Math.max(0, Math.floor(data.countdown))
-                            self.expiration = now + countdown
-                            self.extendable = data.extendable
-                            self.expiring = data.expiring
-                        }
-
-                        setTimeout(check_countdown, 500)
-                    },
-                    error: () => {
-                        setTimeout(check_countdown, 500)
-                    }
-                })
-            }
-            else {
                 setTimeout(check_countdown, 500)
             }
-        }
 
-        if ($("#countdown-button").length) {
             setTimeout(check_countdown, 500)
-
-            // When the page is shown again, have the next tick request the
-            // schedule at once, so the button shows a warning the portal
-            // began while the page was hidden.
 
             document.addEventListener("visibilitychange", () => {
                 if (document.visibilityState == "visible")
-                    schedule_request_time = 0
+                    countdown.shown()
             })
 
             $("#countdown-button").on("click", () => {
@@ -2093,19 +2006,7 @@ class Dashboard {
                     url: "/session/extend",
                     cache: false,
                     success: (data, textStatus, xhr) => {
-                        if (data.expires) {
-                            let now = Math.floor(new Date().getTime() / 1000)
-                            let countdown = Math.max(0, Math.floor(data.countdown))
-                            self.expiration = now + countdown
-                            self.extendable = data.extendable
-                            self.expiring = data.expiring
-                            schedule_extensions++
-                            let button = $("#countdown-button")
-                            button.addClass("btn-default")
-                            button.addClass("btn-transparent")
-                            button.removeClass("btn-danger")
-                            button.removeClass("btn-warning")
-                        }
+                        countdown.extended(data)
                     },
                     error: () => { }
                 })

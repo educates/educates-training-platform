@@ -15,6 +15,7 @@ __pycache__
 /training-portal/src/static
 /tunnel-manager/venv
 /workshop-images/base-environment/opt/gateway/build
+/workshop-images/base-environment/opt/gateway/build-test
 /workshop-images/base-environment/opt/gateway/node_modules
 /workshop-images/base-environment/opt/helper/node_modules
 /workshop-images/base-environment/opt/helper/out

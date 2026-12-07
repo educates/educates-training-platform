@@ -1533,4 +1533,5 @@ Bugs Fixed
 * When using a 4.0.0 alpha release, if a workshop definition set
   `session.namespaces.security.rules.action` to `audit`, requests which broke
   the workshop security rules were still rejected, as with `enforce`. Such
-  requests are now allowed, and Kyverno only reports them.
+  requests are now allowed, and Kyverno only reports them. For more details see
+  [Relaxing the workshop security rules](relaxing-the-workshop-security-rules).

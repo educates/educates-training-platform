@@ -190,6 +190,7 @@ make verify-vendored-charts    # Re-verify SHA256 of tarballs already on disk
 make build-client-programs                    # Build educates CLI binary
 cd client-programs && go mod tidy             # Tidy CLI deps
 cd node-ca-injector && go test ./...          # Run Go tests
+make test-workshop-gateway                    # Workshop gateway unit tests (also run by the base image build)
 make build-project-docs                       # Build Sphinx docs
 make prune-all                                # Clean caches and build artifacts
 ```

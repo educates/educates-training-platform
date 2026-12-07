@@ -299,6 +299,21 @@ The operator, lookup service and secrets-manager modules are pinned to a specifi
 
 CI is unaffected, since it provisions a single Go version with `actions/setup-go`.
 
+Running the workshop gateway unit tests
+---------------------------------------
+
+The workshop gateway, which serves the workshop dashboard of each workshop session, has unit tests which run with the test runner of Node.js. Building the base environment image runs them, and the image does not build if any of them fail.
+
+To run the tests without building the image, you can run from the repository root:
+
+```
+make test-workshop-gateway
+```
+
+This will install the dependencies of the workshop gateway from its lock file, in `workshop-images/base-environment/opt/gateway`, then run `npm test` there, which compiles the tests into `build-test` and runs them. You need Node.js and npm on your `PATH`.
+
+The tests are in the `test` directory of the workshop gateway, outside of `src`, so that they are not compiled into the `build` directory the workshop gateway runs from. They test code of the workshop dashboard which does not need a browser, such as the countdown of the time remaining in a workshop session in `src/frontend/scripts/countdown.ts`, which is given the clock, the requests to the training portal and the page as functions that a test can stand in for.
+
 Cleaning up available storage space
 -----------------------------------
 

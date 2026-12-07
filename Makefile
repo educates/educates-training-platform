@@ -287,6 +287,18 @@ ci-secrets-manager: ## CI parity for the secrets-manager (secrets-manager-ci.yam
 	$(MAKE) -C secrets-manager test
 	$(MAKE) -C secrets-manager lint
 
+# =============================================================================
+# Workshop gateway
+# =============================================================================
+# The workshop gateway serves the workshop dashboard. Its unit tests also run
+# when the base environment image is built, and this target runs them without
+# building the image. Dependencies are installed from the lock file without
+# install scripts, as the tests load no native module.
+
+test-workshop-gateway: ## Run the workshop gateway's unit tests
+	cd workshop-images/base-environment/opt/gateway && npm ci --ignore-scripts --no-audit --no-fund
+	cd workshop-images/base-environment/opt/gateway && npm test
+
 # The always-on localhost:5001 registry must exist before images can be
 # pushed to it. The freshly built CLI deploys it (idempotent, no cluster
 # needed). Skipped when not pushing or when targeting another registry.
@@ -399,6 +411,7 @@ prune-docker:
 # untracked files. Never touches scratch/, which holds working files.
 prune-builds:
 	rm -rf workshop-images/base-environment/opt/gateway/build
+	rm -rf workshop-images/base-environment/opt/gateway/build-test
 	rm -rf workshop-images/base-environment/opt/gateway/node_modules
 	rm -rf workshop-images/base-environment/opt/helper/node_modules
 	rm -rf workshop-images/base-environment/opt/helper/out
@@ -443,7 +456,8 @@ help: ## Show available targets
   refresh-operator-embeds refresh-cli-embeds package-local-charts \
   generate-cli-schemas verify-cli-schemas embed-installer-chart verify-installer-chart \
   build-cli build-client-programs client-programs-educates ensure-local-registry \
-  stage-renderer-files ci ci-cli ci-operator ci-lookup-service ci-secrets-manager release-prep \
+  stage-renderer-files ci ci-cli ci-operator ci-lookup-service ci-secrets-manager test-workshop-gateway \
+  release-prep \
   build-docker-extension install-docker-extension update-docker-extension \
   restart-training-platform deploy-workshop delete-workshop open-workshop \
   build-project-docs open-project-docs clean-project-docs \

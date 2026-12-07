@@ -1,4 +1,5 @@
 opt/gateway/build
+opt/gateway/build-test
 opt/gateway/node_modules
 opt/renderer/build
 opt/renderer/node_modules

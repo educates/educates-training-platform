@@ -21,10 +21,17 @@ EDITOR_HOME=${EDITOR_HOME:-$HOME}
 
 export EDITOR_HOME
 
+# The --enable-remote-storage option keeps the editor's state, such as its open
+# files and layout, in the session's home directory rather than the browser's
+# IndexedDB. The browser scopes IndexedDB to the session's hostname, so a later
+# session on the same hostname would otherwise open with the files an earlier
+# session had open.
+
 exec /opt/editor/bin/code-server \
     --bind-addr "$CODE_SERVER_BIND_ADDRESS:10085" \
     --auth none \
     --disable-update-check \
     --disable-telemetry \
     --ignore-last-opened \
+    --enable-remote-storage \
     $EDITOR_HOME

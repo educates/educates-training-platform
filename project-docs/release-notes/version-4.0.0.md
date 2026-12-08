@@ -1560,3 +1560,18 @@ Bugs Fixed
   memory limit of `128Mi` and keep reading its own binary back from disk,
   loading the node with disk reads for as long as it ran. Its memory limit is
   now `256Mi`.
+
+* When a workshop session reused the hostname of an earlier workshop session in
+  the same web browser, the editor could open with the files the earlier
+  workshop session had open, including files of another workshop. The editor
+  now keeps its open files and layout with the workshop session. For more
+  details see [Enabling the integrated editor](enabling-the-integrated-editor).
+
+* When a workshop installed editor extensions with
+  `code-server --install-extension`, they went into
+  `$HOME/.local/share/code-server/extensions`, while the documentation gave
+  `$HOME/.config/code-server/extensions`. It also said extensions could be put
+  in a `workshop/code-server/extensions` directory, which the editor has not
+  read since version 2.0.0. The documentation now gives the right directory,
+  and says to install a `.vsix` file from a `workshop/setup.d` script. For more
+  details see [Enabling the integrated editor](enabling-the-integrated-editor).

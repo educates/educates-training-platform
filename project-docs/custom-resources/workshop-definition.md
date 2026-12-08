@@ -2191,6 +2191,7 @@ The console works whatever role ``session.namespaces.role`` sets, ``view`` and `
 
 The ``vendor`` property is deprecated and will be removed in a future version. It is still accepted so that existing workshop definitions remain valid, but the only value it can be given is ``kubernetes``. Any other value, such as ``octant``, is ignored and the Kubernetes dashboard is used in its place, with a warning being logged against the workshop session.
 
+(enabling-the-integrated-editor)=
 Enabling the integrated editor
 ------------------------------
 
@@ -2208,6 +2209,8 @@ The integrated editor which is used is based on VS Code. Details of the editor c
 
 * [https://github.com/cdr/code-server](https://github.com/cdr/code-server)
 
+The editor keeps its state, such as its open files and layout, in the home directory of the workshop session under ``$HOME/.local/share/code-server``, rather than in the web browser. A workshop user who opens the workshop session in another web browser finds the same files open, and a new workshop session opens the editor without the files an earlier workshop session had open.
+
 If you need to install additional VS Code extensions, this can be done from the editor. Alternatively, if building a custom workshop, you can install them from your ``Dockerfile`` into your workshop image by running:
 
 ```text
@@ -2216,9 +2219,9 @@ code-server --install-extension vendor.extension
 
 Replace ``vendor.extension`` with the name of the extension, where the name identifies the extension on the VS Code extensions marketplace used by the editor, or provide a path name to a local ``.vsix`` file.
 
-This will install the extensions into ``$HOME/.config/code-server/extensions``.
+This will install the extensions into ``$HOME/.local/share/code-server/extensions``.
 
-If downloading extensions yourself and unpacking them, or you have them as part of your Git repository, you can instead locate them in the ``workshop/code-server/extensions`` directory.
+If you have an extension as a ``.vsix`` file in your workshop files, you can instead install it when the workshop session starts, by running ``code-server --install-extension`` with the path of the ``.vsix`` file from a script in the ``workshop/setup.d`` directory. For more details see [Running steps on container start](running-steps-on-container-start).
 
 (provisioning-a-virtual-cluster)=
 Provisioning a virtual cluster

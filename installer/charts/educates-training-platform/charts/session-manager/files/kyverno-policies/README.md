@@ -4,8 +4,9 @@ Kyverno Policies
 This directory holds the Kyverno policies the session-manager chart bundles.
 They are `ValidatingPolicy` resources of `policies.kyverno.io`, the policy type
 Kyverno 1.19 recommends in place of the legacy `ClusterPolicy` of `kyverno.io`.
-The chart applies them in two independent ways, mirroring the split in version
-3 between `01-clusterpolicies.yaml` and `06-secrets.yaml`.
+The chart applies the cluster policies across the cluster, and session-manager
+copies the workshop policies and the workshop object policies for each
+workshop environment, scoping each set its own way.
 
 Cluster policies
 ----------------
@@ -97,16 +98,65 @@ This follows the timeline of Kyverno, which deprecates `ClusterPolicy` in 1.18
 and removes it in 1.20. Educates will drop support for a workshop
 `ClusterPolicy` on the same schedule, so migrate them to `ValidatingPolicy`.
 
+Workshop object policies
+------------------------
+
+The policies under `workshop-object-policies/` limit the RBAC that the objects
+session-manager creates for a workshop environment can grant. When
+`workshopSecurity.rulesEngine` is `Kyverno`, they are concatenated into their
+own key of the `educates-config` secret, `kyverno-object-policies.yaml`, which
+the policies of `workshopSecurity.additionalKyvernoPolicies` never join.
+
+session-manager creates a copy of each for each workshop environment, named
+and given its action as the copies of the workshop policies are. Each copy is
+scoped with `spec.matchConstraints.objectSelector` to the objects carrying the
+`training.educates.dev/environment.name` label of its workshop environment, in
+any namespace or none, and has no namespace selector. session-manager puts
+that label on every object it creates for a workshop environment, the
+`environment.objects`, `session.objects` and `request.objects` of the workshop
+definition included.
+
+These policies are scoped by where the objects come from rather than by
+session namespace for two reasons. A namespace selector never exempts a
+cluster-scoped object other than a namespace, so a copy scoped by session
+namespace would refuse every `ClusterRoleBinding` to `cluster-admin` in the
+cluster, and the `exclude` list of one workshop could not lift the copy of
+another workshop environment. The bindings a workshop makes also often sit
+outside its session namespaces, such as in the workshop namespace.
+
+Kyverno puts the object selector on the admission webhook it registers for the
+copies. A request for an object without the label never reaches Kyverno, so
+these policies leave the RBAC requests of the rest of the cluster alone.
+
+If a workshop asks for the `cluster-admin` role in a session namespace and
+does not exclude `restrict-binding-clusteradmin`, session-manager refuses its
+workshop environment when it is created. This is because the copy would refuse
+the role binding session-manager makes for each workshop session.
+
+The policies come from these sources:
+
+* `restrict-binding-clusteradmin.yaml` - From `other-vpol/*` of
+  `kyverno/policies`, unchanged. It refuses a `RoleBinding` or
+  `ClusterRoleBinding` to the `cluster-admin` cluster role.
+* `restrict-wildcard-roles.yaml` - Written for Educates. It refuses a `Role` or
+  `ClusterRole` with a rule that has `*` in both its resources and its verbs,
+  whatever its API groups, and admits a rule with `*` in only one of them.
+
 Policies maintained by hand
 ---------------------------
 
-The three nginx-ingress policies and `require-ingress-session-name` have no
-upstream `-vpol` variant, so they are maintained here by hand. When refreshing
-the bundle, do not overwrite them from upstream.
+The three nginx-ingress policies, `require-ingress-session-name` and
+`restrict-wildcard-roles` have no upstream `-vpol` variant, so they are
+maintained here by hand. When refreshing the bundle, do not overwrite them from
+upstream.
 
 `disallow-ingress-nginx-custom-snippets` matches both config maps and
 ingresses. Its two original rules became one policy, whose validations are
 each guarded by `request.kind.kind`.
+
+The upstream policies nearest to `restrict-wildcard-roles`,
+`restrict-wildcard-resources` and `restrict-wildcard-verbs`, each refuse a
+wildcard on its own.
 
 Note that these are security-critical CEL expressions. Validate them against
 real resources, not only by rendering the chart.
@@ -124,11 +174,12 @@ To get the policies, clone the matching release branch by running:
 git clone --depth 1 --branch release-1.NN https://github.com/kyverno/policies
 ```
 
-Replace the YAML under `cluster-policies/` and `workshop-policies/` with the
-files of the `*-vpol` directories, keeping the file names flat. Drop the
-directory of each policy and its `kustomization.yaml`, `.chainsaw-test`,
-`.kyverno-test` and `artifacthub-pkg.yml` helpers, and copy only the files
-listed above. Leave the four policies maintained by hand untouched.
+Replace the YAML under `cluster-policies/`, `workshop-policies/` and
+`workshop-object-policies/` with the files of the `*-vpol` directories, keeping
+the file names flat. Drop the directory of each policy and its
+`kustomization.yaml`, `.chainsaw-test`, `.kyverno-test` and
+`artifacthub-pkg.yml` helpers, and copy only the files listed above. Leave the
+five policies maintained by hand untouched.
 
 To check the result, render the session-manager chart by running:
 
@@ -137,10 +188,11 @@ helm template session-manager installer/charts/educates-training-platform/charts
 ```
 
 The cluster policies should render as `ValidatingPolicy` resources with
-`validationActions: [Deny]`, the `kyverno-policies.yaml` key of the secret
-should render, and the names of the policies in its stream should be
-unchanged. This is because session-manager names each copy after its policy,
-and the `exclude` list of a workshop names the policies.
+`validationActions: [Deny]`, the `kyverno-policies.yaml` and
+`kyverno-object-policies.yaml` keys of the secret should render, and the names
+of the policies in their streams should be unchanged. This is because
+session-manager names each copy after its policy, and the `exclude` list of a
+workshop names the policies.
 
 To refresh the session-manager subchart tarball the operator embeds, run:
 

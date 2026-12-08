@@ -25,7 +25,10 @@ from .helpers import (
     Applications,
 )
 from .applications import environment_objects_list, workshop_spec_patches
-from .kyverno_rules import kyverno_environment_rules
+from .kyverno_rules import (
+    cluster_admin_role_refusal,
+    kyverno_environment_rules,
+)
 from .tunnel_manager import (
     tunnel_manager_deployment,
     tunnel_manager_role,
@@ -317,6 +320,38 @@ def workshop_environment_create(
             smart_overlay_merge(workshop_spec, workshop_config_patch.get("spec", {}))
 
     applications = Applications(workshop_spec["session"].get("applications", {}))
+
+    # A workshop asking for cluster-admin in a session namespace would have
+    # the role binding granting it refused by the workshop security rule on
+    # cluster-admin bindings, unless the workshop excludes the rule. Refuse
+    # the workshop environment now, before anything is created for it, rather
+    # than failing each of its workshop sessions.
+
+    if WORKSHOP_SECURITY_RULES_ENGINE == "kyverno":
+        refusal = cluster_admin_role_refusal(workshop_spec)
+
+        if refusal:
+            patch["status"] = {
+                "educates": {
+                    "phase": "Failed",
+                    "message": refusal,
+                }
+            }
+
+            report_analytics_event(
+                "Resource/PermanentError",
+                {
+                    "kind": "WorkshopEnvironment",
+                    "name": name,
+                    "uid": uid,
+                    "retry": retry,
+                    "message": refusal,
+                },
+            )
+
+            raise kopf.PermanentError(
+                f"Workshop environment {environment_name} refused. {refusal}"
+            )
 
     # Create the namespace for holding the workshop environment before we create
     # anything else. Before we attempt to create the namespace, we first see

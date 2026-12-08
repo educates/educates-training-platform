@@ -2219,9 +2219,9 @@ code-server --install-extension vendor.extension
 
 Replace ``vendor.extension`` with the name of the extension, where the name identifies the extension on the VS Code extensions marketplace used by the editor, or provide a path name to a local ``.vsix`` file.
 
-This will install the extensions into ``$HOME/.config/code-server/extensions``.
+This will install the extensions into ``$HOME/.local/share/code-server/extensions``.
 
-If downloading extensions yourself and unpacking them, or you have them as part of your Git repository, you can instead locate them in the ``workshop/code-server/extensions`` directory.
+If you have an extension as a ``.vsix`` file in your workshop files, you can instead install it when the workshop session starts, by running ``code-server --install-extension`` with the path of the ``.vsix`` file from a script in the ``workshop/setup.d`` directory. For more details see [Running steps on container start](running-steps-on-container-start).
 
 (provisioning-a-virtual-cluster)=
 Provisioning a virtual cluster

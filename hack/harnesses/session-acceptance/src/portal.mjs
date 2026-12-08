@@ -29,6 +29,11 @@ export function loadFixtures(fixturesDir) {
         // Whether the session's terminal copy and paste shortcuts are
         // pressed under each platform.
         terminalCopyPaste: meta.terminalCopyPaste === true,
+        // Whether websockets are checked through the session's ingresses,
+        // with and without the session's login.
+        websockets: meta.websockets === true,
+        // The fixture's own workshop files, copied over the sample's.
+        files: fs.existsSync(path.join(dir, "files")) ? path.join(dir, "files") : null,
       };
     })
     .sort((a, b) => a.name.localeCompare(b.name));
@@ -65,8 +70,9 @@ export function workshopName(portal, fixture) {
 
 // deployPortal creates the test portal with the website theme whose Secret
 // is named theme, and deploys each fixture to it with the CLI, publishing
-// the files of the fixtures built from a workshop sample first. A portal an
-// earlier run left must be removed first, with removePortal.
+// first the files of the fixtures built from a workshop sample, with the
+// fixture's own files over the sample's, or from their own files alone. A
+// portal an earlier run left must be removed first, with removePortal.
 export async function deployPortal({ cluster, portal, theme, fixtures, samplesDir, buildDir, workshopVersion, log }) {
   log(`Creating the test portal ${portal}`);
   const apply = await cluster.kubectl(["apply", "-f", "-"], { input: JSON.stringify(portalManifest(portal, theme)) });
@@ -82,11 +88,12 @@ export async function deployPortal({ cluster, portal, theme, fixtures, samplesDi
         filter: (src) => !/[\\/]workshop[\\/](public|\.hugo_build\.lock)$/.test(src),
       });
     }
+    if (fixture.files) fs.cpSync(fixture.files, dir, { recursive: true });
     fs.mkdirSync(path.join(dir, "resources"), { recursive: true });
     fs.copyFileSync(path.join(fixture.dir, "workshop.yaml"), path.join(dir, "resources", "workshop.yaml"));
 
-    if (fixture.sample) {
-      log(`Publishing the files of ${fixture.name} (from workshop-samples/${fixture.sample})`);
+    if (fixture.sample || fixture.files) {
+      log(`Publishing the files of ${fixture.name}${fixture.sample ? ` (from workshop-samples/${fixture.sample})` : ""}`);
       await cluster.runCli(["workshop", "publish", dir, "--workshop-version", workshopVersion]);
     }
     log(`Deploying ${fixture.name} to ${portal}`);

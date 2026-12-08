@@ -20,19 +20,22 @@ fixture workshop it:
    `dashboard:open-url`, which opens a browser window that stalls a
    headless page, reports every line a terminal shows that looks like an
    error, and checks that the workshop dashboard serves the website theme;
-4. when the workshop has the console, opens the Console tab and holds it
+4. when the fixture asks for it, connects websockets through the session's
+   ingresses with and without the session's login, as
+   [the websocket step](#the-websocket-step) describes;
+5. when the workshop has the console, opens the Console tab and holds it
    open, probing it periodically from inside its frame, and reports whether
    it answered, how often its dashboard process started, whether it
    panicked, the namespace it was started on and its selector shows, and
    what its namespace list and settings returned;
-5. when the workshop has SSH access over the tunnel, connects to the session
+6. when the workshop has SSH access over the tunnel, connects to the session
    from this host with `ssh`, using `educates tunnel connect` from the CLI
    under test as the proxy command;
-6. when the fixture asks for it, presses the terminal copy and paste
+7. when the fixture asks for it, presses the terminal copy and paste
    shortcuts under Windows, Linux and macOS, as
    [the terminal copy and paste step](#the-terminal-copy-and-paste-step)
    describes;
-7. terminates the session.
+8. terminates the session.
 
 At the end it deletes its test portal, which deletes the portal's
 environments, and its fixture workshops, and waits for their namespaces to
@@ -43,8 +46,10 @@ A fixture passes when the portal and the workshop dashboard served the
 website theme, its walk reached the last instruction page with every action
 clicked and no terminal errors, for the SSH fixture, the tunnel connected,
 for a fixture with the copy and paste step, every shortcut behaved as the
-key behaviour table says under every platform, and with
-`--authenticated-mirror`, its workshop container ran the mirror's image.
+key behaviour table says under every platform, for a fixture with the
+websocket step, every websocket connected or was refused as the step expects,
+and with `--authenticated-mirror`, its workshop container ran the mirror's
+image.
 The kubectl checks and the console are reported as observed, not judged:
 they describe the build's current behaviour, which a change may set out to
 alter, so read them against what the change intends.
@@ -293,14 +298,17 @@ it, whose `sample` names the directory of `workshop-samples/` its
 instructions come from, whose optional `ignoreTerminalLines` lists
 regular expressions for lines the workshop prints as expected output that
 the walk would otherwise report as errors, such as the `Error Log File`
-line of the server `lab-k8s-fundamentals` deploys, and whose optional
+line of the server `lab-k8s-fundamentals` deploys, whose optional
 `terminalCopyPaste`, when `true`, runs
 [the terminal copy and paste step](#the-terminal-copy-and-paste-step) in
-its session. The harness copies the sample, puts the fixture's
-definition in place of the sample's, publishes the workshop files to the
-local registry with `educates workshop publish`, tagged with the cluster's
-name, and deploys it. A fixture without a `sample` uses files already
-published, as `lab-k8s-fundamentals` does.
+its session, and whose optional `websockets`, when `true`, runs
+[the websocket step](#the-websocket-step) in it. A fixture can also hold a
+`files` directory of workshop files of its own. The harness copies the
+sample, puts the fixture's own files over it and the fixture's definition in
+place of the sample's, publishes the workshop files to the local registry with
+`educates workshop publish`, tagged with the cluster's name, and deploys it. A
+fixture with neither a `sample` nor `files` uses files already published, as
+`lab-k8s-fundamentals` does.
 
 | Fixture | Session |
 |---|---|
@@ -312,6 +320,7 @@ published, as `lab-k8s-fundamentals` does.
 | `terminal-vcluster` | The terminal actions sample with a virtual cluster, where kubectl and the console use the virtual cluster. |
 | `ssh-tunnel` | The SSH remote access sample, which connects back over the tunnel from inside the session, and from this host with the CLI under test. |
 | `terminal-copy-paste` | The terminal actions sample under the default `admin` role, with the terminal copy and paste step. |
+| `gateway-websockets` | The editor actions sample, with a websocket echo server of its own files behind the `session.ingresses` entries `ws-session`, with the `session` authentication type, and `ws-open`, with `none`, and the websocket step. |
 
 Every sample turns the session token off, and each fixture built from one
 turns it back on, so its session has a service account token, as most
@@ -397,6 +406,34 @@ host's command as the browser's own action. With `--headful`, macOS's
 Ctrl+Shift+C, which the page leaves to the browser, opens the host Chrome's
 real inspector.
 
+## The websocket step
+
+A fixture whose `fixture.json` sets `"websockets": true` has websockets
+connected through its session's ingresses after the walk. The step takes each
+entry of the workshop's `session.ingresses` to front a websocket echo server
+that answers on any path, as the entries of `gateway-websockets` do. That
+fixture's files add the server, `workshop/websocket-echo.py`, and the
+supervisor configuration that runs it in the workshop container on
+`127.0.0.1:8080`.
+
+For each entry the step connects twice:
+
+* With the session's login, in Chrome. It loads a page of the entry's
+  hostname, which logs in through the training portal as the dashboard's own
+  frames do, and from that page opens a websocket to the same hostname and
+  path, sends a message and waits for it to come back. Every entry has to
+  connect and echo.
+* Without a login, from this host. It sends the upgrade request with no cookie
+  to the router address, naming the entry's hostname. An entry with the
+  `none` authentication type has to connect and echo, and one with the
+  `session` type has to refuse the upgrade with HTTP 401.
+
+It then sends the upgrade request without a login to the editor, when the
+workshop has it, and to the terminal endpoint, `/terminal/server` on the
+session's hostname. Both have to refuse it with HTTP 401. The requests
+without a login are sent from this host because a browser hides the status of
+a refused upgrade.
+
 ## The report
 
 The results directory holds:
@@ -406,7 +443,8 @@ The results directory holds:
   workshop image and pull secrets with the mirror, whether the portal and
   the dashboard served the theme, its walk, each kubectl check with the
   first lines of its output, the console's probes, process and settings,
-  the tunnel, the copy and paste cases, and any problems;
+  the tunnel, the copy and paste cases, each websocket of the websocket step,
+  and any problems;
 - `report.json`: the same, as data;
 - one directory per fixture with `result.json`, `log.jsonl`, the event log
   of the session, and screenshots of each instruction page and console
@@ -430,8 +468,9 @@ Finding the cluster in the CLI's list of local clusters and the router
 address it is reached on in the CLI's router status, the patches that add
 the theme, the pull secret and the mirrored image to the platform's custom
 resources and take them out again, the mirrored image and its pull secret,
-and telling a session's pod that can't pull its image have unit tests,
-which need no cluster. `npm test` also runs the tests of the modules in
+telling a session's pod that can't pull its image, and the websocket step's
+probes, its judgement of them and the websocket frames it sends and reads,
+have unit tests, which need no cluster. `npm test` also runs the tests of the modules in
 [`lib/`](../lib/) that the harness shares with the other harnesses:
 
 ```

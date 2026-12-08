@@ -15,9 +15,10 @@ The harnesses are:
 * [session-acceptance](session-acceptance/README.md) - Real workshop sessions,
   requested from a test portal and walked in Chrome. It checks instruction
   actions, kubectl inside the workshop container, the console, the SSH tunnel,
-  the terminals' copy and paste shortcuts under each platform, a web site theme
-  taken from a Secret in another namespace and, on request, a workshop image
-  pulled from an authenticated registry mirror.
+  the terminals' copy and paste shortcuts under each platform, websockets
+  through the session's ingresses with and without the session's login, a web
+  site theme taken from a Secret in another namespace and, on request, a
+  workshop image pulled from an authenticated registry mirror.
 * [lookup-acceptance](lookup-acceptance/README.md) - The lookup service across
   two named local clusters it creates and deletes itself. It checks that new
   sessions alternate between two portals of equal capacity, and that a returning

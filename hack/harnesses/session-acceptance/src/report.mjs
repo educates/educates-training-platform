@@ -3,6 +3,7 @@
 
 import { CASES, SHORTCUTS, copyPasteCaseCell, describeExpected, describeObserved } from "./copypaste.mjs";
 import { themeOutcome } from "./theme.mjs";
+import { describeWebsocketExpected, describeWebsocketObserved } from "./websockets.mjs";
 
 function kubectlCell(check) {
   return check ? check.outcome : "-";
@@ -34,6 +35,13 @@ function copyPasteCell(r) {
   const matched = cases.filter((c) => c.matches).length;
   const notRun = copyPaste.platforms.filter((p) => p.error).length;
   return `${matched} of ${CASES.length * copyPaste.platforms.length} match${notRun ? `, ${notRun} platform(s) not run` : ""}`;
+}
+
+function websocketsCell(r) {
+  if (!r.features.websockets) return "-";
+  if (!r.websockets) return "not checked";
+  const matched = r.websockets.probes.filter((p) => p.matches).length;
+  return `${matched} of ${r.websockets.probes.length} as expected`;
 }
 
 function markdownTable(rows) {
@@ -76,7 +84,7 @@ function walkCell(r) {
 
 export function summaryTable(results) {
   const rows = [
-    ["Fixture", "Result", "Workshop image", "Theme", "Walk", "get ns <own>", "get ns", "get pods", "Context namespace", "Console", "Tunnel", "Copy and paste"],
+    ["Fixture", "Result", "Workshop image", "Theme", "Walk", "get ns <own>", "get ns", "get pods", "Context namespace", "Console", "Tunnel", "Copy and paste", "Websockets"],
     ...results.map((r) => [
       r.fixture,
       r.passed ? "PASS" : "FAIL",
@@ -90,6 +98,7 @@ export function summaryTable(results) {
       consoleCell(r),
       tunnelCell(r),
       copyPasteCell(r),
+      websocketsCell(r),
     ]),
   ];
   const copyPaste = copyPasteTable(results);
@@ -160,6 +169,14 @@ function fixtureSection(r) {
     out.push(`- Tunnel from this host with \`educates tunnel connect\`: ${r.tunnel.connected ? "connected" : "failed"}`, "", fence(r.tunnel.output || "(no output)"), "");
   }
   if (r.terminalCopyPaste) out.push(...copyPasteSection(r.terminalCopyPaste));
+  if (r.websockets) {
+    for (const p of r.websockets.probes) {
+      out.push(
+        `- Websocket, ${p.label}, to ${p.hostname}${p.path} from ${p.observed.via}: expected ${describeWebsocketExpected(p.expect)}, ` +
+          `observed ${describeWebsocketObserved(p.observed)}, ${p.matches ? "as expected" : "NOT as expected"}`,
+      );
+    }
+  }
   for (const n of r.notes) out.push(`- Note: ${n}`);
   if (r.problems.length) {
     out.push("", "Problems:", "");

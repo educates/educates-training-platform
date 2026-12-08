@@ -205,6 +205,17 @@ matching `kyverno/policies` release branch. When `KyvernoAppVersion` changes
    (then restore any subchart tarball that only changed by gzip timestamp).
 3. Re-check that `kyverno.go`'s RBAC / CRD assumptions and the session-manager
    `validatingpolicies` ClusterRole still match the new Kyverno.
+4. Measure the reports controller's memory again. The operator raises its
+   limit above the chart's (`kyvernoReportsControllerMemoryLimit` in
+   `kyverno.go`), because at the chart's 128Mi it stays pinned at the limit and
+   keeps re-reading its binary from disk. On a live cluster with sessions
+   running, read its pod's cgroup `memory.peak`, `memory.events` (`max`) and
+   `memory.stat` (`workingset_refault_file`), and the process's
+   `/proc/<pid>/io` `read_bytes`, over a window that includes a background
+   scan (hourly). Refaults and limit hits mean it still thrashes. Adjust the
+   constant, and the expected values in
+   `TestBundledKyvernoReportsControllerMemoryLimit`, which also fails when
+   the new chart changes the controller's request.
 
 ## Verification
 
@@ -247,6 +258,7 @@ Ready and its reconciler condition flips (`CertificatesReady`, `IngressReady`,
 - [ ] Reconciler workload-name / values / CRD assumptions re-verified; constants + comments updated if changed
 - [ ] Fine-grained install RBAC regenerated (`make generate-installer-rbac`) + CLI copy synced (`make embed-installer-chart`); an "unmapped Kind" error means adding the Kind to `hack/generate-installer-rbac.sh`
 - [ ] Kyverno: bundled policies re-vendored + session-manager subchart repackaged (if appVersion changed)
+- [ ] Kyverno: reports controller memory re-measured; `kyvernoReportsControllerMemoryLimit` and its test updated if it changed (if appVersion changed)
 - [ ] README "Current contents" table updated
 - [ ] `make verify-vendored-charts` and `make test` pass
 - [ ] Major-version bumps: changelog reviewed for breaking changes and flagged

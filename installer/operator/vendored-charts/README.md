@@ -164,6 +164,16 @@ Chart-specific follow-ups:
   The session-manager tarball the operator embeds is packaged from that
   source by every operator build, so nothing else needs updating here.
 
+* kyverno, the reports controller's memory. The operator raises the
+  memory limit of the reports controller above the chart's, to
+  `kyvernoReportsControllerMemoryLimit` in
+  `internal/controller/config/kyverno.go`. This is because at the chart's
+  `128Mi` it stays at its limit and keeps reading its binary back from
+  disk. When `KyvernoAppVersion` changes, measure it again on a live
+  cluster, following the Kyverno section of the
+  `educates-upgrade-cluster-services` skill, and adjust the limit and
+  `TestBundledKyvernoReportsControllerMemoryLimit` to match.
+
 The intent is "we ship the upstream chart unmodified" — never edit a
 vendored tarball or unpack-and-repack it. If a change to the chart is
 needed, it goes upstream first or is applied via Helm values at

@@ -220,16 +220,38 @@ func (r *EducatesClusterConfigReconciler) reconcileKyverno(ctx context.Context, 
 	return res, nil
 }
 
-// renderKyvernoValues builds the values map. v1alpha1 is minimal —
-// just plumbing the image-registry prefix; everything else uses
-// chart defaults (4 controllers enabled, reports-server disabled,
-// default resource limits and replica counts). The chart surface is
-// large and we deliberately don't expose more until concrete needs
-// emerge — in particular no replica override: Kyverno scales
-// per-controller with its own HA rules (3+ admission-controller
-// replicas), which a single operational count can't express.
+// kyvernoReportsControllerMemoryLimit is the memory limit of the
+// Kyverno reports controller. At the chart's 128Mi the controller's
+// cgroup stays pinned at its limit, and the kernel keeps evicting the
+// pages of its binary, which the controller faults straight back in,
+// reading its binary from disk without pause. It needs about 60 to
+// 70Mi of anonymous memory plus the pages of its binary, and peaked at
+// 140Mi under a 256Mi limit. Measured against Kyverno v1.19.2 (chart
+// 3.9.2); measure again when Kyverno is bumped.
+const kyvernoReportsControllerMemoryLimit = "256Mi"
+
+// renderKyvernoValues builds the values map. v1alpha1 is minimal. It
+// raises the reports controller's memory limit and plumbs the
+// image-registry prefix and the image pull secrets. Everything else
+// uses chart defaults (4 controllers enabled, reports-server disabled,
+// the chart's resource requests and other limits, default replica
+// counts). The chart surface is large and we deliberately don't expose
+// more until concrete needs emerge, in particular no replica override.
+// Kyverno scales per-controller with its own HA rules (3+
+// admission-controller replicas), which a single operational count
+// can't express.
 func renderKyvernoValues(obj *configv1alpha1.EducatesClusterConfig) map[string]any {
-	values := map[string]any{}
+	values := map[string]any{
+		// Helm merges this over the chart's resources, so the
+		// controller keeps the chart's requests.
+		"reportsController": map[string]any{
+			"resources": map[string]any{
+				"limits": map[string]any{
+					"memory": kyvernoReportsControllerMemoryLimit,
+				},
+			},
+		},
+	}
 
 	if obj.Spec.ImageRegistry != nil && obj.Spec.ImageRegistry.Prefix != "" {
 		registry := func() map[string]any {

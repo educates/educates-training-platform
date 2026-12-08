@@ -353,6 +353,21 @@ Features Changed
   install yourself needs to serve `ValidatingPolicy`. For more details see
   [Installing the cluster services](installing-the-cluster-services).
 
+* When Kyverno is the workshop policy engine, a workshop definition can no
+  longer grant the `cluster-admin` cluster role, through its objects or
+  `session.namespaces.role`, nor define a role with `*` in both the resources
+  and the verbs of a rule. A workshop which needs to must list
+  `restrict-binding-clusteradmin` or `restrict-wildcard-roles` in
+  `session.namespaces.security.rules.exclude`, which Educates 3.x already
+  accepts. For more details see [Relaxing the workshop security
+  rules](relaxing-the-workshop-security-rules).
+
+* When creating a resource listed in the `environment.objects`,
+  `session.objects` or `request.objects` of a workshop definition fails, the
+  status message of the `WorkshopEnvironment`, `WorkshopSession` or
+  `WorkshopAllocation` resource now gives the reason Kubernetes gave, such as
+  the workshop security rule which refused it.
+
 * The training portal is now more resilient when many workshop sessions are
   requested at once, or when the Kubernetes REST API is slow to respond or is
   throttling requests. Updates it makes to Kubernetes no longer block other

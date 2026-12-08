@@ -781,8 +781,18 @@ def vcluster_session_objects_list(workshop_spec, application_properties):
                                     {"mountPath": "/binaries", "name": "binaries"}
                                 ],
                                 "securityContext": {},
+                                # The copy reads and writes about 400 MB each,
+                                # and the page cache it fills is charged to this
+                                # container. vcluster's chart default limit of
+                                # 256Mi makes the copy depend on the kernel
+                                # reclaiming that cache in time, and on a busy
+                                # node it can be OOM-killed. The request keeps
+                                # the chart default, as scheduling uses it. Keep
+                                # this limit when a vcluster version bump
+                                # reconciles the pod against the chart (see the
+                                # educates-upgrade-vcluster skill).
                                 "resources": {
-                                    "limits": {"cpu": "100m", "memory": "256Mi"},
+                                    "limits": {"cpu": "100m", "memory": "1Gi"},
                                     "requests": {"cpu": "40m", "memory": "64Mi"},
                                 },
                             }

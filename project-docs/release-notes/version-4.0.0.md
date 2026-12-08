@@ -1255,6 +1255,11 @@ Bugs Fixed
   [Pointing the installation at the
   mirror](pointing-the-installation-at-the-mirror).
 
+* When the `vcluster` application of a workshop session started on a busy node,
+  the init container which copies the Kubernetes binaries of the virtual cluster
+  could exceed its memory limit of `256Mi` and be killed, delaying the workshop
+  session by minutes as it restarted. Its memory limit is now `1Gi`.
+
 * When the values the operator gave a Helm release it manages became empty, such
   as those of Kyverno after `spec.imageRegistry.prefix` was removed in `Managed`
   mode, the release kept its previous values and was upgraded again on every

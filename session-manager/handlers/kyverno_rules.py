@@ -346,3 +346,34 @@ def _cluster_admin_role_refusal(object_policies, workshop_spec):
 
 def cluster_admin_role_refusal(workshop_spec):
     return _cluster_admin_role_refusal(kyverno_object_policies, workshop_spec)
+
+
+def _condition_true(conditions, condition_type):
+    for condition in conditions or []:
+        if condition.get("type") == condition_type:
+            return condition.get("status") == "True"
+    return False
+
+
+def policy_admission_ready(policy):
+    """Whether Kyverno has configured a policy in its admission webhook, so
+    that it is enforced. Kyverno enforces a new policy only once it has, so
+    objects created before then are admitted unchecked.
+
+    A new-style Policy reports it with its WebhookConfigured condition. Its
+    status.conditionStatus.ready is not used: with background evaluation on,
+    it also needs Kyverno's reports controller to be able to read every kind
+    the policy matches, which admission does not. A legacy ClusterPolicy
+    reports it with its Ready condition, which Kyverno's webhook controller
+    sets."""
+    kind = policy.get("kind")
+
+    if kind in NEW_POLICY_KINDS:
+        return _condition_true(
+            xget(policy, "status.conditionStatus.conditions", []), "WebhookConfigured"
+        )
+
+    if kind == "ClusterPolicy":
+        return _condition_true(xget(policy, "status.conditions", []), "Ready")
+
+    return True

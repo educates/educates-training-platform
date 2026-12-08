@@ -16,6 +16,7 @@ from handlers.kyverno_rules import (
     CLUSTER_ADMIN_BINDING_RULE,
     _cluster_admin_role_refusal,
     _environment_rules,
+    policy_admission_ready,
 )
 
 ENV = "lab-test-w01"
@@ -369,3 +370,54 @@ def test_admits_cluster_admin_role_when_the_rule_is_not_bundled():
     spec = _namespaces_spec({"role": "cluster-admin"})
     assert _cluster_admin_role_refusal([], spec) is None
     assert _cluster_admin_role_refusal([_rbac_policy("restrict-wildcard-roles")], spec) is None
+
+
+# Kyverno enforces a policy only once it has configured it in its admission
+# webhook.
+
+
+def _vpol_status(**conditions):
+    return {
+        "conditionStatus": {
+            "conditions": [
+                {"type": kind, "status": status} for kind, status in conditions.items()
+            ],
+            "ready": all(status == "True" for status in conditions.values()),
+        }
+    }
+
+
+@pytest.mark.parametrize(
+    "status, configured",
+    [
+        (_vpol_status(WebhookConfigured="True", RBACPermissionsGranted="True"), True),
+        # The reports controller cannot read the kinds the policy matches, so
+        # Kyverno reports it not ready, yet admission enforces it.
+        (_vpol_status(WebhookConfigured="True", RBACPermissionsGranted="False"), True),
+        (_vpol_status(WebhookConfigured="False", RBACPermissionsGranted="True"), False),
+        (_vpol_status(RBACPermissionsGranted="True"), False),
+        ({"conditionStatus": {}}, False),
+        (None, False),
+    ],
+    ids=["ready", "no-reporting-permissions", "webhook-not-configured", "webhook-unknown", "no-conditions", "no-status"],
+)
+def test_validating_policy_admission_readiness(status, configured):
+    policy = {"kind": "ValidatingPolicy", "metadata": {"name": "p"}}
+    if status is not None:
+        policy["status"] = status
+    assert policy_admission_ready(policy) is configured
+
+
+@pytest.mark.parametrize(
+    "conditions, configured",
+    [
+        ([{"type": "Ready", "status": "True"}], True),
+        ([{"type": "Ready", "status": "False"}], False),
+        ([{"type": "Other", "status": "True"}], False),
+        ([], False),
+    ],
+    ids=["ready", "not-ready", "other-condition", "no-conditions"],
+)
+def test_cluster_policy_admission_readiness(conditions, configured):
+    policy = {"kind": "ClusterPolicy", "metadata": {"name": "p"}, "status": {"conditions": conditions}}
+    assert policy_admission_ready(policy) is configured

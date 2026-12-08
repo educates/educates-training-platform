@@ -133,6 +133,23 @@ does not exclude `restrict-binding-clusteradmin`, session-manager refuses its
 workshop environment when it is created. This is because the copy would refuse
 the role binding session-manager makes for each workshop session.
 
+Before it creates the `environment.objects` of a workshop, session-manager
+waits until Kyverno has configured every copy of both sets of policies in its
+admission webhook, which the `WebhookConfigured` condition of a copy reports.
+This is because Kyverno enforces a policy only once it has done so.
+
+The copies also evaluate in the background, and Kyverno reports such a policy
+ready, and records background results for it, only once its reports controller
+can get, list and watch every kind the policy matches. The chart therefore
+gives the reports controller that access to roles, cluster roles and their
+bindings, with the cluster role
+`educates:session-manager:kyverno-reports-controller`, which carries the
+`rbac.kyverno.io/aggregate-to-reports-controller` label.
+
+Note that session-manager waits on `WebhookConfigured` rather than on the
+`ready` status of a copy. This is because a Kyverno whose reports controller
+lacks the access still enforces the copies, while reporting them not ready.
+
 The policies come from these sources:
 
 * `restrict-binding-clusteradmin.yaml` - From `other-vpol/*` of

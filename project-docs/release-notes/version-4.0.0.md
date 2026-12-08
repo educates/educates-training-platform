@@ -1575,3 +1575,10 @@ Bugs Fixed
   read since version 2.0.0. The documentation now gives the right directory,
   and says to install a `.vsix` file from a `workshop/setup.d` script. For more
   details see [Enabling the integrated editor](enabling-the-integrated-editor).
+
+* When an ingress in `session.ingresses` had the `authentication.type` of
+  `session`, a websocket connection through it was accepted without the
+  workshop user having logged in, as were websocket connections to the editor
+  and the console. Such a connection is now refused with HTTP status 401 unless
+  the client has logged in on the hostname of the ingress. For more details see
+  [Defining additional ingress points](defining-additional-ingress-points).

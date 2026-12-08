@@ -2191,6 +2191,7 @@ The console works whatever role ``session.namespaces.role`` sets, ``view`` and `
 
 The ``vendor`` property is deprecated and will be removed in a future version. It is still accepted so that existing workshop definitions remain valid, but the only value it can be given is ``kubernetes``. Any other value, such as ``octant``, is ignored and the Kubernetes dashboard is used in its place, with a warning being logged against the workshop session.
 
+(enabling-the-integrated-editor)=
 Enabling the integrated editor
 ------------------------------
 
@@ -2207,6 +2208,8 @@ spec:
 The integrated editor which is used is based on VS Code. Details of the editor can be found at:
 
 * [https://github.com/cdr/code-server](https://github.com/cdr/code-server)
+
+The editor keeps its state, such as its open files and layout, in the home directory of the workshop session under ``$HOME/.local/share/code-server``, rather than in the web browser. A workshop user who opens the workshop session in another web browser finds the same files open, and a new workshop session opens the editor without the files an earlier workshop session had open.
 
 If you need to install additional VS Code extensions, this can be done from the editor. Alternatively, if building a custom workshop, you can install them from your ``Dockerfile`` into your workshop image by running:
 

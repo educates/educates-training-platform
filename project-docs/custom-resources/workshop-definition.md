@@ -1052,6 +1052,21 @@ Setting ``session.namespaces.role`` to ``custom`` gives the service account no r
 
 The ``admin``, ``edit`` and ``view`` roles are granted through a role binding in the session namespace to the cluster role ``educates:session:admin``, ``educates:session:edit`` or ``educates:session:view``. A role binding of your own in ``session.objects`` can name the same cluster roles, such as to grant another service account the same access.
 
+Setting ``session.namespaces.role`` to ``cluster-admin`` binds the ``cluster-admin`` cluster role in the session namespace instead. This gives the service account every permission in the session namespace, so the resource quota, limit ranges and network policy Educates sets on the namespace become the workshop user's to change. When Kyverno is the workshop policy engine, the role binding falls under the ``restrict-binding-clusteradmin`` workshop security rule, so the workshop must also list that rule in ``session.namespaces.security.rules.exclude``.
+
+```yaml
+spec:
+  session:
+    namespaces:
+      role: cluster-admin
+      security:
+        rules:
+          exclude:
+          - restrict-binding-clusteradmin
+```
+
+The same holds for the ``role`` of a secondary namespace and for the ``training.educates.dev/session.role`` annotation of a ``Namespace`` in ``session.objects``. If the rule is not excluded, the workshop environment fails when it is created, with a status message naming the rule. For more details see [Relaxing the workshop security rules](relaxing-the-workshop-security-rules).
+
 Whatever the role, the service account can always get its own session namespace, so ``kubectl get namespace $SESSION_NAMESPACE`` works in the workshop terminal, and with a ``custom`` role the terminal and the console still use the session namespace as their default namespace. The service account cannot list the namespaces of the cluster, which would show the other workshops and tenants sharing it, so ``kubectl get namespaces`` is forbidden. Instructions which need to show a namespace should name it, as ``kubectl get namespace $SESSION_NAMESPACE`` does.
 
 If the users of a workshop must be able to list every namespace, the workshop can grant it with a ``ClusterRole`` and ``ClusterRoleBinding`` in ``session.objects``, in the same way as for ``cluster-admin`` below, accepting that its users then see every namespace in the cluster.
@@ -1105,6 +1120,11 @@ Adding additional resources via ``session.objects`` can also be used to grant cl
 ```yaml
 spec:
   session:
+    namespaces:
+      security:
+        rules:
+          exclude:
+          - restrict-binding-clusteradmin
     objects:
     - apiVersion: rbac.authorization.k8s.io/v1
       kind: ClusterRoleBinding
@@ -1121,6 +1141,12 @@ spec:
 ```
 
 In this case the name of the cluster role binding resource embeds ``$(session_name)`` so that its name is unique to the workshop instance and doesn't overlap with a binding for a different workshop instance.
+
+As the binding is to ``cluster-admin``, the workshop must list the ``restrict-binding-clusteradmin`` workshop security rule in ``session.namespaces.security.rules.exclude`` when Kyverno is the workshop policy engine, as the example does. Otherwise the binding is refused, and the workshop session fails with a status message giving the reason.
+
+Care should be taken in granting ``cluster-admin`` to the service account. This is because the workshop user then has full control of the cluster, including the workshop sessions of other users.
+
+If the workshop user needs to act as a cluster admin, such as to install operators, you can instead provision a virtual cluster for the workshop session, where the workshop user is a cluster admin of the virtual cluster alone. For more details see [Provisioning a virtual cluster](provisioning-a-virtual-cluster).
 
 (blocking-access-to-kubernetes)=
 Blocking access to Kubernetes
@@ -1179,6 +1205,11 @@ The rules, each given by its name, are:
 * ``restrict-ingress-paths`` - Blocks ingresses with paths which ingress-nginx could be made to serve files holding credentials from.
 * ``restrict-nodeport`` - Blocks services of type ``NodePort``.
 
+Two further rules apply to the resources the workshop definition itself creates, those in ``environment.objects``, ``session.objects`` and ``request.objects``, wherever they are created, and to the role binding made for ``session.namespaces.role``. They block a workshop from granting what amounts to cluster admin access:
+
+* ``restrict-binding-clusteradmin`` - Blocks role bindings and cluster role bindings to the ``cluster-admin`` cluster role.
+* ``restrict-wildcard-roles`` - Blocks roles and cluster roles with a rule giving ``*`` in both its resources and its verbs, whatever its API groups. A rule with ``*`` in only one of them is allowed.
+
 By default a request which breaks a rule is rejected. If you want the request to be allowed instead, with the violation only recorded in the policy reports of Kyverno, you can set ``session.namespaces.security.rules.action`` to ``audit``.
 
 ```yaml
@@ -1206,7 +1237,7 @@ spec:
 
 The rules which are not excluded still apply, with the action ``session.namespaces.security.rules.action`` gives.
 
-Care should be taken when relaxing the rules. This is because each rule closes a way a workshop user could reach the node, expose services outside of the cluster or affect other workshop sessions.
+Care should be taken when relaxing the rules. This is because each rule closes a way a workshop user could reach the node, expose services outside of the cluster, affect other workshop sessions or take control of the cluster.
 
 If the workshop policy engine of the Educates installation is ``None``, the rules do not apply and these settings have no effect.
 

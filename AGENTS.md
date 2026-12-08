@@ -489,6 +489,17 @@ Educates uses domain-specific terms that have precise meanings:
   spawn sessions. Created by the training portal from a Workshop.
 - **Workshop Session** — an actual user's session, with its own namespace,
   resources, and (optionally) vcluster.
+- **Workshop objects**: the Kubernetes resources a workshop definition lists
+  for session-manager to create with its workshop environment, each session,
+  or each request (`environment.objects`, `session.objects`,
+  `request.objects`). session-manager creates them with its own rights, not
+  the attendee's, so they can reach beyond the session namespace.
+- **Workshop security rule**: a policy session-manager applies to each
+  workshop environment, limiting what its sessions and workshop objects may
+  do. A workshop switches one off by naming it in
+  `session.namespaces.security.rules.exclude`. The engine enforcing the rules
+  is the workshop policy engine,
+  `EducatesClusterConfig.spec.policyEnforcement.workshopPolicy`.
 - **Training Portal** — a deployed instance of the user-facing UI. Multiple
   training portals can exist on one Educates install, each serving
   different workshops.

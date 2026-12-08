@@ -1555,3 +1555,8 @@ Bugs Fixed
   the workshop security rules were still rejected, as with `enforce`. Such
   requests are now allowed, and Kyverno only reports them. For more details see
   [Relaxing the workshop security rules](relaxing-the-workshop-security-rules).
+
+* When Educates installed Kyverno, its reports controller could stay at its
+  memory limit of `128Mi` and keep reading its own binary back from disk,
+  loading the node with disk reads for as long as it ran. Its memory limit is
+  now `256Mi`.

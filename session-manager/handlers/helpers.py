@@ -19,6 +19,17 @@ def xget(obj, key, default=None):
     return value
 
 
+def api_error_message(exc):
+    """The reason a request to create an object failed, for a status
+    message. For a request the API server refused, it is the message of the
+    Status the API server returned, such as an admission webhook's denial,
+    which pykube gives as the error's text."""
+
+    message = str(exc).strip()
+
+    return message or type(exc).__name__
+
+
 def image_pull_policy(image):
     if (
         image.endswith(":main")

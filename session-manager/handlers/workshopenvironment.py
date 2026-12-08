@@ -18,6 +18,7 @@ from .objects import (
     SecretCopier,
 )
 from .helpers import (
+    api_error_message,
     xget,
     resource_owned_by,
     substitute_variables,
@@ -2447,6 +2448,8 @@ def workshop_environment_create(
                 environment_name,
             )
 
+            message = f"Unable to create workshop environment objects, failed creating object {object_name} of type {object_type} in namespace {object_namespace} for workshop environment {environment_name}: {api_error_message(exc)}"
+
             report_analytics_event(
                 "Resource/PermanentError",
                 {
@@ -2454,20 +2457,18 @@ def workshop_environment_create(
                     "name": name,
                     "uid": uid,
                     "retry": retry,
-                    "message": f"Unable to create workshop environment objects, failed creating object {object_name} of type {object_type} in namespace {object_namespace} for workshop environment {environment_name}.",
+                    "message": message,
                 },
             )
 
             patch["status"] = {
                 "educates": {
                     "phase": "Failed",
-                    "message": f"Unable to create workshop environment objects, failed creating object {object_name} of type {object_type} in namespace {object_namespace} for workshop environment {environment_name}.",
+                    "message": message,
                 }
             }
 
-            raise kopf.PermanentError(
-                f"Unable to create workshop environment objects, failed creating object {object_name} of type {object_type} in namespace {object_namespace} for workshop environment {environment_name}."
-            ) from exc
+            raise kopf.PermanentError(message) from exc
 
     # Report analytics event workshop environment should be ready.
 

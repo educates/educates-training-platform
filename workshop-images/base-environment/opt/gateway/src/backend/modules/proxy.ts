@@ -2,10 +2,17 @@ import * as express from "express"
 import { createProxyMiddleware } from "http-proxy-middleware"
 
 import { config } from "./config"
+import { UpgradeRoute, request_pathname } from "./upgrades"
 
-// Setup intercepts for proxying to internal application ports.
+// Setup intercepts for proxying to internal application ports. The proxies
+// don't subscribe to the server's "upgrade" event themselves. Instead a
+// route is returned for each, through which the gateway's own upgrade
+// handler hands over WebSocket connections, so that it can first check the
+// user has logged in when the ingress requires it.
 
-export function setup_proxy(app: express.Application, auth: string) {
+export function setup_proxy(app: express.Application, auth: string): UpgradeRoute[] {
+    let routes: UpgradeRoute[] = []
+
     if (config.ingresses) {
         // For each ingress, create a proxy to the internal application port,
         // Kubernetes service, or external host.
@@ -90,13 +97,13 @@ export function setup_proxy(app: express.Application, auth: string) {
                 }
             }
 
-            app.use(createProxyMiddleware(filter, {
+            let proxy = createProxyMiddleware(filter, {
                 target: "http://localhost",
                 router: router,
                 changeOrigin: ingress["changeOrigin"] === undefined ? true : ingress["changeOrigin"],
                 pathRewrite: path_rewrite_map,
                 secure: secure,
-                ws: true,
+                ws: false,
                 onProxyReq: (proxyReq, req, res) => {
                     let host = req.headers.host
 
@@ -155,7 +162,17 @@ export function setup_proxy(app: express.Application, auth: string) {
                     if (res.writeHead)
                         res.status(503).render("proxy-error-page")
                 }
-            }))
+            })
+
+            app.use(proxy)
+
+            routes.push({
+                matches: (req) => filter(request_pathname(req), req),
+                authenticate: auth == "session",
+                handle: proxy.upgrade
+            })
         }
     }
+
+    return routes
 }

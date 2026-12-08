@@ -1,0 +1,8 @@
+{
+  "sample": "lab-editor-actions",
+  "summary": "editor actions sample, with a websocket echo server behind a session.ingresses entry of each authentication type",
+  "ignoreTerminalLines": [
+    "^ls: cannot access '.*/exercises/delete-test-\\*\\.txt': No such file or directory$"
+  ],
+  "websockets": true
+}

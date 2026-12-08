@@ -1871,6 +1871,8 @@ spec:
 
 Accessing any service via the ingress will be protected by any access controls enforced by the workshop environment or training portal. If the training portal is used this should be transparent, otherwise you will need to supply any login credentials for the workshop again when prompted by your web browser.
 
+Note that a websocket connection through an ingress with the ``session`` authentication type is accepted only from a client which has already logged in on the hostname of the ingress, and is otherwise refused with HTTP status 401. This is because a websocket connection cannot follow the redirect to the login. A web browser has logged in on the hostname once it has loaded a page from it, or from any hostname of the workshop session when the cookie domain is overridden, as described in [Allowing the portal in an iframe](allowing-the-portal-in-an-iframe).
+
 If you want to disable the access controls you can override the authentication type for the ingress. The default for ``authentication.type`` is ``session``. To disable, set this to ``none``.
 
 ```yaml

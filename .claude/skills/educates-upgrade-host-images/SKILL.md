@@ -39,8 +39,9 @@ added there, and everything below reads it.
   the image a CLI built against `localhost:5001` runs, since that registry
   can't serve its own image: either the newest released
   `ghcr.io/educates/educates-docker-registry`, pinned by tag and index
-  digest, or `docker.io/library/registry:3`, a major tag. The CLI pulls the
-  image when it creates one of those containers.
+  digest, or `ghcr.io/distribution/distribution:3`, the image upstream
+  publishes with each Distribution release, by its major tag. The CLI pulls
+  the image when it creates one of those containers.
 - **resolver**: `ghcr.io/dockur/dnsmasq:<dnsmasq version>`. Its image tags
   follow the `v<version>-r<n>` releases of `dockur/dnsmasq` on GitHub, and
   the CLI pulls it when it creates the resolver container.
@@ -89,8 +90,8 @@ High and Critical vulnerabilities.
   `gh release list --repo educates/educates-training-platform --exclude-drafts`
   lists newest first; pin its index digest as for the router, and confirm
   the index lists `linux/amd64` and `linux/arm64`. The other is
-  `docker.io/library/registry:3` as it resolves today. For each, note the
-  Distribution release `docker run --rm <image> --version` prints.
+  `ghcr.io/distribution/distribution:3` as it resolves today. For each,
+  note the Distribution release `docker run --rm <image> --version` prints.
 
 Done when each image has a candidate, or keeps its pin because nothing
 newer exists.
@@ -104,22 +105,39 @@ GRYPE_CACHE_DIR=<the same folder> hack/scan-host-images.sh <candidate>...
 A candidate replaces its pin when it differs from it and fixes a
 vulnerability or brings a newer release. The registry pin takes the
 `educates-docker-registry` candidate when it runs a Distribution release no
-older than `registry:3`'s and has no more fixable High or Critical
-vulnerabilities, and `registry:3` otherwise. When the newest router or
+older than `distribution:3`'s and has no more fixable High or Critical
+vulnerabilities, and `distribution:3` otherwise. When the newest router or
 resolver image still carries a vulnerability, upstream has not shipped its
 fix yet: record it and keep the pin, since only upstream rebuilds those
 images. Done when each image reads "moves to `<candidate>`, fixing
 `<CVEs>`" or "stays, because `<reason>`".
 
-### 4. Fix the registry image
+### 4. Update the registry image
 
-When the `educates-docker-registry` candidate has a fixable vulnerability,
-fix it in `docker-registry/Dockerfile`: move `DISTRIBUTION_VERSION` and its
-commit to a newer Distribution release, `GOTOOLCHAIN` to the newest patch
-of its Go minor, or a flagged module in the `go get` list to its fixed
-version. The final stage's `apk upgrade` takes Alpine's fixes at build
-time. Build the image for this host and scan the archive with the Grype
-image `hack/scan-host-images.sh` pins in `GRYPE_IMAGE`:
+Update `docker-registry/Dockerfile`, which builds the registry binary from
+source and overlays it on upstream's image, when the
+`educates-docker-registry` candidate has a fixable vulnerability, or when
+Distribution has a newer release than the Dockerfile's
+`DISTRIBUTION_VERSION`, which
+`gh api repos/distribution/distribution/releases/latest --jq .tag_name`
+names:
+
+- **A newer Distribution release**: move `DISTRIBUTION_VERSION`, its
+  commit and the final stage's `FROM ghcr.io/distribution/distribution`
+  tag together. The commit is the one the tag points to, which
+  `git ls-remote https://github.com/distribution/distribution 'refs/tags/v<version>^{}'`
+  prints. Carry the changes to upstream's `cmd/registry/config-dev.yml`
+  at the new tag into `docker-registry/config.yml`, which is that file
+  with upload purging left on.
+- **A Go fix**: move `GOTOOLCHAIN` to the newest patch of its Go minor.
+- **A module fix the release doesn't require yet**: add a `go get` of the
+  module at its fixed version before the build, as the Dockerfile's header
+  describes. Remove it when moving to a release that requires that version
+  or newer, since a `go get` of an older version downgrades the module.
+
+The final stage's `apk upgrade` takes Alpine's fixes at build time. Build
+the image for this host and scan the archive with the Grype image
+`hack/scan-host-images.sh` pins in `GRYPE_IMAGE`:
 
 ```bash
 docker buildx build --load -t educates-docker-registry:check docker-registry
@@ -129,9 +147,10 @@ docker run --rm --user "$(id -u):$(id -g)" --env HOME=/cache --env TMPDIR=/cache
   <GRYPE_IMAGE> docker-archive:/cache/tmp/registry.tar --only-fixed
 ```
 
-Done when the build has no fixable vulnerability of High or above, or each
-one left has no fix upstream. The fix ships in the next release, and the
-registry pin moves to that release's image on the next run of this skill.
+Done when the Dockerfile builds the newest Distribution release and the
+build has no fixable vulnerability of High or above, or each one left has
+no fix upstream. The update ships in the next release, and the registry pin
+moves to that release's image on the next run of this skill.
 
 ### 5. Check a router candidate
 

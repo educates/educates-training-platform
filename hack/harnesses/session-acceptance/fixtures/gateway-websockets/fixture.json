@@ -1,8 +1,20 @@
 {
   "sample": "lab-editor-actions",
-  "summary": "editor actions sample, with a websocket echo server behind a session.ingresses entry of each authentication type",
+  "summary": "editor actions sample, with a websocket echo server behind a session.ingresses entry of each authentication type, and probes on the none entry under both hostname forms",
   "ignoreTerminalLines": [
     "^ls: cannot access '.*/exercises/delete-test-\\*\\.txt': No such file or directory$"
+  ],
+  "probes": [
+    {
+      "url": "$(ingress_protocol)://ws-open-$(session_namespace).$(ingress_domain)/",
+      "status": 200,
+      "marker": "<title>websocket echo</title>"
+    },
+    {
+      "url": "$(ingress_protocol)://$(session_namespace)-ws-open.$(ingress_domain)/",
+      "status": 200,
+      "marker": "<title>websocket echo</title>"
+    }
   ],
   "websockets": true
 }

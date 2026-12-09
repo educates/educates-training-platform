@@ -42,7 +42,7 @@ cluster admin or dedicated access to a full cluster. We will use vCluster for th
 Let's go ahead and create a `development` vcluster inside your user namespace:
 
 ```execute-1
-vcluster create {{< param session_name >}} --create-namespace=false --connect=false -f values.yaml
+vcluster create {{< param session_name >}} --chart-version 0.30.3 --create-namespace=false --connect=false -f values.yaml
 ```
 
 **NOTE** This virtual cluster will be created in our user namespace `{{< param session_name >}}`, and since
@@ -50,6 +50,9 @@ this namespace already exists, we should instruct vcluster CLI to not create the
 
 Initially, we just want to create the vcluster but not set it as our active kubernetes cluster, so we
 instruct the `vcluster` CLI to not connect to it. We will do it later.
+
+The chart version we give is the version of the `vcluster` CLI, so the virtual cluster is always
+created from the same chart.
 
 A `development` cluster has been now created. Let's see how we can list the vclusters we have,
 
@@ -73,7 +76,7 @@ kubectl get namespaces
 Let's now create some workload inside our vcluster.
 
 ```execute-2
-kubectl create deployment hello --image=testcontainers/helloworld:latest -n default
+kubectl create deployment hello --image=testcontainers/helloworld:1.3.0 -n default
 ```
 
 We need to wait until the workload is ready to be used.

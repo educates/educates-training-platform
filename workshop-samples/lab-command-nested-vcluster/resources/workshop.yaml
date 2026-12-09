@@ -13,7 +13,6 @@ spec:
       includePaths:
       - /workshop/**
       - /resources/**
-      - /exercises/**
       - README.md
       excludePaths:
       - /workshop/.hugo_build.lock

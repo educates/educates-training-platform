@@ -118,9 +118,10 @@ Before you run the harness, you need the following:
 * For a local cluster, the router, which `educates local cluster create` makes,
   running and sending the cluster's domain to the cluster, as
   `educates local router status` shows.
-* For the `jdk21-environment` fixture, the `jdk21-environment` workshop image of
-  the build, which `make local-build` doesn't build, named in the cluster's
-  config, as [workshop language images](#workshop-language-images) describes.
+* For the `jdk21-environment` and `conda-environment` fixtures, the workshop
+  image of the build of the same name, which `make local-build` doesn't build,
+  named in the cluster's config, as [workshop language
+  images](#workshop-language-images) describes.
 
 Running the harness
 -------------------
@@ -772,9 +773,7 @@ A fixture with neither a `sample` nor `files` uses files already published, as
   session expects JupyterLab to answer HTTP 200 with its login page on
   `<session>-jupyterlab.<domain>`, the hostname form with the ingress name
   after the session's, which is deprecated but which the workshop gateway still
-  accepts. To run on the build's own image, it needs the `conda-environment`
-  image built under the build's tag and named in the cluster's config, as
-  [workshop language images](#workshop-language-images) describes.
+  accepts.
 
 Most samples turn the session token off, and each fixture built from one turns
 it on, so its session has a service account token, as most workshops do.
@@ -869,38 +868,41 @@ downloads such a package, and refuses an image index, which is what
 Workshop language images
 ------------------------
 
-The `jdk21-environment` fixture runs on the `jdk21-environment` workshop image,
-which `make local-build` doesn't build. A cluster deployed by the CLI of a local
-build resolves `jdk21-environment:*` to the published image of the version the
-session-manager chart carries, such as
-`ghcr.io/educates/educates-jdk21-environment:3.7.1`, unless the cluster's config
-names the image under `imageVersions`. The fixture would then not run the image
-of the build under test.
+The `jdk21-environment` and `conda-environment` fixtures run on the workshop
+images of the same names, which `make local-build` doesn't build. A cluster
+deployed by the CLI of a local build resolves `jdk21-environment:*` and
+`conda-environment:*` to the published image of the version the session-manager
+chart carries, such as `ghcr.io/educates/educates-jdk21-environment:3.7.1`,
+unless the cluster's config names the image under `imageVersions`. The fixtures
+would then not run the images of the build under test.
 
-To build the image under the tag of the local build and push it to the local
+To build the images under the tag of the local build and push them to the local
 registry, run:
 
 ```
 make image-jdk21-environment PACKAGE_VERSION=<tag>
+make image-conda-environment PACKAGE_VERSION=<tag>
 ```
 
-Note that this build can fail in the image's `gradle init` step on the
-`educates-multiarch-builder` buildx builder, since Gradle's client can't connect
-to its daemon there. To build the image with Docker's default builder instead
-and push it, run:
+Note that the build of `jdk21-environment` can fail in the image's `gradle init`
+step on the `educates-multiarch-builder` buildx builder, since Gradle's client
+can't connect to its daemon there. To build that image with Docker's default
+builder instead and push it, run:
 
 ```
 make image-jdk21-environment PACKAGE_VERSION=<tag> PUSH_IMAGES=false
 docker push localhost:5001/educates-jdk21-environment:<tag>
 ```
 
-Then name the image in the cluster's config, which
+Then name the images in the cluster's config, which
 `educates local config edit --local-cluster <name>` opens:
 
 ```
 imageVersions:
 - name: jdk21-environment
   image: localhost:5001/educates-jdk21-environment:<tag>
+- name: conda-environment
+  image: localhost:5001/educates-conda-environment:<tag>
 ```
 
 The CLI still adds the core images of the local build, since it adds each one
@@ -911,8 +913,8 @@ running, run:
 educates admin platform deploy --local-config --local-cluster <name>
 ```
 
-This will upgrade the session-manager chart with the image, so that sessions
-started from then on run it.
+This will upgrade the session-manager chart with the images, so that sessions
+started from then on run them.
 
 The probes
 ----------

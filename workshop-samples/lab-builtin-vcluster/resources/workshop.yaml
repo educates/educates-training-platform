@@ -11,6 +11,7 @@ spec:
     - directory:
         path: .
       includePaths:
+      - /exercises/**
       - /workshop/**
       - /resources/**
       - /README.md

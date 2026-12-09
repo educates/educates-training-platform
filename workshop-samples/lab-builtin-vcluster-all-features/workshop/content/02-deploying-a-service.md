@@ -3,10 +3,10 @@ title: Deploying a Service
 ---
 
 To demonstrate deployment of an application to the virtual cluster, use `helm`
-to install the nginx web server.
+to install the nginx web server from the chart in `~/exercises/nginx`.
 
 ```terminal:execute
-command: helm install --set ingress.enabled=true --set ingress.hostname=nginx.{{< param session_name >}}.{{< param ingress_domain >}} --set service.type=ClusterIP nginx oci://registry-1.docker.io/bitnamicharts/nginx
+command: helm install --set ingress.enabled=true --set ingress.hostname=nginx.{{< param session_name >}}.{{< param ingress_domain >}} --set service.type=ClusterIP nginx ~/exercises/nginx
 ```
 
 Note that we're using a dedicated hostname `{{< param session_name >}}.{{< param ingress_domain >}}` for 

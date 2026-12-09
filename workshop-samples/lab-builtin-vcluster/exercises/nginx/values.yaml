@@ -1,0 +1,11 @@
+# The nginx image, pinned by digest so that every install runs the same image.
+image: ghcr.io/nginx/nginx-unprivileged:1.31.7-alpine@sha256:bc2c6cf6c2ec2ca26ee495cb23e4599adc8a5d0b90abbd5621c4605abc59ddd5
+
+service:
+  type: ClusterIP
+
+# The Ingress has no ingress class, so that the cluster's default ingress
+# controller serves it.
+ingress:
+  enabled: false
+  hostname: ""

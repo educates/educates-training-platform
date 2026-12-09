@@ -13,11 +13,10 @@ description: ""
 url: /files/resources/workshop.yaml
 ```
 
-The source code repository for this series of workshops can be found at:
-
-```dashboard:open-url
-url: https://github.com/educates/labs-vcluster-testing
-```
+This workshop tested creating a virtual cluster in the session namespace with
+the vcluster CLI, and reaching a deployment in it from outside the cluster
+through an Ingress with no class, which the virtual cluster syncs to the host
+cluster.
 
 Documentation for Educates can be found at:
 

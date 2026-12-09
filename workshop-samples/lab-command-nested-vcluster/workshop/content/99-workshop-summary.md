@@ -13,11 +13,8 @@ description: ""
 url: /files/resources/workshop.yaml
 ```
 
-The source code repository for this series of workshops can be found at:
-
-```dashboard:open-url
-url: https://github.com/educates/labs-vcluster-testing
-```
+This workshop tested creating a virtual cluster with the vcluster CLI inside the
+virtual cluster the session provides, and running a deployment in it.
 
 Documentation for Educates can be found at:
 

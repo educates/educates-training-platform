@@ -118,6 +118,9 @@ Before you run the harness, you need the following:
 * For a local cluster, the router, which `educates local cluster create` makes,
   running and sending the cluster's domain to the cluster, as
   `educates local router status` shows.
+* For the `jdk21-environment` fixture, the `jdk21-environment` workshop image of
+  the build, which `make local-build` doesn't build, named in the cluster's
+  config, as [workshop language images](#workshop-language-images) describes.
 
 Running the harness
 -------------------
@@ -657,20 +660,6 @@ A fixture with neither a `sample` nor `files` uses files already published, as
   title over `http://`. Two probes from the session expect its slides, on
   reveal.js 4.x, to answer with their title slide, and the reveal.js 4.x script
   they load, `dist/reveal.js`, to be served.
-* `lab-builtin-vcluster` - The `lab-builtin-vcluster` sample, with kubectl as
-  cluster admin and the console in the builtin virtual cluster. The sample
-  installs nginx inside the virtual cluster with a Helm chart, whose Ingress
-  with no class for `nginx-<session>.<domain>` the virtual cluster syncs to the
-  host. A probe at the end of the walk expects that Ingress to answer HTTP 200
-  with the nginx welcome page over `http://`, and the terminals have to show
-  the page's heading from the sample's own `curl`.
-* `lab-builtin-vcluster-all-features` - The
-  `lab-builtin-vcluster-all-features` sample, with the virtual cluster's own
-  ingress controller through `vcluster.ingress.enabled` and `subdomains`, the
-  syncer's memory, `objects` and services mapped both ways. A probe and an
-  expected line as for `lab-builtin-vcluster` check the nginx the sample
-  serves on `nginx.<session>.<domain>`, a name under the session's own, through
-  the virtual cluster's ingress controller.
 * `lab-container-basics` - `lab-container-basics` 1.1 from its published files
   image, with docker and the session registry. The workshop user builds an
   image, pushes it to the session registry through the registry's ingress and
@@ -705,6 +694,26 @@ A fixture with neither a `sample` nor `files` uses files already published, as
   request with HTTP 200 and the server's page, under both hostname forms of a
   session ingress, `ws-open-<session>.<domain>` and
   `<session>-ws-open.<domain>`, which is deprecated but still served.
+* `jdk21-environment` - The terminal actions sample on the workshop image
+  `jdk21-environment:*`, with a page of its own whose actions run
+  `java -version` and `mvn -v` and show a file. The terminals have to show the
+  JDK's version as 21, Maven's version and the file's line. The file comes from
+  a second `workshop.files` source, an image of the fixture's own files that its
+  `publish` directory names, placed in `exercises`.
+* `lab-builtin-vcluster` - The `lab-builtin-vcluster` sample, with kubectl as
+  cluster admin and the console in the builtin virtual cluster. The sample
+  installs nginx inside the virtual cluster with a Helm chart, whose Ingress
+  with no class for `nginx-<session>.<domain>` the virtual cluster syncs to the
+  host. A probe at the end of the walk expects that Ingress to answer HTTP 200
+  with the nginx welcome page over `http://`, and the terminals have to show
+  the page's heading from the sample's own `curl`.
+* `lab-builtin-vcluster-all-features` - The
+  `lab-builtin-vcluster-all-features` sample, with the virtual cluster's own
+  ingress controller through `vcluster.ingress.enabled` and `subdomains`, the
+  syncer's memory, `objects` and services mapped both ways. A probe and an
+  expected line as for `lab-builtin-vcluster` check the nginx the sample
+  serves on `nginx.<session>.<domain>`, a name under the session's own, through
+  the virtual cluster's ingress controller.
 * `lab-command-vcluster` - The `lab-command-vcluster` sample, where the workshop
   user creates a virtual cluster in the session namespace with the vcluster CLI
   and exposes a deployment in it through an Ingress with no class, which the
@@ -846,6 +855,54 @@ image cache with `$(oci_image_cache)` only in a package declared with `files`,
 since the platform refuses the variable in a package's `image`. vendir
 downloads such a package, and refuses an image index, which is what
 `educates package publish` publishes.
+
+Workshop language images
+------------------------
+
+The `jdk21-environment` fixture runs on the `jdk21-environment` workshop image,
+which `make local-build` doesn't build. A cluster deployed by the CLI of a local
+build resolves `jdk21-environment:*` to the published image of the version the
+session-manager chart carries, such as
+`ghcr.io/educates/educates-jdk21-environment:3.7.1`, unless the cluster's config
+names the image under `imageVersions`. The fixture would then not run the image
+of the build under test.
+
+To build the image under the tag of the local build and push it to the local
+registry, run:
+
+```
+make image-jdk21-environment PACKAGE_VERSION=<tag>
+```
+
+Note that this build can fail in the image's `gradle init` step on the
+`educates-multiarch-builder` buildx builder, since Gradle's client can't connect
+to its daemon there. To build the image with Docker's default builder instead
+and push it, run:
+
+```
+make image-jdk21-environment PACKAGE_VERSION=<tag> PUSH_IMAGES=false
+docker push localhost:5001/educates-jdk21-environment:<tag>
+```
+
+Then name the image in the cluster's config, which
+`educates local config edit --local-cluster <name>` opens:
+
+```
+imageVersions:
+- name: jdk21-environment
+  image: localhost:5001/educates-jdk21-environment:<tag>
+```
+
+The CLI still adds the core images of the local build, since it adds each one
+the config doesn't name. To deploy the change to a cluster that is already
+running, run:
+
+```
+educates admin platform deploy --local-config --local-cluster <name>
+```
+
+This will upgrade the session-manager chart with the image, so that sessions
+started from then on run it.
 
 The probes
 ----------

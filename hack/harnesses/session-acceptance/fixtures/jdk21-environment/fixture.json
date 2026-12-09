@@ -1,0 +1,9 @@
+{
+  "sample": "lab-terminal-actions",
+  "summary": "terminal actions sample on the jdk21-environment workshop image, with a page whose actions run the JDK and Maven and show a file a second workshop.files source delivers",
+  "expectTerminalLines": [
+    "^openjdk version \"21\\.",
+    "^Apache Maven 3\\.",
+    "^This file came from the second workshop files source\\.$"
+  ]
+}

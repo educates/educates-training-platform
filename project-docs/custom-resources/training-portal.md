@@ -429,9 +429,9 @@ spec:
 
 This will result in the hostname being ``labs.training.educates.dev``, rather than the default generated name such as ``lab-markdown-sample-ui.training.educates.dev``.
 
-You can set the value of the ``hostname`` property to be a fully qualified domain name (FQDN), but it must share a common parent domain with the cluster ingress domain Educates is configured to use else workshop sessions will not work due to cross site cookie restrictions.
+You can also set the value of the ``hostname`` property to a fully qualified domain name (FQDN). An FQDN which is a single label under the cluster ingress domain, such as ``labs.training.educates.dev``, gives the same hostname as the label alone.
 
-When using secure cluster ingress and a wildcard TLS certificate was supplied, any FQDN supplied for ``hostname`` must still match the wildcard TLS certificate. Alternatively, you need to supply a separate TLS certificate for the hostname.
+Setting ``hostname`` to any other FQDN is deprecated and will be removed in Educates 4.0. Until then, the FQDN must share a common parent domain with the cluster ingress domain Educates is configured to use, else workshop sessions will not work due to cross site cookie restrictions. When using secure cluster ingress and a wildcard TLS certificate was supplied, the FQDN must also match the wildcard TLS certificate, or you need to supply a separate TLS certificate for the hostname.
 
 ```yaml
 spec:
@@ -442,6 +442,10 @@ spec:
         name: labs-educates-dev-tls
         namespace: default
 ```
+
+Note that supplying a separate TLS certificate with ``portal.ingress.tlsCertificateRef`` is also deprecated and will be removed in Educates 4.0, where a training portal is always served using the wildcard TLS certificate of the cluster ingress domain. The session manager logs a warning for a training portal which uses either deprecated setting.
+
+In place of an FQDN outside the cluster ingress domain, a single label under it should be used. If users must also be able to reach the training portal by another name, you can redirect that name to the address of the training portal from a web server or CDN, or provide your own front end which uses the training portal REST API.
 
 Setting extra environment variables
 -----------------------------------

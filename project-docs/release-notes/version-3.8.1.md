@@ -41,6 +41,17 @@ Features Changed
   party packages for which no fixed version has been published. None of them
   affect the way Educates uses those packages.
 
+Features Deprecated
+-------------------
+
+* The `portal.ingress.tlsCertificateRef` setting of a `TrainingPortal`, and a
+  `portal.ingress.hostname` which is not a single label under the cluster
+  ingress domain, are deprecated and log a warning, but keep working until
+  Educates 4.0 removes them. A single label should be used instead, with any
+  other hostname redirected to the training portal or served by your own front
+  end. For more details see [Overriding the portal
+  hostname](overiding-the-portal-hostname).
+
 Bugs Fixed
 ----------
 

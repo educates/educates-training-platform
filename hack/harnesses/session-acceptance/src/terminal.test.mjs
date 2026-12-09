@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { TerminalTranscript, expectedLineProblems, matchExpectedLines } from "./terminal.mjs";
+import { TerminalTranscript, expectedLineProblems, isTerminalError, matchExpectedLines } from "./terminal.mjs";
 
 const LINES = [
   { page: "03-cluster-ingress", line: "[~] $ curl http://blog-s-1.labs-dev.educates.test/" },
@@ -24,6 +24,17 @@ test("a command an action typed never matches an expected line, only its output 
   assert.deepEqual(matchExpectedLines([/blog-s-1/], LINES), [{ pattern: "blog-s-1", page: null, line: null }]);
   const continued = [{ page: "p", line: "> http://blog-s-1.labs-dev.educates.test/" }];
   assert.deepEqual(matchExpectedLines([/blog-s-1/], continued), [{ pattern: "blog-s-1", page: null, line: null }]);
+});
+
+test("a command typed at the prompt of an activated conda environment is not output either", () => {
+  const lines = [
+    { page: "13-conda-version", line: "(base) [~] $ conda --version" },
+    { page: "13-conda-version", line: "conda 26.10.0" },
+  ];
+  assert.deepEqual(matchExpectedLines([/conda/], lines), [{ pattern: "conda", page: "13-conda-version", line: "conda 26.10.0" }]);
+  assert.equal(isTerminalError("(base) [~] $ echo 'no error here'"), false);
+  assert.equal(isTerminalError("(base) [~] $"), false);
+  assert.equal(isTerminalError("bash: kubectl: command not found"), true);
 });
 
 test("a fixture expecting no lines has nothing to match and no problem from it", () => {

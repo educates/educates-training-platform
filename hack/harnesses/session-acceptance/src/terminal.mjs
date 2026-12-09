@@ -3,9 +3,10 @@
 
 // Lines in a terminal that count as an error in the workshop. Commands the
 // actions type, shown after the prompt or as continuation lines, are not
-// output and never count.
+// output and never count. The prompt is the base image's, which an activated
+// conda environment prefixes with its name, as "(base) [~] $ ".
 export const TERMINAL_ERROR = /forbidden|error|cannot|denied|refused|not found/i;
-const TERMINAL_INPUT = /^(\[[^\]]*\] ?\$ |> )/;
+const TERMINAL_INPUT = /^((\([^)]*\) )?\[[^\]]*\] ?\$ |> )/;
 
 export function isTerminalError(line, ignore = []) {
   return TERMINAL_ERROR.test(line) && !TERMINAL_INPUT.test(line) && !ignore.some((r) => r.test(line));

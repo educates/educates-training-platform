@@ -636,7 +636,7 @@ for the default local cluster. For a cluster selected with `--context` they are
 tagged with the platform and the context, as `v3-kind-educates`.
 
 A fixture with neither a `sample` nor `files` uses files already published, as
-`lab-k8s-fundamentals` does. The fixtures are:
+`lab-k8s-fundamentals` and `lab-container-basics` do. The fixtures are:
 
 * `lab-k8s-fundamentals` - `lab-k8s-fundamentals` 9.0 from its published files
   image, with kubectl under the default `admin` role and the console. A probe at
@@ -659,6 +659,13 @@ A fixture with neither a `sample` nor `files` uses files already published, as
   expected line as for `lab-builtin-vcluster` check the nginx the sample
   serves on `nginx.<session>.<domain>`, a name under the session's own, through
   the virtual cluster's ingress controller.
+* `lab-container-basics` - `lab-container-basics` 1.1 from its published files
+  image, with docker and the session registry. The workshop user builds an
+  image, pushes it to the session registry through the registry's ingress and
+  pulls it back. The terminals have to show the digest the push ended with and
+  the pull's status for the image in the session registry. Note that the
+  workshop pulls `busybox:latest` and `fedora:37` from Docker Hub, tags whose
+  images can change under the fixture.
 * `terminal-view` - The terminal actions sample under `role: view`, with the
   console.
 * `terminal-custom-edit` - The terminal actions sample under `role: custom`,
@@ -711,6 +718,9 @@ A fixture with neither a `sample` nor `files` uses files already published, as
 
 Most samples turn the session token off, and each fixture built from one turns
 it on, so its session has a service account token, as most workshops do.
+`lab-container-basics` turns it on too, although its release turns it off.
+This is because the harness waits for the kubeconfig the token gives the
+workshop container before it walks the instructions.
 
 Note that the session manager refuses a Role in `session.objects` that grants
 more than it holds itself. This is why `terminal-custom-strict` lists its verbs

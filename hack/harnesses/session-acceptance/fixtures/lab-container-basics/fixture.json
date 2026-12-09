@@ -1,0 +1,12 @@
+{
+  "summary": "lab-container-basics 1.1 from its published files image: docker and the session registry, with lines showing that the learner pushed the image they built to the session registry through its ingress and pulled it back. It pulls the mutable tags busybox:latest and fedora:37 from Docker Hub",
+  "ignoreTerminalLines": [
+    "^(<HTML><HEAD><TITLE>|<BODY><H1>)404 Not Found</",
+    "^The requested URL was not found$",
+    "^Error response from daemon: conflict: unable to delete busybox:latest \\(must be forced\\) - container [0-9a-f]+ "
+  ],
+  "expectTerminalLines": [
+    "^latest: digest: sha256:[0-9a-f]{64} size: \\d+$",
+    "^Status: (Downloaded newer image|Image is up to date) for registry-\\S+/greeting:latest$"
+  ]
+}

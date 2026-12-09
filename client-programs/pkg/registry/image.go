@@ -7,7 +7,7 @@ import "strings"
 // image registry, which can't serve the image it runs itself. The host
 // images scan reads it from here, and the educates-upgrade-host-images
 // skill moves it.
-const FallbackImage = "docker.io/library/registry:3"
+const FallbackImage = "ghcr.io/educates/educates-docker-registry:4.0.0-alpha.15@sha256:df28fc161aa5cfea077c3d04169864e0d02b9542a3b9ee33553e6f5b4867749b"
 
 // localRegistryHost is the local image registry as image references on
 // the Docker host name it.

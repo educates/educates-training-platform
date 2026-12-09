@@ -27,12 +27,43 @@ logger = logging.getLogger("educates.trainingportal")
 api = pykube.HTTPClient(pykube.KubeConfig.from_env())
 
 
+def warn_deprecated_ingress_settings(portal_name, spec):
+    """Log a warning for each deprecated ingress setting a training portal
+    uses. These are a portal.ingress.hostname which is not a single label under
+    the ingress domain, and portal.ingress.tlsCertificateRef."""
+
+    ingress_hostname = xget(spec, "portal.ingress.hostname")
+
+    if ingress_hostname and "." in ingress_hostname:
+        label, _, parent_domain = ingress_hostname.partition(".")
+
+        if not label or parent_domain != INGRESS_DOMAIN:
+            logger.warning(
+                "Training portal %s uses deprecated portal.ingress.hostname %s, "
+                "which is not a single label under the ingress domain %s. It "
+                "will be removed in Educates 4.0. Use a single label under the "
+                "ingress domain, or redirect %s to the training portal.",
+                portal_name,
+                ingress_hostname,
+                INGRESS_DOMAIN,
+                ingress_hostname,
+            )
+
+    if xget(spec, "portal.ingress.tlsCertificateRef.name"):
+        logger.warning(
+            "Training portal %s uses deprecated portal.ingress.tlsCertificateRef. "
+            "It will be removed in Educates 4.0, where a training portal is "
+            "served with the wildcard certificate of the ingress domain.",
+            portal_name,
+        )
+
+
 @kopf.on.resume(
     "training.educates.dev",
     "v1beta1",
     "trainingportals",
 )
-def training_portal_resume(name, **_):
+def training_portal_resume(name, spec, **_):
     """Used to acknowledge that there was an existing training portal resource
     found when the operator started up."""
 
@@ -40,6 +71,8 @@ def training_portal_resume(name, **_):
         "Training portal %s has been found but was previously processed.",
         name,
     )
+
+    warn_deprecated_ingress_settings(name, spec)
 
 
 @kopf.on.create(
@@ -66,6 +99,8 @@ def training_portal_create(name, uid, body, spec, status, patch, runtime, retry,
         )
     else:
         logger.info("Training portal creation request for %s being processed.", name)
+
+        warn_deprecated_ingress_settings(name, spec)
 
     # Calculate name for the portal namespace.
 

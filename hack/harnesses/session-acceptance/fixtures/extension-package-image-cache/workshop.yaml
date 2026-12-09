@@ -1,0 +1,44 @@
+apiVersion: training.educates.dev/v1beta1
+kind: Workshop
+metadata:
+  name: extension-package-image-cache
+spec:
+  title: Extension Package Image Cache Test
+  description: An extension package declared with files, pulled through the workshop environment's image cache, which fronts ghcr.io for the package.
+  duration: 15m
+  difficulty: beginner
+  publish:
+    image: "$(image_repository)/session-acceptance-extension-package-image-cache-files:$(workshop_version)"
+  workshop:
+    files:
+    - image:
+        url: "$(image_repository)/session-acceptance-extension-package-image-cache-files:$(workshop_version)"
+      includePaths:
+      - /workshop/**
+    packages:
+    - name: educates
+      files:
+      - path: .
+        image:
+          url: "$(oci_image_cache)/educates@sha256:57483034b94baa2d57a4656b5ff8aa1de67b39fd758835c68e537040e603bf29"
+  environment:
+    images:
+      registries:
+      - urls:
+        - https://ghcr.io
+        onDemand: true
+        content:
+        - prefix: /educates/educates-extension-packages/educates
+          destination: /educates
+          stripPrefix: true
+  session:
+    namespaces:
+      security:
+        token:
+          enabled: true
+    applications:
+      terminal:
+        enabled: true
+        layout: split
+      editor:
+        enabled: false

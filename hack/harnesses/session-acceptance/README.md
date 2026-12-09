@@ -725,6 +725,13 @@ A fixture with neither a `sample` nor `files` uses files already published, as
   with the configuration the package's setup script wrote, and the program's
   path under `/opt/packages/greeter`. The fixture needs version 4.0, since a 3.x
   install refuses a package given as an image.
+* `extension-package-image-cache` - The `educates` 3.3.2 package of the Educates
+  extension packages, pinned by its digest and pulled through the workshop
+  environment's image cache, which fronts ghcr.io for it, as [the image
+  cache](#the-image-cache) describes. Its own files hold its instructions. The
+  terminals have to show that vendir downloaded the package from the image
+  cache at that digest, and the path and version of the package's program. The
+  fixture needs version 4.0.
 
 Most samples turn the session token off, and each fixture built from one turns
 it on, so its session has a service account token, as most workshops do.
@@ -772,6 +779,49 @@ workshop:
 When a package fails to publish, the harness doesn't deploy the fixture. The
 fixture fails with the CLI's message and without a session, and the run goes on
 with the other fixtures.
+
+The image cache
+---------------
+
+The `extension-package-image-cache` fixture pulls an extension package through
+the workshop environment's image cache, which fronts ghcr.io for it. The
+package is the `educates` 3.3.2 package of the Educates extension packages,
+pinned by its digest:
+
+```
+workshop:
+  packages:
+  - name: educates
+    files:
+    - path: .
+      image:
+        url: "$(oci_image_cache)/educates@sha256:57483034b94baa2d57a4656b5ff8aa1de67b39fd758835c68e537040e603bf29"
+environment:
+  images:
+    registries:
+    - urls:
+      - https://ghcr.io
+      onDemand: true
+      content:
+      - prefix: /educates/educates-extension-packages/educates
+        destination: /educates
+        stripPrefix: true
+```
+
+The image cache pulls the package from ghcr.io when the session's vendir asks
+for it. The fixture's instructions show the image vendir downloaded it from,
+which its lock file `/opt/packages/vendir.lock.yaml` records by digest, and the
+catalog of the image cache.
+
+The image cache can front the local registry the harness publishes `greeter`
+to. Pods reach the local registry over plain HTTP as
+`registry.default.svc.cluster.local`, and the image cache pulls from an
+`http://` URL without TLS. It still can't deliver `greeter`, so the fixture
+takes a package from ghcr.io instead. This is because a workshop names the
+image cache with `$(oci_image_cache)` only in a package declared with `files`,
+since the platform refuses the variable in a package's `image`. vendir
+downloads such a package, and refuses an image index, which is what
+`educates package publish` publishes.
 
 The probes
 ----------

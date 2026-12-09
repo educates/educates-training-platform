@@ -42,14 +42,12 @@ command: kubectl get serviceaccounts -n default
 and you will be blocked.
 
 The service account used for the workshop session similarly has no access to
-any cluster scoped resources. The only exception to this is that the set of
-namespaces in the cluster can be accessed:
+any cluster scoped resources, and cannot list the namespaces in the cluster.
+The only exception to this is the session namespace itself:
 
 ```terminal:execute
-command: kubectl get namespaces
+command: kubectl get namespace {{< param session_namespace >}}
 ```
-
-although as already noted, none of those other namespaces can be accessed.
 
 The name of the session namespace is available in the environment variable
 `SESSION_NAMESPACE` if required explicitly by applications run from the terminal

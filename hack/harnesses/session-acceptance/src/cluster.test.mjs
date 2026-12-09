@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { LocalCluster } from "./cluster.mjs";
+import { ContextCluster, LocalCluster, contextWorkshopVersion } from "./cluster.mjs";
 
 // LIST is what 'educates local cluster list' prints with the default local
 // cluster and the named local cluster test2 running.
@@ -49,28 +49,105 @@ esac
   return cli;
 }
 
-// cluster returns the local cluster name, whose EducatesClusterConfig
-// publishes the ingress domain domain over HTTPS, driven by the CLI cli.
-function cluster(name, domain, cli) {
+// cluster returns the local cluster name, running Educates version 4, whose
+// EducatesClusterConfig publishes the ingress domain domain over HTTPS,
+// driven by the CLI cli. crds is what 'kubectl get crds -o name' prints.
+function cluster(name, domain, cli, crds = "customresourcedefinition.apiextensions.k8s.io/educatesclusterconfigs.config.educates.dev\n") {
   const c = new LocalCluster({ name, cli });
+  c.kubectl = async (args) => {
+    if (args.join(" ") === "get crds -o name") return { code: 0, stdout: crds, stderr: "" };
+    return { code: 0, stdout: JSON.stringify({ status: { installedVersion: "4.0.0-alpha.1" } }), stderr: "" };
+  };
   c.kubectlJson = async () => ({ status: { ingress: { domain, protocol: "https" } } });
   return c;
 }
 
 test("the default local cluster resolves to the router address", async (t) => {
   const c = await cluster("", "educates.test", fakeCli(t)).resolve();
-  assert.equal(c.routerAddress, "10.10.10.1");
+  assert.equal(c.ingressAddress, "10.10.10.1");
   assert.equal(c.domain, "educates.test");
   assert.equal(c.protocol, "https");
+  assert.equal(c.platform, "4");
+  assert.equal(c.installedVersion, "4.0.0-alpha.1");
 });
 
 test("a named local cluster resolves to the router address", async (t) => {
   const c = await cluster("test2", "test2.educates.test", fakeCli(t)).resolve();
-  assert.equal(c.routerAddress, "10.10.10.1");
+  assert.equal(c.ingressAddress, "10.10.10.1");
   assert.equal(c.domain, "test2.educates.test");
+});
+
+test("a local cluster running Educates 3.x is refused", async (t) => {
+  const v3 = "customresourcedefinition.apiextensions.k8s.io/trainingportals.training.educates.dev\n";
+  await assert.rejects(cluster("", "educates.test", fakeCli(t), v3).resolve(), /the default local cluster runs Educates 3\.x: select it with --context and --ingress-address/);
 });
 
 test("a local cluster does not resolve while the router does not run", async (t) => {
   const stopped = STATUS.replace(/^Router: .*$/m, "Router:           stopped (educates-router)");
   await assert.rejects(cluster("test2", "test2.educates.test", fakeCli(t, stopped)).resolve(), /router is stopped/);
+});
+
+test("a 3.x cluster selected by its context takes its ingress from the session manager's install configuration", async (t) => {
+  const config = `clusterIngress:
+  domain: v38.educates.test
+  protocol: ""
+  tlsCertificateRef:
+    namespace: educates-secrets
+    name: v38.educates.test-tls
+websiteStyling:
+  themeDataRefs:
+  - name: session-acceptance-theme
+    namespace: session-acceptance-theme
+`;
+  const objects = {
+    "-n educates get deployment session-manager": {
+      metadata: { name: "session-manager", namespace: "educates" },
+      spec: {
+        template: {
+          spec: {
+            containers: [{ name: "operator", volumeMounts: [{ name: "config", mountPath: "/opt/app-root/config/" }] }],
+            volumes: [{ name: "config", secret: { secretName: "educates-config-ver-1" } }],
+          },
+        },
+      },
+    },
+    "-n educates get secret educates-config-ver-1": { data: { "educates-operator-config.yaml": Buffer.from(config).toString("base64") } },
+  };
+  const c = new ContextCluster({ context: "kind-educates", ingressAddress: "127.0.0.1", cli: fakeCli(t) });
+  c.kubectl = async () => ({ code: 0, stdout: "customresourcedefinition.apiextensions.k8s.io/trainingportals.training.educates.dev\n", stderr: "" });
+  c.kubectlJson = async (args) => objects[args.join(" ")] ?? assert.fail(`unexpected kubectl ${args.join(" ")}`);
+  await c.resolve();
+  assert.equal(c.platform, "3");
+  assert.equal(c.domain, "v38.educates.test");
+  assert.equal(c.protocol, "https");
+  assert.equal(
+    c.ingressFrom,
+    "the session manager's install configuration, Secret educates/educates-config-ver-1: the domain from clusterIngress.domain, " +
+      "the protocol from clusterIngress.tlsCertificateRef, which names a TLS certificate",
+  );
+  assert.deepEqual(c.themeDataRefs, [{ name: "session-acceptance-theme", namespace: "session-acceptance-theme" }]);
+  assert.equal(c.ingressAddress, "127.0.0.1");
+  assert.equal(c.workshopVersion, "v3-kind-educates");
+});
+
+test("a cluster selected by its context runs CLI commands with its kube context", async () => {
+  const c = new ContextCluster({ context: "kind-educates", ingressAddress: "127.0.0.1", cli: "/bin/echo" });
+  const { stdout } = await c.educates(["cluster", "portal", "delete", "--portal", "p"]);
+  assert.equal(stdout.trim(), `cluster portal delete --portal p --kubeconfig ${path.join(os.homedir(), ".kube", "config")} --context kind-educates`);
+});
+
+test("a local cluster's fixture images are tagged with its name, or default", () => {
+  assert.equal(new LocalCluster({ name: "", cli: "educates" }).workshopVersion, "default");
+  assert.equal(new LocalCluster({ name: "labs-dev", cli: "educates" }).workshopVersion, "labs-dev");
+});
+
+test("a cluster selected by its context tags fixture images with the platform and the context", () => {
+  assert.equal(contextWorkshopVersion("3", "kind-educates"), "v3-kind-educates");
+  assert.equal(
+    contextWorkshopVersion("4", "arn:aws:eks:eu-west-1:123456789012:cluster/workshops"),
+    "v4-arn-aws-eks-eu-west-1-123456789012-cluster-workshops",
+  );
+  const long = contextWorkshopVersion("4", `gke_${"x".repeat(200)}`);
+  assert.equal(long.length, 128);
+  assert.match(long, /^v4-gke_x+$/);
 });

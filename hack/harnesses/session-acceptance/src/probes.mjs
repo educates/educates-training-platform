@@ -1,5 +1,5 @@
 // HTTP probes a fixture asks for in its fixture.json. A probe is sent from
-// this host to the router address, naming its URL's host, or from a page of
+// this host to the ingress address, naming its URL's host, or from a page of
 // the session in Chrome with the session's login, after a named instruction
 // page or at the end of the walk. It never follows a redirect, is retried
 // until a deadline and is judged on its last answer: its status and, when
@@ -158,8 +158,8 @@ export function probeProblems(results) {
     );
 }
 
-// sendFromHost sends a GET for the URL from this host to the router
-// address, naming the URL's host in the TLS server name and the Host
+// sendFromHost sends a GET for the URL from this host to the cluster's
+// ingress address, naming the URL's host in the TLS server name and the Host
 // header, and resolves with the answer's status, Location header and the
 // start of its body. It follows no redirect and doesn't verify the server's
 // certificate, as the harness's Chrome accepts it.
@@ -176,7 +176,7 @@ export function sendFromHost(cluster, url, timeoutMs = PROBE_TIMEOUT_MS) {
       resolve(answer);
     };
     const request = (secure ? https : http).request({
-      host: cluster.routerAddress,
+      host: cluster.ingressAddress,
       port: target.port || (secure ? 443 : 80),
       servername: secure ? target.hostname : undefined,
       rejectUnauthorized: false,

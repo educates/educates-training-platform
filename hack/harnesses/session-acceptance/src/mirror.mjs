@@ -204,8 +204,10 @@ export class AuthenticatedMirror {
   // remove puts back the SessionManager's workshop image as the run found
   // it, takes the pull Secret out of the EducatesClusterConfig, waits for
   // the session-manager to run without them, and deletes the pull Secret and
-  // the mirror. It also removes what an interrupted run left.
+  // the mirror. It also removes what an interrupted run left. A 3.x install,
+  // which a run never gives a mirror, has none of these resources.
   async remove() {
+    if (this.cluster.platform !== "4") return;
     const restore = await this.cluster.kubectl(["-n", this.namespace, "get", "configmap", RESTORE, "-o", "json"]);
     let mirrored = null;
     if (restore.code === 0) {

@@ -111,9 +111,12 @@ function walkCell(r) {
   return `${r.walk.pages} pages, ${r.walk.clicked} actions, ${r.walk.terminalErrors.length} terminal errors`;
 }
 
-export function summaryTable(results) {
-  const rows = [
-    ["Fixture", "Result", "Workshop image", "Theme", "Walk", "get ns <own>", "get ns", "get pods", "Context namespace", "Console", "Tunnel", "Copy and paste", "Websockets", "Probes"],
+// summaryTable shows a row per fixture run, and one per fixture not
+// applicable to the install, marked N/A.
+export function summaryTable(results, notApplicable = []) {
+  const header = ["Fixture", "Result", "Workshop image", "Theme", "Walk", "get ns <own>", "get ns", "get pods", "Context namespace", "Console", "Tunnel", "Copy and paste", "Websockets", "Probes"];
+  const body = [
+    ...notApplicable.map((n) => [n.fixture, "N/A", ...header.slice(2).map(() => "-")]),
     ...results.map((r) => [
       r.fixture,
       r.passed ? "PASS" : "FAIL",
@@ -131,6 +134,7 @@ export function summaryTable(results) {
       probesCell(r),
     ]),
   ];
+  const rows = [header, ...body.sort((a, b) => a[0].localeCompare(b[0]))];
   const copyPaste = copyPasteTable(results);
   return copyPaste ? `${markdownTable(rows)}\n\n${copyPaste}` : markdownTable(rows);
 }
@@ -250,20 +254,25 @@ function copyPasteSection(copyPaste) {
 
 export function markdownReport(run, results) {
   const passed = results.filter((r) => r.passed).length;
+  const notApplicable = run.notApplicable ?? [];
   const lines = [
     "# Session acceptance report",
     "",
     `- Cluster: ${run.cluster.description}, kube context ${run.cluster.context}, ` +
-      `${run.cluster.protocol}://*.${run.cluster.domain} through the router on ${run.cluster.routerAddress}`,
+      `${run.cluster.protocol}://*.${run.cluster.domain} through ${run.cluster.reachedThrough}`,
+    `- Platform: ${run.platform}, the version from ${run.installVersionFrom}`,
+    `- Ingress domain and protocol from ${run.cluster.ingressFrom}`,
     `- CLI: ${run.cli} (${run.cliVersion})`,
     `- Profile: ${run.profileName}, console held ${Math.round(run.profile.holdMs / 1000)}s, probed every ${Math.round(run.profile.probeEvery / 1000)}s`,
     `- Test portal: ${run.portal}; robot credentials from ${run.credentialsSource}`,
     `- Website theme: ${run.theme ?? "not installed"}`,
     `- Authenticated mirror: ${run.mirror ?? "not used"}`,
     `- Started ${run.started}, finished ${run.finished}`,
-    `- Result: ${passed === results.length ? "PASS" : "FAIL"}, ${passed} of ${results.length} fixtures passed`,
+    `- Result: ${passed === results.length ? "PASS" : "FAIL"}, ${passed} of ${results.length} fixtures passed` +
+      (notApplicable.length ? `, ${notApplicable.length} not applicable` : ""),
+    ...notApplicable.map((n) => `- Not applicable: ${n.fixture}, which ${n.reason}`),
     "",
-    summaryTable(results),
+    summaryTable(results, notApplicable),
     "",
     ...results.map(fixtureSection),
     "",

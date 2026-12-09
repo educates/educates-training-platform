@@ -541,10 +541,11 @@ Note that Chrome hides a redirect's status and `Location` from the page. The
 harness takes them from what Chrome's network reports for the request, through
 the DevTools protocol.
 
-A probe from the session whose page lands on another host, such as the training
-portal's login page, gets no answer, and the report says where the page landed.
-Each attempt loads the page again, waiting up to a minute for it, and the
-request from it waits 15 seconds for an answer.
+A probe from the session gets no answer when its page lands on another host,
+such as the training portal's login page, or when Chrome loads no page for the
+URL, as for an answer with HTTP 204. The report then says where the page landed
+or why it didn't load. Each attempt loads the page again, waiting up to a minute
+for it, and the request from it waits 15 seconds for an answer.
 
 The harness refuses a probe from the session whose URL names a host outside
 `$(ingress_domain)`. This is because the session's login, and the harness's

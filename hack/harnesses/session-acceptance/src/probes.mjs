@@ -217,7 +217,7 @@ export function pageAnswer(fetched, network) {
 
 // sendFromSession loads the URL in a new page of the fixture's Chrome,
 // which logs in through the training portal as the dashboard's own frames
-// do, as the websocket step's pages do. Once the page is on the URL's host,
+// and the websocket step's pages do. Once the page is on the URL's host,
 // it sends a GET for the URL from the page with fetch, following no
 // redirect, and resolves with the answer's status, Location header and the
 // start of its body, as sendFromHost does.

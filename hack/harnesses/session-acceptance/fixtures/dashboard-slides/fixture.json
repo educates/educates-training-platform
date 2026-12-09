@@ -1,0 +1,13 @@
+{
+  "sample": "lab-dashboard-actions",
+  "summary": "dashboard actions sample with slides of its own on reveal.js 3.x, an action opening the Slides tab and a probe from the session on the slides",
+  "probes": [
+    {
+      "url": "$(ingress_protocol)://$(session_name).$(ingress_domain)/slides/",
+      "from": "session",
+      "after": "07-dashboard-open-slides",
+      "status": 200,
+      "marker": "<h2>Session Acceptance Slides</h2>"
+    }
+  ]
+}

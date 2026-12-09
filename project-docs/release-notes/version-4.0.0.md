@@ -628,7 +628,7 @@ Features Changed
   custom front end coordinates workshop sessions through the training portal
   REST API.
 
-* Updated Helm version to 4.3.1. Helm 4 is a new major release which introduces
+* Updated Helm version to 4.3.3. Helm 4 is a new major release which introduces
   breaking changes relative to Helm 3, so any workshops which use the `helm` CLI
   should be verified against it to ensure they still behave as expected.
 

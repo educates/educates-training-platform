@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { imagePullFailure } from "./checks.mjs";
+import { imagePullFailure, readyWorkshopPod } from "./checks.mjs";
 
 const IMAGE = "localhost:31234/educates-base-environment:dev";
 const UNAUTHORIZED =
@@ -36,4 +36,18 @@ test("a container waiting on a refused pull is the failure, with the kubelet's m
     }),
   );
   assert.deepEqual(failure, { container: "workshop", image: IMAGE, reason: "ErrImagePull", message: UNAUTHORIZED });
+});
+
+function sessionPod(name, containers, ready) {
+  return {
+    metadata: { name },
+    spec: { containers: containers.map((c) => ({ name: c })) },
+    status: { conditions: [{ type: "Ready", status: ready ? "True" : "False" }] },
+  };
+}
+
+test("a session's registry pod, ready first, is not the pod of its workshop container", () => {
+  const registry = sessionPod("s001-registry-6d9f-x2k4p", ["registry"], true);
+  assert.equal(readyWorkshopPod([registry, sessionPod("s001-7c4b-q8z2m", ["workshop", "docker"], false)]), null);
+  assert.equal(readyWorkshopPod([registry, sessionPod("s001-7c4b-q8z2m", ["workshop", "docker"], true)]), "s001-7c4b-q8z2m");
 });

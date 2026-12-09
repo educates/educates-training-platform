@@ -689,7 +689,10 @@ A fixture with neither a `sample` nor `files` uses files already published, as
 * `gateway-websockets` - The editor actions sample, with the websocket step. Its
   own files add a websocket echo server behind the `session.ingresses` entries
   `ws-session`, with the `session` authentication type, and `ws-open`, with
-  `none`.
+  `none`. Two probes at the end of the walk expect `ws-open` to answer a plain
+  request with HTTP 200 and the server's page, under both hostname forms of a
+  session ingress, `ws-open-<session>.<domain>` and
+  `<session>-ws-open.<domain>`, which is deprecated but still served.
 * `lab-command-vcluster` - The `lab-command-vcluster` sample, where the workshop
   user creates a virtual cluster in the session namespace with the vcluster CLI
   and exposes a deployment in it through an Ingress with no class, which the
@@ -725,6 +728,15 @@ A fixture with neither a `sample` nor `files` uses files already published, as
   with the configuration the package's setup script wrote, and the program's
   path under `/opt/packages/greeter`. The fixture needs version 4.0, since a 3.x
   install refuses a package given as an image.
+* `session-services` - The markdown basics sample, with pages of its own on
+  what a session reaches besides its own container. A probe from the session at
+  the end of the walk expects the session ingress `echo`, whose `host` names a
+  Service that `environment.objects` creates in the environment's namespace, to
+  answer HTTP 200 with the Service's text. One page pushes a commit to the
+  session's Git server, and the terminals have to show the branch the push
+  created. Another runs `kubectl` in a secondary namespace, `<session>-extra`,
+  from a terminal dashboard of its own, and the terminals have to show the
+  ConfigMap it created there.
 * `extension-package-image-cache` - The `educates` 3.3.2 package of the Educates
   extension packages, pinned by its digest and pulled through the workshop
   environment's image cache, which fronts ghcr.io for it, as [the image

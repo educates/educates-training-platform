@@ -765,6 +765,16 @@ A fixture with neither a `sample` nor `files` uses files already published, as
   terminals have to show that vendir downloaded the package from the image
   cache at that digest, and the path and version of the package's program. The
   fixture needs version 4.0.
+* `conda-environment` - The terminal actions sample on the `conda-environment`
+  workshop image, with JupyterLab turned on and served through the session
+  ingress `jupyterlab`, as the image's README shows. A page of its own runs
+  `conda --version`, whose answer the terminals have to show. A probe from the
+  session expects JupyterLab to answer HTTP 200 with its login page on
+  `<session>-jupyterlab.<domain>`, the hostname form with the ingress name
+  after the session's, which is deprecated but which the workshop gateway still
+  accepts. To run on the build's own image, it needs the `conda-environment`
+  image built under the build's tag and named in the cluster's config, as
+  [workshop language images](#workshop-language-images) describes.
 
 Most samples turn the session token off, and each fixture built from one turns
 it on, so its session has a service account token, as most workshops do.

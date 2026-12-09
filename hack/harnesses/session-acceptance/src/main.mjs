@@ -109,7 +109,12 @@ async function main() {
     return 0;
   }
 
-  const allFixtures = loadFixtures(path.join(HARNESS_DIR, "fixtures"));
+  let allFixtures;
+  try {
+    allFixtures = loadFixtures(path.join(HARNESS_DIR, "fixtures"));
+  } catch (e) {
+    throw new UsageError(e.message);
+  }
   if (values["list-fixtures"]) {
     for (const f of allFixtures) console.log(`${f.name.padEnd(24)} ${f.summary}`);
     return 0;

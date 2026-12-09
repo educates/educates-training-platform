@@ -3,6 +3,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import { readProbeDefinitions } from "./probes.mjs";
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -11,32 +12,81 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // from its own page.
 const SESSION_LIFETIME = "120m";
 
+// loadFixtures reads every fixture under fixturesDir, refusing, with an
+// error naming the fixture, a fixture.json it can't read or whose keys are
+// malformed.
 export function loadFixtures(fixturesDir) {
   return fs
     .readdirSync(fixturesDir, { withFileTypes: true })
     .filter((e) => e.isDirectory())
     .map((e) => {
-      const dir = path.join(fixturesDir, e.name);
-      const meta = JSON.parse(fs.readFileSync(path.join(dir, "fixture.json"), "utf8"));
-      return {
-        name: e.name,
-        dir,
-        sample: meta.sample ?? null,
-        summary: meta.summary ?? "",
-        // Terminal lines the workshop prints as expected output, which the
-        // walk would otherwise report as errors.
-        ignoreTerminalLines: (meta.ignoreTerminalLines ?? []).map((r) => new RegExp(r)),
-        // Whether the session's terminal copy and paste shortcuts are
-        // pressed under each platform.
-        terminalCopyPaste: meta.terminalCopyPaste === true,
-        // Whether websockets are checked through the session's ingresses,
-        // with and without the session's login.
-        websockets: meta.websockets === true,
-        // The fixture's own workshop files, copied over the sample's.
-        files: fs.existsSync(path.join(dir, "files")) ? path.join(dir, "files") : null,
-      };
+      try {
+        return readFixture(e.name, path.join(fixturesDir, e.name));
+      } catch (error) {
+        throw new Error(`fixture ${e.name}: ${error.message}`);
+      }
     })
     .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+function readFixture(name, dir) {
+  let text;
+  try {
+    text = fs.readFileSync(path.join(dir, "fixture.json"), "utf8");
+  } catch (e) {
+    throw new Error(`can't read fixture.json: ${e.message}`);
+  }
+  let meta;
+  try {
+    meta = JSON.parse(text);
+  } catch (e) {
+    throw new Error(`fixture.json is not valid JSON: ${e.message}`);
+  }
+  if (!meta || typeof meta !== "object" || Array.isArray(meta)) throw new Error("fixture.json must hold an object");
+  return {
+    name,
+    dir,
+    sample: meta.sample ?? null,
+    summary: meta.summary ?? "",
+    // Terminal lines the workshop prints as expected output, which the
+    // walk would otherwise report as errors.
+    ignoreTerminalLines: regularExpressions(meta.ignoreTerminalLines, "ignoreTerminalLines"),
+    // Terminal lines the walk has to show, each matching at least one.
+    expectTerminalLines: regularExpressions(meta.expectTerminalLines, "expectTerminalLines"),
+    // HTTP probes sent after a named instruction page or the walk.
+    probes: readProbeDefinitions(meta.probes),
+    // The platform version the fixture needs, such as "4.0".
+    since: platformVersion(meta.since),
+    // Whether the session's terminal copy and paste shortcuts are
+    // pressed under each platform.
+    terminalCopyPaste: meta.terminalCopyPaste === true,
+    // Whether websockets are checked through the session's ingresses,
+    // with and without the session's login.
+    websockets: meta.websockets === true,
+    // The fixture's own workshop files, copied over the sample's.
+    files: fs.existsSync(path.join(dir, "files")) ? path.join(dir, "files") : null,
+  };
+}
+
+function regularExpressions(value, key) {
+  if (value === undefined) return [];
+  if (!Array.isArray(value)) throw new Error(`${key} must be a list of regular expressions`);
+  return value.map((r, i) => {
+    if (typeof r !== "string") throw new Error(`${key}[${i}] is not a regular expression: ${JSON.stringify(r)}`);
+    try {
+      return new RegExp(r);
+    } catch (e) {
+      throw new Error(`${key}[${i}] is not a regular expression: ${e.message}`);
+    }
+  });
+}
+
+function platformVersion(value) {
+  if (value === undefined) return null;
+  if (typeof value !== "string" || !/^\d+\.\d+(\.\d+)?$/.test(value)) {
+    throw new Error(`since must be a platform version such as "4.0", not ${JSON.stringify(value)}`);
+  }
+  return value;
 }
 
 // portalManifest returns the test portal, with the website theme whose

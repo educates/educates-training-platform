@@ -73,7 +73,19 @@ function readFixture(name, dir) {
     websockets: meta.websockets === true,
     // The fixture's own workshop files, copied over the sample's.
     files: fs.existsSync(path.join(dir, "files")) ? path.join(dir, "files") : null,
+    // Workshop definitions naming further images of the fixture's workshop
+    // files, published after its own image.
+    publish: furtherDefinitions(path.join(dir, "publish")),
   };
+}
+
+function furtherDefinitions(dir) {
+  if (!fs.existsSync(dir)) return [];
+  return fs
+    .readdirSync(dir)
+    .filter((f) => f.endsWith(".yaml"))
+    .sort()
+    .map((f) => path.join(dir, f));
 }
 
 function regularExpressions(value, key) {
@@ -154,11 +166,9 @@ export function workshopName(portal, fixture) {
 
 // deployPortal creates the test portal with the website theme whose Secret
 // is named theme, and deploys each fixture to it with the CLI, publishing
-// first the extension packages the fixture lists and the files of the
-// fixtures built from a workshop sample, with the fixture's own files over
-// the sample's, or from their own files alone. It returns the portal and,
-// for each fixture left undeployed because a package failed to publish,
-// the problem that fails the fixture. A portal an earlier run left must be
+// first what publishFixture publishes for it. It returns the portal and, for
+// each fixture left undeployed because something failed to publish, the
+// problem that fails the fixture. A portal an earlier run left must be
 // removed first, with removePortal.
 export async function deployPortal({ cluster, portal, theme, fixtures, samplesDir, buildDir, workshopVersion, log }) {
   log(`Creating the test portal ${portal}`);
@@ -180,23 +190,13 @@ export async function deployPortal({ cluster, portal, theme, fixtures, samplesDi
     fs.mkdirSync(path.join(dir, "resources"), { recursive: true });
     fs.copyFileSync(path.join(fixture.dir, "workshop.yaml"), path.join(dir, "resources", "workshop.yaml"));
 
-    // A package is published under the package's own name, tagged like the
-    // workshop files, where the fixture's definition names it.
-    try {
-      for (const p of fixture.packages) {
-        log(`Publishing the extension package ${p} of ${fixture.name}`);
-        await cluster.runCli(["package", "publish", path.join(dir, p), "--image-tag", workshopVersion]);
-      }
-    } catch (e) {
-      undeployed.set(fixture.name, `package: ${e.message}`);
-      log(`Not deploying ${fixture.name}: ${e.message}`);
+    const problem = await publishFixture({ cluster, fixture, dir, workshopVersion, log });
+    if (problem) {
+      undeployed.set(fixture.name, problem);
+      log(`Not deploying ${fixture.name}: ${problem}`);
       continue;
     }
 
-    if (fixture.sample || fixture.files) {
-      log(`Publishing the files of ${fixture.name}${fixture.sample ? ` (from workshop-samples/${fixture.sample})` : ""}`);
-      await cluster.runCli(["workshop", "publish", dir, "--workshop-version", workshopVersion]);
-    }
     log(`Deploying ${fixture.name} to ${portal}`);
     await cluster.educates([
       "cluster", "workshop", "deploy",
@@ -212,6 +212,49 @@ export async function deployPortal({ cluster, portal, theme, fixtures, samplesDi
   }
 
   return { trainingPortal: await waitForPortal({ cluster, portal, log }), undeployed };
+}
+
+// publishFixture publishes, from the fixture's workshop files assembled in
+// dir, first the extension packages the fixture lists, then the files of a
+// fixture built from a workshop sample, with the fixture's own files over the
+// sample's, or from its own files alone, and then each further image the
+// definitions in the fixture's publish directory name. It stops at the first
+// publish that fails, and returns the problem that fails the fixture, with
+// the CLI's message, or null when everything published.
+async function publishFixture({ cluster, fixture, dir, workshopVersion, log }) {
+  const publishes = [];
+  // A package is published under the package's own name, tagged like the
+  // workshop files, where the fixture's definition names it.
+  for (const p of fixture.packages) {
+    publishes.push({
+      what: "package",
+      message: `Publishing the extension package ${p} of ${fixture.name}`,
+      args: ["package", "publish", path.join(dir, p), "--image-tag", workshopVersion],
+    });
+  }
+  if (fixture.sample || fixture.files) {
+    publishes.push({
+      what: "files",
+      message: `Publishing the files of ${fixture.name}${fixture.sample ? ` (from workshop-samples/${fixture.sample})` : ""}`,
+      args: ["workshop", "publish", dir, "--workshop-version", workshopVersion],
+    });
+  }
+  for (const definition of fixture.publish) {
+    publishes.push({
+      what: "files",
+      message: `Publishing the files image of ${fixture.name} that publish/${path.basename(definition)} names`,
+      args: ["workshop", "publish", dir, "--workshop-file", definition, "--workshop-version", workshopVersion],
+    });
+  }
+  for (const { what, message, args } of publishes) {
+    log(message);
+    try {
+      await cluster.runCli(args);
+    } catch (e) {
+      return `${what}: ${e.message}`;
+    }
+  }
+  return null;
 }
 
 async function waitForPortal({ cluster, portal, log }) {

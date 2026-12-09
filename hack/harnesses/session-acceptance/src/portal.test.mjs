@@ -248,6 +248,106 @@ test("a package that fails to publish leaves its fixture undeployed with the CLI
   }
 });
 
+test("a fixture's extension packages are published before its workshop files, its further images and its deploy", async () => {
+  const d = deployment({
+    fixtures: { "packages-and-images": { sample: "lab-extension-packages", packages: ["packages/greeter"] } },
+    samples: { "lab-extension-packages": ["packages/greeter/package.yaml"] },
+  });
+  try {
+    const definition = path.join(d.root, "fixtures", "packages-and-images", "publish", "exercises-files.yaml");
+    fs.mkdirSync(path.dirname(definition));
+    fs.writeFileSync(definition, "kind: Workshop\n");
+    const { undeployed } = await d.deploy();
+    assert.deepEqual(d.commands.map(verb), ["package publish", "workshop publish", "workshop publish", "cluster workshop deploy"]);
+    assert.ok(d.commands[2].includes(definition));
+    assert.equal(undeployed.size, 0);
+  } finally {
+    fs.rmSync(d.root, { recursive: true, force: true });
+  }
+});
+
+for (const [what, failing, published] of [
+  [
+    "a fixture's workshop files",
+    (args) => (args[0] === "workshop" && !args.includes("--workshop-file") ? "educates workshop publish failed (exit 1): Error: unable to push" : null),
+    ["workshop publish"],
+  ],
+  [
+    "a further image of a fixture's workshop files",
+    (args) => (args.includes("--workshop-file") ? "educates workshop publish failed (exit 1): Error: unable to push" : null),
+    ["workshop publish", "workshop publish"],
+  ],
+]) {
+  test(`${what} failing to publish leaves the fixture undeployed with the CLI's message, and the other fixtures deployed`, async () => {
+    const d = deployment({
+      fixtures: {
+        "jdk21-environment": { sample: "lab-terminal-actions" },
+        "terminal-view": { sample: "lab-terminal-actions" },
+      },
+      samples: { "lab-terminal-actions": ["workshop/content/00-workshop-overview.md"] },
+      failing: (args) => (args.some((a) => a.includes("jdk21-environment")) ? failing(args) : null),
+    });
+    try {
+      const definition = path.join(d.root, "fixtures", "jdk21-environment", "publish", "exercises-files.yaml");
+      fs.mkdirSync(path.dirname(definition));
+      fs.writeFileSync(definition, "kind: Workshop\n");
+      const { undeployed } = await d.deploy();
+      assert.deepEqual(d.commands.map(verb), [...published, "workshop publish", "cluster workshop deploy"]);
+      assert.ok(d.commands.find((c) => c[0] === "cluster").includes("session-acceptance-terminal-view"));
+      assert.deepEqual([...undeployed.keys()], ["jdk21-environment"]);
+      assert.match(undeployed.get("jdk21-environment"), /^files: educates workshop publish failed \(exit 1\): Error: unable to push$/);
+    } finally {
+      fs.rmSync(d.root, { recursive: true, force: true });
+    }
+  });
+}
+
+// fakeCluster records the CLI commands deployPortal runs, and answers its
+// kubectl calls as a portal that is running.
+function fakeCluster() {
+  const commands = [];
+  return {
+    commands,
+    kubectl: async () => ({ code: 0, stdout: "", stderr: "" }),
+    kubectlJson: async () => ({ status: { educates: { phase: "Running", url: "https://portal", namespace: "portal-ui" } } }),
+    runCli: async (args) => commands.push(args),
+    educates: async (args) => commands.push(args),
+  };
+}
+
+test("a fixture's further workshop files images are published from its build directory before it is deployed", async () => {
+  const fixtures = fs.mkdtempSync(path.join(os.tmpdir(), "session-acceptance-fixtures-"));
+  const build = fs.mkdtempSync(path.join(os.tmpdir(), "session-acceptance-build-"));
+  try {
+    const dir = path.join(fixtures, "jdk21-environment");
+    fs.mkdirSync(path.join(dir, "files", "exercises"), { recursive: true });
+    fs.mkdirSync(path.join(dir, "publish"));
+    fs.writeFileSync(path.join(dir, "fixture.json"), "{}");
+    fs.writeFileSync(path.join(dir, "workshop.yaml"), "kind: Workshop\n");
+    fs.writeFileSync(path.join(dir, "files", "exercises", "note.txt"), "note\n");
+    fs.writeFileSync(path.join(dir, "publish", "exercises-files.yaml"), "kind: Workshop\n");
+    fs.writeFileSync(path.join(dir, "publish", "a-files.yaml"), "kind: Workshop\n");
+    fs.writeFileSync(path.join(dir, "publish", "notes.txt"), "not a definition\n");
+
+    const cluster = fakeCluster();
+    await deployPortal({ cluster, portal: "p", theme: "t", fixtures: loadFixtures(fixtures), samplesDir: fixtures, buildDir: build, workshopVersion: "v1", log: () => {} });
+
+    const workshopDir = path.join(build, "jdk21-environment");
+    assert.deepEqual(cluster.commands.map((c) => c.slice(0, 3)), [
+      ["workshop", "publish", workshopDir],
+      ["workshop", "publish", workshopDir],
+      ["workshop", "publish", workshopDir],
+      ["cluster", "workshop", "deploy"],
+    ]);
+    assert.deepEqual(cluster.commands[0].slice(3), ["--workshop-version", "v1"]);
+    assert.deepEqual(cluster.commands[1].slice(3), ["--workshop-file", path.join(dir, "publish", "a-files.yaml"), "--workshop-version", "v1"]);
+    assert.deepEqual(cluster.commands[2].slice(3), ["--workshop-file", path.join(dir, "publish", "exercises-files.yaml"), "--workshop-version", "v1"]);
+  } finally {
+    fs.rmSync(fixtures, { recursive: true, force: true });
+    fs.rmSync(build, { recursive: true, force: true });
+  }
+});
+
 // fixtureSince returns a fixture as loadFixtures reads it, needing since.
 function fixtureSince(name, since) {
   return { name, summary: `${name} summary`, since };

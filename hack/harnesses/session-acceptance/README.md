@@ -635,6 +635,18 @@ workshop. The files are tagged with the name of the local cluster, or `default`
 for the default local cluster. For a cluster selected with `--context` they are
 tagged with the platform and the context, as `v3-kind-educates`.
 
+A fixture can also hold a `publish` directory of further workshop definitions,
+so that its `workshop.files` can take files from more than one image. Each
+names another image in `publish.image`, and which of the workshop files it holds
+in `publish.files`, where a relative `directory.path` is taken from the
+workshop files the harness assembled. The harness publishes each after the
+fixture's own image, in the order of their file names, with
+`educates workshop publish --workshop-file`.
+
+When the workshop files or a further image fail to publish, the harness doesn't
+deploy the fixture. The fixture fails with the CLI's message and without a
+session, and the run goes on with the other fixtures.
+
 A fixture with neither a `sample` nor `files` uses files already published, as
 `lab-k8s-fundamentals` and `lab-container-basics` do. The fixtures are:
 
@@ -1098,10 +1110,12 @@ They also cover the mirrored image and its pull secret, telling a session's pod
 that can't pull its image, and the websocket step's probes, its judgement of
 them and the websocket frames it sends and reads.
 
-They cover reading a fixture's `fixture.json` and refusing a malformed one, the
-HTTP probes from their URL templates to their judgement and retries, with the
-probes from the session and the redirects Chrome hides from their pages, and the
-terminal lines the walk keeps and matches against a fixture's expected lines.
+They cover reading a fixture's `fixture.json` and refusing a malformed one, and
+the further images of a fixture's workshop files published before it is
+deployed. They also cover the HTTP probes from their URL templates to their
+judgement and retries, with the probes from the session and the redirects Chrome
+hides from their pages, and the terminal lines the walk keeps and matches
+against a fixture's expected lines.
 
 They cover telling version 4 from 3.x by the cluster's CRDs, and reading the
 ingress domain, protocol and web site themes from a 3.x install configuration.
@@ -1111,8 +1125,8 @@ portal's status.
 
 They also cover judging the results the walk's actions showed against a
 fixture's expected results, and publishing a fixture's extension packages before
-its workshop files and its deploy, with a fixture left undeployed when one fails
-to publish.
+its workshop files, its further images and its deploy, with a fixture left
+undeployed when any of them fails to publish.
 
 To run them, with the tests of the modules in [`lib/`](../lib/) that the harness
 shares with the other harnesses, run:

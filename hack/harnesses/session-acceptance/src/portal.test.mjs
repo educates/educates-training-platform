@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { deployPortal, loadFixtures } from "./portal.mjs";
+import { deployPortal, loadFixtures, robotCredentials } from "./portal.mjs";
 
 // fixturesDir writes a fixtures directory holding a directory per fixture,
 // with its fixture.json as given, an object or raw text, or none when null.
@@ -246,4 +246,73 @@ test("a package that fails to publish leaves its fixture undeployed with the CLI
   } finally {
     fs.rmSync(d.root, { recursive: true, force: true });
   }
+});
+
+// secretCluster returns a cluster holding only the Secret namespace/name
+// with data, each value base64-encoded as the API returns it.
+function secretCluster(namespace, name, data) {
+  const encoded = Object.fromEntries(Object.entries(data).map(([k, v]) => [k, Buffer.from(v).toString("base64")]));
+  return {
+    kubectlJson: async (args) => {
+      assert.deepEqual(args, ["-n", namespace, "get", "secret", name]);
+      return { data: encoded };
+    },
+  };
+}
+
+const ROBOT_SECRET = { username: "robot@educates", password: "p4ss", "client-id": "id-1", "client-secret": "s3cret" };
+const ROBOT = { username: "robot@educates", password: "p4ss", clientId: "id-1", clientSecret: "s3cret" };
+
+test("a version 4 portal's robot credentials come from the Secret its status names", async () => {
+  const portal = {
+    metadata: { name: "session-acceptance" },
+    status: { educates: { namespace: "session-acceptance-ui", credentialSecrets: { robot: "session-acceptance-robot" } } },
+  };
+  const credentials = await robotCredentials(secretCluster("session-acceptance-ui", "session-acceptance-robot", ROBOT_SECRET), portal);
+  assert.deepEqual(credentials, {
+    ...ROBOT,
+    source: "Secret session-acceptance-ui/session-acceptance-robot, named by status.educates.credentialSecrets.robot",
+  });
+});
+
+test("a 3.x portal's robot credentials come from its status, which names no Secret", async () => {
+  const portal = {
+    metadata: { name: "session-acceptance" },
+    status: {
+      educates: {
+        namespace: "session-acceptance-ui",
+        credentials: { admin: { username: "educates", password: "admin" }, robot: { username: "robot@educates", password: "p4ss" } },
+        clients: { robot: { id: "id-1", secret: "s3cret" } },
+      },
+    },
+  };
+  const cluster = { kubectlJson: async () => assert.fail("no Secret is read") };
+  assert.deepEqual(await robotCredentials(cluster, portal), {
+    ...ROBOT,
+    source: "the TrainingPortal's status, under status.educates.credentials.robot and status.educates.clients.robot",
+  });
+});
+
+test("robot credentials that lack a value are refused, naming where they came from", async () => {
+  const fromSecret = {
+    metadata: { name: "session-acceptance" },
+    status: { educates: { namespace: "session-acceptance-ui", credentialSecrets: { robot: { name: "robot", namespace: "elsewhere" } } } },
+  };
+  await assert.rejects(
+    robotCredentials(secretCluster("elsewhere", "robot", { ...ROBOT_SECRET, "client-secret": "" }), fromSecret),
+    /robot credentials from Secret elsewhere\/robot, .* lack clientSecret/,
+  );
+  const inline = {
+    metadata: { name: "session-acceptance" },
+    status: { educates: { credentials: { robot: { username: "robot@educates", password: "p4ss" } } } },
+  };
+  await assert.rejects(robotCredentials({}, inline), /robot credentials from the TrainingPortal's status, .* lack clientId, clientSecret/);
+});
+
+test("a portal whose status holds no robot credentials is refused", async () => {
+  const portal = { metadata: { name: "session-acceptance" }, status: { educates: { namespace: "session-acceptance-ui" } } };
+  await assert.rejects(
+    robotCredentials({}, portal),
+    /the TrainingPortal session-acceptance names no robot credentials Secret under status\.educates\.credentialSecrets\.robot, nor holds them under status\.educates\.credentials\.robot/,
+  );
 });

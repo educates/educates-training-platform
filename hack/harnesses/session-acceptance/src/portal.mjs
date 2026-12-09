@@ -217,24 +217,40 @@ async function waitForPortal({ cluster, portal, log }) {
 }
 
 // robotCredentials reads the portal's robot credentials from the Secret its
-// status names under status.educates.credentialSecrets.robot.
+// status names under status.educates.credentialSecrets.robot, as version 4
+// publishes them, or, when it names none, from its status itself, under
+// status.educates.credentials.robot and status.educates.clients.robot, as
+// 3.x publishes them.
 export async function robotCredentials(cluster, trainingPortal) {
   const status = trainingPortal.status?.educates ?? {};
   const ref = status.credentialSecrets?.robot;
-  if (!ref) {
-    throw new Error(`the TrainingPortal ${trainingPortal.metadata?.name} names no robot credentials Secret under status.educates.credentialSecrets.robot`);
+  let creds;
+  if (ref) {
+    const name = typeof ref === "string" ? ref : ref.name;
+    const namespace = (typeof ref === "object" && ref.namespace) || status.namespace;
+    const secret = await cluster.kubectlJson(["-n", namespace, "get", "secret", name]);
+    const value = (key) => Buffer.from(secret.data?.[key] ?? "", "base64").toString("utf8");
+    creds = {
+      source: `Secret ${namespace}/${name}, named by status.educates.credentialSecrets.robot`,
+      username: value("username"),
+      password: value("password"),
+      clientId: value("client-id"),
+      clientSecret: value("client-secret"),
+    };
+  } else if (status.credentials?.robot) {
+    creds = {
+      source: "the TrainingPortal's status, under status.educates.credentials.robot and status.educates.clients.robot",
+      username: status.credentials.robot.username,
+      password: status.credentials.robot.password,
+      clientId: status.clients?.robot?.id,
+      clientSecret: status.clients?.robot?.secret,
+    };
+  } else {
+    throw new Error(
+      `the TrainingPortal ${trainingPortal.metadata?.name} names no robot credentials Secret under status.educates.credentialSecrets.robot, ` +
+        "nor holds them under status.educates.credentials.robot",
+    );
   }
-  const name = typeof ref === "string" ? ref : ref.name;
-  const namespace = (typeof ref === "object" && ref.namespace) || status.namespace;
-  const secret = await cluster.kubectlJson(["-n", namespace, "get", "secret", name]);
-  const value = (key) => Buffer.from(secret.data?.[key] ?? "", "base64").toString("utf8");
-  const creds = {
-    source: `Secret ${namespace}/${name}, named by status.educates.credentialSecrets.robot`,
-    username: value("username"),
-    password: value("password"),
-    clientId: value("client-id"),
-    clientSecret: value("client-secret"),
-  };
   const missing = ["username", "password", "clientId", "clientSecret"].filter((k) => !creds[k]);
   if (missing.length) throw new Error(`robot credentials from ${creds.source} lack ${missing.join(", ")}`);
   return creds;

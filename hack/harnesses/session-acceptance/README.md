@@ -185,8 +185,7 @@ it:
 
 Both profiles walk every fixture in full. With the default of three sessions at
 once, the quick profile takes about 25 minutes on a laptop, and the full profile
-takes longer, since each of the six fixtures with the console holds it for 14
-more minutes.
+takes longer, since each fixture with the console holds it for 14 more minutes.
 
 To repeat only what a fix touches, name the fixtures with `--fixtures`, and
 shorten or lengthen the hold with `--hold`.
@@ -646,6 +645,20 @@ A fixture with neither a `sample` nor `files` uses files already published, as
   title over `http://`. Two probes from the session expect its slides, on
   reveal.js 4.x, to answer with their title slide, and the reveal.js 4.x script
   they load, `dist/reveal.js`, to be served.
+* `lab-builtin-vcluster` - The `lab-builtin-vcluster` sample, with kubectl as
+  cluster admin and the console in the builtin virtual cluster. The sample
+  installs nginx inside the virtual cluster with a Helm chart, whose Ingress
+  with no class for `nginx-<session>.<domain>` the virtual cluster syncs to the
+  host. A probe at the end of the walk expects that Ingress to answer HTTP 200
+  with the nginx welcome page over `http://`, and the terminals have to show
+  the page's heading from the sample's own `curl`.
+* `lab-builtin-vcluster-all-features` - The
+  `lab-builtin-vcluster-all-features` sample, with the virtual cluster's own
+  ingress controller through `vcluster.ingress.enabled` and `subdomains`, the
+  syncer's memory, `objects` and services mapped both ways. A probe and an
+  expected line as for `lab-builtin-vcluster` check the nginx the sample
+  serves on `nginx.<session>.<domain>`, a name under the session's own, through
+  the virtual cluster's ingress controller.
 * `terminal-view` - The terminal actions sample under `role: view`, with the
   console.
 * `terminal-custom-edit` - The terminal actions sample under `role: custom`,

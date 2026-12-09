@@ -1,0 +1,95 @@
+apiVersion: training.educates.dev/v1beta1
+kind: Workshop
+metadata:
+  name: session-services
+spec:
+  title: Session Services Test
+  description: Markdown basics, with a session ingress to a Service in the environment namespace, the session's Git server and a secondary namespace.
+  duration: 15m
+  difficulty: beginner
+  publish:
+    image: "$(image_repository)/session-acceptance-session-services-files:$(workshop_version)"
+  workshop:
+    files:
+    - image:
+        url: "$(image_repository)/session-acceptance-session-services-files:$(workshop_version)"
+      includePaths:
+      - /workshop/**
+      - /README.md
+  session:
+    namespaces:
+      security:
+        token:
+          enabled: true
+      secondary:
+      - name: $(session_namespace)-extra
+    applications:
+      terminal:
+        enabled: true
+      git:
+        enabled: true
+    ingresses:
+    - name: echo
+      protocol: http
+      host: echo.$(workshop_namespace).svc.$(cluster_domain)
+      port: 8080
+    dashboards:
+    - name: Secondary
+      url: terminal:secondary
+  environment:
+    objects:
+    - apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: echo
+        labels:
+          app: echo
+      spec:
+        replicas: 1
+        selector:
+          matchLabels:
+            app: echo
+        template:
+          metadata:
+            labels:
+              app: echo
+          spec:
+            containers:
+            - name: echo
+              image: hashicorp/http-echo:1.0.0@sha256:fcb75f691c8b0414d670ae570240cbf95502cc18a9ba57e982ecac589760a186
+              args:
+              - -listen=:5678
+              - -text=Session services echo from the environment namespace
+              ports:
+              - name: http
+                containerPort: 5678
+                protocol: TCP
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 16Mi
+                limits:
+                  memory: 32Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                runAsNonRoot: true
+                capabilities:
+                  drop:
+                  - ALL
+                seccompProfile:
+                  type: RuntimeDefault
+    - apiVersion: v1
+      kind: Service
+      metadata:
+        name: echo
+        labels:
+          app: echo
+      spec:
+        type: ClusterIP
+        selector:
+          app: echo
+        ports:
+        - name: http
+          port: 8080
+          protocol: TCP
+          targetPort: 5678

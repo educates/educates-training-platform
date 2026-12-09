@@ -1,0 +1,16 @@
+{
+  "sample": "lab-markdown-basics",
+  "summary": "markdown basics sample, with a session ingress to a Service that environment.objects creates in the environment namespace, a push to the session's Git server and a kubectl step into a secondary namespace from a terminal dashboard of its own",
+  "expectTerminalLines": [
+    "\\[new branch\\]\\s+main\\s+->\\s+main",
+    "-extra\\s+session-services$"
+  ],
+  "probes": [
+    {
+      "url": "$(ingress_protocol)://echo-$(session_namespace).$(ingress_domain)/",
+      "from": "session",
+      "status": 200,
+      "marker": "Session services echo from the environment namespace"
+    }
+  ]
+}

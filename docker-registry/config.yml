@@ -1,0 +1,36 @@
+# The registry configuration the image runs with: the one the distribution
+# image on ghcr.io ships, cmd/registry/config-dev.yml in the distribution
+# repository, with upload purging at its default, so that the uploads an
+# interrupted push leaves behind are removed after a week. The registry
+# can't turn purging on from an environment variable, since it is a map
+# setting. Everything else is set by the containers that run the image,
+# through REGISTRY_* environment variables.
+version: 0.1
+log:
+  level: debug
+  fields:
+    service: registry
+    environment: development
+storage:
+    delete:
+      enabled: true
+    cache:
+        blobdescriptor: inmemory
+    filesystem:
+        rootdirectory: /var/lib/registry
+    tag:
+      concurrencylimit: 8
+http:
+    addr: :5000
+    debug:
+        addr: :5001
+        prometheus:
+            enabled: true
+            path: /metrics
+    headers:
+        X-Content-Type-Options: [nosniff]
+health:
+  storagedriver:
+    enabled: true
+    interval: 10s
+    threshold: 3

@@ -656,7 +656,7 @@ Features Changed
 
 * Updated the version of the CNCF Distribution registry, deployed for the image
   registry of a workshop session and for the image mirror of a workshop
-  environment, to 3.1.3. Workshop definitions need no change, but note that the
+  environment, to 3.1.4. Workshop definitions need no change, but note that the
   registry no longer serves images in the legacy Docker schema 1 format. For
   more details see [Enabling session image
   registry](enabling-session-image-registry).

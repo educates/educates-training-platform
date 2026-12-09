@@ -1,41 +1,40 @@
 #syntax=docker/dockerfile:1
 
-# The upstream registry image ships a binary built with an older Go
-# toolchain and dependency set than the current security fixes require.
-# Rebuild the same distribution release from source (pinned by commit)
-# with a current Go toolchain and the flagged modules raised to their
-# fixed versions, then overlay the binary on the official image so the
-# image configuration and entrypoint stay upstream's.
+# The distribution image ships the binary of its release as upstream built
+# it, and takes newer Go and dependency security fixes only when it is
+# rebuilt. Build the binary from the same distribution release, pinned by
+# commit, with the current Go patch release, then overlay it on upstream's
+# image so the image configuration and entrypoint stay upstream's.
+# A dependency whose fixed version the release doesn't require yet is
+# raised with `go get <module>@<version>`, then `go mod tidy` and
+# `go mod vendor`, before the build; the release's own go.mod and vendor
+# tree are used as they are otherwise.
 FROM --platform=$BUILDPLATFORM docker.io/library/golang:1.26 AS registry-build
 
 ARG TARGETARCH
 
 # Pin the exact Go release: the golang:1.26 image can lag a patch behind,
 # and the current patch carries stdlib security fixes the binary must have.
-ENV GOTOOLCHAIN=go1.26.11
+ENV GOTOOLCHAIN=go1.26.12
 
 RUN <<EOF
     set -eo pipefail
-    DISTRIBUTION_VERSION=3.1.3
-    DISTRIBUTION_COMMIT=a25b4b887db66da3a0e7d07c7b297a3a6153dadf
+    DISTRIBUTION_VERSION=3.1.4
+    DISTRIBUTION_COMMIT=fc2200e74c2adf7378c96147770e1c13f1fb286f
     git clone --depth 1 --branch v${DISTRIBUTION_VERSION} https://github.com/distribution/distribution /distribution
     cd /distribution
     test "$(git rev-parse HEAD)" = "${DISTRIBUTION_COMMIT}"
-    go get \
-        github.com/klauspost/compress@v1.20.2 \
-        golang.org/x/crypto@v0.58.0 \
-        golang.org/x/net@v0.61.0 \
-        golang.org/x/text@v0.43.0
-    go mod tidy
-    go mod vendor
     CGO_ENABLED=0 GOOS=linux GOARCH=${TARGETARCH} \
         go build -trimpath -ldflags "-s -w" -o /registry-binary ./cmd/registry
 EOF
 
-FROM registry:3.1.3
+# Upstream's image of DISTRIBUTION_VERSION, which the distribution release
+# publishes on ghcr.io.
+FROM ghcr.io/distribution/distribution:3.1.4
 
-# The official image takes Alpine's security fixes only when it is rebuilt,
+# Upstream's image takes Alpine's security fixes only when it is rebuilt,
 # so apply the ones Alpine has released since.
 RUN apk upgrade --no-cache
 
+COPY config.yml /etc/distribution/config.yml
 COPY --from=registry-build /registry-binary /bin/registry

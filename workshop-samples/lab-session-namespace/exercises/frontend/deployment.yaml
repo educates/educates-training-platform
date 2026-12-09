@@ -21,7 +21,7 @@ spec:
         runAsUser: 1001
       containers:
       - name: blog
-        image: ghcr.io/educates/lab-k8s-fundamentals-frontend:3.0
+        image: ghcr.io/educates/lab-k8s-fundamentals-frontend:3.0@sha256:df631d4f05e0b3fff28e5adcd1e85451a02f6166e0e62126e149f01489a67511
         securityContext:
           allowPrivilegeEscalation: false
           capabilities:

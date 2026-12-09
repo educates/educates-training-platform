@@ -67,10 +67,13 @@ need to `connect` to it, which will set our active kubeconfig to our vcluster.
 vcluster connect {{< param session_name >}}
 ```
 
-We can now verify that we have access to our new `development` cluster.
+The `vcluster connect` command keeps running in the first terminal, forwarding a local port to the
+vcluster, so we use the second terminal from now on. Once the vcluster is up, `vcluster connect`
+switches the kube context to it. The next command waits for that, then verifies that we have access
+to our new `development` cluster.
 
 ```execute-2
-kubectl get namespaces
+until kubectl config current-context | grep -q '^vcluster_{{< param session_name >}}_'; do sleep 5; done; kubectl get namespaces
 ```
 
 Let's now create some workload inside our vcluster.
@@ -102,8 +105,9 @@ Create an ingress for external access:
 kubectl create ingress hello --rule="hello-{{< param session_name >}}.{{< param ingress_domain >}}/=hello:8080" -n default
 ```
 
-Once it's ready, we can go ahead and access it.
+Once it's ready, we can go ahead and access it. The ingress takes a moment to be served after it is
+created, so we repeat `curl` until it answers.
 
 ```execute-2
-curl http://hello-{{< param session_name >}}.{{< param ingress_domain >}}
+until curl --silent --fail http://hello-{{< param session_name >}}.{{< param ingress_domain >}}; do sleep 2; done
 ```

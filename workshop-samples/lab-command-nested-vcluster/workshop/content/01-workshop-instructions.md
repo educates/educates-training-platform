@@ -46,10 +46,13 @@ need to `connect` to it, which will set our active kubeconfig to our vcluster.
 vcluster connect development
 ```
 
-We can now verify that we have access to our new `development` cluster.
+The `vcluster connect` command keeps running in the first terminal, forwarding a local port to the
+vcluster, so we use the second terminal from now on. Once the vcluster is up, `vcluster connect`
+switches the kube context to it. The next command waits for that, then verifies that we have access
+to our new `development` cluster.
 
 ```execute-2
-kubectl get namespaces
+until kubectl config current-context | grep -q '^vcluster_development_'; do sleep 5; done; kubectl get namespaces
 ```
 
 Let's now create some workload inside our vcluster.

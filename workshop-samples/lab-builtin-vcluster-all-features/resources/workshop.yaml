@@ -6,7 +6,7 @@ spec:
   title: "Test of builtin virtual cluster with all features"
   description: "Test of using builtin support for creating a virtual cluster with all features."
   publish:
-    image: $(image_repository)/labs-vcluster-testing/lab-builtin-vcluster-all-features-files:$(workshop_version)
+    image: $(image_repository)/lab-builtin-vcluster-all-features-files:$(workshop_version)
     files:
     - directory:
         path: .
@@ -20,7 +20,7 @@ spec:
   workshop:
     files:
     - image:
-        url: $(image_repository)/labs-vcluster-testing/lab-builtin-vcluster-all-features-files:$(workshop_version)
+        url: $(image_repository)/lab-builtin-vcluster-all-features-files:$(workshop_version)
   session:
     namespaces:
       budget: x-large

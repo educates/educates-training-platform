@@ -490,6 +490,18 @@ A fixture with neither a `sample` nor `files` uses files already published, as
   the session's own virtual cluster and deploys an application in it. The
   terminals have to show the CLI's version and that the virtual cluster was
   created.
+* `lab-examiner-actions` - The examiner actions sample. Each examiner test has
+  to show the result the sample says it ends in, a failure for those made to
+  fail, such as a test killed by its timeout, and a success for the others.
+  The walk submits the tests that take their input from a form, and clicks the
+  action that creates the file a test retrying without end waits for.
+* `lab-extension-packages` - The `lab-extension-packages` sample, with its
+  `greeter` extension package declared as an image, which the harness
+  publishes first. The terminals have to show the greeting of the package's
+  program, which runs by name from the package's `bin` directory on the `PATH`
+  with the configuration the package's setup script wrote, and the program's
+  path under `/opt/packages/greeter`. The fixture needs version 4.0, since a 3.x
+  install refuses a package given as an image.
 
 Most samples turn the session token off, and each fixture built from one turns
 it on, so its session has a service account token, as most workshops do.

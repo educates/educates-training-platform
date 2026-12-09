@@ -9,7 +9,8 @@
     "test": "node --test src/*.test.mjs ../lib/*.test.mjs"
   },
   "dependencies": {
-    "puppeteer-core": "25.16.0"
+    "puppeteer-core": "25.16.0",
+    "yaml": "2.9.1"
   },
   "volta": {
     "node": "24.16.0"

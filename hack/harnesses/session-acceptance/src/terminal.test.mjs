@@ -1,6 +1,40 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { TerminalTranscript } from "./terminal.mjs";
+import { TerminalTranscript, expectedLineProblems, matchExpectedLines } from "./terminal.mjs";
+
+const LINES = [
+  { page: "03-cluster-ingress", line: "[~] $ curl http://blog-s-1.labs-dev.educates.test/" },
+  { page: "03-cluster-ingress", line: "<title>Educates Blog</title>" },
+  { page: "04-cleanup", line: "deployment.apps \"blog\" deleted" },
+];
+
+test("each expected line is matched by the first output line it matches, with its page", () => {
+  const matched = matchExpectedLines([/<title>Educates Blog<\/title>/, /deleted$/], LINES);
+  assert.deepEqual(matched, [
+    { pattern: "<title>Educates Blog<\\/title>", page: "03-cluster-ingress", line: "<title>Educates Blog</title>" },
+    { pattern: "deleted$", page: "04-cleanup", line: "deployment.apps \"blog\" deleted" },
+  ]);
+});
+
+test("an expected line no output line matches is left unmatched", () => {
+  assert.deepEqual(matchExpectedLines([/no healthy upstream/], LINES), [{ pattern: "no healthy upstream", page: null, line: null }]);
+});
+
+test("a command an action typed never matches an expected line, only its output does", () => {
+  assert.deepEqual(matchExpectedLines([/blog-s-1/], LINES), [{ pattern: "blog-s-1", page: null, line: null }]);
+  const continued = [{ page: "p", line: "> http://blog-s-1.labs-dev.educates.test/" }];
+  assert.deepEqual(matchExpectedLines([/blog-s-1/], continued), [{ pattern: "blog-s-1", page: null, line: null }]);
+});
+
+test("a fixture expecting no lines has nothing to match and no problem from it", () => {
+  assert.deepEqual(matchExpectedLines([], LINES), []);
+  assert.deepEqual(expectedLineProblems(matchExpectedLines([], LINES)), []);
+});
+
+test("an expected line no output line matched is a problem of the fixture, a matched one is not", () => {
+  const matched = matchExpectedLines([/<title>Educates Blog<\/title>/, /no healthy upstream/], LINES);
+  assert.deepEqual(expectedLineProblems(matched), ["terminal: no line the terminals showed matched the expected line /no healthy upstream/"]);
+});
 
 test("the transcript keeps every line once, with the page it first showed on", () => {
   const transcript = new TerminalTranscript();

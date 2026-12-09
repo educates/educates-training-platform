@@ -8,6 +8,7 @@ import { consoleLog, kubectlChecks, tunnelCheck, waitForSessionPod } from "./che
 import { copyPasteProblems, runCopyPaste } from "./copypaste.mjs";
 import { workshopName } from "./portal.mjs";
 import { fixtureProbes, probeChecks, probeProblems, sendFromHost } from "./probes.mjs";
+import { expectedLineProblems, matchExpectedLines } from "./terminal.mjs";
 import { DASHBOARD_STYLESHEET, PORTAL_STYLESHEET, checkTheme, themeOutcome } from "./theme.mjs";
 import { websocketChecks, websocketProblems } from "./websockets.mjs";
 
@@ -137,6 +138,11 @@ export async function runFixture(h, fixture) {
     if (!result.walk.completed) result.problems.push("the walk did not reach the last instruction page");
     for (const f of result.walk.failed) result.problems.push(`walk: ${f.page}${f.action !== undefined ? ` action ${f.action}` : ""}: ${f.error}`);
     for (const e of result.walk.terminalErrors) result.problems.push(`terminal error on ${e.page}: ${e.line}`);
+    if (fixture.expectTerminalLines.length) {
+      result.expectedTerminalLines = matchExpectedLines(fixture.expectTerminalLines, result.walk.terminalLines);
+      log("expected-terminal-lines", { lines: result.expectedTerminalLines });
+      result.problems.push(...expectedLineProblems(result.expectedTerminalLines));
+    }
 
     if (result.features.probes) {
       say("sending the probes due at the end of the walk");

@@ -11,6 +11,22 @@ export function isTerminalError(line, ignore = []) {
   return TERMINAL_ERROR.test(line) && !TERMINAL_INPUT.test(line) && !ignore.some((r) => r.test(line));
 }
 
+// matchExpectedLines takes the regular expressions a fixture expects the
+// terminals to show and the walk's lines, and returns for each the first
+// line it matched and that line's page, or nulls when none did. As for the
+// error rule, commands the actions typed are not output and never match.
+export function matchExpectedLines(expected, lines) {
+  const output = lines.filter((l) => !TERMINAL_INPUT.test(l.line));
+  return expected.map((r) => {
+    const found = output.find((l) => r.test(l.line));
+    return { pattern: r.source, page: found?.page ?? null, line: found?.line ?? null };
+  });
+}
+
+export function expectedLineProblems(matched) {
+  return matched.filter((m) => m.line === null).map((m) => `terminal: no line the terminals showed matched the expected line /${m.pattern}/`);
+}
+
 // TerminalTranscript holds every line the terminals showed, each once, with
 // the page it first showed on. xterm renders only the visible rows, so the
 // walk adds what the terminals show after each action and page.

@@ -159,6 +159,9 @@ function fixtureSection(r) {
         `${r.walk.clicked} actions clicked, ${r.walk.skipped} skipped (dashboard:open-url)`,
     );
   }
+  for (const e of r.expectedTerminalLines ?? []) {
+    out.push(`- Expected terminal line /${e.pattern}/: ${e.line === null ? "NOT shown" : `shown on ${e.page} as \`${e.line.slice(0, 200)}\``}`);
+  }
   if (r.kubectl) {
     out.push(`- Context namespace in the workshop container: ${r.kubectl.contextNamespace}`);
     for (const id of ["getOwnNamespace", "listNamespaces", "listPods"]) {

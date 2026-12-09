@@ -29,9 +29,10 @@ For each fixture workshop, the harness takes these steps in order:
   `dashboard:open-url`, which opens a browser window that stalls a headless
   page. It keeps every line the terminals show and reports each that looks like
   an error, and checks that the workshop dashboard serves the web site theme.
-* When the fixture asks for it, it sends HTTP probes from this host after an
-  instruction page or at the end of the walk, as [the probes](#the-probes)
-  describes, and checks that the terminals showed the lines it expects.
+* When the fixture asks for it, it sends HTTP probes from this host or from a
+  page of the session after an instruction page or at the end of the walk, as
+  [the probes](#the-probes) describes, and checks that the terminals showed the
+  lines it expects.
 * When the fixture asks for it, it connects websockets through the session's
   ingresses with and without the session's login, as [the websocket
   step](#the-websocket-step) describes.
@@ -403,8 +404,8 @@ Each fixture is a directory under `fixtures/` holding the `Workshop` definition,
   show during the walk. Each has to match at least one line of the workshop's
   output, which a command an action types is not, so that a learner's own
   `curl` counts only when it shows the page.
-* `probes` - HTTP requests sent from this host, each with the answer it
-  expects, as [the probes](#the-probes) describes.
+* `probes` - HTTP requests sent from this host or from a page of the session,
+  each with the answer it expects, as [the probes](#the-probes) describes.
 * `since` - The platform version the fixture needs, as a string such as `"4.0"`.
   The harness checks its form and keeps it with the fixture, and runs the
   fixture whatever version it names.
@@ -431,7 +432,9 @@ A fixture with neither a `sample` nor `files` uses files already published, as
   image, with kubectl under the default `admin` role and the console. A probe at
   the end of the walk expects the blog, which the workshop exposes on
   `blog-<session>.<domain>` through an Ingress, to answer HTTP 200 with its
-  title over `http://`.
+  title over `http://`. Two probes from the session expect its slides, on
+  reveal.js 4.x, to answer with their title slide, and the reveal.js 4.x script
+  they load, `dist/reveal.js`, to be served.
 * `terminal-view` - The terminal actions sample under `role: view`, with the
   console.
 * `terminal-custom-edit` - The terminal actions sample under `role: custom`,
@@ -441,6 +444,11 @@ A fixture with neither a `sample` nor `files` uses files already published, as
   with a Role in the session namespace on `pods`, `pods/log`, `services` and
   `deployments` and nothing on namespaces, with the console.
 * `dashboard-console` - The dashboard actions sample, with the console.
+* `dashboard-slides` - The dashboard actions sample, with slides of its own on
+  reveal.js 3.x and a page whose action opens the Slides tab. After that page, a
+  probe from the session expects the slides to answer HTTP 200 with their title
+  slide. Note that the base image bundles no reveal.js 3.x, so the slides' own
+  page is served but the reveal.js files it loads are not.
 * `terminal-vcluster` - The terminal actions sample with a virtual cluster,
   where kubectl and the console use the virtual cluster.
 * `ssh-tunnel` - The SSH remote access sample, which connects back over the
@@ -467,10 +475,10 @@ names its image after itself under `$(image_repository)` and tags it
 The probes
 ----------
 
-A fixture whose `fixture.json` lists `probes` has each sent as an HTTP `GET`
-from this host to the router address, naming the URL's host in the TLS server
-name and the `Host` header. For example, the probe of `lab-k8s-fundamentals` on
-its blog is:
+A fixture whose `fixture.json` lists `probes` has each sent as an HTTP `GET`, by
+default from this host to the router address, naming the URL's host in the TLS
+server name and the `Host` header. For example, the probe of
+`lab-k8s-fundamentals` on its blog is:
 
 ```
 {
@@ -492,7 +500,8 @@ Each probe takes these keys:
 * `after` - The slug of the instruction page after which the probe is sent,
   once the walk has clicked the page's actions. Without it, the probe is sent at
   the end of the walk.
-* `from` - Where the probe is sent from. Only `host`, the default, is supported.
+* `from` - Where the probe is sent from, `host` for this host, the default, or
+  `session` for a page of the session in Chrome, with the session's login.
 
 A probe never follows a redirect, so a `301` where a `200` was expected fails
 it, and the report shows the `Location` it pointed to. The probe is sent every 5
@@ -506,6 +515,41 @@ protocol the probe used.
 
 A probe naming a page the walk never finished is not sent and fails, so that
 every probe a fixture lists shows in the report.
+
+A probe with `"from": "session"` reaches what answers a request without the
+session's login with a redirect or HTTP 401, such as the slides and a session
+ingress with the `session` authentication type. For example, the probe of
+`lab-k8s-fundamentals` on its slides is:
+
+```
+{
+  "url": "$(ingress_protocol)://$(session_name).$(ingress_domain)/slides/",
+  "from": "session",
+  "status": 200,
+  "marker": "<h2>Kubernetes Fundamentals</h2>"
+}
+```
+
+The harness loads the probe's URL in a new page of the fixture's Chrome, which
+logs in through the training portal as the dashboard's own frames do, as the
+pages of [the websocket step](#the-websocket-step) do. The page is on the
+probe's own host, the session's hostname or another, such as that of a session
+ingress. From that page the harness sends the `GET` with `fetch`, following no
+redirect, and judges and reports the answer as for a probe from this host.
+
+Note that Chrome hides a redirect's status and `Location` from the page. The
+harness takes them from what Chrome's network reports for the request, through
+the DevTools protocol.
+
+A probe from the session whose page lands on another host, such as the training
+portal's login page, gets no answer, and the report says where the page landed.
+Each attempt loads the page again, waiting up to a minute for it, and the
+request from it waits 15 seconds for an answer.
+
+The harness refuses a probe from the session whose URL names a host outside
+`$(ingress_domain)`. This is because the session's login, and the harness's
+mapping of the cluster's names to the router address in Chrome, hold only for
+that domain.
 
 The terminal copy and paste step
 --------------------------------
@@ -684,7 +728,8 @@ that can't pull its image, and the websocket step's probes, its judgement of
 them and the websocket frames it sends and reads.
 
 They cover reading a fixture's `fixture.json` and refusing a malformed one, the
-HTTP probes from their URL templates to their judgement and retries, and the
+HTTP probes from their URL templates to their judgement and retries, with the
+probes from the session and the redirects Chrome hides from their pages, and the
 terminal lines the walk keeps and matches against a fixture's expected lines.
 
 To run them, with the tests of the modules in [`lib/`](../lib/) that the harness

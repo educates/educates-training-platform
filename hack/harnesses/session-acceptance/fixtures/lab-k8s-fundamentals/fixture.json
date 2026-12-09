@@ -1,5 +1,5 @@
 {
-  "summary": "lab-k8s-fundamentals 9.0 from its published files image: a kubectl workshop under the default admin role, with the console, and a probe on the blog its learner exposes through an Ingress",
+  "summary": "lab-k8s-fundamentals 9.0 from its published files image: a kubectl workshop under the default admin role, with the console, a probe on the blog its learner exposes through an Ingress, and probes from the session on its slides on reveal.js 4.x",
   "ignoreTerminalLines": [
     "^Error Log File\\s+: /dev/stderr"
   ],
@@ -8,6 +8,18 @@
       "url": "http://blog-$(session_namespace).$(ingress_domain)/",
       "status": 200,
       "marker": "<title>Educates Blog</title>"
+    },
+    {
+      "url": "$(ingress_protocol)://$(session_name).$(ingress_domain)/slides/",
+      "from": "session",
+      "status": 200,
+      "marker": "<h2>Kubernetes Fundamentals</h2>"
+    },
+    {
+      "url": "$(ingress_protocol)://$(session_name).$(ingress_domain)/slides/dist/reveal.js",
+      "from": "session",
+      "status": 200,
+      "marker": "reveal.js 4."
     }
   ]
 }

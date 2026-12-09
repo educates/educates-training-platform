@@ -5,7 +5,10 @@ This directory holds a harness that drives real workshop sessions on a local
 cluster the way a workshop user would, and reports what it saw. You can run it
 to check a build of Educates on a local cluster of its own, as [running a
 harness on a cluster of its
-own](../README.md#running-a-harness-on-a-cluster-of-its-own) describes.
+own](../README.md#running-a-harness-on-a-cluster-of-its-own) describes. You can
+also run it against a cluster running an Educates 3.x release, to tell which
+features worked in the last release, as [running against a 3.x
+release](#running-against-a-3x-release) describes.
 
 Its test training portal takes a web site theme from a Secret in another
 namespace, as [the web site theme](#the-web-site-theme) describes. With
@@ -91,7 +94,9 @@ Before you run the harness, you need the following:
 * A running local cluster with Educates installed, the default one or a named
   one. [local-cluster.sh](../local-cluster.sh) creates a named one from a local
   build, served over HTTPS or over plain HTTP with `--insecure`, as the
-  [harnesses README](../README.md) describes.
+  [harnesses README](../README.md) describes. A cluster running a 3.x release
+  is selected by its kube context instead, as [running against a 3.x
+  release](#running-against-a-3x-release) describes.
 * The `educates` CLI of the build under test. It defaults to this checkout's
   `client-programs/bin/educates-<os>-<arch>`, which `make local-build` writes,
   since the `educates` on your `PATH` may be another build.
@@ -110,8 +115,9 @@ Before you run the harness, you need the following:
   `educates local secrets add ca` arranges. Chrome needs neither, since the
   harness maps the cluster's names to the router address in Chrome itself and
   accepts its certificate.
-* The router, which `educates local cluster create` makes, running and sending
-  the cluster's domain to the cluster, as `educates local router status` shows.
+* For a local cluster, the router, which `educates local cluster create` makes,
+  running and sending the cluster's domain to the cluster, as
+  `educates local router status` shows.
 
 Running the harness
 -------------------
@@ -141,6 +147,18 @@ Chrome reaches the cluster at the router address.
 
 Note that the harness refuses to start when the router does not run, or does not
 send the cluster's domain to the cluster.
+
+The harness tells the platform a cluster runs by its CRDs. A cluster with the
+`EducatesClusterConfig` CRD runs version 4, and one with the `TrainingPortal`
+CRD but not the `EducatesClusterConfig` CRD runs 3.x. A local cluster has to run
+version 4, and a 3.x cluster is selected with `--context` and
+`--ingress-address`, as [running against a 3.x
+release](#running-against-a-3x-release) describes.
+
+On version 4 the harness reads the version of the install from the
+`SessionManager` status, `status.installedVersion`. On 3.x it takes the version
+of the 3.x CLI driving it, since a 3.x install records none. It skips a fixture
+whose `since` names a later version, as [fixtures](#fixtures) describes.
 
 To reach a cluster served over plain HTTP, the harness's Chrome runs with its
 `HttpsFirstBalancedModeAutoEnable` feature turned off. Chrome turns its
@@ -180,7 +198,12 @@ The harness takes these options:
 
 * `--local-cluster <name>` - The named local cluster to drive. An empty value,
   as in `--local-cluster=`, selects the default local cluster.
-* `--cli <path>` - The `educates` CLI of the build under test.
+* `--context <name>` - Drive the cluster of this kube context instead, from
+  `~/.kube/config`, running version 4 or 3.x. It needs `--ingress-address`.
+* `--ingress-address <ip>` - With `--context`, the IP address the cluster's
+  ingress answers on from this host.
+* `--cli <path>` - The `educates` CLI of the build under test, or on a 3.x
+  install the 3.x CLI of its release.
 * `--profile quick|full` - The [profile](#profiles) of the run.
 * `--fixtures <a,b,...>` - Run only these fixtures.
 * `--list-fixtures` - Print the fixtures and exit.
@@ -190,7 +213,7 @@ The harness takes these options:
   in this directory.
 * `--portal <name>` - The test portal's name, `session-acceptance` by default.
 * `--authenticated-mirror` - Pull the workshop image from [the authenticated
-  mirror](#the-authenticated-mirror).
+  mirror](#the-authenticated-mirror). Version 4 only.
 * `--withhold-pull-secret` - With `--authenticated-mirror`, name no pull secret
   for the mirror, so that sessions can't pull the workshop image, as a negative
   control.
@@ -273,6 +296,164 @@ hack/harnesses/session-acceptance/run.sh --local-cluster mycheck --authenticated
 This will fail every fixture it runs, since their sessions can't pull the
 workshop image.
 
+Running against a 3.x release
+-----------------------------
+
+The harness can drive a cluster running an Educates 3.x release, so that a run
+there shows which features worked in the last release, for a comparison with a
+run against a build of `develop`. It tells a 3.x install by the absence of the
+`EducatesClusterConfig` CRD.
+
+A 3.x local cluster can't run beside the version 4 local clusters. Its kind
+cluster is always named `educates`, as the version 4 default local cluster is.
+It publishes ports 80 and 443, which the router holds, and its DNS resolver
+container has the name of the version 4 resolver's. The commands below
+therefore remove the version 4 default cluster, the router and the resolver
+first, and put them back at the end. They keep the local registry,
+`educates-registry`, and the registry mirrors, which the 3.x CLI uses by the
+same names.
+
+Note that the contents of the version 4 default cluster are lost. The named
+local clusters keep running, but can't be reached until the router is back.
+
+To remove the version 4 default cluster, the router and the resolver, run:
+
+```
+educates local cluster delete
+docker rm -f educates-router
+educates local resolver delete
+```
+
+This will delete the default local cluster, keeping its config in the data
+home, and the router and the resolver containers.
+
+To install the 3.8.0 CLI, and run it with a data home of its own so that the
+version 4 data home, with its configs, CA root and secrets cache, stays as it
+is, run:
+
+```
+educatesenv install 3.8.0
+educates3() { XDG_DATA_HOME=/tmp/educates-3.8.0 ~/.educatesenv/bin/educates-3.8.0 "$@"; }
+```
+
+The 3.x cluster is served over HTTPS on `v38.educates.test`, with a wildcard
+certificate signed by the CA root of the version 4 secrets cache, which this
+host already trusts. Only the certificate and the CA's public certificate go
+into the 3.x secrets cache and the cluster. To sign the certificate with the CA
+root `educates-ca`, as `educates local secrets add ca educates-ca` created it,
+and cache it for the 3.x CLI, run:
+
+```
+mkdir -p /tmp/educates-3.8.0/certs && cd /tmp/educates-3.8.0/certs
+root=$(educates local secrets view educates-ca-root-key-pair | sed -n 's/^Location: *//p')
+kubectl label --local -f "$root" x=y -o jsonpath='{.data.tls\.crt}' | base64 -d > ca.crt
+kubectl label --local -f "$root" x=y -o jsonpath='{.data.tls\.key}' | base64 -d > ca.key
+openssl req -new -newkey rsa:2048 -nodes -keyout tls.key -subj '/CN=*.v38.educates.test' -out tls.csr
+printf 'subjectAltName=DNS:*.v38.educates.test\nextendedKeyUsage=serverAuth\n' > tls.ext
+openssl x509 -req -in tls.csr -CA ca.crt -CAkey ca.key -CAcreateserial -days 30 -extfile tls.ext -out tls.crt
+rm ca.key
+educates3 local secrets add tls v38.educates.test-tls --cert tls.crt --key tls.key --domain v38.educates.test
+educates3 local secrets add ca v38.educates.test-ca --cert ca.crt --domain v38.educates.test
+```
+
+This will read the CA root's certificate and key from its file in the version 4
+secrets cache, which `educates local secrets view` names, sign the certificate
+for 30 days and delete the copy of the key.
+
+The 3.x install copies each Secret its install configuration names under
+`websiteStyling.themeDataRefs` into its `educates` namespace, where the training
+portals take their themes from. The harness's web site theme reaches a 3.x
+install this way, so the install configuration has to name it. Write the
+install configuration, `/tmp/educates-3.8.0/config.yaml`, as follows:
+
+```
+clusterInfrastructure:
+  provider: kind
+clusterIngress:
+  domain: v38.educates.test
+websiteStyling:
+  themeDataRefs:
+  - name: session-acceptance-theme
+    namespace: session-acceptance-theme
+```
+
+The entry names the Secret of the test portal's theme, `<portal>-theme` in a
+namespace of the same name, so a run with another `--portal` needs an entry of
+its own. The harness refuses to start when the install configuration doesn't
+name the theme.
+
+To create the 3.x local cluster and its DNS resolver, run:
+
+```
+educates3 local cluster create --config /tmp/educates-3.8.0/config.yaml
+educates3 local resolver deploy --config /tmp/educates-3.8.0/config.yaml
+```
+
+This will create the kind cluster `educates`, with the kube context
+`kind-educates`, install Educates 3.8.0 on it with the cached certificate, and
+start the 3.x resolver, which answers the cluster's names with this host's
+address.
+
+To run every fixture against it, run:
+
+```
+hack/harnesses/session-acceptance/run.sh --context kind-educates --ingress-address 127.0.0.1 --cli ~/.educatesenv/bin/educates-3.8.0
+```
+
+A run against a 3.x install takes these options:
+
+* `--context` - The kube context of the 3.x cluster, `kind-educates`. The
+  harness runs every `educates` command with `--kubeconfig` and `--context` in
+  place of `--local-cluster`.
+* `--ingress-address` - The address the cluster's ingress answers on from this
+  host, where Chrome, the probes and the websocket step send their requests.
+  The 3.x kind cluster publishes ports 80 and 443 on every address of this
+  host, so `127.0.0.1` reaches it.
+* `--cli` - The 3.x CLI of the release. The harness reads its version with
+  `educates version`, since the 3.x CLI has no `--full`, and takes it as the
+  install's version. It refuses a CLI that doesn't report a 3.x version.
+
+A 3.x run differs from a version 4 run in these ways:
+
+* The ingress domain and protocol come from the session manager's install
+  configuration, the key `educates-operator-config.yaml` of the Secret the
+  `session-manager` Deployment in `educates` mounts as its config. The domain is
+  `clusterIngress.domain`. The protocol is `clusterIngress.protocol` when set,
+  else `https` when `clusterIngress` names a TLS certificate, else `http`, as
+  the 3.x session manager takes it.
+* The robot credentials come from the `TrainingPortal` status itself, under
+  `status.educates.credentials.robot` and `status.educates.clients.robot`.
+* The harness creates and removes the theme's Secret as on version 4, but
+  changes no `SessionManager`, which 3.x has not.
+* `--authenticated-mirror` is refused with exit status 2. This is because a 3.x
+  install takes its image pull secrets when it is deployed.
+* Fixture images are tagged `v3-kind-educates`, so a 3.x run never overwrites
+  the images of a version 4 run in the shared local registry.
+* A fixture whose `since` names version 4 is skipped, and reported as not
+  applicable.
+
+To remove the 3.x local cluster and its resolver, run:
+
+```
+educates3 local cluster delete
+educates3 local resolver delete
+```
+
+Note that `local cluster delete` is run without `--all`, which would also
+delete the local registry and the registry mirrors the version 4 local clusters
+share.
+
+To put back the version 4 default cluster, the router and the resolver, run
+with the `educates` CLI of your version 4 install:
+
+```
+educates local cluster create
+educates local resolver deploy
+```
+
+This will create the default local cluster from the config it kept, and the
+router with it, which serves every local cluster again.
+
 The test portal
 ---------------
 
@@ -290,8 +471,10 @@ time lets the portal delete a session in the middle of a console hold.
 Sessions are requested through the portal's REST API as its robot client. The
 robot credentials come from the Secret the status of the `TrainingPortal` names
 under `status.educates.credentialSecrets.robot`, in the portal's namespace, with
-the keys `username`, `password`, `client-id` and `client-secret`. The report
-names the Secret.
+the keys `username`, `password`, `client-id` and `client-secret`. When the
+status names no Secret, as on 3.x, they come from the status itself, under
+`status.educates.credentials.robot` and `status.educates.clients.robot`. The
+report says where they came from.
 
 Session requests are spaced 10 seconds apart, and one that fails with a server
 error is retried twice, with a note in the report. This is because the portal
@@ -335,6 +518,13 @@ does in a few seconds while the session manager keeps running. At the end the
 harness takes the theme out of `spec.themes`, which removes the chart's
 `SecretCopier` and with it the copy in `educates`, and deletes the theme's
 namespace. A theme an interrupted run left is replaced by the next run's.
+
+On 3.x the install configuration names the theme's Secret under
+`websiteStyling.themeDataRefs` instead of `spec.themes`, and a `SecretCopier`
+of the install copies it into `educates`, as [running against a 3.x
+release](#running-against-a-3x-release) describes. The harness then changes no
+custom resource for the theme. It creates the Secret, waits for the copy and
+at the end deletes the theme's namespace.
 
 The authenticated mirror
 ------------------------
@@ -425,8 +615,9 @@ Each fixture is a directory under `fixtures/` holding the `Workshop` definition,
 * `probes` - HTTP requests sent from this host or from a page of the session,
   each with the answer it expects, as [the probes](#the-probes) describes.
 * `since` - The platform version the fixture needs, as a string such as `"4.0"`.
-  The harness checks its form and keeps it with the fixture, and runs the
-  fixture whatever version it names.
+  The harness skips the fixture on an install of an earlier version, and
+  reports it as not applicable. A pre-release counts as the version it leads
+  to, so a `since` of `"4.0"` applies to `4.0.0-alpha.1`.
 * `terminalCopyPaste` - When `true`, runs [the terminal copy and paste
   step](#the-terminal-copy-and-paste-step) in the session.
 * `websockets` - When `true`, runs [the websocket step](#the-websocket-step) in
@@ -440,8 +631,10 @@ the key.
 A fixture can also hold a `files` directory of workshop files of its own. The
 harness copies the sample, then puts the fixture's own files over it and the
 fixture's definition in place of the sample's. It publishes the workshop files
-to the local registry with `educates workshop publish`, tagged with the
-cluster's name, and deploys the workshop.
+to the local registry with `educates workshop publish` and deploys the
+workshop. The files are tagged with the name of the local cluster, or `default`
+for the default local cluster. For a cluster selected with `--context` they are
+tagged with the platform and the context, as `v3-kind-educates`.
 
 A fixture with neither a `sample` nor `files` uses files already published, as
 `lab-k8s-fundamentals` does. The fixtures are:
@@ -551,8 +744,9 @@ The probes
 ----------
 
 A fixture whose `fixture.json` lists `probes` has each sent as an HTTP `GET`, by
-default from this host to the router address, naming the URL's host in the TLS
-server name and the `Host` header. For example, the probe of
+default from this host to the router address, or to the ingress address of a
+cluster selected with `--context`, naming the URL's host in the TLS server name
+and the `Host` header. For example, the probe of
 `lab-k8s-fundamentals` on its blog is:
 
 ```
@@ -624,8 +818,8 @@ for it, and the request from it waits 15 seconds for an answer.
 
 The harness refuses a probe from the session whose URL names a host outside
 `$(ingress_domain)`. This is because the session's login, and the harness's
-mapping of the cluster's names to the router address in Chrome, hold only for
-that domain.
+mapping of the cluster's names to its router or ingress address in Chrome, hold
+only for that domain.
 
 The terminal copy and paste step
 --------------------------------
@@ -742,7 +936,8 @@ For each entry the step connects twice:
   From that page it opens a websocket to the same hostname and path, sends a
   message and waits for it to come back. Every entry has to connect and echo.
 * Without a login, from this host. It sends the upgrade request with no cookie
-  to the router address, naming the entry's hostname. An entry with the `none`
+  to the router address, or to the ingress address of a cluster selected with
+  `--context`, naming the entry's hostname. An entry with the `none`
   authentication type has to connect and echo, and one with the `session` type
   has to refuse the upgrade with HTTP 401.
 
@@ -758,8 +953,10 @@ The report
 
 The results directory holds the following:
 
-* `report.md` - The run's cluster, CLI, profile, robot credentials source, web
-  site theme and mirror, and a summary table. For each fixture it shows the
+* `report.md` - The run's cluster, platform and version, where the ingress
+  domain and protocol came from, CLI, profile, robot credentials source, web
+  site theme and mirror, the fixtures not applicable to the install, and a
+  summary table. For each fixture it shows the
   workshop image and pull secrets with the mirror, whether the portal and the
   dashboard served the theme, its walk and each expected terminal line with
   the line that matched it, each kubectl check with the first lines of its
@@ -771,6 +968,9 @@ The results directory holds the following:
   terminals showed during the walk, `log.jsonl`, the event log of the session,
   and screenshots of each instruction page and console probe, and of the
   terminal after each platform's copy and paste cases.
+
+A fixture not applicable to the install has a row of its own in the summary
+table, marked `N/A`.
 
 For a fixture with HTTP probes, the summary table counts the probes that passed.
 The fixture's section shows a table of its probes, each with its URL, where it
@@ -807,6 +1007,12 @@ They cover reading a fixture's `fixture.json` and refusing a malformed one, the
 HTTP probes from their URL templates to their judgement and retries, with the
 probes from the session and the redirects Chrome hides from their pages, and the
 terminal lines the walk keeps and matches against a fixture's expected lines.
+
+They cover telling version 4 from 3.x by the cluster's CRDs, and reading the
+ingress domain, protocol and web site themes from a 3.x install configuration.
+They also cover the install's version, skipping the fixtures whose `since`
+names a later one, and reading robot credentials from a Secret or from the
+portal's status.
 
 They also cover judging the results the walk's actions showed against a
 fixture's expected results, and publishing a fixture's extension packages before

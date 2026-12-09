@@ -30,7 +30,7 @@ spec:
           url: ghcr.io/educates/educates-extension-packages/vcluster:v0.30.3
   session:
     namespaces:
-      budget: large 
+      budget: x-large
       security:
         policy: baseline
     applications:

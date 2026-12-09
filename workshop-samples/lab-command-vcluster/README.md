@@ -11,9 +11,14 @@ The vcluster CLI comes from the vcluster extension package. The session objects
 create the service account the virtual cluster runs as, labelled so that the
 vcluster Helm release can adopt it, and bind the `edit` cluster role to it. The
 workshop leaves the session token on, since the CLI installs the virtual cluster
-with the workshop user's access to the session namespace. To run it, publish the
-workshop files and deploy the workshop from this directory with
-`educates workshop publish` and `educates cluster workshop deploy`.
+with the workshop user's access to the session namespace.
+
+The workshop asks for the `x-large` budget. This is because the control plane of
+the virtual cluster has a memory limit of 4Gi, all that the `large` budget
+allows, which would leave no room for the pods the virtual cluster syncs to the
+session namespace. To run it, publish the workshop files and deploy the workshop
+from this directory with `educates workshop publish` and
+`educates cluster workshop deploy`.
 
 ```
 apiVersion: training.educates.dev/v1beta1
@@ -29,6 +34,8 @@ spec:
         image:
           url: ghcr.io/educates/educates-extension-packages/vcluster:v0.30.3
   session:
+    namespaces:
+      budget: x-large
     applications:
       vcluster:
         enabled: false

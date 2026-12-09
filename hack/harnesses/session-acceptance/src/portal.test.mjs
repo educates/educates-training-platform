@@ -75,6 +75,27 @@ test("the extension packages a fixture lists are read as directories of its work
   assert.deepEqual(f.packages, ["packages/greeter"]);
 });
 
+test("a fixture expects no action results unless it lists them", () => {
+  const [f] = loaded({ "terminal-view": { sample: "lab-terminal-actions" } });
+  assert.deepEqual(f.expectActionResults, []);
+});
+
+test("the results a fixture expects of actions are read per page and title", () => {
+  const [f] = loaded({
+    "lab-examiner-actions": {
+      expectActionResults: {
+        "01-basic-test": { "Examiner: Verify test passes": "success", "Examiner: Verify test fails": "failure" },
+        "06-inputs-form": { "Task: Submit your name": "success" },
+      },
+    },
+  });
+  assert.deepEqual(f.expectActionResults, [
+    { page: "01-basic-test", title: "Examiner: Verify test passes", result: "success" },
+    { page: "01-basic-test", title: "Examiner: Verify test fails", result: "failure" },
+    { page: "06-inputs-form", title: "Task: Submit your name", result: "success" },
+  ]);
+});
+
 test("a fixture.json that is missing or not JSON is refused, naming the fixture", () => {
   assert.throws(() => loaded({ "no-meta": null }), /fixture no-meta: can't read fixture\.json/);
   assert.throws(() => loaded({ broken: "{ summary: " }), /fixture broken: fixture\.json is not valid JSON/);
@@ -106,6 +127,13 @@ for (const [why, meta, message] of [
   ["a package that is not a path", { packages: [7] }, /packages\[0\] must be a directory of the workshop files/],
   ["a package outside the workshop files", { packages: ["../greeter"] }, /packages\[0\] must be a directory of the workshop files/],
   ["a package given as an absolute path", { packages: ["/tmp/greeter"] }, /packages\[0\] must be a directory of the workshop files/],
+  ["action results that are not keyed by page", { expectActionResults: ["success"] }, /expectActionResults must map page slugs to the results of their actions/],
+  ["a page whose results are not keyed by title", { expectActionResults: { "01-basic-test": "success" } }, /expectActionResults\["01-basic-test"\] must map action titles to results/],
+  [
+    "an action result the walk can't observe",
+    { expectActionResults: { "01-basic-test": { "Examiner: Verify test passes": "passed" } } },
+    /expectActionResults\["01-basic-test"\]\["Examiner: Verify test passes"\] must be success or failure/,
+  ],
 ]) {
   test(`a fixture.json with ${why} is refused, naming the fixture`, () => {
     assert.throws(

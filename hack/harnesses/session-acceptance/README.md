@@ -27,8 +27,12 @@ For each fixture workshop, the harness takes these steps in order:
   kube context.
 * It walks every instruction page and clicks every action, skipping
   `dashboard:open-url`, which opens a browser window that stalls a headless
-  page. It keeps every line the terminals show and reports each that looks like
-  an error, and checks that the workshop dashboard serves the web site theme.
+  page. An action that takes its input from a form, such as an examiner test
+  with `inputs`, ignores a click, so the walk submits its form with the values
+  the form shows. It keeps every line the terminals show and reports each that
+  looks like an error, records the result each action shows when the walk
+  leaves its page, and checks that the workshop dashboard serves the web site
+  theme.
 * When the fixture asks for it, it sends HTTP probes from this host or from a
   page of the session after an instruction page or at the end of the walk, as
   [the probes](#the-probes) describes, and checks that the terminals showed the
@@ -64,6 +68,8 @@ conditions:
   expects, with its marker in the body when it names one.
 * For a fixture with expected terminal lines, each matched at least one line
   the terminals showed during the walk.
+* For a fixture with expected action results, each action it names showed the
+  result it expects when the walk left its page.
 * For a fixture with extension packages, each was published, as [the extension
   packages](#the-extension-packages) describes.
 * For a fixture with the copy and paste step, every shortcut behaved as the key
@@ -406,6 +412,12 @@ Each fixture is a directory under `fixtures/` holding the `Workshop` definition,
   show during the walk. Each has to match at least one line of the workshop's
   output, which a command an action types is not, so that a learner's own
   `curl` counts only when it shows the page.
+* `expectActionResults` - The result actions have to show when the walk leaves
+  their page, `success` or `failure`, keyed by the page's slug and then by the
+  action's title as the page shows it, prefix included. For example,
+  `lab-examiner-actions` expects `"Examiner: Verify test fails"` on
+  `01-basic-test` to show `failure`. An action still running shows `pending`,
+  and one that never ran, `not run`, and neither passes.
 * `packages` - Directories of the fixture's workshop files, each holding the
   source of an extension package that the harness publishes before it deploys
   the fixture, as [the extension packages](#the-extension-packages) describes.
@@ -783,8 +795,10 @@ HTTP probes from their URL templates to their judgement and retries, with the
 probes from the session and the redirects Chrome hides from their pages, and the
 terminal lines the walk keeps and matches against a fixture's expected lines.
 
-They also cover publishing a fixture's extension packages before its workshop
-files and its deploy, with a fixture left undeployed when one fails to publish.
+They also cover judging the results the walk's actions showed against a
+fixture's expected results, and publishing a fixture's extension packages before
+its workshop files and its deploy, with a fixture left undeployed when one fails
+to publish.
 
 To run them, with the tests of the modules in [`lib/`](../lib/) that the harness
 shares with the other harnesses, run:

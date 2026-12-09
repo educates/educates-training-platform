@@ -1,6 +1,7 @@
 // The run's report: a table to read at a glance and, per fixture, what was
 // observed, current behaviour included.
 
+import { describeActionResult } from "./actions.mjs";
 import { CASES, SHORTCUTS, copyPasteCaseCell, describeExpected, describeObserved } from "./copypaste.mjs";
 import { themeOutcome } from "./theme.mjs";
 import { describeProbeExpected } from "./probes.mjs";
@@ -161,6 +162,9 @@ function fixtureSection(r) {
   }
   for (const e of r.expectedTerminalLines ?? []) {
     out.push(`- Expected terminal line /${e.pattern}/: ${e.line === null ? "NOT shown" : `shown on ${e.page} as \`${e.line.slice(0, 200)}\``}`);
+  }
+  for (const a of r.expectedActionResults ?? []) {
+    out.push(`- Expected ${a.expected}: ${describeActionResult(a)}, ${a.matches ? "as expected" : "NOT as expected"}`);
   }
   if (r.kubectl) {
     out.push(`- Context namespace in the workshop container: ${r.kubectl.contextNamespace}`);

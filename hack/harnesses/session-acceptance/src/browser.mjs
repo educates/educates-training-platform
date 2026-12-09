@@ -180,15 +180,33 @@ export async function screenshot(page, dir, name, log) {
   }
 }
 
+// actionResults returns each action on the instructions page with the
+// result it shows: success, failure, pending, or not run.
+async function actionResults(page, slug) {
+  const { frame } = await settledInstructionsFrame(page);
+  if (!frame) return [];
+  const actions = await frame
+    .$$eval(".clickable-action", (els) =>
+      els.map((el) => ({
+        handler: el.getAttribute("data-handler"),
+        title: (el.querySelector(".clickable-action__title") || el).textContent.trim(),
+        result: el.dataset.actionResult || "not run",
+      })),
+    )
+    .catch(() => []);
+  return actions.map((a) => ({ page: slug, ...a }));
+}
+
 // walkInstructions walks every instruction page, clicking every action on
-// it but those SKIPPED_HANDLERS names. It keeps every line the terminals
+// it but those SKIPPED_HANDLERS names, and submitting with its form an
+// action that takes its input from one. It keeps every line the terminals
 // show after each action and at the end of each page, and reports as errors
 // those the error rule matches, but those matching one of ignore. Once a
-// page is done, before the walk moves on, it calls afterPage with the
-// page's slug.
+// page is done, it records the result each of its actions shows and, before
+// the walk moves on, calls afterPage with the page's slug.
 export async function walkInstructions(page, dir, log, { actionPause = 4000, ignore = [], afterPage = async () => {} } = {}) {
   const transcript = new TerminalTranscript();
-  const result = { pages: 0, clicked: 0, skipped: 0, failed: [], terminalErrors: [], terminalLines: transcript.lines, completed: false };
+  const result = { pages: 0, clicked: 0, skipped: 0, failed: [], terminalErrors: [], terminalLines: transcript.lines, actions: [], completed: false };
   const collectLines = async (slug) => {
     for (const { line } of transcript.add(slug, await terminalLines(page))) {
       if (isTerminalError(line, ignore)) {
@@ -234,15 +252,20 @@ export async function walkInstructions(page, dir, log, { actionPause = 4000, ign
         const info = await actions[i].evaluate((el) => {
           el.scrollIntoView({ block: "center" });
           const title = el.querySelector(".clickable-action__title") || el;
-          return { handler: el.getAttribute("data-handler"), title: title.textContent.trim().slice(0, 80) };
+          // An action taking its input from a form ignores a click, and
+          // runs when its form is submitted.
+          const form = el.dataset.clickDisabled === "true" && !!el.querySelector(".clickable-action__form [type=submit]");
+          return { handler: el.getAttribute("data-handler"), title: title.textContent.trim().slice(0, 80), form };
         });
         if (SKIPPED_HANDLERS.has(info.handler)) {
           result.skipped++;
           log("action-skipped", { pageNo, i, ...info });
           continue;
         }
-        const header = (await actions[i].$(".clickable-action__header")) || actions[i];
-        await header.click();
+        const target = info.form
+          ? await actions[i].$(".clickable-action__form [type=submit]")
+          : (await actions[i].$(".clickable-action__header")) || actions[i];
+        await target.click();
         result.clicked++;
         log("action-clicked", { pageNo, i, ...info });
         await sleep(actionPause);
@@ -255,6 +278,9 @@ export async function walkInstructions(page, dir, log, { actionPause = 4000, ign
     await sleep(5000);
     await collectLines(slug);
     await screenshot(page, dir, `page-${String(pageNo).padStart(2, "0")}`, log);
+    const results = await actionResults(page, slug);
+    result.actions.push(...results);
+    log("action-results", { pageNo, slug, results: results.map((a) => `${a.result}: ${a.title}`) });
     await pageDone(slug);
 
     ({ frame } = await settledInstructionsFrame(page));

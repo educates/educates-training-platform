@@ -3,6 +3,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import { readExpectedActionResults } from "./actions.mjs";
 import { readProbeDefinitions } from "./probes.mjs";
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -55,6 +56,9 @@ function readFixture(name, dir) {
     expectTerminalLines: regularExpressions(meta.expectTerminalLines, "expectTerminalLines"),
     // HTTP probes sent after a named instruction page or the walk.
     probes: readProbeDefinitions(meta.probes),
+    // The result each named action has to show when the walk leaves its
+    // page.
+    expectActionResults: readExpectedActionResults(meta.expectActionResults),
     // The platform version the fixture needs, such as "4.0".
     since: platformVersion(meta.since),
     // Directories of the fixture's workshop files holding the source of an

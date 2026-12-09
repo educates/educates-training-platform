@@ -3,6 +3,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import { actionResultProblems, matchActionResults } from "./actions.mjs";
 import { PortalClient, holdConsole, newFixtureLog, openDashboard, screenshot, walkInstructions } from "./browser.mjs";
 import { consoleLog, kubectlChecks, tunnelCheck, waitForSessionPod } from "./checks.mjs";
 import { copyPasteProblems, runCopyPaste } from "./copypaste.mjs";
@@ -157,6 +158,11 @@ export async function runFixture(h, fixture) {
       result.expectedTerminalLines = matchExpectedLines(fixture.expectTerminalLines, result.walk.terminalLines);
       log("expected-terminal-lines", { lines: result.expectedTerminalLines });
       result.problems.push(...expectedLineProblems(result.expectedTerminalLines));
+    }
+    if (fixture.expectActionResults.length) {
+      result.expectedActionResults = matchActionResults(fixture.expectActionResults, result.walk.actions);
+      log("expected-action-results", { results: result.expectedActionResults });
+      result.problems.push(...actionResultProblems(result.expectedActionResults));
     }
 
     if (result.features.probes) {

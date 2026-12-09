@@ -9,7 +9,9 @@ import {
   observeAnswer,
   probeChecks,
   probeProblems,
+  probeSender,
   probeUntil,
+  pageAnswer,
 } from "./probes.mjs";
 
 const BLOG = { url: "http://blog-s-1.labs-dev.educates.test/", protocol: "http", from: "host", after: null, status: 200, marker: "Educates Blog" };
@@ -38,6 +40,43 @@ test("a probe naming no marker is judged on its status alone", () => {
   assert.equal(observed.markerFound, null);
   assert.equal(judgeProbe(LOGIN, observed), true);
   assert.equal(judgeProbe(LOGIN, observeAnswer(LOGIN, { status: 200, location: null, body: "" })), false);
+});
+
+const SLIDES = {
+  url: "https://s-1.labs-dev.educates.test/slides/",
+  protocol: "https",
+  from: "session",
+  after: null,
+  status: 200,
+  marker: "<h2>Kubernetes Fundamentals</h2>",
+};
+
+test("an answer a page of the session read is judged as the page read it", () => {
+  const answer = pageAnswer({ type: "basic", status: 200, location: null, body: "<section><h2>Kubernetes Fundamentals</h2></section>" }, null);
+  const observed = observeAnswer(SLIDES, answer);
+  assert.deepEqual(observed, { status: 200, location: null, markerFound: true, error: null });
+  assert.equal(judgeProbe(SLIDES, observed), true);
+});
+
+test("a redirect, which Chrome hides from the page, is judged on the status and Location Chrome's network reported", () => {
+  const answer = pageAnswer(
+    { type: "opaqueredirect", status: 0, location: null, body: "" },
+    { status: 302, location: "https://session-acceptance-ui.labs-dev.educates.test/oauth2/authorize/" },
+  );
+  const observed = observeAnswer(SLIDES, answer);
+  assert.deepEqual(observed, { status: 302, location: "https://session-acceptance-ui.labs-dev.educates.test/oauth2/authorize/", markerFound: false, error: null });
+  assert.equal(judgeProbe(SLIDES, observed), false);
+  assert.equal(judgeProbe({ ...SLIDES, status: 302, marker: null }, observeAnswer({ ...SLIDES, marker: null }, answer)), true);
+});
+
+test("a page's request that failed, or a redirect Chrome reported nothing for, is no answer", () => {
+  assert.deepEqual(observeAnswer(SLIDES, pageAnswer({ error: "no answer within 15s" }, null)), { status: null, location: null, markerFound: null, error: "no answer within 15s" });
+  assert.deepEqual(observeAnswer(SLIDES, pageAnswer({ type: "opaqueredirect", status: 0, location: null, body: "" }, null)), {
+    status: null,
+    location: null,
+    markerFound: null,
+    error: "a redirect whose status Chrome did not report",
+  });
 });
 
 test("no answer fails", () => {
@@ -158,5 +197,51 @@ test("a fixture's probes are built from its definitions, each with its URL and p
   assert.deepEqual(probes, [
     { url: "http://blog-session-acceptance-w01-s001.labs-dev.educates.test/", protocol: "http", from: "host", after: null, status: 200, marker: "Educates Blog" },
     { url: "https://session-acceptance-w01-s001.labs-dev.educates.test/", protocol: "https", from: "host", after: "02-next", status: 302, marker: null },
+  ]);
+});
+
+test("a fixture's session probes are sent from a page of the session, on the probe's own host, and reported as sent from Chrome, logged in", async () => {
+  const probes = fixtureProbes(
+    [
+      { url: "http://blog-$(session_namespace).$(ingress_domain)/", from: "host", after: null, status: 200, marker: "Educates Blog" },
+      { url: "$(ingress_protocol)://$(session_name).$(ingress_domain)/slides/", from: "session", after: null, status: 200, marker: "<h2>Kubernetes Fundamentals</h2>" },
+      { url: "$(ingress_protocol)://$(session_name)-jupyterlab.$(ingress_domain)/lab", from: "session", after: null, status: 200, marker: null },
+    ],
+    VALUES,
+  );
+  const sent = [];
+  const checks = probeChecks({
+    probes,
+    send: probeSender({
+      host: async (url) => {
+        sent.push(["host", url]);
+        return { status: 200, body: "<title>Educates Blog</title>" };
+      },
+      session: async (url) => {
+        sent.push(["session", url]);
+        return url.endsWith("/slides/")
+          ? { status: 302, location: "https://session-acceptance-ui.labs-dev.educates.test/oauth2/authorize/", body: "" }
+          : { status: 200, body: "<title>JupyterLab</title>" };
+      },
+    }),
+    timing: { deadlineMs: 0 },
+  });
+  await checks.afterWalk();
+  assert.deepEqual(sent, [
+    ["host", "http://blog-session-acceptance-w01-s001.labs-dev.educates.test/"],
+    ["session", "https://session-acceptance-w01-s001.labs-dev.educates.test/slides/"],
+    ["session", "https://session-acceptance-w01-s001-jupyterlab.labs-dev.educates.test/lab"],
+  ]);
+  assert.deepEqual(
+    checks.results.map((r) => [r.from, r.via, r.passed]),
+    [
+      ["host", "this host", true],
+      ["session", "Chrome, logged in", false],
+      ["session", "Chrome, logged in", true],
+    ],
+  );
+  assert.deepEqual(probeProblems(checks.results), [
+    'probe: GET https://session-acceptance-w01-s001.labs-dev.educates.test/slides/ from Chrome, logged in: expected HTTP 200 with "<h2>Kubernetes Fundamentals</h2>" in the body, ' +
+      "observed HTTP 302, Location https://session-acceptance-ui.labs-dev.educates.test/oauth2/authorize/, marker not found",
   ]);
 });

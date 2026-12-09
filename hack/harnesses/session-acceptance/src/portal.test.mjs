@@ -54,6 +54,17 @@ test("probes, expected terminal lines and the version a fixture needs are read",
   assert.equal(f.since, "4.0");
 });
 
+test("a probe sent from a page of the session is read", () => {
+  const [f] = loaded({
+    "dashboard-slides": {
+      probes: [{ url: "$(ingress_protocol)://$(session_name).$(ingress_domain)/slides/", from: "session", status: 200, marker: "<title>Slides</title>" }],
+    },
+  });
+  assert.deepEqual(f.probes, [
+    { url: "$(ingress_protocol)://$(session_name).$(ingress_domain)/slides/", from: "session", after: null, status: 200, marker: "<title>Slides</title>" },
+  ]);
+});
+
 test("a fixture.json that is missing or not JSON is refused, naming the fixture", () => {
   assert.throws(() => loaded({ "no-meta": null }), /fixture no-meta: can't read fixture\.json/);
   assert.throws(() => loaded({ broken: "{ summary: " }), /fixture broken: fixture\.json is not valid JSON/);
@@ -66,7 +77,12 @@ for (const [why, meta, message] of [
   ["a probe with no URL", { probes: [{ status: 200 }] }, /probes\[0\]\.url must be a URL template/],
   ["a URL naming a variable the harness does not expand", { probes: [{ url: "http://$(session_hostname)/", status: 200 }] }, /probes\[0\]\.url names \$\(session_hostname\)/],
   ["a URL that is not HTTP", { probes: [{ url: "ftp://$(ingress_domain)/", status: 200 }] }, /probes\[0\]\.url must be an http or https URL/],
-  ["a probe from nowhere the harness sends from", { probes: [{ url: "http://x/", from: "pod", status: 200 }] }, /probes\[0\]\.from must be host/],
+  ["a probe from nowhere the harness sends from", { probes: [{ url: "http://x/", from: "pod", status: 200 }] }, /probes\[0\]\.from must be host or session/],
+  [
+    "a probe from the session to a host outside the ingress domain",
+    { probes: [{ url: "https://example.com/", from: "session", status: 200 }] },
+    /probes\[0\]\.url must name a host under \$\(ingress_domain\) for a probe from the session/,
+  ],
   ["a probe with no expected status", { probes: [{ url: "http://x/" }] }, /probes\[0\]\.status must be an HTTP status/],
   ["a status given as text", { probes: [{ url: "http://x/", status: "200" }] }, /probes\[0\]\.status must be an HTTP status/],
   ["an empty page slug", { probes: [{ url: "http://x/", status: 200, after: "" }] }, /probes\[0\]\.after must be the slug of an instruction page/],

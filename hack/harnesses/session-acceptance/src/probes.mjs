@@ -1,8 +1,9 @@
 // HTTP probes a fixture asks for in its fixture.json. A probe is sent from
-// this host to the router address, naming its URL's host, after a named
-// instruction page or at the end of the walk. It never follows a redirect,
-// is retried until a deadline and is judged on its last answer: its status
-// and, when the probe names one, a marker its body has to contain.
+// this host to the router address, naming its URL's host, or from a page of
+// the session in Chrome with the session's login, after a named instruction
+// page or at the end of the walk. It never follows a redirect, is retried
+// until a deadline and is judged on its last answer: its status and, when
+// the probe names one, a marker its body has to contain.
 
 import http from "node:http";
 import https from "node:https";
@@ -22,8 +23,9 @@ const realSleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // The variables a probe's URL template can name, as $(name).
 export const URL_VARIABLES = ["session_name", "session_namespace", "ingress_domain", "ingress_protocol"];
 
-// Where a probe can be sent from.
-const SOURCES = ["host"];
+// Where a probe can be sent from: this host, or a page of the session in
+// Chrome with the session's login.
+const SOURCES = ["host", "session"];
 
 // Values a URL template is expanded with to check that it makes a URL.
 const EXAMPLE_VALUES = {
@@ -95,7 +97,14 @@ export async function probeUntil(probe, send, { deadlineMs = PROBE_DEADLINE_MS, 
 }
 
 // Where each source sends a probe from, as the report says it.
-const VIA = { host: "this host" };
+const VIA = { host: "this host", session: "Chrome, logged in" };
+
+// probeSender returns the send of probeChecks, which sends each probe's URL
+// with the sender of where the probe is sent from, as senders.host or
+// senders.session.
+export function probeSender(senders) {
+  return (probe) => senders[probe.from](probe.url);
+}
 
 // probeChecks sends a fixture's probes over its walk, each with send, and
 // keeps their results in the order they were sent. afterPage sends those
@@ -193,6 +202,96 @@ export function sendFromHost(cluster, url, timeoutMs = PROBE_TIMEOUT_MS) {
   });
 }
 
+// pageAnswer reduces what a page's fetch read, and what Chrome's network
+// reported for the request, to an answer as sendFromHost gives one. Chrome
+// hides a redirect from the page, so its status and Location come from the
+// network.
+export function pageAnswer(fetched, network) {
+  if (fetched.error) return { error: fetched.error };
+  if (fetched.type === "opaqueredirect") {
+    if (!network) return { error: "a redirect whose status Chrome did not report" };
+    return { status: network.status, location: network.location ?? null, body: "" };
+  }
+  return { status: fetched.status, location: fetched.location ?? null, body: fetched.body };
+}
+
+// sendFromSession loads the URL in a new page of the fixture's Chrome,
+// which logs in through the training portal as the dashboard's own frames
+// do, as the websocket step's pages do. Once the page is on the URL's host,
+// it sends a GET for the URL from the page with fetch, following no
+// redirect, and resolves with the answer's status, Location header and the
+// start of its body, as sendFromHost does.
+export async function sendFromSession(newPage, url, timeoutMs = PROBE_TIMEOUT_MS) {
+  const target = new URL(url);
+  const page = await newPage();
+  try {
+    await page.goto(target.href, { waitUntil: "domcontentloaded", timeout: 60_000 });
+    if (new URL(page.url()).hostname !== target.hostname) return { error: `the page landed on ${page.url().split("?")[0]}` };
+    const redirect = await watchRedirect(page, target.href);
+    const fetched = await page.evaluate(
+      async (url, timeoutMs, maxBytes) => {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), timeoutMs);
+        try {
+          const r = await fetch(url, { redirect: "manual", cache: "no-store", signal: controller.signal });
+          if (r.type === "opaqueredirect") return { type: r.type, status: r.status, location: null, body: "" };
+          const reader = r.body.getReader();
+          const chunks = [];
+          for (let length = 0; length < maxBytes; ) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            chunks.push(value);
+            length += value.length;
+          }
+          reader.cancel().catch(() => {});
+          const body = new TextDecoder().decode(await new Blob(chunks).arrayBuffer());
+          return { type: r.type, status: r.status, location: r.headers.get("location"), body };
+        } catch (e) {
+          return { error: controller.signal.aborted ? `no answer within ${timeoutMs / 1000}s` : String(e.message || e) };
+        } finally {
+          clearTimeout(timer);
+        }
+      },
+      target.href,
+      timeoutMs,
+      MAX_BODY_BYTES,
+    );
+    return pageAnswer(fetched, fetched.type === "opaqueredirect" ? await redirect.answer() : null);
+  } catch (e) {
+    return { error: String(e.message || e).slice(0, 200) };
+  } finally {
+    await page.close().catch(() => {});
+  }
+}
+
+// watchRedirect watches Chrome's network, through the DevTools protocol,
+// for the status and Location of the answer to the page's next fetch of the
+// URL, which Chrome hides from the page when it is a redirect. Chrome
+// reports a redirect both with the raw headers of the answer and with the
+// request it would send next, which it doesn't send, so either will do.
+async function watchRedirect(page, url) {
+  const cdp = await page.createCDPSession();
+  const header = (headers, name) => Object.entries(headers ?? {}).find(([k]) => k.toLowerCase() === name)?.[1] ?? null;
+  const answers = new Map();
+  let id = null;
+  cdp.on("Network.requestWillBeSent", (e) => {
+    if (e.redirectResponse) answers.set(e.requestId, { status: e.redirectResponse.status, location: header(e.redirectResponse.headers, "location") });
+    else if (id === null && e.type === "Fetch" && e.request.url === url) id = e.requestId;
+  });
+  cdp.on("Network.responseReceivedExtraInfo", (e) => {
+    if (!answers.has(e.requestId)) answers.set(e.requestId, { status: e.statusCode, location: header(e.headers, "location") });
+  });
+  await cdp.send("Network.enable");
+  return {
+    // answer waits up to 2 seconds for a report that comes after the
+    // page's fetch has resolved.
+    answer: async () => {
+      for (let i = 0; i < 20 && !answers.has(id); i++) await realSleep(100);
+      return answers.get(id) ?? null;
+    },
+  };
+}
+
 // readProbeDefinitions checks the probes key of a fixture.json and returns
 // its probes with their defaults, or throws naming what is wrong.
 export function readProbeDefinitions(value) {
@@ -217,6 +316,11 @@ function readProbeDefinition(p, where) {
   if (!url || !["http:", "https:"].includes(url.protocol)) throw new Error(`${where}.url must be an http or https URL, not ${p.url}`);
   const from = p.from ?? "host";
   if (!SOURCES.includes(from)) throw new Error(`${where}.from must be ${SOURCES.join(" or ")}, not ${JSON.stringify(p.from)}`);
+  // The session's login, and Chrome's mapping of names to the router, hold
+  // only for hosts under the ingress domain.
+  if (from === "session" && !url.hostname.endsWith(`.${EXAMPLE_VALUES.ingress_domain}`)) {
+    throw new Error(`${where}.url must name a host under $(ingress_domain) for a probe from the session, not ${p.url}`);
+  }
   if (p.after !== undefined && (typeof p.after !== "string" || !p.after)) {
     throw new Error(`${where}.after must be the slug of an instruction page, not ${JSON.stringify(p.after)}`);
   }

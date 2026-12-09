@@ -7,7 +7,7 @@ import { PortalClient, holdConsole, newFixtureLog, openDashboard, screenshot, wa
 import { consoleLog, kubectlChecks, tunnelCheck, waitForSessionPod } from "./checks.mjs";
 import { copyPasteProblems, runCopyPaste } from "./copypaste.mjs";
 import { workshopName } from "./portal.mjs";
-import { fixtureProbes, probeChecks, probeProblems, sendFromHost } from "./probes.mjs";
+import { fixtureProbes, probeChecks, probeProblems, probeSender, sendFromHost, sendFromSession } from "./probes.mjs";
 import { expectedLineProblems, matchExpectedLines } from "./terminal.mjs";
 import { DASHBOARD_STYLESHEET, PORTAL_STYLESHEET, checkTheme, themeOutcome } from "./theme.mjs";
 import { websocketChecks, websocketProblems } from "./websockets.mjs";
@@ -120,7 +120,9 @@ export async function runFixture(h, fixture) {
     log("kubectl-checks", result.kubectl);
     say(`kubectl checks done, walking the instructions`);
 
-    // The session's namespace is named after the session.
+    // The session's namespace is named after the session. A probe from the
+    // session runs in a page of this browser context, which holds the
+    // portal's login from opening the dashboard.
     const probes = probeChecks({
       probes: fixtureProbes(fixture.probes, {
         session_name: details.name,
@@ -128,7 +130,7 @@ export async function runFixture(h, fixture) {
         ingress_domain: h.cluster.domain,
         ingress_protocol: h.cluster.protocol,
       }),
-      send: (probe) => sendFromHost(h.cluster, probe.url),
+      send: probeSender({ host: (url) => sendFromHost(h.cluster, url), session: (url) => sendFromSession(newPage, url) }),
       log,
     });
     if (result.features.probes) result.probes = probes.results;

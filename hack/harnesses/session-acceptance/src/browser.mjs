@@ -5,18 +5,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import puppeteer from "puppeteer-core";
+import { TerminalTranscript, isTerminalError } from "./terminal.mjs";
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
-// Lines in a terminal that count as an error in the workshop. Commands the
-// actions type, shown after the prompt or as continuation lines, are not
-// output and never count.
-export const TERMINAL_ERROR = /forbidden|error|cannot|denied|refused|not found/i;
-const TERMINAL_INPUT = /^(\[[^\]]*\] ?\$ |> )/;
-
-export function isTerminalError(line, ignore = []) {
-  return TERMINAL_ERROR.test(line) && !TERMINAL_INPUT.test(line) && !ignore.some((r) => r.test(line));
-}
 
 // Actions the walk skips: dashboard:open-url opens a browser window, which
 // stalls a headless page.
@@ -190,21 +181,28 @@ export async function screenshot(page, dir, name, log) {
 }
 
 // walkInstructions walks every instruction page, clicking every action on
-// it but those SKIPPED_HANDLERS names, and collects the error lines the
-// terminals show after each action and at the end of each page, but those
-// matching one of ignore.
-export async function walkInstructions(page, dir, log, { actionPause = 4000, ignore = [] } = {}) {
-  const result = { pages: 0, clicked: 0, skipped: 0, failed: [], terminalErrors: [], completed: false };
-  const seenErrors = new Set();
-  const collectErrors = async (slug) => {
-    for (const lines of await terminalLines(page)) {
-      for (const line of lines) {
-        if (isTerminalError(line, ignore) && !seenErrors.has(line)) {
-          seenErrors.add(line);
-          result.terminalErrors.push({ page: slug, line: line.slice(0, 300) });
-          log("terminal-error", { page: slug, line });
-        }
+// it but those SKIPPED_HANDLERS names. It keeps every line the terminals
+// show after each action and at the end of each page, and reports as errors
+// those the error rule matches, but those matching one of ignore. Once a
+// page is done, before the walk moves on, it calls afterPage with the
+// page's slug.
+export async function walkInstructions(page, dir, log, { actionPause = 4000, ignore = [], afterPage = async () => {} } = {}) {
+  const transcript = new TerminalTranscript();
+  const result = { pages: 0, clicked: 0, skipped: 0, failed: [], terminalErrors: [], terminalLines: transcript.lines, completed: false };
+  const collectLines = async (slug) => {
+    for (const { line } of transcript.add(slug, await terminalLines(page))) {
+      if (isTerminalError(line, ignore)) {
+        result.terminalErrors.push({ page: slug, line: line.slice(0, 300) });
+        log("terminal-error", { page: slug, line });
       }
+    }
+  };
+  const pageDone = async (slug) => {
+    try {
+      await afterPage(slug);
+    } catch (e) {
+      result.failed.push({ page: slug, error: `after the page: ${String(e).slice(0, 200)}` });
+      log("after-page-failed", { slug, error: String(e).slice(0, 200) });
     }
   };
 
@@ -248,15 +246,16 @@ export async function walkInstructions(page, dir, log, { actionPause = 4000, ign
         result.clicked++;
         log("action-clicked", { pageNo, i, ...info });
         await sleep(actionPause);
-        await collectErrors(slug);
+        await collectLines(slug);
       } catch (e) {
         result.failed.push({ page: slug, action: i, error: String(e).slice(0, 200) });
         log("action-failed", { pageNo, i, error: String(e).slice(0, 200) });
       }
     }
     await sleep(5000);
-    await collectErrors(slug);
+    await collectLines(slug);
     await screenshot(page, dir, `page-${String(pageNo).padStart(2, "0")}`, log);
+    await pageDone(slug);
 
     ({ frame } = await settledInstructionsFrame(page));
     const next = frame ? await frame.evaluate(() => document.body.getAttribute("data-next-page")).catch(() => null) : null;

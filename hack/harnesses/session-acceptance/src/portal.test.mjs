@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { deployPortal, loadFixtures, robotCredentials } from "./portal.mjs";
+import { applicableFixtures, deployPortal, loadFixtures, robotCredentials } from "./portal.mjs";
 
 // fixturesDir writes a fixtures directory holding a directory per fixture,
 // with its fixture.json as given, an object or raw text, or none when null.
@@ -246,6 +246,38 @@ test("a package that fails to publish leaves its fixture undeployed with the CLI
   } finally {
     fs.rmSync(d.root, { recursive: true, force: true });
   }
+});
+
+// fixtureSince returns a fixture as loadFixtures reads it, needing since.
+function fixtureSince(name, since) {
+  return { name, summary: `${name} summary`, since };
+}
+
+const MIXED = [fixtureSince("terminal-view", null), fixtureSince("lab-extension-packages", "4.0"), fixtureSince("lab-new-in-3-8", "3.8")];
+
+test("a fixture needing a version above the install's is not applicable", () => {
+  const { applicable, notApplicable } = applicableFixtures(MIXED, "3.8.0");
+  assert.deepEqual(
+    applicable.map((f) => f.name),
+    ["terminal-view", "lab-new-in-3-8"],
+  );
+  assert.deepEqual(notApplicable, [
+    { fixture: "lab-extension-packages", summary: "lab-extension-packages summary", since: "4.0", reason: "needs 4.0, and the install runs 3.8.0" },
+  ]);
+});
+
+test("a pre-release of a version counts as that version", () => {
+  const { applicable, notApplicable } = applicableFixtures(MIXED, "4.0.0-alpha.1");
+  assert.equal(applicable.length, 3);
+  assert.deepEqual(notApplicable, []);
+});
+
+test("since compares minor and patch versions as numbers", () => {
+  const names = (version, since) => applicableFixtures([fixtureSince("f", since)], version).applicable.map((f) => f.name);
+  assert.deepEqual(names("4.0.0", "4.1"), []);
+  assert.deepEqual(names("4.10.0", "4.9"), ["f"]);
+  assert.deepEqual(names("3.8.0", "3.8.1"), []);
+  assert.deepEqual(names("3.8.2", "3.8.1"), ["f"]);
 });
 
 // secretCluster returns a cluster holding only the Secret namespace/name

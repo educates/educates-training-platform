@@ -4,6 +4,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { readExpectedActionResults } from "./actions.mjs";
+import { versionAtLeast } from "./install.mjs";
 import { readProbeDefinitions } from "./probes.mjs";
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -104,6 +105,22 @@ function packageDirectories(value) {
     if (!inside) throw new Error(`packages[${i}] must be a directory of the workshop files, not ${JSON.stringify(p)}`);
     return p;
   });
+}
+
+// applicableFixtures splits fixtures into those the install of version
+// installVersion can run and those it can't, as a fixture whose since names
+// a later version, each with the reason it is not applicable.
+export function applicableFixtures(fixtures, installVersion) {
+  const applicable = [];
+  const notApplicable = [];
+  for (const f of fixtures) {
+    if (!f.since || versionAtLeast(installVersion, f.since)) {
+      applicable.push(f);
+    } else {
+      notApplicable.push({ fixture: f.name, summary: f.summary, since: f.since, reason: `needs ${f.since}, and the install runs ${installVersion}` });
+    }
+  }
+  return { applicable, notApplicable };
 }
 
 // portalManifest returns the test portal, with the website theme whose

@@ -6,7 +6,7 @@ spec:
   title: "Test of creating nested vCluster"
   description: "Test of creating a virtual cluster inside Educates builtin vCluster using the vCluster CLI"
   publish:
-    image: $(image_repository)/labs-vcluster-testing/lab-command-nested-vcluster-files:$(workshop_version)
+    image: $(image_repository)/lab-command-nested-vcluster-files:$(workshop_version)
     files:
     - directory:
         path: .
@@ -21,7 +21,7 @@ spec:
   workshop:
     files:
     - image:
-        url:  $(image_repository)/labs-vcluster-testing/lab-command-nested-vcluster-files:$(workshop_version)
+        url:  $(image_repository)/lab-command-nested-vcluster-files:$(workshop_version)
     packages:
     - name: vcluster
       files:

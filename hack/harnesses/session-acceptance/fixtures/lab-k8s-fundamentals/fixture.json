@@ -1,6 +1,13 @@
 {
-  "summary": "lab-k8s-fundamentals 9.0 from its published files image: a kubectl workshop under the default admin role, with the console",
+  "summary": "lab-k8s-fundamentals 9.0 from its published files image: a kubectl workshop under the default admin role, with the console, and a probe on the blog its learner exposes through an Ingress",
   "ignoreTerminalLines": [
     "^Error Log File\\s+: /dev/stderr"
+  ],
+  "probes": [
+    {
+      "url": "http://blog-$(session_namespace).$(ingress_domain)/",
+      "status": 200,
+      "marker": "<title>Educates Blog</title>"
+    }
   ]
 }

@@ -16,7 +16,8 @@ The harnesses are:
   requested from a test portal and walked in Chrome. It checks instruction
   actions, kubectl inside the workshop container, the console, the SSH tunnel,
   the terminals' copy and paste shortcuts under each platform, websockets
-  through the session's ingresses with and without the session's login, a web
+  through the session's ingresses with and without the session's login, what
+  an endpoint answers over HTTP, the lines the terminals have to show, a web
   site theme taken from a Secret in another namespace and, on request, a
   workshop image pulled from an authenticated registry mirror.
 * [lookup-acceptance](lookup-acceptance/README.md) - The lookup service across

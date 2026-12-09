@@ -27,8 +27,11 @@ For each fixture workshop, the harness takes these steps in order:
   kube context.
 * It walks every instruction page and clicks every action, skipping
   `dashboard:open-url`, which opens a browser window that stalls a headless
-  page. It reports every line a terminal shows that looks like an error, and
-  checks that the workshop dashboard serves the web site theme.
+  page. It keeps every line the terminals show and reports each that looks like
+  an error, and checks that the workshop dashboard serves the web site theme.
+* When the fixture asks for it, it sends HTTP probes from this host after an
+  instruction page or at the end of the walk, as [the probes](#the-probes)
+  describes, and checks that the terminals showed the lines it expects.
 * When the fixture asks for it, it connects websockets through the session's
   ingresses with and without the session's login, as [the websocket
   step](#the-websocket-step) describes.
@@ -56,6 +59,10 @@ and no terminal errors. Depending on the fixture, it also has to meet these
 conditions:
 
 * For the SSH fixture, the tunnel connected.
+* For a fixture with probes, every probe's last answer had the status it
+  expects, with its marker in the body when it names one.
+* For a fixture with expected terminal lines, each matched at least one line
+  the terminals showed during the walk.
 * For a fixture with the copy and paste step, every shortcut behaved as the key
   behaviour table says under every platform.
 * For a fixture with the websocket step, every websocket connected or was
@@ -392,10 +399,24 @@ Each fixture is a directory under `fixtures/` holding the `Workshop` definition,
   `lab-k8s-fundamentals` ignores the `Error Log File` line of the server it
   deploys, and `gateway-websockets` the `ls` line showing that deleted files are
   gone.
+* `expectTerminalLines` - Regular expressions for lines the terminals have to
+  show during the walk. Each has to match at least one line of the workshop's
+  output, which a command an action types is not, so that a learner's own
+  `curl` counts only when it shows the page.
+* `probes` - HTTP requests sent from this host, each with the answer it
+  expects, as [the probes](#the-probes) describes.
+* `since` - The platform version the fixture needs, as a string such as `"4.0"`.
+  The harness checks its form and keeps it with the fixture, and runs the
+  fixture whatever version it names.
 * `terminalCopyPaste` - When `true`, runs [the terminal copy and paste
   step](#the-terminal-copy-and-paste-step) in the session.
 * `websockets` - When `true`, runs [the websocket step](#the-websocket-step) in
   the session.
+
+The harness refuses to start when it can't read a fixture's `fixture.json`, or
+when a key holds what it can't take, such as a regular expression that doesn't
+compile or a probe with no expected status. Its message names the fixture and
+the key.
 
 A fixture can also hold a `files` directory of workshop files of its own. The
 harness copies the sample, then puts the fixture's own files over it and the
@@ -407,7 +428,10 @@ A fixture with neither a `sample` nor `files` uses files already published, as
 `lab-k8s-fundamentals` does. The fixtures are:
 
 * `lab-k8s-fundamentals` - `lab-k8s-fundamentals` 9.0 from its published files
-  image, with kubectl under the default `admin` role and the console.
+  image, with kubectl under the default `admin` role and the console. A probe at
+  the end of the walk expects the blog, which the workshop exposes on
+  `blog-<session>.<domain>` through an Ingress, to answer HTTP 200 with its
+  title over `http://`.
 * `terminal-view` - The terminal actions sample under `role: view`, with the
   console.
 * `terminal-custom-edit` - The terminal actions sample under `role: custom`,
@@ -439,6 +463,49 @@ To add a fixture, add a directory with its `workshop.yaml` and `fixture.json`,
 which the harness picks up by its directory name. A fixture that publishes files
 names its image after itself under `$(image_repository)` and tags it
 `$(workshop_version)`, as the existing ones do.
+
+The probes
+----------
+
+A fixture whose `fixture.json` lists `probes` has each sent as an HTTP `GET`
+from this host to the router address, naming the URL's host in the TLS server
+name and the `Host` header. For example, the probe of `lab-k8s-fundamentals` on
+its blog is:
+
+```
+{
+  "url": "http://blog-$(session_namespace).$(ingress_domain)/",
+  "status": 200,
+  "marker": "<title>Educates Blog</title>"
+}
+```
+
+Each probe takes these keys:
+
+* `url` - The URL, as a template. The harness replaces `$(session_name)`,
+  `$(session_namespace)`, `$(ingress_domain)` and `$(ingress_protocol)` with the
+  session's values. It refuses a template that names any other variable, or
+  that doesn't make an `http` or `https` URL.
+* `status` - The HTTP status the probe expects.
+* `marker` - Text the body has to contain, when given. The harness looks for it
+  in the first megabyte of the body.
+* `after` - The slug of the instruction page after which the probe is sent,
+  once the walk has clicked the page's actions. Without it, the probe is sent at
+  the end of the walk.
+* `from` - Where the probe is sent from. Only `host`, the default, is supported.
+
+A probe never follows a redirect, so a `301` where a `200` was expected fails
+it, and the report shows the `Location` it pointed to. The probe is sent every 5
+seconds until an answer passes, for up to 3 minutes, and judged on its last
+answer. This is because an Ingress can take a moment to be served after the
+workshop creates it. Each request waits 15 seconds for an answer.
+
+Note that a probe over HTTPS doesn't verify the server's certificate, as the
+harness's Chrome accepts it. The report gives each probe's URL, and with it the
+protocol the probe used.
+
+A probe naming a page the walk never finished is not sent and fails, so that
+every probe a fixture lists shows in the report.
 
 The terminal copy and paste step
 --------------------------------
@@ -574,13 +641,22 @@ The results directory holds the following:
 * `report.md` - The run's cluster, CLI, profile, robot credentials source, web
   site theme and mirror, and a summary table. For each fixture it shows the
   workshop image and pull secrets with the mirror, whether the portal and the
-  dashboard served the theme, its walk, each kubectl check with the first lines
-  of its output, the console's probes, process and settings, the tunnel, the
-  copy and paste cases, each websocket of the websocket step and any problems.
+  dashboard served the theme, its walk and each expected terminal line with
+  the line that matched it, each kubectl check with the first lines of its
+  output, the console's probes, process and settings, the tunnel, the copy and
+  paste cases, each websocket of the websocket step, its HTTP probes and any
+  problems.
 * `report.json` - The same, as data.
-* A directory per fixture - Its `result.json`, `log.jsonl`, the event log of the
-  session, and screenshots of each instruction page and console probe, and of
-  the terminal after each platform's copy and paste cases.
+* A directory per fixture - Its `result.json`, which holds every line the
+  terminals showed during the walk, `log.jsonl`, the event log of the session,
+  and screenshots of each instruction page and console probe, and of the
+  terminal after each platform's copy and paste cases.
+
+For a fixture with HTTP probes, the summary table counts the probes that passed.
+The fixture's section shows a table of its probes, each with its URL, where it
+was sent from, the page after which it was sent, what it expected, the status
+and `Location` of its last answer, whether the marker was found, how many
+requests were sent and whether it passed or failed.
 
 For a fixture with the copy and paste step, the summary table counts the cases
 that matched the key behaviour table. A second table shows each case per fixture
@@ -606,6 +682,10 @@ mirrored image to the platform's custom resources and take them out again.
 They also cover the mirrored image and its pull secret, telling a session's pod
 that can't pull its image, and the websocket step's probes, its judgement of
 them and the websocket frames it sends and reads.
+
+They cover reading a fixture's `fixture.json` and refusing a malformed one, the
+HTTP probes from their URL templates to their judgement and retries, and the
+terminal lines the walk keeps and matches against a fixture's expected lines.
 
 To run them, with the tests of the modules in [`lib/`](../lib/) that the harness
 shares with the other harnesses, run:

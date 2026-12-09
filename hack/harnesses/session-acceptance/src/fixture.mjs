@@ -46,6 +46,19 @@ export async function runFixture(h, fixture) {
     notes: [],
   };
   const started = Date.now();
+  const finish = () => {
+    result.seconds = Math.round((Date.now() - started) / 1000);
+    result.passed = result.problems.length === 0;
+    fs.writeFileSync(path.join(dir, "result.json"), JSON.stringify(result, null, 2));
+    say(result.passed ? "passed" : `failed: ${result.problems.length} problem(s)`);
+    return result;
+  };
+  // A fixture the run could not deploy fails without a session.
+  const undeployed = h.undeployed?.get(fixture.name);
+  if (undeployed) {
+    result.problems.push(undeployed);
+    return finish();
+  }
   // The copy and paste step drives a browser of its own: the clipboard is
   // the browser's, and other fixtures' walks click copy actions.
   const ownProfile = path.join(h.outDir, `chrome-profile-${fixture.name}`);
@@ -217,11 +230,7 @@ export async function runFixture(h, fixture) {
       fs.rmSync(ownProfile, { recursive: true, force: true });
     }
   }
-  result.seconds = Math.round((Date.now() - started) / 1000);
-  result.passed = result.problems.length === 0;
-  fs.writeFileSync(path.join(dir, "result.json"), JSON.stringify(result, null, 2));
-  say(result.passed ? "passed" : `failed: ${result.problems.length} problem(s)`);
-  return result;
+  return finish();
 }
 
 // summariseHold reduces the console probes to whether the console answered

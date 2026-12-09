@@ -64,6 +64,8 @@ conditions:
   expects, with its marker in the body when it names one.
 * For a fixture with expected terminal lines, each matched at least one line
   the terminals showed during the walk.
+* For a fixture with extension packages, each was published, as [the extension
+  packages](#the-extension-packages) describes.
 * For a fixture with the copy and paste step, every shortcut behaved as the key
   behaviour table says under every platform.
 * For a fixture with the websocket step, every websocket connected or was
@@ -404,6 +406,9 @@ Each fixture is a directory under `fixtures/` holding the `Workshop` definition,
   show during the walk. Each has to match at least one line of the workshop's
   output, which a command an action types is not, so that a learner's own
   `curl` counts only when it shows the page.
+* `packages` - Directories of the fixture's workshop files, each holding the
+  source of an extension package that the harness publishes before it deploys
+  the fixture, as [the extension packages](#the-extension-packages) describes.
 * `probes` - HTTP requests sent from this host or from a page of the session,
   each with the answer it expects, as [the probes](#the-probes) describes.
 * `since` - The platform version the fixture needs, as a string such as `"4.0"`.
@@ -484,6 +489,38 @@ To add a fixture, add a directory with its `workshop.yaml` and `fixture.json`,
 which the harness picks up by its directory name. A fixture that publishes files
 names its image after itself under `$(image_repository)` and tags it
 `$(workshop_version)`, as the existing ones do.
+
+The extension packages
+----------------------
+
+A fixture whose `fixture.json` lists `packages` has each published to the local
+registry before the harness publishes the fixture's workshop files and deploys
+it. Each entry names a directory of the fixture's workshop files, the sample's
+with the fixture's own files over them, holding the source of an extension
+package. For example, `lab-extension-packages` lists the `greeter` package of
+its sample:
+
+```
+"packages": ["packages/greeter"]
+```
+
+For each entry the harness runs
+`educates package publish <directory> --image-tag <cluster name>` with the CLI
+under test. This will publish the package to `localhost:5001` under the name its
+manifest gives, tagged with the cluster's name as the workshop files are. The
+fixture's definition names it under `$(image_repository)`, with
+`$(workshop_version)` as its tag:
+
+```
+workshop:
+  packages:
+  - name: greeter
+    image: "$(image_repository)/greeter:$(workshop_version)"
+```
+
+When a package fails to publish, the harness doesn't deploy the fixture. The
+fixture fails with the CLI's message and without a session, and the run goes on
+with the other fixtures.
 
 The probes
 ----------
@@ -745,6 +782,9 @@ They cover reading a fixture's `fixture.json` and refusing a malformed one, the
 HTTP probes from their URL templates to their judgement and retries, with the
 probes from the session and the redirects Chrome hides from their pages, and the
 terminal lines the walk keeps and matches against a fixture's expected lines.
+
+They also cover publishing a fixture's extension packages before its workshop
+files and its deploy, with a fixture left undeployed when one fails to publish.
 
 To run them, with the tests of the modules in [`lib/`](../lib/) that the harness
 shares with the other harnesses, run:

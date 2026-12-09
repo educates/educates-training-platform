@@ -57,6 +57,9 @@ function readFixture(name, dir) {
     probes: readProbeDefinitions(meta.probes),
     // The platform version the fixture needs, such as "4.0".
     since: platformVersion(meta.since),
+    // Directories of the fixture's workshop files holding the source of an
+    // extension package, each published before the fixture is deployed.
+    packages: packageDirectories(meta.packages),
     // Whether the session's terminal copy and paste shortcuts are
     // pressed under each platform.
     terminalCopyPaste: meta.terminalCopyPaste === true,
@@ -87,6 +90,16 @@ function platformVersion(value) {
     throw new Error(`since must be a platform version such as "4.0", not ${JSON.stringify(value)}`);
   }
   return value;
+}
+
+function packageDirectories(value) {
+  if (value === undefined) return [];
+  if (!Array.isArray(value)) throw new Error("packages must be a list of directories of the workshop files");
+  return value.map((p, i) => {
+    const inside = typeof p === "string" && p !== "" && !path.isAbsolute(p) && !path.normalize(p).startsWith("..");
+    if (!inside) throw new Error(`packages[${i}] must be a directory of the workshop files, not ${JSON.stringify(p)}`);
+    return p;
+  });
 }
 
 // portalManifest returns the test portal, with the website theme whose
@@ -120,14 +133,18 @@ export function workshopName(portal, fixture) {
 
 // deployPortal creates the test portal with the website theme whose Secret
 // is named theme, and deploys each fixture to it with the CLI, publishing
-// first the files of the fixtures built from a workshop sample, with the
-// fixture's own files over the sample's, or from their own files alone. A
-// portal an earlier run left must be removed first, with removePortal.
+// first the extension packages the fixture lists and the files of the
+// fixtures built from a workshop sample, with the fixture's own files over
+// the sample's, or from their own files alone. It returns the portal and,
+// for each fixture left undeployed because a package failed to publish,
+// the problem that fails the fixture. A portal an earlier run left must be
+// removed first, with removePortal.
 export async function deployPortal({ cluster, portal, theme, fixtures, samplesDir, buildDir, workshopVersion, log }) {
   log(`Creating the test portal ${portal}`);
   const apply = await cluster.kubectl(["apply", "-f", "-"], { input: JSON.stringify(portalManifest(portal, theme)) });
   if (apply.code !== 0) throw new Error(`creating the test portal ${portal} failed: ${apply.stderr.trim()}`);
 
+  const undeployed = new Map();
   for (const fixture of fixtures) {
     const dir = path.join(buildDir, fixture.name);
     fs.rmSync(dir, { recursive: true, force: true });
@@ -141,6 +158,19 @@ export async function deployPortal({ cluster, portal, theme, fixtures, samplesDi
     if (fixture.files) fs.cpSync(fixture.files, dir, { recursive: true });
     fs.mkdirSync(path.join(dir, "resources"), { recursive: true });
     fs.copyFileSync(path.join(fixture.dir, "workshop.yaml"), path.join(dir, "resources", "workshop.yaml"));
+
+    // A package is published under the package's own name, tagged like the
+    // workshop files, where the fixture's definition names it.
+    try {
+      for (const p of fixture.packages) {
+        log(`Publishing the extension package ${p} of ${fixture.name}`);
+        await cluster.runCli(["package", "publish", path.join(dir, p), "--image-tag", workshopVersion]);
+      }
+    } catch (e) {
+      undeployed.set(fixture.name, `package: ${e.message}`);
+      log(`Not deploying ${fixture.name}: ${e.message}`);
+      continue;
+    }
 
     if (fixture.sample || fixture.files) {
       log(`Publishing the files of ${fixture.name}${fixture.sample ? ` (from workshop-samples/${fixture.sample})` : ""}`);
@@ -160,7 +190,7 @@ export async function deployPortal({ cluster, portal, theme, fixtures, samplesDi
     ]);
   }
 
-  return waitForPortal({ cluster, portal, log });
+  return { trainingPortal: await waitForPortal({ cluster, portal, log }), undeployed };
 }
 
 async function waitForPortal({ cluster, portal, log }) {

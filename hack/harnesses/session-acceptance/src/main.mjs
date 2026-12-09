@@ -226,7 +226,7 @@ async function main() {
     await theme.install();
     run.theme = `${theme.describe()}, marker ${theme.marker}`;
 
-    const trainingPortal = await deployPortal({
+    const { trainingPortal, undeployed } = await deployPortal({
       cluster,
       portal: values.portal,
       theme: theme.name,
@@ -242,6 +242,7 @@ async function main() {
 
     const workshops = {};
     for (const f of fixtures) {
+      if (undeployed.has(f.name)) continue;
       workshops[f.name] = await cluster.kubectlJson(["get", "workshops.training.educates.dev", `${values.portal}-${f.name}`]);
     }
 
@@ -256,6 +257,8 @@ async function main() {
       portalUrl: trainingPortal.status.educates.url.replace(/\/$/, ""),
       credentials,
       workshops,
+      // Why each fixture left undeployed fails, without a session.
+      undeployed,
       profile,
       theme,
       mirror: values["authenticated-mirror"] ? mirror : null,

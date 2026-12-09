@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { loadFixtures } from "./portal.mjs";
+import { deployPortal, loadFixtures } from "./portal.mjs";
 
 // fixturesDir writes a fixtures directory holding a directory per fixture,
 // with its fixture.json as given, an object or raw text, or none when null.
@@ -65,6 +65,16 @@ test("a probe sent from a page of the session is read", () => {
   ]);
 });
 
+test("a fixture declares no extension packages unless it lists them", () => {
+  const [f] = loaded({ "terminal-view": { sample: "lab-terminal-actions" } });
+  assert.deepEqual(f.packages, []);
+});
+
+test("the extension packages a fixture lists are read as directories of its workshop files", () => {
+  const [f] = loaded({ "lab-extension-packages": { sample: "lab-extension-packages", packages: ["packages/greeter"] } });
+  assert.deepEqual(f.packages, ["packages/greeter"]);
+});
+
 test("a fixture.json that is missing or not JSON is refused, naming the fixture", () => {
   assert.throws(() => loaded({ "no-meta": null }), /fixture no-meta: can't read fixture\.json/);
   assert.throws(() => loaded({ broken: "{ summary: " }), /fixture broken: fixture\.json is not valid JSON/);
@@ -92,6 +102,10 @@ for (const [why, meta, message] of [
   ["an ignored line that is not a regular expression", { ignoreTerminalLines: ["[a-"] }, /ignoreTerminalLines\[0\] is not a regular expression/],
   ["a version given as a number", { since: 4.0 }, /since must be a platform version such as "4\.0"/],
   ["a version that is not one", { since: "latest" }, /since must be a platform version such as "4\.0"/],
+  ["packages that are not a list", { packages: "packages/greeter" }, /packages must be a list of directories of the workshop files/],
+  ["a package that is not a path", { packages: [7] }, /packages\[0\] must be a directory of the workshop files/],
+  ["a package outside the workshop files", { packages: ["../greeter"] }, /packages\[0\] must be a directory of the workshop files/],
+  ["a package given as an absolute path", { packages: ["/tmp/greeter"] }, /packages\[0\] must be a directory of the workshop files/],
 ]) {
   test(`a fixture.json with ${why} is refused, naming the fixture`, () => {
     assert.throws(
@@ -100,3 +114,108 @@ for (const [why, meta, message] of [
     );
   });
 }
+
+// deployment writes fixtures over samples, each sample a list of files, and
+// returns a deploy of them to a fake cluster that records the CLI commands
+// run, in order. The CLI fails a command for which failing returns a
+// message, with that message.
+function deployment({ fixtures, samples, failing = () => null }) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "session-acceptance-deploy-"));
+  const samplesDir = path.join(root, "samples");
+  for (const [sample, files] of Object.entries(samples)) {
+    for (const file of files) {
+      fs.mkdirSync(path.dirname(path.join(samplesDir, sample, file)), { recursive: true });
+      fs.writeFileSync(path.join(samplesDir, sample, file), "");
+    }
+  }
+  const fixturesDir = path.join(root, "fixtures");
+  for (const [name, meta] of Object.entries(fixtures)) {
+    fs.mkdirSync(path.join(fixturesDir, name), { recursive: true });
+    fs.writeFileSync(path.join(fixturesDir, name, "workshop.yaml"), "kind: Workshop\n");
+    fs.writeFileSync(path.join(fixturesDir, name, "fixture.json"), JSON.stringify(meta));
+  }
+  const commands = [];
+  const cli = async (args) => {
+    commands.push(args);
+    const message = failing(args);
+    if (message) throw new Error(message);
+    return { code: 0, stdout: "", stderr: "" };
+  };
+  const trainingPortal = { status: { educates: { phase: "Running", url: "https://portal", namespace: "session-acceptance-ui" } } };
+  const cluster = {
+    kubectl: async () => ({ code: 0, stdout: "", stderr: "" }),
+    kubectlJson: async () => trainingPortal,
+    runCli: cli,
+    educates: cli,
+  };
+  return {
+    root,
+    commands,
+    deploy: () =>
+      deployPortal({
+        cluster,
+        portal: "session-acceptance",
+        theme: "session-acceptance-theme",
+        fixtures: loadFixtures(fixturesDir),
+        samplesDir,
+        buildDir: path.join(root, "build"),
+        workshopVersion: "labs-dev",
+        log: () => {},
+      }),
+  };
+}
+
+const verb = (args) => args.slice(0, args[0] === "cluster" ? 3 : 2).join(" ");
+
+test("a fixture's extension packages are published from its workshop files, tagged with the run's workshop version, before its files and its deploy", async () => {
+  const d = deployment({
+    fixtures: { "lab-extension-packages": { sample: "lab-extension-packages", packages: ["packages/greeter"] } },
+    samples: { "lab-extension-packages": ["packages/greeter/package.yaml", "workshop/content/00-workshop-overview.md"] },
+  });
+  try {
+    const { undeployed } = await d.deploy();
+    const build = path.join(d.root, "build", "lab-extension-packages");
+    assert.deepEqual(d.commands[0], ["package", "publish", path.join(build, "packages", "greeter"), "--image-tag", "labs-dev"]);
+    assert.deepEqual(d.commands.map(verb), ["package publish", "workshop publish", "cluster workshop deploy"]);
+    assert.equal(undeployed.size, 0);
+  } finally {
+    fs.rmSync(d.root, { recursive: true, force: true });
+  }
+});
+
+test("a fixture without extension packages publishes none", async () => {
+  const d = deployment({
+    fixtures: { "terminal-view": { sample: "lab-terminal-actions" } },
+    samples: { "lab-terminal-actions": ["workshop/content/00-workshop-overview.md"] },
+  });
+  try {
+    await d.deploy();
+    assert.deepEqual(d.commands.map(verb), ["workshop publish", "cluster workshop deploy"]);
+  } finally {
+    fs.rmSync(d.root, { recursive: true, force: true });
+  }
+});
+
+test("a package that fails to publish leaves its fixture undeployed with the CLI's message, and the other fixtures deployed", async () => {
+  const d = deployment({
+    fixtures: {
+      "lab-extension-packages": { sample: "lab-extension-packages", packages: ["packages/greeter"] },
+      "terminal-view": { sample: "lab-terminal-actions" },
+    },
+    samples: {
+      "lab-extension-packages": ["packages/greeter/package.yaml"],
+      "lab-terminal-actions": ["workshop/content/00-workshop-overview.md"],
+    },
+    failing: (args) =>
+      args[0] === "package" ? "educates package publish failed (exit 1): Error: unable to push localhost:5001/greeter:labs-dev: connection refused" : null,
+  });
+  try {
+    const { undeployed } = await d.deploy();
+    assert.deepEqual(d.commands.map(verb), ["package publish", "workshop publish", "cluster workshop deploy"]);
+    assert.ok(d.commands.find((c) => c[0] === "cluster").includes("session-acceptance-terminal-view"));
+    assert.deepEqual([...undeployed.keys()], ["lab-extension-packages"]);
+    assert.match(undeployed.get("lab-extension-packages"), /^package: .*Error: unable to push localhost:5001\/greeter:labs-dev: connection refused$/);
+  } finally {
+    fs.rmSync(d.root, { recursive: true, force: true });
+  }
+});

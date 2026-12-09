@@ -703,6 +703,16 @@ A fixture with neither a `sample` nor `files` uses files already published, as
   the session's own virtual cluster and deploys an application in it. The
   terminals have to show the CLI's version and that the virtual cluster was
   created.
+* `lab-session-namespace` - The `lab-session-namespace` sample, with kubectl
+  under the default `admin` role in the session namespace and the console. The
+  sample deploys a blog to the session namespace with `ytt` and `kapp`, with an
+  Ingress with no class for `blog-<session>.<domain>`. A probe after the page
+  that deploys it expects the blog to answer HTTP 200 with its title over
+  `http://`. The probe also holds the walk until the blog answers, so that the
+  terminals show the blog's heading from the sample's own `curl` on the next
+  page, which the fixture expects. The fixture ignores the refusal of the
+  sample's `kubectl` request in the `default` namespace, which the sample
+  expects.
 * `lab-examiner-actions` - The examiner actions sample. Each examiner test has
   to show the result the sample says it ends in, a failure for those made to
   fail, such as a test killed by its timeout, and a success for the others.

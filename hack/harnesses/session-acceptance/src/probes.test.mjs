@@ -1,0 +1,162 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import {
+  describeProbeExpected,
+  describeProbeObserved,
+  expandUrl,
+  fixtureProbes,
+  judgeProbe,
+  observeAnswer,
+  probeChecks,
+  probeProblems,
+  probeUntil,
+} from "./probes.mjs";
+
+const BLOG = { url: "http://blog-s-1.labs-dev.educates.test/", protocol: "http", from: "host", after: null, status: 200, marker: "Educates Blog" };
+const LOGIN = { url: "https://s-1.labs-dev.educates.test/", protocol: "https", from: "host", after: null, status: 302, marker: null };
+
+test("an answer with the expected status and the marker in its body passes", () => {
+  const observed = observeAnswer(BLOG, { status: 200, location: null, body: "<html><title>Educates Blog</title></html>" });
+  assert.deepEqual(observed, { status: 200, location: null, markerFound: true, error: null });
+  assert.equal(judgeProbe(BLOG, observed), true);
+});
+
+test("an answer with the expected status but without the marker fails", () => {
+  const observed = observeAnswer(BLOG, { status: 200, location: null, body: "no healthy upstream" });
+  assert.equal(observed.markerFound, false);
+  assert.equal(judgeProbe(BLOG, observed), false);
+});
+
+test("a redirect where a 200 was expected fails, and keeps where it pointed", () => {
+  const observed = observeAnswer(BLOG, { status: 301, location: "https://blog-s-1.labs-dev.educates.test/", body: "" });
+  assert.deepEqual(observed, { status: 301, location: "https://blog-s-1.labs-dev.educates.test/", markerFound: false, error: null });
+  assert.equal(judgeProbe(BLOG, observed), false);
+});
+
+test("a probe naming no marker is judged on its status alone", () => {
+  const observed = observeAnswer(LOGIN, { status: 302, location: "https://portal.labs-dev.educates.test/login", body: "" });
+  assert.equal(observed.markerFound, null);
+  assert.equal(judgeProbe(LOGIN, observed), true);
+  assert.equal(judgeProbe(LOGIN, observeAnswer(LOGIN, { status: 200, location: null, body: "" })), false);
+});
+
+test("no answer fails", () => {
+  const observed = observeAnswer(BLOG, { error: "connect ECONNREFUSED 10.10.10.1:80" });
+  assert.deepEqual(observed, { status: null, location: null, markerFound: null, error: "connect ECONNREFUSED 10.10.10.1:80" });
+  assert.equal(judgeProbe(BLOG, observed), false);
+});
+
+// fakeClock is a clock that moves only when the probe sleeps or sends.
+function fakeClock({ sendMs = 0 } = {}) {
+  let t = 0;
+  return { now: () => t, sleep: async (ms) => void (t += ms), tick: () => void (t += sendMs) };
+}
+
+test("a probe is retried until an answer passes", async () => {
+  const answers = [{ error: "connect ECONNREFUSED 10.10.10.1:80" }, { status: 503, body: "no healthy upstream" }, { status: 200, body: "Educates Blog" }];
+  const clock = fakeClock();
+  const r = await probeUntil(BLOG, async () => answers.shift(), { deadlineMs: 60_000, intervalMs: 5000, now: clock.now, sleep: clock.sleep });
+  assert.equal(r.passed, true);
+  assert.equal(r.attempts, 3);
+  assert.deepEqual(r.observed, { status: 200, location: null, markerFound: true, error: null });
+});
+
+test("a probe that never passes is judged on its last answer once the deadline passes", async () => {
+  const clock = fakeClock({ sendMs: 1000 });
+  let sent = 0;
+  const send = async () => {
+    sent++;
+    clock.tick();
+    return sent < 3 ? { error: "no answer within 15s" } : { status: 301, location: "https://blog-s-1.labs-dev.educates.test/", body: "" };
+  };
+  const r = await probeUntil(BLOG, send, { deadlineMs: 60_000, intervalMs: 5000, now: clock.now, sleep: clock.sleep });
+  assert.equal(r.passed, false);
+  assert.equal(r.observed.status, 301);
+  assert.equal(r.observed.location, "https://blog-s-1.labs-dev.educates.test/");
+  assert.ok(clock.now() >= 60_000 && clock.now() < 60_000 + 5000 + 1000, `stopped at ${clock.now()}ms`);
+  assert.equal(r.attempts, sent);
+});
+
+test("probes are sent after the page they name and the others after the walk, and one whose page never came is not sent", async () => {
+  const probes = [
+    { ...BLOG, url: "http://a.test/", after: "02-next" },
+    { ...BLOG, url: "http://b.test/", after: null },
+    { ...BLOG, url: "http://c.test/", after: "09-never" },
+  ];
+  const sent = [];
+  const checks = probeChecks({
+    probes,
+    send: async (p) => {
+      sent.push(p.url);
+      return { status: 200, body: "<title>Educates Blog</title>" };
+    },
+  });
+  await checks.afterPage("01-start");
+  assert.deepEqual(sent, []);
+  await checks.afterPage("02-next");
+  assert.deepEqual(sent, ["http://a.test/"]);
+  await checks.afterWalk();
+  assert.deepEqual(sent, ["http://a.test/", "http://b.test/"]);
+  assert.deepEqual(
+    checks.results.map((r) => [r.url, r.after, r.passed, r.attempts, r.observed.status, r.observed.error]),
+    [
+      ["http://a.test/", "02-next", true, 1, 200, null],
+      ["http://b.test/", null, true, 1, 200, null],
+      ["http://c.test/", "09-never", false, 0, null, "not sent: the walk did not finish the page 09-never"],
+    ],
+  );
+});
+
+test("a failed probe is a problem of the fixture, naming what it expected and observed", async () => {
+  const checks = probeChecks({
+    probes: [BLOG, { ...LOGIN, after: "03-ingress" }],
+    send: async (p) => (p === BLOG ? { status: 301, location: "https://blog-s-1.labs-dev.educates.test/", body: "" } : { status: 302, location: "/login" }),
+    timing: { deadlineMs: 0 },
+  });
+  await checks.afterPage("03-ingress");
+  await checks.afterWalk();
+  assert.deepEqual(probeProblems(checks.results), [
+    'probe: GET http://blog-s-1.labs-dev.educates.test/ from this host: expected HTTP 200 with "Educates Blog" in the body, observed HTTP 301, Location https://blog-s-1.labs-dev.educates.test/, marker not found',
+  ]);
+});
+
+test("what a probe expects and what it observed read as a status, a Location and the marker", () => {
+  assert.equal(describeProbeExpected(BLOG), 'HTTP 200 with "Educates Blog" in the body');
+  assert.equal(describeProbeExpected(LOGIN), "HTTP 302");
+  assert.equal(describeProbeObserved(BLOG, { status: 200, location: null, markerFound: true, error: null }), "HTTP 200, marker found");
+  assert.equal(
+    describeProbeObserved(BLOG, { status: 301, location: "https://blog-s-1.labs-dev.educates.test/", markerFound: false, error: null }),
+    "HTTP 301, Location https://blog-s-1.labs-dev.educates.test/, marker not found",
+  );
+  assert.equal(describeProbeObserved(LOGIN, { status: 302, location: "/login", markerFound: null, error: null }), "HTTP 302, Location /login");
+  assert.equal(describeProbeObserved(BLOG, { status: null, location: null, markerFound: null, error: "no answer within 15s" }), "no answer within 15s");
+});
+
+const VALUES = {
+  session_name: "session-acceptance-w01-s001",
+  session_namespace: "session-acceptance-w01-s001",
+  ingress_domain: "labs-dev.educates.test",
+  ingress_protocol: "https",
+};
+
+test("a URL template is expanded with the session's values", () => {
+  assert.equal(
+    expandUrl("$(ingress_protocol)://$(session_name).$(ingress_domain)/ns/$(session_namespace)?x=$(session_name)", VALUES),
+    "https://session-acceptance-w01-s001.labs-dev.educates.test/ns/session-acceptance-w01-s001?x=session-acceptance-w01-s001",
+  );
+  assert.equal(expandUrl("http://example.test/", VALUES), "http://example.test/");
+});
+
+test("a fixture's probes are built from its definitions, each with its URL and protocol", () => {
+  const probes = fixtureProbes(
+    [
+      { url: "http://blog-$(session_namespace).$(ingress_domain)/", from: "host", after: null, status: 200, marker: "Educates Blog" },
+      { url: "$(ingress_protocol)://$(session_name).$(ingress_domain)/", from: "host", after: "02-next", status: 302, marker: null },
+    ],
+    VALUES,
+  );
+  assert.deepEqual(probes, [
+    { url: "http://blog-session-acceptance-w01-s001.labs-dev.educates.test/", protocol: "http", from: "host", after: null, status: 200, marker: "Educates Blog" },
+    { url: "https://session-acceptance-w01-s001.labs-dev.educates.test/", protocol: "https", from: "host", after: "02-next", status: 302, marker: null },
+  ]);
+});

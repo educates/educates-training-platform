@@ -7,6 +7,7 @@ import { PortalClient, holdConsole, newFixtureLog, openDashboard, screenshot, wa
 import { consoleLog, kubectlChecks, tunnelCheck, waitForSessionPod } from "./checks.mjs";
 import { copyPasteProblems, runCopyPaste } from "./copypaste.mjs";
 import { workshopName } from "./portal.mjs";
+import { fixtureProbes, probeChecks, probeProblems, sendFromHost } from "./probes.mjs";
 import { DASHBOARD_STYLESHEET, PORTAL_STYLESHEET, checkTheme, themeOutcome } from "./theme.mjs";
 import { websocketChecks, websocketProblems } from "./websockets.mjs";
 
@@ -37,6 +38,7 @@ export async function runFixture(h, fixture) {
       tunnel: !!(spec.sshd?.enabled && spec.sshd?.tunnel?.enabled),
       terminalCopyPaste: fixture.terminalCopyPaste,
       websockets: fixture.websockets,
+      probes: fixture.probes.length > 0,
       mirror: !!h.mirror,
     },
     problems: [],
@@ -117,11 +119,32 @@ export async function runFixture(h, fixture) {
     log("kubectl-checks", result.kubectl);
     say(`kubectl checks done, walking the instructions`);
 
-    result.walk = await walkInstructions(page, dir, log, { ignore: fixture.ignoreTerminalLines });
+    // The session's namespace is named after the session.
+    const probes = probeChecks({
+      probes: fixtureProbes(fixture.probes, {
+        session_name: details.name,
+        session_namespace: details.name,
+        ingress_domain: h.cluster.domain,
+        ingress_protocol: h.cluster.protocol,
+      }),
+      send: (probe) => sendFromHost(h.cluster, probe.url),
+      log,
+    });
+    if (result.features.probes) result.probes = probes.results;
+
+    result.walk = await walkInstructions(page, dir, log, { ignore: fixture.ignoreTerminalLines, afterPage: probes.afterPage });
     say(`walked ${result.walk.pages} pages, ${result.walk.clicked} actions clicked`);
     if (!result.walk.completed) result.problems.push("the walk did not reach the last instruction page");
     for (const f of result.walk.failed) result.problems.push(`walk: ${f.page}${f.action !== undefined ? ` action ${f.action}` : ""}: ${f.error}`);
     for (const e of result.walk.terminalErrors) result.problems.push(`terminal error on ${e.page}: ${e.line}`);
+
+    if (result.features.probes) {
+      say("sending the probes due at the end of the walk");
+      await probes.afterWalk();
+      const passed = result.probes.filter((p) => p.passed).length;
+      say(`${passed} of ${result.probes.length} probes answered as expected`);
+      result.problems.push(...probeProblems(result.probes));
+    }
 
     // The walk leaves the page on the dashboard, served from the session's
     // environment, whose namespace holds its copy of the theme.

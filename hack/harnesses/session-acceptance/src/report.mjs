@@ -3,6 +3,7 @@
 
 import { CASES, SHORTCUTS, copyPasteCaseCell, describeExpected, describeObserved } from "./copypaste.mjs";
 import { themeOutcome } from "./theme.mjs";
+import { describeProbeExpected } from "./probes.mjs";
 import { describeWebsocketExpected, describeWebsocketObserved } from "./websockets.mjs";
 
 function kubectlCell(check) {
@@ -44,12 +45,39 @@ function websocketsCell(r) {
   return `${matched} of ${r.websockets.probes.length} as expected`;
 }
 
+function probesCell(r) {
+  if (!r.features.probes) return "-";
+  if (!r.probes) return "not sent";
+  return `${r.probes.filter((p) => p.passed).length} of ${r.probes.length} passed`;
+}
+
 function markdownTable(rows) {
+  const cell = (c) => String(c).replace(/\|/g, "\\|");
   return [
-    `| ${rows[0].join(" | ")} |`,
+    `| ${rows[0].map(cell).join(" | ")} |`,
     `|${rows[0].map(() => "---").join("|")}|`,
-    ...rows.slice(1).map((row) => `| ${row.join(" | ")} |`),
+    ...rows.slice(1).map((row) => `| ${row.map(cell).join(" | ")} |`),
   ].join("\n");
+}
+
+// probesSection shows each probe of a fixture with what it expected, the
+// status, Location and marker of its last answer, and whether it passed.
+function probesSection(probes) {
+  const rows = [["URL", "From", "After", "Expected", "Status", "Location", "Marker", "Attempts", "Outcome"]];
+  for (const p of probes) {
+    rows.push([
+      p.url,
+      p.via,
+      p.after ?? "the walk",
+      describeProbeExpected(p.expected),
+      p.observed.status === null ? (p.observed.error ?? "no answer") : `HTTP ${p.observed.status}`,
+      p.observed.location ?? "-",
+      p.expected.marker ? (p.observed.markerFound ? "found" : "not found") : "-",
+      String(p.attempts),
+      p.passed ? "passed" : "failed",
+    ]);
+  }
+  return ["", "Probes, each judged on its last answer:", "", markdownTable(rows), ""];
 }
 
 // copyPasteTable shows, per fixture and platform, each copy and paste case.
@@ -84,7 +112,7 @@ function walkCell(r) {
 
 export function summaryTable(results) {
   const rows = [
-    ["Fixture", "Result", "Workshop image", "Theme", "Walk", "get ns <own>", "get ns", "get pods", "Context namespace", "Console", "Tunnel", "Copy and paste", "Websockets"],
+    ["Fixture", "Result", "Workshop image", "Theme", "Walk", "get ns <own>", "get ns", "get pods", "Context namespace", "Console", "Tunnel", "Copy and paste", "Websockets", "Probes"],
     ...results.map((r) => [
       r.fixture,
       r.passed ? "PASS" : "FAIL",
@@ -99,6 +127,7 @@ export function summaryTable(results) {
       tunnelCell(r),
       copyPasteCell(r),
       websocketsCell(r),
+      probesCell(r),
     ]),
   ];
   const copyPaste = copyPasteTable(results);
@@ -177,6 +206,7 @@ function fixtureSection(r) {
       );
     }
   }
+  if (r.probes) out.push(...probesSection(r.probes));
   for (const n of r.notes) out.push(`- Note: ${n}`);
   if (r.problems.length) {
     out.push("", "Problems:", "");

@@ -27,12 +27,13 @@ For each fixture workshop, the harness takes these steps in order:
   kube context.
 * It walks every instruction page and clicks every action, skipping
   `dashboard:open-url`, which opens a browser window that stalls a headless
-  page. An action that takes its input from a form, such as an examiner test
-  with `inputs`, ignores a click, so the walk submits its form with the values
-  the form shows. It keeps every line the terminals show and reports each that
-  looks like an error, records the result each action shows when the walk
-  leaves its page, and checks that the workshop dashboard serves the web site
-  theme.
+  page, and `section:end`, which the page never shows, since only a cascade
+  from the action before it triggers it. An action that takes its input from a
+  form, such as an examiner test with `inputs`, ignores a click, so the walk
+  submits its form with the values the form shows. It keeps every line the
+  terminals show and reports each that looks like an error, records the result
+  each action shows when the walk leaves its page, and checks that the workshop
+  dashboard serves the web site theme.
 * When the fixture asks for it, it sends HTTP probes from this host or from a
   page of the session after an instruction page or at the end of the walk, as
   [the probes](#the-probes) describes, and checks that the terminals showed the

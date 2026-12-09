@@ -10,8 +10,9 @@ import { TerminalTranscript, isTerminalError } from "./terminal.mjs";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // Actions the walk skips: dashboard:open-url opens a browser window, which
-// stalls a headless page.
-const SKIPPED_HANDLERS = new Set(["dashboard:open-url"]);
+// stalls a headless page, and section:end is never shown, since only a
+// cascade from the action before it triggers it.
+const SKIPPED_HANDLERS = new Set(["dashboard:open-url", "section:end"]);
 
 export function defaultChrome() {
   if (process.env.CHROME_PATH) return process.env.CHROME_PATH;

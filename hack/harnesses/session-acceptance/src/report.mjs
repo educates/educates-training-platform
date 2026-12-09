@@ -157,7 +157,7 @@ function fixtureSection(r) {
   if (r.walk) {
     out.push(
       `- Walk: ${r.walk.completed ? "reached the last page" : "did not finish"}, ${r.walk.pages} pages, ` +
-        `${r.walk.clicked} actions clicked, ${r.walk.skipped} skipped (dashboard:open-url)`,
+        `${r.walk.clicked} actions clicked, ${r.walk.skipped} skipped (dashboard:open-url, section:end)`,
     );
   }
   for (const e of r.expectedTerminalLines ?? []) {

@@ -1,0 +1,42 @@
+apiVersion: training.educates.dev/v1beta1
+kind: Workshop
+metadata:
+  name: lab-command-nested-vcluster
+spec:
+  title: Test of creating nested vCluster
+  description: A virtual cluster created with the vcluster CLI inside the virtual cluster the session provides.
+  publish:
+    image: "$(image_repository)/session-acceptance-lab-command-nested-vcluster-files:$(workshop_version)"
+  workshop:
+    files:
+    - image:
+        url: "$(image_repository)/session-acceptance-lab-command-nested-vcluster-files:$(workshop_version)"
+      includePaths:
+      - /resources/**
+      - /workshop/**
+      - /README.md
+    packages:
+    - name: vcluster
+      files:
+      - path: .
+        image:
+          url: ghcr.io/educates/educates-extension-packages/vcluster:v0.30.3
+  session:
+    namespaces:
+      budget: large
+      security:
+        policy: baseline
+        token:
+          enabled: true
+    applications:
+      terminal:
+        enabled: true
+        layout: split
+      console:
+        enabled: false
+      editor:
+        enabled: true
+      vcluster:
+        enabled: true
+      files:
+        enabled: true

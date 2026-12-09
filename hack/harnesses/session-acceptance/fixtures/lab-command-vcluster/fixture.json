@@ -1,0 +1,16 @@
+{
+  "sample": "lab-command-vcluster",
+  "summary": "lab-command-vcluster sample: a virtual cluster created in the session namespace with the vcluster CLI, and a probe on the deployment in it, which an Ingress with no class synced to the host cluster exposes",
+  "expectTerminalLines": [
+    "^vcluster version 0\\.30\\.3$",
+    "^\\s*Hit <a href=\"/ping\"><code>/ping</code></a> for a simple test response\\.$"
+  ],
+  "probes": [
+    {
+      "url": "http://hello-$(session_name).$(ingress_domain)/",
+      "status": 200,
+      "marker": "<title>Hello world</title>",
+      "after": "01-workshop-instructions"
+    }
+  ]
+}

@@ -459,9 +459,22 @@ A fixture with neither a `sample` nor `files` uses files already published, as
   own files add a websocket echo server behind the `session.ingresses` entries
   `ws-session`, with the `session` authentication type, and `ws-open`, with
   `none`.
+* `lab-command-vcluster` - The `lab-command-vcluster` sample, where the workshop
+  user creates a virtual cluster in the session namespace with the vcluster CLI
+  and exposes a deployment in it through an Ingress with no class, which the
+  virtual cluster syncs to the host cluster. A probe after its instruction page
+  expects the deployment to answer HTTP 200 with its title on
+  `hello-<session>.<domain>` over `http://`. The probe also holds the walk until
+  the deployment answers, so that the terminals show the CLI's version and a
+  line of the page the workshop's `curl` fetched, which the fixture expects.
+* `lab-command-nested-vcluster` - The `lab-command-nested-vcluster` sample,
+  where the workshop user creates a virtual cluster with the vcluster CLI inside
+  the session's own virtual cluster and deploys an application in it. The
+  terminals have to show the CLI's version and that the virtual cluster was
+  created.
 
-Every sample turns the session token off, and each fixture built from one turns
-it back on, so its session has a service account token, as most workshops do.
+Most samples turn the session token off, and each fixture built from one turns
+it on, so its session has a service account token, as most workshops do.
 
 Note that the session manager refuses a Role in `session.objects` that grants
 more than it holds itself. This is why `terminal-custom-strict` lists its verbs

@@ -7,9 +7,10 @@ user deploys an application in the virtual cluster and exposes it through an
 Ingress with no ingress class, which the virtual cluster syncs to the host
 cluster, then fetches it with `curl` over `http://`.
 
-The vcluster CLI, version 0.38.0, comes from the vcluster extension package,
-declared as an image, which needs Educates 4.0 or later. The workshop creates
-the virtual cluster from the chart of the same version.
+The vcluster CLI comes from the vcluster extension package, which the workshop
+definition in `resources/workshop.yaml` declares as an image of a pinned
+version, and which needs Educates 4.0 or later. The workshop creates the virtual
+cluster from the chart of the CLI's version.
 
 The session objects create the service account the virtual cluster runs as,
 labelled so that the vcluster Helm release can adopt it, and bind the `edit`
@@ -25,9 +26,18 @@ cluster with the workshop user's access to the session namespace.
 The workshop asks for the `x-large` budget. This is because the control plane of
 the virtual cluster has a memory limit of 4Gi, all that the `large` budget
 allows, which would leave no room for the pods the virtual cluster syncs to the
-session namespace. To run it, publish the workshop files and deploy the workshop
-from this directory with `educates workshop publish` and
-`educates cluster workshop deploy`.
+session namespace.
+
+To run the sample, publish its workshop files to the local image registry and
+deploy it to a training portal from this directory:
+
+```
+educates workshop publish
+educates cluster workshop deploy
+```
+
+The sample asks for the budget, turns off the builtin virtual cluster and
+creates the session objects with the following part of its workshop definition.
 
 ```
 apiVersion: training.educates.dev/v1beta1
@@ -35,10 +45,6 @@ kind: Workshop
 metadata:
   name: lab-command-vcluster
 spec:
-  workshop:
-    packages:
-    - name: vcluster
-      image: ghcr.io/educates/extension-packages/vcluster:0.38.0
   session:
     namespaces:
       budget: x-large

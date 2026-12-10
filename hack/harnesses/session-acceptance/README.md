@@ -391,16 +391,41 @@ clusterInfrastructure:
   provider: kind
 clusterIngress:
   domain: v38.educates.test
+  tlsCertificateRef:
+    namespace: educates-secrets
+    name: v38.educates.test-tls
+  caCertificateRef:
+    namespace: educates-secrets
+    name: v38.educates.test-ca
+localKindCluster:
+  registryMirrors:
+  - mirror: ghcr.io
+  - mirror: docker.io
+    url: registry-1.docker.io
+  - mirror: reg.kyverno.io
+    url: ghcr.io
+  - mirror: registry.k8s.io
 websiteStyling:
   themeDataRefs:
   - name: session-acceptance-theme
     namespace: session-acceptance-theme
 ```
 
-The entry names the Secret of the test portal's theme, `<portal>-theme` in a
-namespace of the same name, so a run with another `--portal` needs an entry of
-its own. The harness refuses to start when the install configuration doesn't
-name the theme.
+The `clusterIngress` entries name the certificate and the CA cached above,
+which `local cluster create` copies into the `educates-secrets` namespace. The
+3.x CLI would also find them in its secrets cache by their domain, so the
+entries only make the install configuration say what it serves.
+
+The `registryMirrors` entries are the registry mirrors of the version 4 local
+clusters, as `mirrors.yaml` in the version 4 data home lists them. The 3.x CLI
+finds each mirror's container by its name, `educates-registry-mirror-<mirror>`,
+leaves it as it is and has the cluster's node pull through it. Without the
+entries the 3.x cluster pulls from the registries themselves.
+
+The `themeDataRefs` entry names the Secret of the test portal's theme,
+`<portal>-theme` in a namespace of the same name, so a run with another
+`--portal` needs an entry of its own. The harness refuses to start when the
+install configuration doesn't name the theme.
 
 To create the 3.x local cluster and its DNS resolver, run:
 

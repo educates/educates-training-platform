@@ -447,6 +447,15 @@ To run every fixture against it, run:
 hack/harnesses/session-acceptance/run.sh --context kind-educates --ingress-address 127.0.0.1 --cli ~/.educatesenv/bin/educates-3.8.0
 ```
 
+Note that on 3.8.0 such a run loses most of its workshop environments. This is
+because the harness deploys every fixture to the test portal at once, the 3.x
+session manager creates a Kyverno policy for each workshop environment, and
+under that many at once Kyverno's webhook times out. The session manager gives
+up on a workshop environment it could not set up within 5 minutes, and each
+fixture whose environment failed fails after waiting 10 minutes for it. To
+avoid this, run the fixtures alone or two at a time, by naming them with
+`--fixtures`.
+
 A run against a 3.x install takes these options:
 
 * `--context` - The kube context of the 3.x cluster, `kind-educates`. The

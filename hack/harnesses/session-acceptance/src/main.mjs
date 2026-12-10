@@ -267,7 +267,6 @@ async function main() {
       fixtures,
       samplesDir: path.join(REPO_ROOT, "workshop-samples"),
       buildDir,
-      workshopVersion: cluster.workshopVersion,
       log: say,
     });
     const credentials = await robotCredentials(cluster, trainingPortal);

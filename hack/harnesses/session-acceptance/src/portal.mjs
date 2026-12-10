@@ -42,11 +42,12 @@ export function workshopName(portal, fixture) {
 
 // deployPortal creates the test portal with the website theme whose Secret
 // is named theme, and deploys each fixture to it with the CLI, publishing
-// first what publishFixture publishes for it. It returns the portal and, for
-// each fixture left undeployed because something failed to publish, the
-// problem that fails the fixture. A portal an earlier run left must be
-// removed first, with removePortal.
-export async function deployPortal({ cluster, portal, theme, fixtures, samplesDir, buildDir, workshopVersion, log }) {
+// first what publishFixture publishes for it, tagged with the cluster's
+// workshop version. It returns the portal and, for each fixture left
+// undeployed because something failed to publish, the problem that fails
+// the fixture. A portal an earlier run left must be removed first, with
+// removePortal.
+export async function deployPortal({ cluster, portal, theme, fixtures, samplesDir, buildDir, log }) {
   log(`Creating the test portal ${portal}`);
   const apply = await cluster.kubectl(["apply", "-f", "-"], { input: JSON.stringify(portalManifest(portal, theme)) });
   if (apply.code !== 0) throw new Error(`creating the test portal ${portal} failed: ${apply.stderr.trim()}`);
@@ -66,7 +67,7 @@ export async function deployPortal({ cluster, portal, theme, fixtures, samplesDi
     fs.mkdirSync(path.join(dir, "resources"), { recursive: true });
     fs.copyFileSync(path.join(fixture.dir, "workshop.yaml"), path.join(dir, "resources", "workshop.yaml"));
 
-    const problem = await publishFixture({ cluster, fixture, dir, workshopVersion, log });
+    const problem = await publishFixture({ cluster, fixture, dir, log });
     if (problem) {
       undeployed.set(fixture.name, problem);
       log(`Not deploying ${fixture.name}: ${problem}`);
@@ -79,7 +80,7 @@ export async function deployPortal({ cluster, portal, theme, fixtures, samplesDi
       "--file", dir,
       "--portal", portal,
       "--name", workshopName(portal, fixture),
-      "--workshop-version", workshopVersion,
+      "--workshop-version", cluster.workshopVersion,
       "--reserved", "0",
       "--initial", "0",
       "--orphaned", SESSION_LIFETIME,
@@ -97,7 +98,8 @@ export async function deployPortal({ cluster, portal, theme, fixtures, samplesDi
 // definitions in the fixture's publish directory name. It stops at the first
 // publish that fails, and returns the problem that fails the fixture, with
 // the CLI's message, or null when everything published.
-async function publishFixture({ cluster, fixture, dir, workshopVersion, log }) {
+async function publishFixture({ cluster, fixture, dir, log }) {
+  const { workshopVersion } = cluster;
   const publishes = [];
   // A package is published under the package's own name, tagged like the
   // workshop files, where the fixture's definition names it.

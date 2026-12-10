@@ -38,6 +38,7 @@ function deployment({ fixtures, samples, failing = () => null }) {
     kubectlJson: async () => trainingPortal,
     runCli: cli,
     educates: cli,
+    workshopVersion: "labs-dev",
   };
   return {
     root,
@@ -50,7 +51,6 @@ function deployment({ fixtures, samples, failing = () => null }) {
         fixtures: loadFixtures(fixturesDir),
         samplesDir,
         buildDir: path.join(root, "build"),
-        workshopVersion: "labs-dev",
         log: () => {},
       }),
   };
@@ -166,11 +166,13 @@ for (const [what, failing, published] of [
 }
 
 // fakeCluster records the CLI commands deployPortal runs, and answers its
-// kubectl calls as a portal that is running.
-function fakeCluster() {
+// kubectl calls as a portal that is running. Its fixture images are tagged
+// with workshopVersion.
+function fakeCluster(workshopVersion) {
   const commands = [];
   return {
     commands,
+    workshopVersion,
     kubectl: async () => ({ code: 0, stdout: "", stderr: "" }),
     kubectlJson: async () => ({ status: { educates: { phase: "Running", url: "https://portal", namespace: "portal-ui" } } }),
     runCli: async (args) => commands.push(args),
@@ -192,8 +194,8 @@ test("a fixture's further workshop files images are published from its build dir
     fs.writeFileSync(path.join(dir, "publish", "a-files.yaml"), "kind: Workshop\n");
     fs.writeFileSync(path.join(dir, "publish", "notes.txt"), "not a definition\n");
 
-    const cluster = fakeCluster();
-    await deployPortal({ cluster, portal: "p", theme: "t", fixtures: loadFixtures(fixtures), samplesDir: fixtures, buildDir: build, workshopVersion: "v1", log: () => {} });
+    const cluster = fakeCluster("v1");
+    await deployPortal({ cluster, portal: "p", theme: "t", fixtures: loadFixtures(fixtures), samplesDir: fixtures, buildDir: build, log: () => {} });
 
     const workshopDir = path.join(build, "jdk21-environment");
     assert.deepEqual(cluster.commands.map((c) => c.slice(0, 3)), [

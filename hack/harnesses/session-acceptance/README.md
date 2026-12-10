@@ -192,11 +192,21 @@ it:
   an acceptance run, where a console that hangs after a few minutes shows.
 
 Both profiles walk every fixture in full. With the default of three sessions at
-once, the quick profile takes about 25 minutes on a laptop, and the full profile
-takes longer, since each fixture with the console holds it for 14 more minutes.
+once, the quick profile takes about 41 minutes for all 22 fixtures on an Apple
+silicon laptop, and the full profile takes longer, since each fixture with the
+console holds it for 14 more minutes. The longest fixture is
+`gateway-websockets`, whose session lasts about 16 minutes.
 
 To repeat only what a fix touches, name the fixtures with `--fixtures`, and
 shorten or lengthen the hold with `--hold`.
+
+Every fixture belongs to the default set. We recommend moving the
+`jdk21-environment` and `conda-environment` fixtures to a named set of their
+own, and keeping every other fixture in the default set. This is because they
+check the build under test only after you build their images and name them in
+the cluster's config, as [workshop language
+images](#workshop-language-images) describes, and without that a run checks the
+published images instead.
 
 Options
 -------

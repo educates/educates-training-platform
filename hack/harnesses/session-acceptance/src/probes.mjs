@@ -327,8 +327,8 @@ function readProbeDefinition(p, where) {
   if (!url || !["http:", "https:"].includes(url.protocol)) throw new Error(`${where}.url must be an http or https URL, not ${p.url}`);
   const from = p.from ?? "host";
   if (!SOURCES.includes(from)) throw new Error(`${where}.from must be ${SOURCES.join(" or ")}, not ${JSON.stringify(p.from)}`);
-  // The session's login, and Chrome's mapping of names to the router, hold
-  // only for hosts under the ingress domain.
+  // The session's login, and Chrome's mapping of names to the cluster's
+  // ingress address, hold only for hosts under the ingress domain.
   if (from === "session" && !url.hostname.endsWith(`.${EXAMPLE_VALUES.ingress_domain}`)) {
     throw new Error(`${where}.url must name a host under $(ingress_domain) for a probe from the session, not ${p.url}`);
   }

@@ -2,7 +2,8 @@ Harnesses
 =========
 
 This directory holds harnesses that check Educates by hand on local kind
-clusters, driving them the way a user would. They are not run in CI.
+clusters, or on the cluster of a kube context, driving them the way a user
+would. They are not run in CI.
 
 The harnesses cover what unit tests and render checks do not. The
 session-manager's handlers, the training portal and tunnel-manager have almost
@@ -30,10 +31,14 @@ Running a harness on a cluster of its own
 
 A harness runs against a local cluster, the default one or a named one, selected
 with `--local-cluster <name>` or `EDUCATES_LOCAL_CLUSTER`, as the `educates` CLI
-selects it. To check a build without touching the clusters you already run, you
-can build it, give it a named cluster of its own with `local-cluster.sh`, run
-the harness against that cluster and delete the cluster when you are done, by
-running:
+selects it. `session-acceptance` can also run against the cluster of any kube
+context, running version 4 or 3.x, selected with `--context <name>` and reached
+on the address given with `--ingress-address`, as its
+[options](session-acceptance/README.md#options) describe.
+
+To check a build without touching the clusters you already run, you can build
+it, give it a named cluster of its own with `local-cluster.sh`, run the harness
+against that cluster and delete the cluster when you are done, by running:
 
 ```
 make local-build PACKAGE_VERSION=mytag
@@ -57,10 +62,11 @@ hack/harnesses/lookup-acceptance/run.sh --tag mytag
 Every local cluster is served through the router the CLI runs, on the one
 router address, which sends each request to the cluster that owns the name
 it asks for, so a cluster takes no host address of its own. A harness that
-reaches a cluster without the host's resolver, as a harness's Chrome or
+reaches a local cluster without the host's resolver, as a harness's Chrome or
 its own requests do, sends them to the router address it reads from
 `educates local router status`, as "Router address" in the local
-environment guide describes.
+environment guide describes. The cluster of a kube context is reached on the
+address given with `--ingress-address` instead.
 
 The cluster helper
 ------------------

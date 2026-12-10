@@ -1,7 +1,7 @@
 {
   "name": "educates-session-acceptance-harness",
   "private": true,
-  "description": "Drives real workshop sessions on a local kind cluster the way an attendee would.",
+  "description": "Drives real workshop sessions on a local kind cluster, or on the cluster of a kube context, the way an attendee would.",
   "type": "module",
   "license": "Apache-2.0",
   "scripts": {

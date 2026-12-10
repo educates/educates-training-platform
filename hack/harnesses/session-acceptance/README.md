@@ -2,9 +2,9 @@ Session Acceptance Harness
 ==========================
 
 This directory holds a harness that drives real workshop sessions on a local
-cluster the way a workshop user would, and reports what it saw. You can run it
-to check a build of Educates on a local cluster of its own, as [running a
-harness on a cluster of its
+cluster, or on the cluster of a kube context, the way a workshop user would, and
+reports what it saw. You can run it to check a build of Educates on a local
+cluster of its own, as [running a harness on a cluster of its
 own](../README.md#running-a-harness-on-a-cluster-of-its-own) describes. You can
 also run it against a cluster running an Educates 3.x release, to tell which
 features worked in the last release, as [running against a 3.x

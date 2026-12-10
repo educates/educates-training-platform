@@ -4,7 +4,7 @@ metadata:
   name: dashboard-slides
 spec:
   title: Dashboard Slides Test
-  description: Dashboard actions, with slides of the workshop's own on reveal.js 3.x opened in the Slides tab.
+  description: Dashboard actions, with slides of the workshop's own on reveal.js 6.x opened in the Slides tab.
   duration: 15m
   difficulty: beginner
   publish:
@@ -27,7 +27,7 @@ spec:
       slides:
         enabled: true
         reveal.js:
-          version: 3.x
+          version: 6.x
     dashboards:
     - name: Example
       url: https://www.example.com

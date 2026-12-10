@@ -2,8 +2,7 @@
   "sample": "lab-session-namespace",
   "summary": "session namespace sample under the default admin role, with the console, probing the Ingress with no class it gives its blog in the session namespace",
   "ignoreTerminalLines": [
-    "^Error from server \\(Forbidden\\): serviceaccounts is forbidden: User \"system:serviceaccount:",
-    "cannot list resource \"serviceaccounts\" in API group \"\" in the namespace \"default\"$"
+    "^Error from server \\(Forbidden\\): serviceaccounts is forbidden: User \"system:serviceaccount:[^\"]+\" cannot list resource \"serviceaccounts\" in API group \"\" in the namespace \"default\"$"
   ],
   "probes": [
     {

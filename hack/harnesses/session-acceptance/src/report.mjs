@@ -2,6 +2,7 @@
 // observed, current behaviour included.
 
 import { describeActionResult } from "./actions.mjs";
+import { SKIPPED_HANDLERS } from "./browser.mjs";
 import { CASES, SHORTCUTS, copyPasteCaseCell, describeExpected, describeObserved } from "./copypaste.mjs";
 import { themeOutcome } from "./theme.mjs";
 import { describeProbeExpected, probeAnswerParts } from "./probes.mjs";
@@ -163,7 +164,7 @@ function fixtureSection(r) {
   if (r.walk) {
     out.push(
       `- Walk: ${r.walk.completed ? "reached the last page" : "did not finish"}, ${r.walk.pages} pages, ` +
-        `${r.walk.clicked} actions clicked, ${r.walk.skipped} skipped (dashboard:open-url, section:end)`,
+        `${r.walk.clicked} actions clicked, ${r.walk.skipped} skipped (${[...SKIPPED_HANDLERS].join(", ")})`,
     );
     out.push(`- Terminal lines: ${describeTerminalSources(r.walk.terminalSources ?? [])}`);
   }

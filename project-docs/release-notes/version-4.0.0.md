@@ -649,7 +649,7 @@ Features Changed
   dependencies, as the published binaries carry critical vulnerabilities which
   no newer release fixes.
 
-* Updated Zot version to 2.1.22 for the shared OCI image cache of workshop
+* Updated Zot version to 2.1.24 for the shared OCI image cache of workshop
   environments. Images with Docker media types are now cached unchanged, with
   their upstream digests, rather than converted to OCI images, and the
   `preserveDigest` setting of a synchronization rule is ignored. For more

@@ -9,7 +9,7 @@
 # user does not matter.
 
 ARG TARGETARCH
-ARG ZOT_VERSION=2.1.22
+ARG ZOT_VERSION=2.1.24
 
 # ADD --checksum verifies the download and fails the build on mismatch. One
 # stage per architecture carries its own checksum; the FROM below selects
@@ -17,12 +17,12 @@ ARG ZOT_VERSION=2.1.22
 
 FROM scratch AS zot-amd64
 ARG ZOT_VERSION
-ADD --checksum=sha256:33b9b5bfe05d6788c076de951a01920477dbd6395c330146e23cc2340073e52e --chmod=755 \
+ADD --checksum=sha256:7492e83683ed74ec5ca1b62217a96d0f1ed281b78d13249fabffed4d4dabb1fa --chmod=755 \
     https://github.com/project-zot/zot/releases/download/v${ZOT_VERSION}/zot-linux-amd64 /zot
 
 FROM scratch AS zot-arm64
 ARG ZOT_VERSION
-ADD --checksum=sha256:abc9bab13c144a4ee2f9067a6bbbe70ca1c018c49dbf521db28975514ea705da --chmod=755 \
+ADD --checksum=sha256:274b2999fe584d44a8bd004ad60450141d07edbe8763dd840e5daa17dc5776e4 --chmod=755 \
     https://github.com/project-zot/zot/releases/download/v${ZOT_VERSION}/zot-linux-arm64 /zot
 
 FROM zot-${TARGETARCH} AS zot

@@ -5,7 +5,8 @@
 // namespace. The test portal selects it, so that session-manager's
 // SecretCopiers for the portal and for each workshop environment copy it on
 // into the portal's namespace and into each environment's namespace, where
-// the portal and the workshop dashboards serve it.
+// the portal and the workshop dashboards serve it. The cluster's platform
+// says which of the two ways below names the theme to its install.
 
 import { randomUUID } from "node:crypto";
 import { V3_NAMESPACE } from "./install.mjs";
@@ -39,6 +40,47 @@ export function themeFiles(marker) {
 export const PORTAL_STYLESHEET = "/static/workshops/theme/training-portal.css";
 export const DASHBOARD_STYLESHEET = "/static/theme/workshop-dashboard.css";
 
+const SESSION_MANAGER = ["sessionmanagers.platform.educates.dev", "cluster"];
+
+// THEMES_IN_SESSION_MANAGER names the theme to a version 4 install: the run
+// names its Secret in the SessionManager's spec.themes, which the
+// session-manager chart's SecretCopier copies from, and takes it out again.
+export const THEMES_IN_SESSION_MANAGER = {
+  namedIn: "the SessionManager's spec.themes",
+  checkInstall() {},
+  copyNamespace: async (cluster) => (await sessionManagerDeployment(cluster)).namespace,
+  async name(cluster, name, log) {
+    log(`Naming the website theme ${name} in the SessionManager's spec.themes`);
+    const entry = { name, source: { type: "Secret", secretRef: { name, namespace: name } } };
+    await patchResource(cluster, SESSION_MANAGER, (sm) => setNamedEntry(sm, "/spec/themes", entry));
+  },
+  async unname(cluster, name, log) {
+    const sm = await cluster.kubectlJson(["get", ...SESSION_MANAGER]);
+    if (!removeNamedEntry(sm, "/spec/themes", name).length) return;
+    log(`Removing the website theme ${name} from the SessionManager's spec.themes`);
+    await patchResource(cluster, SESSION_MANAGER, (now) => removeNamedEntry(now, "/spec/themes", name));
+  },
+};
+
+// THEMES_IN_INSTALL_CONFIG names the theme to a 3.x install, whose
+// configuration names its Secret in websiteStyling.themeDataRefs for the
+// install's SecretCopier. Only a new deploy of the install changes that, so
+// the run refuses an install that doesn't name the theme, names nothing
+// itself, and leaves the install naming the theme for the next run.
+export const THEMES_IN_INSTALL_CONFIG = {
+  namedIn: "the install configuration's websiteStyling.themeDataRefs",
+  checkInstall(cluster, name) {
+    if (cluster.themeDataRefs.some((r) => r.name === name && r.namespace === name)) return;
+    throw new Error(
+      `the 3.x install configuration names no website theme ${name} in websiteStyling.themeDataRefs: ` +
+        `deploy the install with 'themeDataRefs: [{name: ${name}, namespace: ${name}}]' under websiteStyling, as the harness README describes`,
+    );
+  },
+  copyNamespace: async () => V3_NAMESPACE,
+  async name() {},
+  async unname() {},
+};
+
 export class WebsiteTheme {
   constructor({ cluster, portal, log }) {
     this.cluster = cluster;
@@ -52,33 +94,26 @@ export class WebsiteTheme {
     this.copyNamespace = null;
   }
 
-  get version4() {
-    return this.cluster.platform === "4";
+  // naming is how the cluster's platform names the theme to its install.
+  get naming() {
+    return this.cluster.platform.themeNaming;
   }
 
   describe() {
-    const namedIn = this.version4 ? "the SessionManager's spec.themes" : "the install configuration's websiteStyling.themeDataRefs";
-    return `Secret ${this.name}/${this.name}, named in ${namedIn} and copied into ${this.copyNamespace ?? "the session-manager's namespace"}`;
+    return `Secret ${this.name}/${this.name}, named in ${this.naming.namedIn} and copied into ${this.copyNamespace ?? "the session-manager's namespace"}`;
   }
 
-  // checkInstall refuses a 3.x install whose configuration doesn't name the
-  // theme's Secret in websiteStyling.themeDataRefs, which only a new deploy
-  // of the install can change.
+  // checkInstall refuses an install the theme can't be named to.
   checkInstall() {
-    if (this.version4) return;
-    if (this.cluster.themeDataRefs.some((r) => r.name === this.name && r.namespace === this.name)) return;
-    throw new Error(
-      `the 3.x install configuration names no website theme ${this.name} in websiteStyling.themeDataRefs: ` +
-        `deploy the install with 'themeDataRefs: [{name: ${this.name}, namespace: ${this.name}}]' under websiteStyling, as the harness README describes`,
-    );
+    this.naming.checkInstall(this.cluster, this.name);
   }
 
-  // install creates the theme's Secret, names it in the SessionManager's
-  // spec.themes on version 4, and waits for the SecretCopier of the
-  // session-manager chart, or of the 3.x install, to copy it, with this
-  // run's marker, into the session-manager's namespace.
+  // install creates the theme's Secret, names it to the install, and waits
+  // for the SecretCopier of the session-manager chart, or of the 3.x
+  // install, to copy it, with this run's marker, into the session-manager's
+  // namespace.
   async install() {
-    this.copyNamespace = this.version4 ? (await sessionManagerDeployment(this.cluster)).namespace : V3_NAMESPACE;
+    this.copyNamespace = await this.naming.copyNamespace(this.cluster);
     this.log(`Creating the website theme ${this.name} in namespace ${this.name}`);
     const manifest = {
       apiVersion: "v1",
@@ -100,11 +135,7 @@ export class WebsiteTheme {
     const apply = await this.cluster.kubectl(["apply", "-f", "-"], { input: JSON.stringify(manifest) });
     if (apply.code !== 0) throw new Error(`creating the website theme ${this.name} failed: ${apply.stderr.trim()}`);
 
-    if (this.version4) {
-      this.log(`Naming the website theme ${this.name} in the SessionManager's spec.themes`);
-      const entry = { name: this.name, source: { type: "Secret", secretRef: { name: this.name, namespace: this.name } } };
-      await patchResource(this.cluster, ["sessionmanagers.platform.educates.dev", "cluster"], (sm) => setNamedEntry(sm, "/spec/themes", entry));
-    }
+    await this.naming.name(this.cluster, this.name, this.log);
 
     this.log(`Waiting for the website theme to be copied into ${this.copyNamespace}`);
     const deadline = Date.now() + 5 * 60_000;
@@ -122,18 +153,11 @@ export class WebsiteTheme {
     return Buffer.from(data["training-portal.css"] ?? "", "base64").toString("utf8");
   }
 
-  // remove takes the theme out of the SessionManager's spec.themes on
-  // version 4, which removes the chart's SecretCopier and so its copy, and
-  // deletes the theme's namespace. A 3.x install keeps naming the theme in
-  // its configuration, for the next run to create again.
+  // remove takes the theme out of the install where the run named it, which
+  // on version 4 removes the chart's SecretCopier and so its copy, and
+  // deletes the theme's namespace.
   async remove() {
-    if (this.version4) {
-      const sm = await this.cluster.kubectlJson(["get", "sessionmanagers.platform.educates.dev", "cluster"]);
-      if (removeNamedEntry(sm, "/spec/themes", this.name).length) {
-        this.log(`Removing the website theme ${this.name} from the SessionManager's spec.themes`);
-        await patchResource(this.cluster, ["sessionmanagers.platform.educates.dev", "cluster"], (now) => removeNamedEntry(now, "/spec/themes", this.name));
-      }
-    }
+    await this.naming.unname(this.cluster, this.name, this.log);
     const ns = await this.cluster.kubectl(["get", "namespace", this.name, "--ignore-not-found", "-o", "name"]);
     if (ns.stdout.trim()) {
       this.log(`Deleting the website theme's namespace ${this.name}`);

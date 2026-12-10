@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { ContextCluster, LocalCluster, contextWorkshopVersion } from "./cluster.mjs";
+import { VERSION_3, VERSION_4 } from "./platforms.mjs";
 
 // LIST is what 'educates local cluster list' prints with the default local
 // cluster and the named local cluster test2 running.
@@ -67,7 +68,7 @@ test("the default local cluster resolves to the router address", async (t) => {
   assert.equal(c.ingressAddress, "10.10.10.1");
   assert.equal(c.domain, "educates.test");
   assert.equal(c.protocol, "https");
-  assert.equal(c.platform, "4");
+  assert.equal(c.platform, VERSION_4);
   assert.equal(c.installedVersion, "4.0.0-alpha.1");
 });
 
@@ -117,7 +118,7 @@ websiteStyling:
   c.kubectl = async () => ({ code: 0, stdout: "customresourcedefinition.apiextensions.k8s.io/trainingportals.training.educates.dev\n", stderr: "" });
   c.kubectlJson = async (args) => objects[args.join(" ")] ?? assert.fail(`unexpected kubectl ${args.join(" ")}`);
   await c.resolve();
-  assert.equal(c.platform, "3");
+  assert.equal(c.platform, VERSION_3);
   assert.equal(c.domain, "v38.educates.test");
   assert.equal(c.protocol, "https");
   assert.equal(
@@ -141,7 +142,7 @@ test("a local cluster's fixture images are tagged with its name, or default", ()
   assert.equal(new LocalCluster({ name: "labs-dev", cli: "educates" }).workshopVersion, "labs-dev");
 });
 
-test("a cluster selected by its context tags fixture images with the platform and the context", () => {
+test("a cluster selected by its context tags fixture images with the platform's major version and the context", () => {
   assert.equal(contextWorkshopVersion("3", "kind-educates"), "v3-kind-educates");
   assert.equal(
     contextWorkshopVersion("4", "arn:aws:eks:eu-west-1:123456789012:cluster/workshops"),

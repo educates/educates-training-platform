@@ -9,15 +9,7 @@ import os from "node:os";
 import path from "node:path";
 import { parseClusterList } from "../../lib/local-cluster-list.mjs";
 import { routerAddressFor } from "../../lib/local-router-status.mjs";
-import {
-  V3_CONFIG_KEY,
-  V3_NAMESPACE,
-  V3_SESSION_MANAGER,
-  ingressFromInstallConfig,
-  installConfigSecretName,
-  platformFromCrds,
-  themeDataRefsFromInstallConfig,
-} from "./install.mjs";
+import { platformFromCrds } from "./platforms.mjs";
 
 // run runs a command and resolves with its exit code and output. It never
 // rejects on a non-zero exit, so callers decide what a failure means.
@@ -52,11 +44,12 @@ export async function mustRun(command, args, options) {
 }
 
 // contextWorkshopVersion returns the workshop version a run on the cluster
-// of a kube context tags fixture images with: the platform and the context,
-// made a valid image tag, so that a 3.x run and a version 4 run never share
-// a tag in the local registry, even on clusters of the same context name.
-export function contextWorkshopVersion(platform, context) {
-  return `v${platform}-${context}`.replace(/[^A-Za-z0-9_.-]+/g, "-").slice(0, 128);
+// of a kube context tags fixture images with: the platform's major version
+// and the context, made a valid image tag, so that a 3.x run and a version 4
+// run never share a tag in the local registry, even on clusters of the same
+// context name.
+export function contextWorkshopVersion(major, context) {
+  return `v${major}-${context}`.replace(/[^A-Za-z0-9_.-]+/g, "-").slice(0, 128);
 }
 
 // Cluster holds what every cluster a run drives shares: its kube context,
@@ -75,7 +68,7 @@ class Cluster {
     this.ingressAddress = null;
     this.domain = null;
     this.protocol = null;
-    // The major version of the platform, "4" or "3", where the ingress
+    // The platform the cluster runs, of platforms.mjs, where the ingress
     // domain and protocol were read, and the session-manager chart version
     // a version 4 install records.
     this.platform = null;
@@ -92,38 +85,16 @@ class Cluster {
     this.platform = platformFromCrds(crds.stdout);
   }
 
-  // readIngress reads the cluster's ingress domain and protocol: from the
-  // EducatesClusterConfig's status on version 4, and from the session
-  // manager's install configuration on 3.x.
-  async readIngress() {
-    if (this.platform === "4") await this.readVersion4();
-    else await this.readVersion3();
-  }
-
-  async readVersion4() {
-    const config = await this.kubectlJson(["get", "educatesclusterconfigs.config.educates.dev", "cluster"]);
-    const ingress = config.status?.ingress;
-    if (!ingress?.domain || !ingress?.protocol) {
-      throw new Error(`the EducatesClusterConfig of ${this.description} publishes no ingress domain and protocol yet`);
-    }
-    this.domain = ingress.domain;
-    this.protocol = ingress.protocol;
-    this.ingressFrom = "the EducatesClusterConfig's status.ingress";
-    const sm = await this.kubectl(["get", "sessionmanagers.platform.educates.dev", "cluster", "-o", "json"]);
-    this.installedVersion = sm.code === 0 ? (JSON.parse(sm.stdout).status?.installedVersion ?? null) : null;
-  }
-
-  async readVersion3() {
-    const deployment = await this.kubectlJson(["-n", V3_NAMESPACE, "get", "deployment", V3_SESSION_MANAGER]);
-    const name = installConfigSecretName(deployment);
-    const secret = await this.kubectlJson(["-n", V3_NAMESPACE, "get", "secret", name]);
-    const text = Buffer.from(secret.data?.[V3_CONFIG_KEY] ?? "", "base64").toString("utf8");
-    if (!text) throw new Error(`the session manager's install configuration, Secret ${V3_NAMESPACE}/${name}, holds no ${V3_CONFIG_KEY}`);
-    const ingress = ingressFromInstallConfig(text);
-    this.domain = ingress.domain;
-    this.protocol = ingress.protocol;
-    this.ingressFrom = `the session manager's install configuration, Secret ${V3_NAMESPACE}/${name}: the domain from clusterIngress.domain, the protocol from ${ingress.protocolFrom}`;
-    this.themeDataRefs = themeDataRefsFromInstallConfig(text);
+  // readInstall reads the cluster's ingress domain and protocol, where they
+  // were read, the version the install records and the website themes it
+  // copies, as the cluster's platform reads them.
+  async readInstall() {
+    const install = await this.platform.readInstall(this);
+    this.domain = install.domain;
+    this.protocol = install.protocol;
+    this.ingressFrom = install.ingressFrom;
+    this.installedVersion = install.installedVersion;
+    this.themeDataRefs = install.themeDataRefs;
   }
 
   kubectl(args, options) {
@@ -180,10 +151,10 @@ export class LocalCluster extends Cluster {
       throw new Error(`${this.description} is ${row.state}, not running`);
     }
     await this.readPlatform();
-    if (this.platform !== "4") {
-      throw new Error(`${this.description} runs Educates 3.x: select it with --context and --ingress-address instead`);
+    if (!this.platform.localCluster) {
+      throw new Error(`${this.description} runs Educates ${this.platform.name}: select it with --context and --ingress-address instead`);
     }
-    await this.readIngress();
+    await this.readInstall();
     const status = await mustRun(this.cli, ["local", "router", "status"]);
     this.ingressAddress = routerAddressFor(status.stdout, { name: this.name, domain: this.domain });
     return this;
@@ -213,13 +184,13 @@ export class ContextCluster extends Cluster {
   }
 
   get workshopVersion() {
-    return contextWorkshopVersion(this.platform, this.context);
+    return contextWorkshopVersion(this.platform.major, this.context);
   }
 
-  // resolve reads the cluster's platform and ingress.
+  // resolve reads the cluster's platform and install.
   async resolve() {
     await this.readPlatform();
-    await this.readIngress();
+    await this.readInstall();
     return this;
   }
 

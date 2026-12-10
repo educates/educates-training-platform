@@ -1334,10 +1334,10 @@ against a fixture's expected lines. Those take the rows a long line wraps onto
 as one line, and keep a line a terminal shows again as a line of its own.
 
 They cover telling version 4 from 3.x by the cluster's CRDs, and reading the
-ingress domain, protocol and web site themes from a 3.x install configuration.
-They also cover the install's version, skipping the fixtures whose `since`
-names a later one, and reading robot credentials from a Secret or from the
-portal's status.
+ingress domain, protocol and web site themes from a 3.x install configuration,
+which has to name the run's web site theme. They also cover the install's
+version, skipping the fixtures whose `since` names a later one, and reading
+robot credentials from a Secret or from the portal's status.
 
 They also cover judging the results the walk's actions showed against a
 fixture's expected results, and publishing a fixture's extension packages before

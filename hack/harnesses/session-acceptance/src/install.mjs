@@ -1,29 +1,8 @@
-// What a run reads of the Educates install it drives: whether the cluster
-// runs version 4 or 3.x, and on 3.x the session manager's install
-// configuration.
+// What a run reads of the Educates install it drives and of the fixtures it
+// runs: the versions they name, and a 3.x install's configuration.
 
 import { parse as parseYaml } from "yaml";
 import { isPlainObject } from "./validation.mjs";
-
-// The CRDs that tell the platform a cluster runs: version 4 has the
-// EducatesClusterConfig CRD, and 3.x has the training CRDs without it.
-const CLUSTER_CONFIG_CRD = "educatesclusterconfigs.config.educates.dev";
-const TRAINING_PORTAL_CRD = "trainingportals.training.educates.dev";
-
-// platformFromCrds returns the major version of the Educates platform a
-// cluster runs, "4" or "3", from its CRD names as 'kubectl get crds -o name'
-// prints them.
-export function platformFromCrds(output) {
-  const names = new Set(
-    output
-      .split("\n")
-      .map((line) => line.trim().replace(/^customresourcedefinition\.apiextensions\.k8s\.io\//, ""))
-      .filter(Boolean),
-  );
-  if (names.has(CLUSTER_CONFIG_CRD)) return "4";
-  if (names.has(TRAINING_PORTAL_CRD)) return "3";
-  throw new Error("no Educates install: the cluster has neither the EducatesClusterConfig CRD nor the TrainingPortal CRD");
-}
 
 // parseVersion returns the major, minor and patch numbers of a version such
 // as "4.0", "3.8.0" or "v4.0.0-alpha.1", or null when the text is not one.
@@ -42,21 +21,6 @@ export function versionAtLeast(version, since) {
     if (a[i] !== b[i]) return a[i] > b[i];
   }
   return true;
-}
-
-// installVersionOf returns the version of the install a run drives, which a
-// fixture's since is compared with, and where it was taken from. Version 4
-// records the session-manager chart version it installed in the
-// SessionManager's status. 3.x records no version, and is driven by the 3.x
-// CLI of its release, so its version is that CLI's, and a CLI that reports
-// no 3.x version is refused.
-export function installVersionOf(platform, { installedVersion, cliVersion, cli }) {
-  if (platform === "4") {
-    if (parseVersion(installedVersion)) return { version: installedVersion, from: "the SessionManager's status.installedVersion" };
-    return { version: "4.0", from: "the platform, as the SessionManager's status.installedVersion holds no version" };
-  }
-  if (parseVersion(cliVersion)?.[0] === 3) return { version: cliVersion, from: "the 3.x CLI's version, as a 3.x install records none" };
-  throw new Error(`the cluster runs Educates 3.x, which the 3.x CLI of its release drives: pass it with --cli; ${cli} reports ${JSON.stringify(cliVersion ?? "")}`);
 }
 
 // Where a 3.x install keeps its session manager's install configuration:

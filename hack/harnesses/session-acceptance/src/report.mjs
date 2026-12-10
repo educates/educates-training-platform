@@ -261,7 +261,7 @@ export function markdownReport(run, results) {
     "",
     `- Cluster: ${run.cluster.description}, kube context ${run.cluster.context}, ` +
       `${run.cluster.protocol}://*.${run.cluster.domain} through ${run.cluster.reachedThrough}`,
-    `- Platform: ${run.platform}, the version from ${run.installVersionFrom}`,
+    `- Platform: ${run.installDescription}, the version from ${run.installVersionFrom}`,
     `- Ingress domain and protocol from ${run.cluster.ingressFrom}`,
     `- CLI: ${run.cli} (${run.cliVersion})`,
     `- Profile: ${run.profileName}, console held ${Math.round(run.profile.holdMs / 1000)}s, probed every ${Math.round(run.profile.probeEvery / 1000)}s`,

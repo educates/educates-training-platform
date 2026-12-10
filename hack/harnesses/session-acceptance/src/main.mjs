@@ -9,20 +9,16 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { defaultChrome, launchBrowser } from "./browser.mjs";
 import { ContextCluster, LocalCluster, mustRun } from "./cluster.mjs";
+import { applicableFixtures, loadFixtures } from "./fixture-catalog.mjs";
 import { runFixture } from "./fixture.mjs";
-import { installVersionOf } from "./install.mjs";
 import { onInterrupt, once } from "./interrupt.mjs";
 import { AuthenticatedMirror } from "./mirror.mjs";
-import { applicableFixtures, loadFixtures } from "./fixture-catalog.mjs";
 import { deployPortal, removePortal, robotCredentials } from "./portal.mjs";
 import { markdownReport, summaryTable } from "./report.mjs";
 import { WebsiteTheme } from "./theme.mjs";
 
 const HARNESS_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const REPO_ROOT = path.resolve(HARNESS_DIR, "..", "..", "..");
-
-// The platforms the harness drives, by major version.
-const PLATFORMS = { 4: "version 4", 3: "3.x" };
 
 export const PROFILES = {
   quick: { holdMs: 60_000, probeEvery: 30_000 },
@@ -179,20 +175,20 @@ async function main() {
   } catch (e) {
     throw new UsageError(e.message);
   }
-  // The 3.x CLI has no --full.
-  const version = await mustRun(cli, cluster.platform === "4" ? ["version", "--full"] : ["version"]);
+  const { platform } = cluster;
+  const version = await mustRun(cli, platform.cliVersionArgs);
   const cliVersion = (version.stderr || version.stdout).trim() || "unknown";
   let install;
   try {
-    install = installVersionOf(cluster.platform, { installedVersion: cluster.installedVersion, cliVersion, cli });
+    install = platform.installVersion({ installedVersion: cluster.installedVersion, cliVersion, cli });
   } catch (e) {
     throw new UsageError(e.message);
   }
-  if (cluster.platform !== "4" && values["authenticated-mirror"]) {
+  if (values["authenticated-mirror"] && !platform.authenticatedMirror) {
     throw new UsageError("--authenticated-mirror needs Educates version 4: a 3.x install takes its image pull secrets when it is deployed");
   }
-  const platform = `Educates ${install.version}, a ${PLATFORMS[cluster.platform]} install`;
-  say(`Driving ${cluster.description} (${cluster.context}), ${platform}: ${cluster.protocol}://*.${cluster.domain} through ${cluster.reachedThrough}`);
+  const installDescription = `Educates ${install.version}, a ${platform.name} install`;
+  say(`Driving ${cluster.description} (${cluster.context}), ${installDescription}: ${cluster.protocol}://*.${cluster.domain} through ${cluster.reachedThrough}`);
 
   const theme = new WebsiteTheme({ cluster, portal: values.portal, log: say });
   const mirror = new AuthenticatedMirror({ cluster, portal: values.portal, withholdPullSecret: values["withhold-pull-secret"], log: say });
@@ -218,7 +214,7 @@ async function main() {
   // skipped, and reported as not applicable.
   const { applicable, notApplicable } = applicableFixtures(fixtures, install.version);
   if (!applicable.length) {
-    throw new UsageError(`no fixture applies to ${platform}: ${notApplicable.map((n) => `${n.fixture} ${n.reason}`).join("; ")}`);
+    throw new UsageError(`no fixture applies to ${installDescription}: ${notApplicable.map((n) => `${n.fixture} ${n.reason}`).join("; ")}`);
   }
   fixtures = applicable;
   for (const n of notApplicable) say(`Skipping ${n.fixture}, not applicable: it ${n.reason}`);
@@ -231,7 +227,7 @@ async function main() {
 
   const run = {
     cluster,
-    platform,
+    installDescription,
     installVersionFrom: install.from,
     notApplicable,
     cli,

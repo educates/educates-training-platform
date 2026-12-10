@@ -215,19 +215,20 @@ export async function screenshot(page, dir, name, log) {
   }
 }
 
-// The element that marks each action on an instructions page, by the major
-// version of the platform. Version 4's theme renders each action as a
-// .clickable-action element. The 3.x dashboard script turns each action's
-// code block into one in the page, putting a .magic-code-block-title element
-// before it, which a click on runs.
-export const ACTION_SELECTORS = { 4: ".clickable-action", 3: ".magic-code-block-title" };
+// The element that marks each action on an instructions page, by the markup
+// the platform's instruction pages render actions in. Version 4's theme
+// renders each action as a .clickable-action element. The 3.x dashboard
+// script turns each action's code block into a magic code block in the
+// page, putting a .magic-code-block-title element before it, which a click
+// on runs.
+export const ACTION_SELECTORS = { "clickable-action": ".clickable-action", "magic-code-block": ".magic-code-block-title" };
 
 // describeAction runs in the page, on an element ACTION_SELECTORS selects
-// for the platform. It returns the action's handler, its title, the result
-// it shows, success, failure, pending or not run, and whether it runs when
-// its form is submitted, since such an action ignores a click.
-export function describeAction(el, platform) {
-  if (platform === "3") {
+// for the markup. It returns the action's handler, its title, the result it
+// shows, success, failure, pending or not run, and whether it runs when its
+// form is submitted, since such an action ignores a click.
+export function describeAction(el, markup) {
+  if (markup === "magic-code-block") {
     const next = el.nextElementSibling;
     const form = !!next && next.classList.contains("magic-code-block-form") && !!next.querySelector("[type=submit]");
     return { handler: el.getAttribute("data-action-name"), title: el.textContent.trim(), result: el.dataset.actionResult || "not run", form };
@@ -241,22 +242,22 @@ export function describeAction(el, platform) {
 }
 
 // actionTarget runs in the page, on an element ACTION_SELECTORS selects for
-// the platform, and returns the element to click to run the action: the
-// submit button of its form, or else the action itself, by its header on
-// version 4.
-export function actionTarget(el, platform, form) {
-  if (platform === "3") return form ? el.nextElementSibling.querySelector("[type=submit]") : el;
+// the markup, and returns the element to click to run the action: the
+// submit button of its form, or else the action itself, by its header on a
+// .clickable-action element.
+export function actionTarget(el, markup, form) {
+  if (markup === "magic-code-block") return form ? el.nextElementSibling.querySelector("[type=submit]") : el;
   return form ? el.querySelector(".clickable-action__form [type=submit]") : el.querySelector(".clickable-action__header") || el;
 }
 
 // actionResults returns each action on the instructions page with the
 // result it shows: success, failure, pending, or not run.
-async function actionResults(page, slug, platform) {
+async function actionResults(page, slug, markup) {
   const { frame } = await settledInstructionsFrame(page);
   if (!frame) return [];
   const actions = await frame
-    .$$(ACTION_SELECTORS[platform])
-    .then((els) => Promise.all(els.map((el) => el.evaluate(describeAction, platform))))
+    .$$(ACTION_SELECTORS[markup])
+    .then((els) => Promise.all(els.map((el) => el.evaluate(describeAction, markup))))
     .catch(() => []);
   return actions.map(({ handler, title, result }) => ({ page: slug, handler, title, result }));
 }
@@ -270,11 +271,11 @@ async function actionResults(page, slug, platform) {
 // is done, it records the result each of its actions shows and, before the
 // walk moves on, calls afterPage with the page's slug and the walk's lines,
 // with a collect that adds what the terminals show to them, so that
-// afterPage can wait for a line. It finds the actions in the markup of the
-// platform's major version, "4" or "3".
-export async function walkInstructions(page, dir, log, { platform = "4", actionPause = 4000, ignore = [], afterPage = async () => {} } = {}) {
-  const selector = ACTION_SELECTORS[platform];
-  if (!selector) throw new Error(`no action markup for platform ${JSON.stringify(platform)}`);
+// afterPage can wait for a line. It finds the actions in actionMarkup, the
+// markup the platform's instruction pages render them in.
+export async function walkInstructions(page, dir, log, { actionMarkup = "clickable-action", actionPause = 4000, ignore = [], afterPage = async () => {} } = {}) {
+  const selector = ACTION_SELECTORS[actionMarkup];
+  if (!selector) throw new Error(`no action selector for the markup ${JSON.stringify(actionMarkup)}`);
   const transcript = new TerminalTranscript();
   const result = { pages: 0, clicked: 0, skipped: 0, failed: [], terminalErrors: [], terminalLines: transcript.lines, terminalSources: [], actions: [], completed: false };
   const collectLines = async (slug) => {
@@ -325,14 +326,14 @@ export async function walkInstructions(page, dir, log, { platform = "4", actionP
         const actions = await frame.$$(selector);
         if (!actions[i]) throw new Error("action missing after the page reloaded");
         await actions[i].evaluate((el) => el.scrollIntoView({ block: "center" }));
-        const { handler, title, form } = await actions[i].evaluate(describeAction, platform);
+        const { handler, title, form } = await actions[i].evaluate(describeAction, actionMarkup);
         const info = { handler, title: title.slice(0, 80), form };
         if (SKIPPED_HANDLERS.has(info.handler)) {
           result.skipped++;
           log("action-skipped", { pageNo, i, ...info });
           continue;
         }
-        const target = (await actions[i].evaluateHandle(actionTarget, platform, info.form)).asElement();
+        const target = (await actions[i].evaluateHandle(actionTarget, actionMarkup, info.form)).asElement();
         if (!target) throw new Error("the action has nothing to click");
         await target.click();
         result.clicked++;
@@ -347,7 +348,7 @@ export async function walkInstructions(page, dir, log, { platform = "4", actionP
     await sleep(5000);
     await collectLines(slug);
     await screenshot(page, dir, `page-${String(pageNo).padStart(2, "0")}`, log);
-    const results = await actionResults(page, slug, platform);
+    const results = await actionResults(page, slug, actionMarkup);
     result.actions.push(...results);
     log("action-results", { pageNo, slug, results: results.map((a) => `${a.result}: ${a.title}`) });
     await pageDone(slug);

@@ -650,9 +650,10 @@ Features Changed
   no newer release fixes.
 
 * Updated Zot version to 2.1.22 for the shared OCI image cache of workshop
-  environments. The synchronization rules given under
-  `environment.images.registries` of a workshop definition take the same form as
-  before. For more details see [Shared OCI image cache](shared-oci-image-cache).
+  environments. Images with Docker media types are now cached unchanged, with
+  their upstream digests, rather than converted to OCI images, and the
+  `preserveDigest` setting of a synchronization rule is ignored. For more
+  details see [Shared OCI image cache](shared-oci-image-cache).
 
 * Updated the version of the CNCF Distribution registry, deployed for the image
   registry of a workshop session and for the image mirror of a workshop

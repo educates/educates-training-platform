@@ -1766,6 +1766,11 @@ def workshop_environment_create(
                         "**": {"anonymousPolicy": ["read"]},
                     },
                 },
+                # Zot only syncs and serves images with Docker media types,
+                # such as the extension packages imgpkg pushes, when its
+                # Docker compatibility is enabled. It keeps them as they are,
+                # with their upstream digests.
+                "compat": ["docker2s2"],
             },
             "log": {"level": "debug"},
             "extensions": {"sync": {"enable": True, "registries": []}},

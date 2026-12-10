@@ -8,7 +8,7 @@ uses that feature. The samples are not intended for workshop users, and are
 listed below by what they test.
 
 The session acceptance harness runs many of the samples as fixtures, driving
-real workshop sessions on a local cluster. Its
+real workshop sessions on a cluster. Its
 [README](../hack/harnesses/session-acceptance/README.md#fixtures) says which
 sample each fixture uses and what the harness checks in it.
 
@@ -138,25 +138,8 @@ vcluster CLI.
 Routing
 -------
 
-These samples expose what they run through an ingress, and so also test how
-requests reach a workshop session or its workshop environment. Each also appears
-above, under the feature it mainly tests.
-
-* [lab-assets-server](lab-assets-server/) - The assets server, through a public
-  ingress with anonymous access.
-* [lab-ssh-remote-access](lab-ssh-remote-access/) - SSH connections, through the
-  websocket tunnelling proxy on the hostname of the workshop session.
-* [lab-session-namespace](lab-session-namespace/) - A blog in the session
-  namespace, through an Ingress with no ingress class on
-  `blog-<session>.<domain>`.
-* [lab-builtin-vcluster](lab-builtin-vcluster/) - The nginx server in the
-  virtual cluster, through an Ingress with no ingress class on
-  `nginx-<session>.<domain>`, which the virtual cluster syncs to the host
-  cluster.
-* [lab-builtin-vcluster-all-features](lab-builtin-vcluster-all-features/) - The
-  nginx server in the virtual cluster, through the ingress controller inside it
-  on `nginx.<session>.<domain>`.
-* [lab-command-vcluster](lab-command-vcluster/) - An application in the virtual
-  cluster, through an Ingress with no ingress class on
-  `hello-<session>.<domain>`, which the virtual cluster syncs to the host
-  cluster.
+The `lab-assets-server`, `lab-ssh-remote-access`, `lab-session-namespace`,
+`lab-builtin-vcluster`, `lab-builtin-vcluster-all-features` and
+`lab-command-vcluster` samples above expose what they run through an ingress,
+and so also test how requests reach a workshop session or its workshop
+environment. The README of each says which ingress it uses.

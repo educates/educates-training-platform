@@ -13,7 +13,8 @@ import { runFixture } from "./fixture.mjs";
 import { installVersionOf } from "./install.mjs";
 import { onInterrupt, once } from "./interrupt.mjs";
 import { AuthenticatedMirror } from "./mirror.mjs";
-import { applicableFixtures, deployPortal, loadFixtures, removePortal, robotCredentials } from "./portal.mjs";
+import { applicableFixtures, loadFixtures } from "./fixture-catalog.mjs";
+import { deployPortal, removePortal, robotCredentials } from "./portal.mjs";
 import { markdownReport, summaryTable } from "./report.mjs";
 import { WebsiteTheme } from "./theme.mjs";
 

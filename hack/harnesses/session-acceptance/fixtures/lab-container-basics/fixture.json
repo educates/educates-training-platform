@@ -14,7 +14,8 @@
     },
     {
       "line": "^Status: (Downloaded newer image|Image is up to date) for registry-\\S+/greeting:latest$",
-      "after": "02-creating-images/08-sharing-images"
+      "after": "02-creating-images/08-sharing-images",
+      "timeoutSeconds": 600
     }
   ]
 }

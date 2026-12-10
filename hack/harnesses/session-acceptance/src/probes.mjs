@@ -225,6 +225,10 @@ export async function sendFromSession(newPage, url, timeoutMs = PROBE_TIMEOUT_MS
   const target = new URL(url);
   const page = await newPage();
   try {
+    // The page's fetch is the harness's own, which a Content-Security-Policy
+    // of the answer the page loads, such as the default-src 'none' of the
+    // workshop gateway's 404 page, would otherwise refuse.
+    await page.setBypassCSP(true);
     await page.goto(target.href, { waitUntil: "domcontentloaded", timeout: 60_000 });
     if (new URL(page.url()).hostname !== target.hostname) return { error: `the page landed on ${page.url().split("?")[0]}` };
     const redirect = await watchRedirect(page, target.href);

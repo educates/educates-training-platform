@@ -9,7 +9,7 @@
 
 import { randomUUID } from "node:crypto";
 import { V3_NAMESPACE } from "./install.mjs";
-import { patchResource, sessionManagerDeployment } from "./platform.mjs";
+import { patchResource, sessionManagerDeployment } from "./custom-resources.mjs";
 import { removeNamedEntry, setNamedEntry } from "./patches.mjs";
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

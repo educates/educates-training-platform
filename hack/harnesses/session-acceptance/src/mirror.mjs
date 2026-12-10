@@ -17,7 +17,7 @@
 import { randomBytes } from "node:crypto";
 import { run } from "./cluster.mjs";
 import { removeNamedEntry, setNamedEntry } from "./patches.mjs";
-import { operatorNamespace, patchResource, waitForReady, waitForSessionManagerConfig } from "./platform.mjs";
+import { operatorNamespace, patchResource, waitForReady, waitForSessionManagerConfig } from "./custom-resources.mjs";
 
 const USERNAME = "session-acceptance";
 const REGISTRY_IMAGE = "docker.io/library/registry:3";

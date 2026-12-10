@@ -2,6 +2,9 @@
   "sample": "lab-command-vcluster",
   "summary": "lab-command-vcluster sample: a virtual cluster created in the session namespace with the vcluster CLI, and a probe on the deployment in it, which an Ingress with no class synced to the host cluster exposes",
   "since": "4.0",
+  "ignoreTerminalLines": [
+    "curl: \\(22\\) The requested URL returned error: (404|503)$"
+  ],
   "expectTerminalLines": [
     "^vcluster version 0\\.38\\.0$",
     "^\\s*Hit <a href=\"/ping\"><code>/ping</code></a> for a simple test response\\.$"

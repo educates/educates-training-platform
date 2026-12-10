@@ -781,9 +781,13 @@ A fixture with neither a `sample` nor `files` uses files already published, as
   expects the deployment to answer HTTP 200 with its title on
   `hello-<session>.<domain>` over `http://`. The probe also holds the walk until
   the deployment answers, so that the terminals show the CLI's version and a
-  line of the page the workshop's `curl` fetched, which the fixture expects. The
-  sample takes the CLI from the `vcluster` extension package declared as an
-  image, which a 3.x install refuses, so the fixture needs version 4.0.
+  line of the page the workshop's `curl` fetched, which the fixture expects.
+  That `curl` retries for about a minute while the Ingress is not yet served,
+  printing a `curl: (22)` line for each 404 or 503 answer, which the fixture
+  ignores, so that a `curl` that never gets the page fails the fixture by the
+  line it expects. The sample takes the CLI from the `vcluster` extension
+  package declared as an image, which a 3.x install refuses, so the fixture
+  needs version 4.0.
 * `lab-command-nested-vcluster` - The `lab-command-nested-vcluster` sample,
   where the workshop user creates a virtual cluster with the vcluster CLI inside
   the session's own virtual cluster and deploys an application in it. The

@@ -106,8 +106,9 @@ kubectl create ingress hello --rule="hello-{{< param session_name >}}.{{< param 
 ```
 
 Once it's ready, we can go ahead and access it. The ingress takes a moment to be served after it is
-created, so we repeat `curl` until it answers.
+created, so `curl` retries every 2 seconds for about a minute, printing each answer that is an error.
+It follows no redirect, and if the application never answers, it fails showing the last answer.
 
 ```execute-2
-until curl --silent --fail http://hello-{{< param session_name >}}.{{< param ingress_domain >}}; do sleep 2; done
+curl --silent --show-error --retry 30 --retry-delay 2 --retry-all-errors --fail-with-body http://hello-{{< param session_name >}}.{{< param ingress_domain >}}
 ```

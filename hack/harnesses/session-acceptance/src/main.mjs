@@ -121,12 +121,7 @@ async function main() {
     return 0;
   }
 
-  let allFixtures;
-  try {
-    allFixtures = loadFixtures(path.join(HARNESS_DIR, "fixtures"));
-  } catch (e) {
-    throw new UsageError(e.message);
-  }
+  const allFixtures = await refusedAsUsage(() => loadFixtures(path.join(HARNESS_DIR, "fixtures")));
   if (values["list-fixtures"]) {
     for (const f of allFixtures) console.log(`${f.name.padEnd(24)} ${f.summary}`);
     return 0;
@@ -170,20 +165,11 @@ async function main() {
     values.context !== undefined
       ? new ContextCluster({ context: values.context, ingressAddress: values["ingress-address"], cli })
       : new LocalCluster({ name: values["local-cluster"] ?? process.env.EDUCATES_LOCAL_CLUSTER ?? "", cli });
-  try {
-    await cluster.resolve();
-  } catch (e) {
-    throw new UsageError(e.message);
-  }
+  await refusedAsUsage(() => cluster.resolve());
   const { platform } = cluster;
   const version = await mustRun(cli, platform.cliVersionArgs);
   const cliVersion = (version.stderr || version.stdout).trim() || "unknown";
-  let install;
-  try {
-    install = platform.installVersion({ installedVersion: cluster.installedVersion, cliVersion, cli });
-  } catch (e) {
-    throw new UsageError(e.message);
-  }
+  const install = await refusedAsUsage(() => platform.installVersion({ installedVersion: cluster.installedVersion, cliVersion, cli }));
   if (values["authenticated-mirror"] && !platform.authenticatedMirror) {
     throw new UsageError("--authenticated-mirror needs Educates version 4: a 3.x install takes its image pull secrets when it is deployed");
   }
@@ -204,11 +190,7 @@ async function main() {
     say("Removed what earlier runs left in place");
     return 0;
   }
-  try {
-    theme.checkInstall();
-  } catch (e) {
-    throw new UsageError(e.message);
-  }
+  await refusedAsUsage(() => theme.checkInstall());
 
   // A fixture whose since names a later version than the install's is
   // skipped, and reported as not applicable.
@@ -346,7 +328,19 @@ async function main() {
   return exitCode;
 }
 
+// A UsageError is a run that could not start, which exits with status 2 and
+// no stack trace.
 class UsageError extends Error {}
+
+// refusedAsUsage runs check, and makes what it throws a UsageError: the
+// fixtures, the cluster or the install refusing the run before it starts.
+async function refusedAsUsage(check) {
+  try {
+    return await check();
+  } catch (e) {
+    throw new UsageError(e.message);
+  }
+}
 
 main().then(
   (code) => process.exit(code),

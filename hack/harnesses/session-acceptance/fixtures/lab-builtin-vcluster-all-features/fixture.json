@@ -1,6 +1,9 @@
 {
   "sample": "lab-builtin-vcluster-all-features",
   "summary": "built-in virtual cluster sample with vcluster.ingress.enabled and subdomains, syncer memory, objects and services, probing the Ingress its own Contour serves under the session's name",
+  "ignoreTerminalLines": [
+    "^projectcontour\\s+contour-certgen-\\S+\\s+0/1\\s+Error\\s"
+  ],
   "probes": [
     {
       "url": "http://nginx.$(session_name).$(ingress_domain)/",

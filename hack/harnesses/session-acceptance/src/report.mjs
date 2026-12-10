@@ -164,7 +164,7 @@ function fixtureSection(r) {
       `- Walk: ${r.walk.completed ? "reached the last page" : "did not finish"}, ${r.walk.pages} pages, ` +
         `${r.walk.clicked} actions clicked, ${r.walk.skipped} skipped (dashboard:open-url, section:end)`,
     );
-    out.push(`- Terminal lines: read from ${describeTerminalSources(r.walk.terminalSources ?? [])}`);
+    out.push(`- Terminal lines: ${describeTerminalSources(r.walk.terminalSources ?? [])}`);
   }
   for (const e of r.expectedTerminalLines ?? []) out.push(`- ${describeExpectedLine(e)}`);
   for (const a of r.expectedActionResults ?? []) {

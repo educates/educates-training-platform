@@ -127,7 +127,7 @@ const TERMINAL_SOURCES = {
 // describeTerminalSources says, for the report, where the walk read the
 // lines the terminals showed.
 export function describeTerminalSources(sources) {
-  if (!sources.length) return "nowhere, since the walk found no terminal";
+  if (!sources.length) return "none, since the walk found no terminal";
   return sources.map((s) => TERMINAL_SOURCES[s] ?? s).join(", and ");
 }
 

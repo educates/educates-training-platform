@@ -281,5 +281,5 @@ test("the report says where the walk read the terminals' lines", () => {
     describeTerminalSources(["rows", "buffer"]),
     "the rows each terminal renders in view, as a line each, and whole lines from each terminal's buffer, scrollback included",
   );
-  assert.equal(describeTerminalSources([]), "nowhere, since the walk found no terminal");
+  assert.equal(describeTerminalSources([]), "none, since the walk found no terminal");
 });

@@ -770,8 +770,9 @@ A fixture with neither a `sample` nor `files` uses files already published, as
   environment's image cache, which fronts ghcr.io for it, as [the image
   cache](#the-image-cache) describes. Its own files hold its instructions. The
   terminals have to show that vendir downloaded the package from the image
-  cache at that digest, and the path and version of the package's program. The
-  fixture needs version 4.0.
+  cache at that digest, and the path and version of the package's program. It
+  declares the package with the `files` form, which a 3.x install accepts too,
+  so a run against a 3.x release takes it as well.
 * `conda-environment` - The terminal actions sample on the `conda-environment`
   workshop image, with JupyterLab turned on and served through the session
   ingress `jupyterlab`, as the image's README shows. A page of its own runs

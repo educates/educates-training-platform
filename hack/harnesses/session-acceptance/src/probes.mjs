@@ -161,8 +161,9 @@ export function probeProblems(results) {
 // sendFromHost sends a GET for the URL from this host to the cluster's
 // ingress address, naming the URL's host in the TLS server name and the Host
 // header, and resolves with the answer's status, Location header and the
-// start of its body. It follows no redirect and doesn't verify the server's
-// certificate, as the harness's Chrome accepts it.
+// first MAX_BODY_BYTES of its body, once it has read them or the body ended.
+// It follows no redirect and doesn't verify the server's certificate, as the
+// harness's Chrome accepts it.
 export function sendFromHost(cluster, url, timeoutMs = PROBE_TIMEOUT_MS) {
   const target = new URL(url);
   const secure = target.protocol === "https:";
@@ -191,8 +192,9 @@ export function sendFromHost(cluster, url, timeoutMs = PROBE_TIMEOUT_MS) {
       let length = 0;
       const answer = () => ({ status: response.statusCode, location: response.headers.location ?? null, body: Buffer.concat(chunks).toString("utf8") });
       response.on("data", (chunk) => {
-        if (length < MAX_BODY_BYTES) chunks.push(chunk);
+        chunks.push(chunk);
         length += chunk.length;
+        if (length >= MAX_BODY_BYTES) finish(answer());
       });
       response.on("end", () => finish(answer()));
       response.on("error", () => finish(answer()));

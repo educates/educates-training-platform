@@ -14,6 +14,7 @@ import {
   probeSender,
   probeUntil,
   pageAnswer,
+  sendFromHost,
 } from "./probes.mjs";
 
 // serve starts a server on this host that answers each request with answer,
@@ -110,6 +111,20 @@ test("a page's request that failed, or a redirect Chrome reported nothing for, i
     markerFound: null,
     error: "a redirect whose status Chrome did not report",
   });
+});
+
+test("a probe from this host is judged on the first megabyte of a body that never ends", async () => {
+  const server = await serve((req, res) => {
+    res.writeHead(200, { "content-type": "text/html" });
+    res.write("<html><title>Educates Blog</title>");
+    res.write("x".repeat(2 * 1024 * 1024));
+  });
+  try {
+    const answer = await sendFromHost({ ingressAddress: "127.0.0.1" }, `http://blog-s-1.labs-dev.educates.test:${server.port}/`, 3000);
+    assert.deepEqual(observeAnswer(BLOG, answer), { status: 200, location: null, markerFound: true, error: null });
+  } finally {
+    await server.close();
+  }
 });
 
 test("no answer fails", () => {

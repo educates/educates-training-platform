@@ -120,8 +120,31 @@ test("a probe from this host is judged on the first megabyte of a body that neve
     res.write("x".repeat(2 * 1024 * 1024));
   });
   try {
-    const answer = await sendFromHost({ ingressAddress: "127.0.0.1" }, `http://blog-s-1.labs-dev.educates.test:${server.port}/`, 3000);
+    const answer = await sendFromHost({ ingressAddress: "127.0.0.1" }, `http://blog-s-1.labs-dev.educates.test:${server.port}/`, { timeoutMs: 3000 });
     assert.deepEqual(observeAnswer(BLOG, answer), { status: 200, location: null, markerFound: true, error: null });
+  } finally {
+    await server.close();
+  }
+});
+
+test("a probe naming no marker is judged on its status once it arrives, without the body, from this host or a page", async () => {
+  const server = await serve((req, res) => {
+    res.writeHead(200, { "content-type": "text/event-stream" });
+    res.write("data: open\n\n");
+  });
+  try {
+    const url = `http://s-1.labs-dev.educates.test:${server.port}/events`;
+    const checks = probeChecks({
+      probes: [{ ...LOGIN, url, protocol: "http", status: 200 }],
+      send: probeSender({ host: (url, options) => sendFromHost({ ingressAddress: "127.0.0.1" }, url, { ...options, timeoutMs: 3000 }) }),
+      timing: { deadlineMs: 0 },
+    });
+    await checks.afterWalk();
+    assert.deepEqual(
+      checks.results.map((r) => [r.passed, r.observed.status, r.observed.error]),
+      [[true, 200, null]],
+    );
+    assert.deepEqual(await fetchFromPage(`http://127.0.0.1:${server.port}/events`, 3000, 0), { type: "basic", status: 200, location: null, body: "" });
   } finally {
     await server.close();
   }

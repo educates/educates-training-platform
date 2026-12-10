@@ -1026,7 +1026,9 @@ Each probe takes these keys:
   that doesn't make an `http` or `https` URL.
 * `status` - The HTTP status the probe expects.
 * `marker` - Text the body has to contain, when given. The harness looks for it
-  in the first megabyte of the body.
+  in the first megabyte of the body. For a probe without one, it reads none of
+  the body, so that a body which never ends, such as an event stream, doesn't
+  hold up the answer.
 * `after` - The slug of the instruction page after which the probe is sent,
   once the walk has clicked the page's actions. Without it, the probe is sent at
   the end of the walk.

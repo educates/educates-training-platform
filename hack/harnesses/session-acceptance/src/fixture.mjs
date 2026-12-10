@@ -144,7 +144,10 @@ export async function runFixture(h, fixture) {
         ingress_domain: h.cluster.domain,
         ingress_protocol: h.cluster.protocol,
       }),
-      send: probeSender({ host: (url) => sendFromHost(h.cluster, url), session: (url) => sendFromSession(newPage, url) }),
+      send: probeSender({
+        host: (url, options) => sendFromHost(h.cluster, url, options),
+        session: (url, options) => sendFromSession(newPage, url, options),
+      }),
       log,
     });
     if (result.features.probes) result.probes = probes.results;

@@ -101,9 +101,10 @@ const VIA = { host: "this host", session: "Chrome, logged in" };
 
 // probeSender returns the send of probeChecks, which sends each probe's URL
 // with the sender of where the probe is sent from, as senders.host or
-// senders.session.
+// senders.session. A probe naming no marker is judged on its status and
+// Location alone, so its sender reads none of the body.
 export function probeSender(senders) {
-  return (probe) => senders[probe.from](probe.url);
+  return (probe) => senders[probe.from](probe.url, { maxBytes: probe.marker ? MAX_BODY_BYTES : 0 });
 }
 
 // probeChecks sends a fixture's probes over its walk, each with send, and
@@ -161,10 +162,10 @@ export function probeProblems(results) {
 // sendFromHost sends a GET for the URL from this host to the cluster's
 // ingress address, naming the URL's host in the TLS server name and the Host
 // header, and resolves with the answer's status, Location header and the
-// first MAX_BODY_BYTES of its body, once it has read them or the body ended.
+// first maxBytes of its body, once it has read them or the body ended.
 // It follows no redirect and doesn't verify the server's certificate, as the
 // harness's Chrome accepts it.
-export function sendFromHost(cluster, url, timeoutMs = PROBE_TIMEOUT_MS) {
+export function sendFromHost(cluster, url, { maxBytes = MAX_BODY_BYTES, timeoutMs = PROBE_TIMEOUT_MS } = {}) {
   const target = new URL(url);
   const secure = target.protocol === "https:";
   return new Promise((resolve) => {
@@ -194,10 +195,11 @@ export function sendFromHost(cluster, url, timeoutMs = PROBE_TIMEOUT_MS) {
       response.on("data", (chunk) => {
         chunks.push(chunk);
         length += chunk.length;
-        if (length >= MAX_BODY_BYTES) finish(answer());
+        if (length >= maxBytes) finish(answer());
       });
       response.on("end", () => finish(answer()));
       response.on("error", () => finish(answer()));
+      if (maxBytes === 0) finish(answer());
     });
     request.on("error", (e) => finish({ error: String(e.message || e) }));
     request.end();
@@ -222,8 +224,8 @@ export function pageAnswer(fetched, network) {
 // and the websocket step's pages do. Once the page is on the URL's host,
 // it sends a GET for the URL from the page with fetch, following no
 // redirect, and resolves with the answer's status, Location header and the
-// start of its body, as sendFromHost does.
-export async function sendFromSession(newPage, url, timeoutMs = PROBE_TIMEOUT_MS) {
+// first maxBytes of its body, as sendFromHost does.
+export async function sendFromSession(newPage, url, { maxBytes = MAX_BODY_BYTES, timeoutMs = PROBE_TIMEOUT_MS } = {}) {
   const target = new URL(url);
   const page = await newPage();
   try {
@@ -234,7 +236,7 @@ export async function sendFromSession(newPage, url, timeoutMs = PROBE_TIMEOUT_MS
     await page.goto(target.href, { waitUntil: "domcontentloaded", timeout: 60_000 });
     if (new URL(page.url()).hostname !== target.hostname) return { error: `the page landed on ${page.url().split("?")[0]}` };
     const redirect = await watchRedirect(page, target.href);
-    const fetched = await page.evaluate(fetchFromPage, target.href, timeoutMs, MAX_BODY_BYTES);
+    const fetched = await page.evaluate(fetchFromPage, target.href, timeoutMs, maxBytes);
     return pageAnswer(fetched, fetched.type === "opaqueredirect" ? await redirect.answer() : null);
   } catch (e) {
     return { error: String(e.message || e).slice(0, 200) };

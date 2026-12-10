@@ -3,7 +3,8 @@
   "ignoreTerminalLines": [
     "^(<HTML><HEAD><TITLE>|<BODY><H1>)404 Not Found</",
     "^The requested URL was not found$",
-    "^Error response from daemon: conflict: unable to delete busybox:latest \\(must be forced\\) - container [0-9a-f]+ "
+    "^Error response from daemon: conflict: unable to delete busybox:latest \\(must be forced\\) - container [0-9a-f]+ ",
+    "^Error response from daemon: conflict: unable to remove repository reference \"busybox:latest\" \\(must force\\) - container [0-9a-f]+ "
   ],
   "expectTerminalLines": [
     {

@@ -232,39 +232,42 @@ export async function sendFromSession(newPage, url, timeoutMs = PROBE_TIMEOUT_MS
     await page.goto(target.href, { waitUntil: "domcontentloaded", timeout: 60_000 });
     if (new URL(page.url()).hostname !== target.hostname) return { error: `the page landed on ${page.url().split("?")[0]}` };
     const redirect = await watchRedirect(page, target.href);
-    const fetched = await page.evaluate(
-      async (url, timeoutMs, maxBytes) => {
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), timeoutMs);
-        try {
-          const r = await fetch(url, { redirect: "manual", cache: "no-store", signal: controller.signal });
-          if (r.type === "opaqueredirect") return { type: r.type, status: r.status, location: null, body: "" };
-          const reader = r.body.getReader();
-          const chunks = [];
-          for (let length = 0; length < maxBytes; ) {
-            const { done, value } = await reader.read();
-            if (done) break;
-            chunks.push(value);
-            length += value.length;
-          }
-          reader.cancel().catch(() => {});
-          const body = new TextDecoder().decode(await new Blob(chunks).arrayBuffer());
-          return { type: r.type, status: r.status, location: r.headers.get("location"), body };
-        } catch (e) {
-          return { error: controller.signal.aborted ? `no answer within ${timeoutMs / 1000}s` : String(e.message || e) };
-        } finally {
-          clearTimeout(timer);
-        }
-      },
-      target.href,
-      timeoutMs,
-      MAX_BODY_BYTES,
-    );
+    const fetched = await page.evaluate(fetchFromPage, target.href, timeoutMs, MAX_BODY_BYTES);
     return pageAnswer(fetched, fetched.type === "opaqueredirect" ? await redirect.answer() : null);
   } catch (e) {
     return { error: String(e.message || e).slice(0, 200) };
   } finally {
     await page.close().catch(() => {});
+  }
+}
+
+// fetchFromPage runs in a page of the session: it sends a GET for the URL
+// with fetch, following no redirect, and returns the answer's type, status,
+// Location header and the first maxBytes of its body, or the error. An
+// answer whose status has no body, as HTTP 204, 205 or 304, has an empty
+// one. Chrome runs it from its source, so it names nothing outside itself.
+export async function fetchFromPage(url, timeoutMs, maxBytes) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const r = await fetch(url, { redirect: "manual", cache: "no-store", signal: controller.signal });
+    if (r.type === "opaqueredirect") return { type: r.type, status: r.status, location: null, body: "" };
+    if (r.body === null) return { type: r.type, status: r.status, location: r.headers.get("location"), body: "" };
+    const reader = r.body.getReader();
+    const chunks = [];
+    for (let length = 0; length < maxBytes; ) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+      length += value.length;
+    }
+    reader.cancel().catch(() => {});
+    const body = new TextDecoder().decode(await new Blob(chunks).arrayBuffer());
+    return { type: r.type, status: r.status, location: r.headers.get("location"), body };
+  } catch (e) {
+    return { error: controller.signal.aborted ? `no answer within ${timeoutMs / 1000}s` : String(e.message || e) };
+  } finally {
+    clearTimeout(timer);
   }
 }
 

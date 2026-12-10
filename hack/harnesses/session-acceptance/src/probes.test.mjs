@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
+import http from "node:http";
 import { test } from "node:test";
 import {
   describeProbeExpected,
   describeProbeObserved,
   expandUrl,
+  fetchFromPage,
   fixtureProbes,
   judgeProbe,
   observeAnswer,
@@ -13,6 +15,20 @@ import {
   probeUntil,
   pageAnswer,
 } from "./probes.mjs";
+
+// serve starts a server on this host that answers each request with answer,
+// and returns its port and a close that drops the connections it holds.
+async function serve(answer) {
+  const server = http.createServer(answer);
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  return {
+    port: server.address().port,
+    close: () => {
+      server.closeAllConnections();
+      return new Promise((resolve) => server.close(resolve));
+    },
+  };
+}
 
 const BLOG = { url: "http://blog-s-1.labs-dev.educates.test/", protocol: "http", from: "host", after: null, status: 200, marker: "Educates Blog" };
 const LOGIN = { url: "https://s-1.labs-dev.educates.test/", protocol: "https", from: "host", after: null, status: 302, marker: null };
@@ -67,6 +83,23 @@ test("a redirect, which Chrome hides from the page, is judged on the status and 
   assert.deepEqual(observed, { status: 302, location: "https://session-acceptance-ui.labs-dev.educates.test/oauth2/authorize/", markerFound: false, error: null });
   assert.equal(judgeProbe(SLIDES, observed), false);
   assert.equal(judgeProbe({ ...SLIDES, status: 302, marker: null }, observeAnswer({ ...SLIDES, marker: null }, answer)), true);
+});
+
+test("a page's request answered with a status that has no body, as HTTP 204, is judged on its status", async () => {
+  const server = await serve((req, res) => {
+    res.writeHead(Number(req.url.slice(1)));
+    res.end();
+  });
+  try {
+    for (const status of [204, 205, 304]) {
+      const probe = { ...SLIDES, url: `http://127.0.0.1:${server.port}/${status}`, status, marker: null };
+      const observed = observeAnswer(probe, pageAnswer(await fetchFromPage(probe.url, 2000, 1024), null));
+      assert.deepEqual(observed, { status, location: null, markerFound: null, error: null });
+      assert.equal(judgeProbe(probe, observed), true);
+    }
+  } finally {
+    await server.close();
+  }
 });
 
 test("a page's request that failed, or a redirect Chrome reported nothing for, is no answer", () => {

@@ -716,7 +716,9 @@ A fixture with neither a `sample` nor `files` uses files already published, as
   title over `http://`. Two probes from the session expect its slides, on
   reveal.js 4.x, the oldest version the base image bundles, to answer with their
   title slide, and the reveal.js 4.x script they load, `dist/reveal.js`, to be
-  served.
+  served. Note that the blog's image is
+  `ghcr.io/educates/lab-k8s-fundamentals-frontend:3.0`, a tag rebuilt on every
+  push to the lab's main branch, whose image can change under the fixture.
 * `lab-container-basics` - `lab-container-basics` 1.1 from its published files
   image, with docker and the session registry. The workshop user builds an
   image, pushes it to the session registry through the registry's ingress and

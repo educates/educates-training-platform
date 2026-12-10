@@ -9,7 +9,7 @@ import { consoleLog, kubectlChecks, tunnelCheck, waitForSessionPod } from "./che
 import { copyPasteProblems, runCopyPaste } from "./copypaste.mjs";
 import { workshopName } from "./portal.mjs";
 import { fixtureProbes, probeChecks, probeProblems, probeSender, sendFromHost, sendFromSession } from "./probes.mjs";
-import { expectedLineProblems, matchExpectedLines } from "./terminal.mjs";
+import { expectedLineChecks, expectedLineProblems } from "./terminal.mjs";
 import { DASHBOARD_STYLESHEET, PORTAL_STYLESHEET, checkTheme, themeOutcome } from "./theme.mjs";
 import { websocketChecks, websocketProblems } from "./websockets.mjs";
 
@@ -149,13 +149,22 @@ export async function runFixture(h, fixture) {
     });
     if (result.features.probes) result.probes = probes.results;
 
-    result.walk = await walkInstructions(page, dir, log, { ignore: fixture.ignoreTerminalLines, afterPage: probes.afterPage });
+    // After a page, the walk waits for the lines expected after it, then
+    // sends the probes due after it.
+    const expectedLines = expectedLineChecks({ expected: fixture.expectTerminalLines, log });
+    result.walk = await walkInstructions(page, dir, log, {
+      ignore: fixture.ignoreTerminalLines,
+      afterPage: async (slug, walk) => {
+        await expectedLines.afterPage(slug, walk);
+        await probes.afterPage(slug);
+      },
+    });
     say(`walked ${result.walk.pages} pages, ${result.walk.clicked} actions clicked`);
     if (!result.walk.completed) result.problems.push("the walk did not reach the last instruction page");
     for (const f of result.walk.failed) result.problems.push(`walk: ${f.page}${f.action !== undefined ? ` action ${f.action}` : ""}: ${f.error}`);
     for (const e of result.walk.terminalErrors) result.problems.push(`terminal error on ${e.page}: ${e.line}`);
     if (fixture.expectTerminalLines.length) {
-      result.expectedTerminalLines = matchExpectedLines(fixture.expectTerminalLines, result.walk.terminalLines);
+      result.expectedTerminalLines = expectedLines.results(result.walk.terminalLines);
       log("expected-terminal-lines", { lines: result.expectedTerminalLines });
       result.problems.push(...expectedLineProblems(result.expectedTerminalLines));
     }

@@ -6,6 +6,7 @@ import path from "node:path";
 import { readExpectedActionResults } from "./actions.mjs";
 import { versionAtLeast } from "./install.mjs";
 import { readProbeDefinitions } from "./probes.mjs";
+import { readExpectedLines } from "./terminal.mjs";
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -53,8 +54,9 @@ function readFixture(name, dir) {
     // Terminal lines the workshop prints as expected output, which the
     // walk would otherwise report as errors.
     ignoreTerminalLines: regularExpressions(meta.ignoreTerminalLines, "ignoreTerminalLines"),
-    // Terminal lines the walk has to show, each matching at least one.
-    expectTerminalLines: regularExpressions(meta.expectTerminalLines, "expectTerminalLines"),
+    // Terminal lines the walk has to show, each matching at least one, or
+    // one shown after a named page, which the walk waits for.
+    expectTerminalLines: readExpectedLines(meta.expectTerminalLines),
     // HTTP probes sent after a named instruction page or the walk.
     probes: readProbeDefinitions(meta.probes),
     // The result each named action has to show when the walk leaves its

@@ -40,7 +40,9 @@ For each fixture workshop, the harness takes these steps in order:
 * When the fixture asks for it, it sends HTTP probes from this host or from a
   page of the session after an instruction page or at the end of the walk, as
   [the probes](#the-probes) describes, and checks that the terminals showed the
-  lines it expects.
+  lines it expects. It waits after an instruction page for the lines it expects
+  there, as [the expected terminal lines](#the-expected-terminal-lines)
+  describes.
 * When the fixture asks for it, it connects websockets through the session's
   ingresses with and without the session's login, as [the websocket
   step](#the-websocket-step) describes.
@@ -71,7 +73,8 @@ conditions:
 * For a fixture with probes, every probe's last answer had the status it
   expects, with its marker in the body when it names one.
 * For a fixture with expected terminal lines, each matched at least one line
-  the terminals showed during the walk.
+  the terminals showed during the walk, or, for one naming a page, on that page
+  or while the walk waited after it.
 * For a fixture with expected action results, each action it names showed the
   result it expects when the walk left its page.
 * For a fixture with extension packages, each was published, as [the extension
@@ -605,7 +608,9 @@ Each fixture is a directory under `fixtures/` holding the `Workshop` definition,
 * `expectTerminalLines` - Regular expressions for lines the terminals have to
   show during the walk. Each has to match at least one line of the workshop's
   output, which a command an action types is not, so that a learner's own
-  `curl` counts only when it shows the page.
+  `curl` counts only when it shows the page. An entry can also name a page
+  after which the walk waits for its line, as [the expected terminal
+  lines](#the-expected-terminal-lines) describes.
 * `expectActionResults` - The result actions have to show when the walk leaves
   their page, `success` or `failure`, keyed by the page's slug and then by the
   action's title as the page shows it, prefix included. For example,
@@ -915,6 +920,58 @@ educates admin platform deploy --local-config --local-cluster <name>
 
 This will upgrade the session-manager chart with the images, so that sessions
 started from then on run them.
+
+The expected terminal lines
+---------------------------
+
+A fixture whose `fixture.json` lists `expectTerminalLines` has each matched
+against the lines the terminals showed during the walk. An entry given as a
+regular expression has to match a line of the workshop's output shown at any
+point of the walk. For example, `lab-builtin-vcluster` expects the heading of
+the page its sample's own `curl` fetches:
+
+```
+"expectTerminalLines": ["^<h1>Welcome to nginx!</h1>$"]
+```
+
+An entry can instead be an object naming an instruction page, for a line from a
+command that runs longer than the walk stays on its page. Once the walk has
+clicked the page's actions, it waits after the page until a line matches,
+looking at the terminals every 5 seconds, and then goes on. For example,
+`lab-container-basics` waits after the page that pushes its image to the session
+registry, since the image is still building when the walk reaches the page:
+
+```
+{
+  "line": "^latest: digest: sha256:[0-9a-f]{64} size: \\d+$",
+  "after": "02-creating-images/08-sharing-images",
+  "timeoutSeconds": 600
+}
+```
+
+Each object takes these keys:
+
+* `line` - The regular expression.
+* `after` - The slug of the instruction page after which the walk waits for the
+  line.
+* `timeoutSeconds` - The most the walk waits for the line, counted from the end
+  of the page, 300 seconds by default.
+
+The walk waits for the lines expected after the same page together, until each
+has shown or its time has run out.
+
+Only a line first shown on that page, or while the walk waits after it, counts,
+so a line from an earlier page never ends the wait. Note that this holds for a
+line an earlier page showed even when the page shows it again. This is because
+the walk keeps each line once, with the page it first showed on.
+
+A line that doesn't show in time fails the fixture, and the walk goes on. The
+report gives, for each expected line, the page it showed on and, for one naming
+a page, how long the walk waited after it. A line naming a page the walk never
+finished is not looked for, and fails.
+
+When a page has both, the walk waits for the lines expected after it before it
+sends the probes due after it.
 
 The probes
 ----------

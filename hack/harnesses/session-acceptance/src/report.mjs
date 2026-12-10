@@ -5,6 +5,7 @@ import { describeActionResult } from "./actions.mjs";
 import { CASES, SHORTCUTS, copyPasteCaseCell, describeExpected, describeObserved } from "./copypaste.mjs";
 import { themeOutcome } from "./theme.mjs";
 import { describeProbeExpected } from "./probes.mjs";
+import { describeExpectedLine } from "./terminal.mjs";
 import { describeWebsocketExpected, describeWebsocketObserved } from "./websockets.mjs";
 
 function kubectlCell(check) {
@@ -164,9 +165,7 @@ function fixtureSection(r) {
         `${r.walk.clicked} actions clicked, ${r.walk.skipped} skipped (dashboard:open-url, section:end)`,
     );
   }
-  for (const e of r.expectedTerminalLines ?? []) {
-    out.push(`- Expected terminal line /${e.pattern}/: ${e.line === null ? "NOT shown" : `shown on ${e.page} as \`${e.line.slice(0, 200)}\``}`);
-  }
+  for (const e of r.expectedTerminalLines ?? []) out.push(`- ${describeExpectedLine(e)}`);
   for (const a of r.expectedActionResults ?? []) {
     out.push(`- Expected ${a.expected}: ${describeActionResult(a)}, ${a.matches ? "as expected" : "NOT as expected"}`);
   }

@@ -205,7 +205,9 @@ async function actionResults(page, slug) {
 // show after each action and at the end of each page, and reports as errors
 // those the error rule matches, but those matching one of ignore. Once a
 // page is done, it records the result each of its actions shows and, before
-// the walk moves on, calls afterPage with the page's slug.
+// the walk moves on, calls afterPage with the page's slug and the walk's
+// lines, with a collect that adds what the terminals show to them, so that
+// afterPage can wait for a line.
 export async function walkInstructions(page, dir, log, { actionPause = 4000, ignore = [], afterPage = async () => {} } = {}) {
   const transcript = new TerminalTranscript();
   const result = { pages: 0, clicked: 0, skipped: 0, failed: [], terminalErrors: [], terminalLines: transcript.lines, actions: [], completed: false };
@@ -219,7 +221,7 @@ export async function walkInstructions(page, dir, log, { actionPause = 4000, ign
   };
   const pageDone = async (slug) => {
     try {
-      await afterPage(slug);
+      await afterPage(slug, { lines: transcript.lines, collect: () => collectLines(slug) });
     } catch (e) {
       result.failed.push({ page: slug, error: `after the page: ${String(e).slice(0, 200)}` });
       log("after-page-failed", { slug, error: String(e).slice(0, 200) });

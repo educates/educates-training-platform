@@ -50,8 +50,26 @@ test("probes, expected terminal lines and the version a fixture needs are read",
     { url: "$(ingress_protocol)://$(session_name).$(ingress_domain)/healthz", from: "host", after: "03-cluster-ingress", status: 401, marker: null },
   ]);
   assert.equal(f.expectTerminalLines.length, 1);
-  assert.ok(f.expectTerminalLines[0].test("<title>Educates Blog</title>"));
+  assert.ok(f.expectTerminalLines[0].pattern.test("<title>Educates Blog</title>"));
+  assert.equal(f.expectTerminalLines[0].after, null);
   assert.equal(f.since, "4.0");
+});
+
+test("an expected line naming a page is read with the page and how long the walk waits for it after the page", () => {
+  const [f] = loaded({
+    "lab-container-basics": {
+      expectTerminalLines: [
+        { line: "^latest: digest: sha256:[0-9a-f]{64} size: \\d+$", after: "02-creating-images/08-sharing-images" },
+        { line: "^Status: Image is up to date for ", after: "02-creating-images/08-sharing-images", timeoutSeconds: 600 },
+      ],
+    },
+  });
+  const [push, pull] = f.expectTerminalLines;
+  assert.ok(push.pattern.test(`latest: digest: sha256:${"0".repeat(64)} size: 855`));
+  assert.equal(push.after, "02-creating-images/08-sharing-images");
+  assert.equal(push.timeoutMs, 300_000);
+  assert.equal(pull.after, "02-creating-images/08-sharing-images");
+  assert.equal(pull.timeoutMs, 600_000);
 });
 
 test("a probe sent from a page of the session is read", () => {
@@ -120,6 +138,25 @@ for (const [why, meta, message] of [
   ["an empty marker", { probes: [{ url: "http://x/", status: 200, marker: "" }] }, /probes\[0\]\.marker must be text/],
   ["expected lines that are not a list", { expectTerminalLines: "^ok$" }, /expectTerminalLines must be a list of regular expressions/],
   ["an expected line that is not a regular expression", { expectTerminalLines: ["(unclosed"] }, /expectTerminalLines\[0\] is not a regular expression/],
+  ["an expected line that is neither text nor an object", { expectTerminalLines: [7] }, /expectTerminalLines\[0\] must be a regular expression, or an object naming one as line/],
+  ["an expected line naming a page but no line", { expectTerminalLines: [{ after: "08-push" }] }, /expectTerminalLines\[0\]\.line must be a regular expression/],
+  [
+    "an expected line naming a page whose line is not a regular expression",
+    { expectTerminalLines: [{ line: "(unclosed", after: "08-push" }] },
+    /expectTerminalLines\[0\]\.line is not a regular expression/,
+  ],
+  ["an expected line given as an object naming no page", { expectTerminalLines: [{ line: "^ok$" }] }, /expectTerminalLines\[0\]\.after must be the slug of an instruction page/],
+  ["an expected line naming an empty page slug", { expectTerminalLines: [{ line: "^ok$", after: "" }] }, /expectTerminalLines\[0\]\.after must be the slug of an instruction page/],
+  [
+    "an expected line whose wait is not a whole number of seconds",
+    { expectTerminalLines: [{ line: "^ok$", after: "08-push", timeoutSeconds: "300" }] },
+    /expectTerminalLines\[0\]\.timeoutSeconds must be a whole number of seconds/,
+  ],
+  [
+    "an expected line whose wait is no time at all",
+    { expectTerminalLines: [{ line: "^ok$", after: "08-push", timeoutSeconds: 0 }] },
+    /expectTerminalLines\[0\]\.timeoutSeconds must be a whole number of seconds/,
+  ],
   ["an ignored line that is not a regular expression", { ignoreTerminalLines: ["[a-"] }, /ignoreTerminalLines\[0\] is not a regular expression/],
   ["a version given as a number", { since: 4.0 }, /since must be a platform version such as "4\.0"/],
   ["a version that is not one", { since: "latest" }, /since must be a platform version such as "4\.0"/],

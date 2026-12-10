@@ -34,9 +34,10 @@ For each fixture workshop, the harness takes these steps in order:
   from the action before it triggers it. An action that takes its input from a
   form, such as an examiner test with `inputs`, ignores a click, so the walk
   submits its form with the values the form shows. It keeps every line the
-  terminals show and reports each that looks like an error, records the result
-  each action shows when the walk leaves its page, and checks that the workshop
-  dashboard serves the web site theme.
+  terminals show, as [the terminal lines](#the-terminal-lines) describes, and
+  reports each that looks like an error. It records the result each action
+  shows when the walk leaves its page, and checks that the workshop dashboard
+  serves the web site theme.
 * When the fixture asks for it, it sends HTTP probes from this host or from a
   page of the session after an instruction page or at the end of the walk, as
   [the probes](#the-probes) describes, and checks that the terminals showed the
@@ -924,6 +925,30 @@ educates admin platform deploy --local-config --local-cluster <name>
 This will upgrade the session-manager chart with the images, so that sessions
 started from then on run them.
 
+The terminal lines
+------------------
+
+The walk looks at the terminals after each action it clicks and at the end of
+each page. It reads the whole lines of each terminal's xterm buffer, the lines
+that scrolled out of view included, from the terminals the workshop
+dashboard's script exposes as `window.educates.terminals`. A line wider than
+the terminal wraps onto several rows, which the walk joins back into the one
+line, so that an anchored regular expression matches it whole. For example,
+`extension-package-image-cache` expects the image reference of its package,
+which runs past the terminal's width.
+
+The walk keeps a line once for as long as its terminal shows it, with the page
+it first showed on, so that an error is reported once however often the walk
+looks. A line a terminal shows again later, such as a second push of the same
+image, is kept again, with the page it showed on. So is a line a terminal
+shows again after it was cleared.
+
+When the dashboard doesn't expose its terminals, the walk reads instead the
+rows xterm renders into the page, as a line each. Note that these are only the
+rows in view, so a line that wraps is split, and a line that scrolls out of
+view between two looks is never seen. The report says, for each fixture, which
+of the two the walk read.
+
 The expected terminal lines
 ---------------------------
 
@@ -964,9 +989,9 @@ The walk waits for the lines expected after the same page together, until each
 has shown or its time has run out.
 
 Only a line first shown on that page, or while the walk waits after it, counts,
-so a line from an earlier page never ends the wait. Note that this holds for a
-line an earlier page showed even when the page shows it again. This is because
-the walk keeps each line once, with the page it first showed on.
+so a line from an earlier page never ends the wait. A line an earlier page
+showed counts when a terminal shows it again from that page on, since the walk
+keeps it again, as [the terminal lines](#the-terminal-lines) describes.
 
 A line that doesn't show in time fails the fixture, and the walk goes on. The
 report gives, for each expected line, the page it showed on and, for one naming
@@ -1192,9 +1217,9 @@ The results directory holds the following:
 * `report.md` - The run's cluster, platform and version, where the ingress
   domain and protocol came from, CLI, profile, robot credentials source, web
   site theme and mirror, the fixtures not applicable to the install, and a
-  summary table. For each fixture it shows the
-  workshop image and pull secrets with the mirror, whether the portal and the
-  dashboard served the theme, its walk and each expected terminal line with
+  summary table. For each fixture it shows the workshop image and pull secrets
+  with the mirror, whether the portal and the dashboard served the theme, its
+  walk with where it read the terminal lines, each expected terminal line with
   the line that matched it, each kubectl check with the first lines of its
   output, the console's probes, process and settings, the tunnel, the copy and
   paste cases, each websocket of the websocket step, its HTTP probes and any
@@ -1244,7 +1269,8 @@ the further images of a fixture's workshop files published before it is
 deployed. They also cover the HTTP probes from their URL templates to their
 judgement and retries, with the probes from the session and the redirects Chrome
 hides from their pages, and the terminal lines the walk keeps and matches
-against a fixture's expected lines.
+against a fixture's expected lines. Those take the rows a long line wraps onto
+as one line, and keep a line a terminal shows again as a line of its own.
 
 They cover telling version 4 from 3.x by the cluster's CRDs, and reading the
 ingress domain, protocol and web site themes from a 3.x install configuration.

@@ -5,7 +5,7 @@ import { describeActionResult } from "./actions.mjs";
 import { CASES, SHORTCUTS, copyPasteCaseCell, describeExpected, describeObserved } from "./copypaste.mjs";
 import { themeOutcome } from "./theme.mjs";
 import { describeProbeExpected } from "./probes.mjs";
-import { describeExpectedLine } from "./terminal.mjs";
+import { describeExpectedLine, describeTerminalSources } from "./terminal.mjs";
 import { describeWebsocketExpected, describeWebsocketObserved } from "./websockets.mjs";
 
 function kubectlCell(check) {
@@ -164,6 +164,7 @@ function fixtureSection(r) {
       `- Walk: ${r.walk.completed ? "reached the last page" : "did not finish"}, ${r.walk.pages} pages, ` +
         `${r.walk.clicked} actions clicked, ${r.walk.skipped} skipped (dashboard:open-url, section:end)`,
     );
+    out.push(`- Terminal lines: read from ${describeTerminalSources(r.walk.terminalSources ?? [])}`);
   }
   for (const e of r.expectedTerminalLines ?? []) out.push(`- ${describeExpectedLine(e)}`);
   for (const a of r.expectedActionResults ?? []) {

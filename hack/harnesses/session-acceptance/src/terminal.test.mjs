@@ -1,6 +1,42 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { TerminalTranscript, describeExpectedLine, expectedLineChecks, expectedLineProblems, isTerminalError, matchExpectedLines } from "./terminal.mjs";
+import { TerminalTranscript, describeExpectedLine, describeTerminalSources, expectedLineChecks, expectedLineProblems, isTerminalError, matchExpectedLines, wholeLines } from "./terminal.mjs";
+
+const REFERENCE =
+  "image-cache.lab-extension-packages-w01.svc.cluster.local/educates@sha256:57483034b94baa2d57a4656b5ff8aa1de67b39fd758835c68e537040e603bf29";
+
+test("the rows a line wider than the terminal wraps onto are joined into that line", () => {
+  const rows = [
+    { text: "[~] $ echo $IMAGE", wrapped: false },
+    { text: REFERENCE.slice(0, 80), wrapped: false },
+    { text: REFERENCE.slice(80), wrapped: true },
+    { text: "[~] $", wrapped: false },
+  ];
+  assert.deepEqual(wholeLines(rows), ["[~] $ echo $IMAGE", REFERENCE, "[~] $"]);
+});
+
+test("a row read whole up to the terminal's width keeps the space the line wrapped at, and blank lines are left out", () => {
+  const forbidden =
+    'Error from server (Forbidden): serviceaccounts is forbidden: User "system:serviceaccount:w01:w01-s001" cannot list resource "serviceaccounts" in API group "" in the namespace "default"';
+  const at = forbidden.indexOf(" cannot") + 1;
+  const rows = [
+    { text: "", wrapped: false },
+    { text: forbidden.slice(0, at), wrapped: false },
+    { text: `${forbidden.slice(at)}    `, wrapped: true },
+    { text: "", wrapped: false },
+    { text: "[~] $", wrapped: false },
+  ];
+  assert.deepEqual(wholeLines(rows), [forbidden, "[~] $"]);
+});
+
+test("the rows of a line whose start the buffer dropped from its top are left out, being no longer the whole line", () => {
+  const rows = [
+    { text: REFERENCE.slice(40, 80), wrapped: true },
+    { text: REFERENCE.slice(80), wrapped: true },
+    { text: "/opt/packages/educates/bin/educates", wrapped: false },
+  ];
+  assert.deepEqual(wholeLines(rows), ["/opt/packages/educates/bin/educates"]);
+});
 
 const LINES = [
   { page: "03-cluster-ingress", line: "[~] $ curl http://blog-s-1.labs-dev.educates.test/" },
@@ -47,20 +83,79 @@ test("an expected line no output line matched is a problem of the fixture, a mat
   assert.deepEqual(expectedLineProblems(matched), ["terminal: no line the terminals showed matched the expected line /no healthy upstream/"]);
 });
 
-test("the transcript keeps every line once, with the page it first showed on", () => {
+test("the transcript keeps a line a terminal shows once while the terminal keeps showing it, with the page it first showed on", () => {
   const transcript = new TerminalTranscript();
-  const first = transcript.add("01-start", [["[~] $ kubectl get pods", "No resources found"], ["hello"]]);
-  const second = transcript.add("02-next", [["[~] $ kubectl get pods", "No resources found", "pod/blog created"]]);
+  const first = transcript.add("01-start", [
+    { terminal: "1", lines: ["[~] $ kubectl get pods", "No resources found"] },
+    { terminal: "2", lines: ["No resources found"] },
+  ]);
+  const second = transcript.add("02-next", [
+    { terminal: "1", lines: ["[~] $ kubectl get pods", "No resources found", "pod/blog created"] },
+    { terminal: "2", lines: ["No resources found"] },
+  ]);
+  const third = transcript.add("02-next", [{ terminal: "1", lines: ["[~] $ kubectl get pods", "No resources found", "pod/blog created"] }]);
   assert.deepEqual(first, [
     { page: "01-start", line: "[~] $ kubectl get pods" },
     { page: "01-start", line: "No resources found" },
-    { page: "01-start", line: "hello" },
+    { page: "01-start", line: "No resources found" },
   ]);
   assert.deepEqual(second, [{ page: "02-next", line: "pod/blog created" }]);
+  assert.deepEqual(third, []);
   assert.deepEqual(
     transcript.lines.map((l) => `${l.page}: ${l.line}`),
-    ["01-start: [~] $ kubectl get pods", "01-start: No resources found", "01-start: hello", "02-next: pod/blog created"],
+    ["01-start: [~] $ kubectl get pods", "01-start: No resources found", "01-start: No resources found", "02-next: pod/blog created"],
   );
+});
+
+test("a line a terminal shows again, while it still shows it from before, is shown anew on the page it shows again on", () => {
+  const transcript = new TerminalTranscript();
+  const pushed = "latest: digest: sha256:" + "a".repeat(64) + " size: 855";
+  const before = ["[~] $ docker push localhost:5000/greeting", pushed, "[~] $"];
+  transcript.add("05-using-a-dockerfile", [{ terminal: "1", lines: before }]);
+  const again = transcript.add("08-sharing-images", [
+    { terminal: "1", lines: [...before.slice(0, -1), "[~] $ docker push registry-s-1.labs-dev.educates.test/greeting", pushed, "[~] $"] },
+  ]);
+  assert.deepEqual(again, [
+    { page: "08-sharing-images", line: "[~] $ docker push registry-s-1.labs-dev.educates.test/greeting" },
+    { page: "08-sharing-images", line: pushed },
+  ]);
+});
+
+test("a line a full terminal drops from its top as it shows the same line at its bottom is shown anew", () => {
+  const transcript = new TerminalTranscript();
+  const status = "Status: Image is up to date for busybox:latest";
+  transcript.add("02-building-an-image", [{ terminal: "1", lines: [status, "[~] $ ls", "Dockerfile  goodbye  hello", "[~] $"], full: true }]);
+  const again = transcript.add("05-using-a-dockerfile", [
+    { terminal: "1", lines: ["[~] $ ls", "Dockerfile  goodbye  hello", "[~] $ docker pull busybox:latest", status, "[~] $"], full: true },
+  ]);
+  assert.deepEqual(again, [
+    { page: "05-using-a-dockerfile", line: "[~] $ docker pull busybox:latest" },
+    { page: "05-using-a-dockerfile", line: status },
+  ]);
+});
+
+test("every line a terminal shows after it was cleared is shown anew, a line it showed before the clear included", () => {
+  const transcript = new TerminalTranscript();
+  const none = "No resources found in w01-s001 namespace.";
+  transcript.add("01-pods", [{ terminal: "1", lines: ["Welcome to the workshop", "[~] $ kubectl get pods", none, "[~] $"], full: false }]);
+  const cleared = transcript.add("02-pods-again", [{ terminal: "1", lines: ["[~] $ kubectl get pods", none, "[~] $"], full: false }]);
+  assert.deepEqual(cleared, [
+    { page: "02-pods-again", line: "[~] $ kubectl get pods" },
+    { page: "02-pods-again", line: none },
+    { page: "02-pods-again", line: "[~] $" },
+  ]);
+});
+
+test("a line a terminal redraws in place is shown anew, and the lines it kept around it are not", () => {
+  const transcript = new TerminalTranscript();
+  const denied = "Error response from daemon: pull access denied for greetings, repository does not exist";
+  transcript.add("08-sharing-images", [
+    { terminal: "1", lines: [denied, "The push refers to repository [registry-s-1.labs-dev.educates.test/greeting]", "d2e4bc8b1021: Pushing 1.2MB/4.3MB", "5f70bf18a086: Pushed"], full: false },
+  ]);
+  const redrawn = transcript.add("08-sharing-images", [
+    { terminal: "1", lines: [denied, "The push refers to repository [registry-s-1.labs-dev.educates.test/greeting]", "d2e4bc8b1021: Pushed", "5f70bf18a086: Pushed"], full: false },
+  ]);
+  assert.deepEqual(redrawn, [{ page: "08-sharing-images", line: "d2e4bc8b1021: Pushed" }]);
 });
 
 // fakeClock is a clock that moves only when the walk sleeps.
@@ -177,4 +272,14 @@ test("the report says where each expected line showed and, for one naming a page
     describeExpectedLine({ ...pushed, page: null, line: null, waitedSeconds: null, reached: false }),
     "Expected terminal line /^latest: digest: / after 08-sharing-images: NOT looked for, since the walk did not finish the page",
   );
+});
+
+test("the report says where the walk read the terminals' lines", () => {
+  assert.equal(describeTerminalSources(["buffer"]), "whole lines from each terminal's buffer, scrollback included");
+  assert.equal(describeTerminalSources(["rows"]), "the rows each terminal renders in view, as a line each");
+  assert.equal(
+    describeTerminalSources(["rows", "buffer"]),
+    "the rows each terminal renders in view, as a line each, and whole lines from each terminal's buffer, scrollback included",
+  );
+  assert.equal(describeTerminalSources([]), "nowhere, since the walk found no terminal");
 });

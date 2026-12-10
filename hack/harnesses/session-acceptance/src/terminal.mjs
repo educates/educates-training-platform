@@ -119,6 +119,18 @@ export function describeExpectedLine(m) {
   return `${head}: ${seen}${m.after ? `, after the walk waited ${m.waitedSeconds}s of ${m.timeoutSeconds}s` : ""}`;
 }
 
+const TERMINAL_SOURCES = {
+  buffer: "whole lines from each terminal's buffer, scrollback included",
+  rows: "the rows each terminal renders in view, as a line each",
+};
+
+// describeTerminalSources says, for the report, where the walk read the
+// lines the terminals showed.
+export function describeTerminalSources(sources) {
+  if (!sources.length) return "nowhere, since the walk found no terminal";
+  return sources.map((s) => TERMINAL_SOURCES[s] ?? s).join(", and ");
+}
+
 export function expectedLineProblems(matched) {
   return matched
     .filter((m) => m.line === null)
@@ -129,23 +141,46 @@ export function expectedLineProblems(matched) {
     });
 }
 
-// TerminalTranscript holds every line the terminals showed, each once, with
-// the page it first showed on. xterm renders only the visible rows, so the
-// walk adds what the terminals show after each action and page.
+// wholeLines takes the rows of one terminal's xterm buffer, each with its
+// text and whether it continues the row before it, which xterm marks on the
+// rows a line wider than the terminal wraps onto, and returns the lines the
+// terminal was sent, without their trailing blanks and leaving out blank
+// lines. The rows of a line whose start the buffer has dropped from its top
+// are left out, being no longer the whole line.
+export function wholeLines(rows) {
+  const lines = [];
+  for (const { text, wrapped } of rows) {
+    if (!wrapped) lines.push(text);
+    else if (lines.length) lines[lines.length - 1] += text;
+  }
+  return lines.map((l) => l.replace(/\s+$/, "")).filter((l) => l);
+}
+
+// TerminalTranscript holds every line the terminals showed, with the page
+// it showed on. The walk adds what the terminals show after each action and
+// page, which holds again the lines they showed before, so the transcript
+// keeps each line once for as long as its terminal shows it. A line a
+// terminal shows again later, such as a second push of the same image, is a
+// line of its own.
 export class TerminalTranscript {
   constructor() {
     this.lines = [];
-    this.seen = new Set();
+    this.shown = new Map();
   }
 
-  // add takes the lines each terminal shows on a page and returns those the
-  // transcript had not seen yet.
-  add(page, screens) {
+  // add takes the lines each terminal shows on a page, each terminal under a
+  // key of its own and marked full when it drops lines from its top as it
+  // adds lines, and returns the lines it shows anew since the transcript last
+  // looked at it.
+  add(page, terminals) {
     const added = [];
-    for (const lines of screens) {
-      for (const line of lines) {
-        if (this.seen.has(line)) continue;
-        this.seen.add(line);
+    for (const { terminal, lines, full } of terminals) {
+      let before = this.shown.get(terminal) ?? [];
+      // A terminal drops lines from its top only once it is full, so one
+      // that isn't and no longer starts as it did was cleared.
+      if (!full && before.length && lines.length && before[0] !== lines[0]) before = [];
+      this.shown.set(terminal, lines);
+      for (const line of linesShownAnew(before, lines)) {
         const entry = { page, line };
         this.lines.push(entry);
         added.push(entry);
@@ -153,4 +188,44 @@ export class TerminalTranscript {
     }
     return added;
   }
+}
+
+// linesShownAnew returns, in order, the lines a terminal shows now that are
+// not lines it showed before: those a longest common subsequence of the two
+// leaves out of now. Lines the terminal kept stay in that subsequence, in
+// order, wherever it dropped lines from its top or redrew lines in place.
+function linesShownAnew(before, now) {
+  let start = 0;
+  while (start < before.length && start < now.length && before[start] === now[start]) start++;
+  let endBefore = before.length;
+  let endNow = now.length;
+  while (endBefore > start && endNow > start && before[endBefore - 1] === now[endNow - 1]) {
+    endBefore--;
+    endNow--;
+  }
+  const b = before.slice(start, endBefore);
+  const n = now.slice(start, endNow);
+  // common[i * width + j] is the length of a longest common subsequence of
+  // b from i on and n from j on.
+  const width = n.length + 1;
+  const common = new Uint32Array((b.length + 1) * width);
+  for (let i = b.length - 1; i >= 0; i--) {
+    for (let j = n.length - 1; j >= 0; j--) {
+      common[i * width + j] = b[i] === n[j] ? common[(i + 1) * width + j + 1] + 1 : Math.max(common[(i + 1) * width + j], common[i * width + j + 1]);
+    }
+  }
+  const anew = [];
+  let i = 0;
+  let j = 0;
+  while (j < n.length) {
+    if (i < b.length && b[i] === n[j]) {
+      i++;
+      j++;
+    } else if (i < b.length && common[(i + 1) * width + j] >= common[i * width + j + 1]) {
+      i++;
+    } else {
+      anew.push(n[j++]);
+    }
+  }
+  return anew;
 }

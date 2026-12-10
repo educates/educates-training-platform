@@ -5,7 +5,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import puppeteer from "puppeteer-core";
-import { TerminalTranscript, isTerminalError } from "./terminal.mjs";
+import { TerminalTranscript, isTerminalError, wholeLines } from "./terminal.mjs";
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -162,16 +162,49 @@ async function settledInstructionsFrame(page) {
   return { frame: null, slug: null };
 }
 
-// terminalLines returns the rows each terminal shows. xterm renders only
-// the visible rows into the page.
-function terminalLines(page) {
-  return page
-    .evaluate(() =>
-      [...document.querySelectorAll(".xterm-rows")].map((rows) =>
-        [...rows.children].map((r) => r.textContent.replace(/\s+$/, "")).filter((l) => l),
-      ),
-    )
-    .catch(() => []);
+// terminalLines returns the lines each terminal shows, and where it read
+// them. It reads the whole lines of each terminal's active buffer,
+// scrollback included, from the xterm terminals the dashboard's script
+// exposes as window.educates.terminals.sessions, keyed by the terminal and
+// the buffer, since a full-screen program switches a terminal to its
+// alternate buffer. A row the next row continues is read up to the
+// terminal's width, so that the line keeps the space it wrapped at. A buffer
+// is full once it holds its scrollback and a screen, and from then on drops
+// a line from its top for each it adds. An alternate buffer has no
+// scrollback, so it always is. Without those terminals it reads, as a line
+// each, the rows xterm renders into the page, only those in view, which
+// drop a row from their top each time the terminal scrolls.
+async function terminalLines(page) {
+  const read = await page
+    .evaluate(() => {
+      const sessions = Object.entries(window.educates?.terminals?.sessions ?? {}).filter(([, s]) => s?.terminal?.buffer?.active);
+      if (sessions.length) {
+        return {
+          source: "buffer",
+          terminals: sessions.map(([id, { terminal }]) => {
+            const buffer = terminal.buffer.active;
+            const rows = [];
+            for (let i = 0; i < buffer.length; i++) {
+              const row = buffer.getLine(i);
+              rows.push({ text: row.translateToString(!buffer.getLine(i + 1)?.isWrapped), wrapped: row.isWrapped });
+            }
+            const full = buffer.type === "alternate" || buffer.length >= terminal.rows + (terminal.options.scrollback ?? 1000);
+            return { terminal: `${id}/${buffer.type}`, rows, full };
+          }),
+        };
+      }
+      const rendered = [...document.querySelectorAll(".xterm-rows")];
+      return {
+        source: rendered.length ? "rows" : null,
+        terminals: rendered.map((rows, i) => ({
+          terminal: `rows/${i}`,
+          rows: [...rows.children].map((r) => ({ text: r.textContent, wrapped: false })),
+          full: true,
+        })),
+      };
+    })
+    .catch(() => ({ source: null, terminals: [] }));
+  return { source: read.source, terminals: read.terminals.map(({ terminal, rows, full }) => ({ terminal, lines: wholeLines(rows), full })) };
 }
 
 export async function screenshot(page, dir, name, log) {
@@ -201,18 +234,24 @@ async function actionResults(page, slug) {
 
 // walkInstructions walks every instruction page, clicking every action on
 // it but those SKIPPED_HANDLERS names, and submitting with its form an
-// action that takes its input from one. It keeps every line the terminals
-// show after each action and at the end of each page, and reports as errors
-// those the error rule matches, but those matching one of ignore. Once a
-// page is done, it records the result each of its actions shows and, before
-// the walk moves on, calls afterPage with the page's slug and the walk's
-// lines, with a collect that adds what the terminals show to them, so that
+// action that takes its input from one. It looks at the terminals after each
+// action and at the end of each page, keeps each line they show anew, and
+// reports as errors those the error rule matches, but those matching one of
+// ignore. It records in terminalSources where it read the lines. Once a page
+// is done, it records the result each of its actions shows and, before the
+// walk moves on, calls afterPage with the page's slug and the walk's lines,
+// with a collect that adds what the terminals show to them, so that
 // afterPage can wait for a line.
 export async function walkInstructions(page, dir, log, { actionPause = 4000, ignore = [], afterPage = async () => {} } = {}) {
   const transcript = new TerminalTranscript();
-  const result = { pages: 0, clicked: 0, skipped: 0, failed: [], terminalErrors: [], terminalLines: transcript.lines, actions: [], completed: false };
+  const result = { pages: 0, clicked: 0, skipped: 0, failed: [], terminalErrors: [], terminalLines: transcript.lines, terminalSources: [], actions: [], completed: false };
   const collectLines = async (slug) => {
-    for (const { line } of transcript.add(slug, await terminalLines(page))) {
+    const { source, terminals } = await terminalLines(page);
+    if (source && !result.terminalSources.includes(source)) {
+      result.terminalSources.push(source);
+      log("terminal-lines-source", { page: slug, source, terminals: terminals.map((t) => t.terminal) });
+    }
+    for (const { line } of transcript.add(slug, terminals)) {
       if (isTerminalError(line, ignore)) {
         result.terminalErrors.push({ page: slug, line: line.slice(0, 300) });
         log("terminal-error", { page: slug, line });

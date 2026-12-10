@@ -6,7 +6,14 @@
     "^Error response from daemon: conflict: unable to delete busybox:latest \\(must be forced\\) - container [0-9a-f]+ "
   ],
   "expectTerminalLines": [
-    "^latest: digest: sha256:[0-9a-f]{64} size: \\d+$",
-    "^Status: (Downloaded newer image|Image is up to date) for registry-\\S+/greeting:latest$"
+    {
+      "line": "^latest: digest: sha256:[0-9a-f]{64} size: \\d+$",
+      "after": "02-creating-images/08-sharing-images",
+      "timeoutSeconds": 600
+    },
+    {
+      "line": "^Status: (Downloaded newer image|Image is up to date) for registry-\\S+/greeting:latest$",
+      "after": "02-creating-images/08-sharing-images"
+    }
   ]
 }

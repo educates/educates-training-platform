@@ -669,10 +669,11 @@ A fixture with neither a `sample` nor `files` uses files already published, as
 * `lab-container-basics` - `lab-container-basics` 1.1 from its published files
   image, with docker and the session registry. The workshop user builds an
   image, pushes it to the session registry through the registry's ingress and
-  pulls it back. The terminals have to show the digest the push ended with and
-  the pull's status for the image in the session registry. Note that the
-  workshop pulls `busybox:latest` and `fedora:37` from Docker Hub, tags whose
-  images can change under the fixture.
+  pulls it back. After the page that pushes and pulls the image, the walk waits
+  for the digest the push ended with and the pull's status for the image in the
+  session registry. This is because the image is still building when the walk
+  reaches that page. Note that the workshop pulls `busybox:latest` and
+  `fedora:37` from Docker Hub, tags whose images can change under the fixture.
 * `terminal-view` - The terminal actions sample under `role: view`, with the
   console.
 * `terminal-custom-edit` - The terminal actions sample under `role: custom`,

@@ -42,7 +42,7 @@ cluster admin or dedicated access to a full cluster. We will use vCluster for th
 Let's go ahead and create a `development` vcluster inside your user namespace:
 
 ```execute-1
-vcluster create {{< param session_name >}} --chart-version 0.30.3 --create-namespace=false --connect=false -f values.yaml
+vcluster create {{< param session_name >}} --chart-version 0.38.0 --create-namespace=false --connect=false -f values.yaml
 ```
 
 **NOTE** This virtual cluster will be created in our user namespace `{{< param session_name >}}`, and since

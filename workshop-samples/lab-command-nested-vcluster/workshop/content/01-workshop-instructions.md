@@ -24,7 +24,7 @@ cluster admin or dedicated access to a full cluster. We will use vCluster for th
 Let's go ahead and create a `development` vcluster inside your user namespace:
 
 ```execute-1
-vcluster create development --chart-version 0.30.3 --connect=false
+vcluster create development --chart-version 0.38.0 --connect=false
 ```
 
 Initially, we just want to create the vcluster but not set it as our active kubernetes cluster, so we

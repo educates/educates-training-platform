@@ -9,6 +9,7 @@ import {
   fixtureProbes,
   judgeProbe,
   observeAnswer,
+  probeAnswerParts,
   probeChecks,
   probeProblems,
   probeSender,
@@ -240,6 +241,21 @@ test("what a probe expects and what it observed read as a status, a Location and
   );
   assert.equal(describeProbeObserved(LOGIN, { status: 302, location: "/login", markerFound: null, error: null }), "HTTP 302, Location /login");
   assert.equal(describeProbeObserved(BLOG, { status: null, location: null, markerFound: null, error: "no answer within 15s" }), "no answer within 15s");
+});
+
+test("a probe's last answer reads part by part, as the report's table of probes shows it", () => {
+  assert.deepEqual(probeAnswerParts(BLOG, { status: 301, location: "https://blog-s-1.labs-dev.educates.test/", markerFound: false, error: null }), {
+    status: "HTTP 301",
+    location: "https://blog-s-1.labs-dev.educates.test/",
+    marker: "not found",
+  });
+  assert.deepEqual(probeAnswerParts(BLOG, { status: 200, location: null, markerFound: true, error: null }), { status: "HTTP 200", location: null, marker: "found" });
+  assert.deepEqual(probeAnswerParts(LOGIN, { status: 302, location: "/login", markerFound: null, error: null }), { status: "HTTP 302", location: "/login", marker: null });
+  assert.deepEqual(probeAnswerParts(BLOG, { status: null, location: null, markerFound: null, error: "no answer within 15s" }), {
+    status: "no answer within 15s",
+    location: null,
+    marker: null,
+  });
 });
 
 const VALUES = {

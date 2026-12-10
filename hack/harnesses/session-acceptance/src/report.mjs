@@ -4,7 +4,7 @@
 import { describeActionResult } from "./actions.mjs";
 import { CASES, SHORTCUTS, copyPasteCaseCell, describeExpected, describeObserved } from "./copypaste.mjs";
 import { themeOutcome } from "./theme.mjs";
-import { describeProbeExpected } from "./probes.mjs";
+import { describeProbeExpected, probeAnswerParts } from "./probes.mjs";
 import { describeExpectedLine, describeTerminalSources } from "./terminal.mjs";
 import { describeWebsocketExpected, describeWebsocketObserved } from "./websockets.mjs";
 
@@ -67,14 +67,15 @@ function markdownTable(rows) {
 function probesSection(probes) {
   const rows = [["URL", "From", "After", "Expected", "Status", "Location", "Marker", "Attempts", "Outcome"]];
   for (const p of probes) {
+    const answer = probeAnswerParts(p.expected, p.observed);
     rows.push([
       p.url,
       p.via,
       p.after ?? "the walk",
       describeProbeExpected(p.expected),
-      p.observed.status === null ? (p.observed.error ?? "no answer") : `HTTP ${p.observed.status}`,
-      p.observed.location ?? "-",
-      p.expected.marker ? (p.observed.markerFound ? "found" : "not found") : "-",
+      answer.status,
+      answer.location ?? "-",
+      answer.marker ?? "-",
       String(p.attempts),
       p.passed ? "passed" : "failed",
     ]);

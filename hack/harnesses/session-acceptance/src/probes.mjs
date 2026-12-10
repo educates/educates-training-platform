@@ -76,12 +76,22 @@ export function describeProbeExpected(probe) {
   return `HTTP ${probe.status}${probe.marker ? ` with ${JSON.stringify(probe.marker)} in the body` : ""}`;
 }
 
+// probeAnswerParts says what a probe observed of its last answer, part by
+// part: its status, or what went wrong when nothing answered, its Location,
+// and whether its body held the probe's marker, found or not found. A part
+// the answer doesn't have is null.
+export function probeAnswerParts(probe, observed) {
+  if (observed.status === null) return { status: observed.error ?? "no answer", location: null, marker: null };
+  return {
+    status: `HTTP ${observed.status}`,
+    location: observed.location || null,
+    marker: probe.marker ? (observed.markerFound ? "found" : "not found") : null,
+  };
+}
+
 export function describeProbeObserved(probe, observed) {
-  if (observed.status === null) return observed.error ?? "no answer";
-  const parts = [`HTTP ${observed.status}`];
-  if (observed.location) parts.push(`Location ${observed.location}`);
-  if (probe.marker) parts.push(observed.markerFound ? "marker found" : "marker not found");
-  return parts.join(", ");
+  const { status, location, marker } = probeAnswerParts(probe, observed);
+  return [status, location && `Location ${location}`, marker && `marker ${marker}`].filter(Boolean).join(", ");
 }
 
 // probeUntil sends a probe until an answer passes or the deadline passes,

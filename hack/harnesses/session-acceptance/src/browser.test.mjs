@@ -71,3 +71,65 @@ for (const [signal, status] of [
     assert.equal(r.code, status);
   });
 }
+
+// element returns a stand-in for a DOM element, with what describeAction and
+// actionTarget read of one.
+function element({ attributes = {}, dataset = {}, text = "", classes = [], children = {}, next = null } = {}) {
+  return {
+    getAttribute: (name) => attributes[name] ?? null,
+    dataset,
+    textContent: text,
+    classList: { contains: (c) => classes.includes(c) },
+    querySelector: (selector) => children[selector] ?? null,
+    nextElementSibling: next,
+  };
+}
+
+const { ACTION_SELECTORS, actionTarget, describeAction } = await import(BROWSER);
+
+test("a version 4 action is a .clickable-action, named by data-handler and clicked on its header", () => {
+  assert.equal(ACTION_SELECTORS["4"], ".clickable-action");
+  const header = element();
+  const action = element({
+    attributes: { "data-handler": "terminal:execute" },
+    dataset: { actionResult: "success" },
+    children: { ".clickable-action__title": element({ text: " Terminal: Execute command in terminal \"1\" " }), ".clickable-action__header": header },
+  });
+  assert.deepEqual(describeAction(action, "4"), { handler: "terminal:execute", title: "Terminal: Execute command in terminal \"1\"", result: "success", form: false });
+  assert.equal(actionTarget(action, "4", false), header);
+});
+
+test("a version 4 action taking its input from a form is submitted through it", () => {
+  const submit = element();
+  const action = element({
+    attributes: { "data-handler": "examiner:execute-test" },
+    dataset: { clickDisabled: "true" },
+    children: { ".clickable-action__form [type=submit]": submit },
+  });
+  assert.equal(describeAction(action, "4").form, true);
+  assert.equal(describeAction(action, "4").result, "not run");
+  assert.equal(actionTarget(action, "4", true), submit);
+});
+
+test("a 3.x action is the .magic-code-block-title before its code block, named by data-action-name and clicked itself", () => {
+  assert.equal(ACTION_SELECTORS["3"], ".magic-code-block-title");
+  const title = element({
+    attributes: { "data-action-name": "terminal:execute" },
+    dataset: { actionResult: "failure" },
+    text: "Terminal: Execute command in terminal \"1\"",
+    next: element({ classes: ["magic-code-block-parent"] }),
+  });
+  assert.deepEqual(describeAction(title, "3"), { handler: "terminal:execute", title: "Terminal: Execute command in terminal \"1\"", result: "failure", form: false });
+  assert.equal(actionTarget(title, "3", false), title);
+});
+
+test("a 3.x action whose form follows its title is submitted through the form", () => {
+  const submit = element();
+  const title = element({
+    attributes: { "data-action-name": "examiner:execute-test" },
+    text: "Examiner: Submit your name",
+    next: element({ classes: ["magic-code-block-form"], children: { "[type=submit]": submit } }),
+  });
+  assert.equal(describeAction(title, "3").form, true);
+  assert.equal(actionTarget(title, "3", true), submit);
+});

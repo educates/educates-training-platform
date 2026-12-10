@@ -156,6 +156,7 @@ export async function runFixture(h, fixture) {
     // sends the probes due after it.
     const expectedLines = expectedLineChecks({ expected: fixture.expectTerminalLines, log });
     result.walk = await walkInstructions(page, dir, log, {
+      platform: h.cluster.platform,
       ignore: fixture.ignoreTerminalLines,
       afterPage: async (slug, walk) => {
         await expectedLines.afterPage(slug, walk);

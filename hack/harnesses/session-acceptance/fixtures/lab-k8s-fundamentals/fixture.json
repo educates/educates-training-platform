@@ -1,7 +1,9 @@
 {
   "summary": "lab-k8s-fundamentals 9.0 from its published files image: a kubectl workshop under the default admin role, with the console, a probe on the blog its learner exposes through an Ingress, and probes from the session on its slides on reveal.js 4.x",
   "ignoreTerminalLines": [
-    "^Error Log File\\s+: /dev/stderr"
+    "^Error Log File\\s+: /dev/stderr",
+    "^\\s+If true, ignore any errors in templates when a field or map key is missing",
+    "^\\s+Applying auth\\.0007_alter_validators_add_error_messages\\.\\.\\. OK$"
   ],
   "probes": [
     {

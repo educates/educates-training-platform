@@ -363,8 +363,8 @@ and cache it for the 3.x CLI, run:
 ```
 mkdir -p /tmp/educates-3.8.0/certs && cd /tmp/educates-3.8.0/certs
 root=$(educates local secrets view educates-ca-root-key-pair | sed -n 's/^Location: *//p')
-kubectl label --local -f "$root" x=y -o jsonpath='{.data.tls\.crt}' | base64 -d > ca.crt
-kubectl label --local -f "$root" x=y -o jsonpath='{.data.tls\.key}' | base64 -d > ca.key
+{ printf 'apiVersion: v1\nkind: Secret\n'; cat "$root"; } | kubectl label --local -f - x=y -o jsonpath='{.data.tls\.crt}' | base64 -d > ca.crt
+{ printf 'apiVersion: v1\nkind: Secret\n'; cat "$root"; } | kubectl label --local -f - x=y -o jsonpath='{.data.tls\.key}' 2>/dev/null | base64 -d > ca.key
 openssl req -new -newkey rsa:2048 -nodes -keyout tls.key -subj '/CN=*.v38.educates.test' -out tls.csr
 printf 'subjectAltName=DNS:*.v38.educates.test\nextendedKeyUsage=serverAuth\n' > tls.ext
 openssl x509 -req -in tls.csr -CA ca.crt -CAkey ca.key -CAcreateserial -days 30 -extfile tls.ext -out tls.crt
@@ -375,7 +375,10 @@ educates3 local secrets add ca v38.educates.test-ca --cert ca.crt --domain v38.e
 
 This will read the CA root's certificate and key from its file in the version 4
 secrets cache, which `educates local secrets view` names, sign the certificate
-for 30 days and delete the copy of the key.
+for 30 days and delete the copy of the key. The file holds the Secret without
+its `apiVersion` and `kind`, which `kubectl` needs to read it, so the commands
+add them as they read it. The key's command discards what `kubectl` reports on
+an error, since that would print the file, key included.
 
 The 3.x install copies each Secret its install configuration names under
 `websiteStyling.themeDataRefs` into its `educates` namespace, where the training

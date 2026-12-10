@@ -664,8 +664,9 @@ A fixture with neither a `sample` nor `files` uses files already published, as
   the end of the walk expects the blog, which the workshop exposes on
   `blog-<session>.<domain>` through an Ingress, to answer HTTP 200 with its
   title over `http://`. Two probes from the session expect its slides, on
-  reveal.js 4.x, to answer with their title slide, and the reveal.js 4.x script
-  they load, `dist/reveal.js`, to be served.
+  reveal.js 4.x, the oldest version the base image bundles, to answer with their
+  title slide, and the reveal.js 4.x script they load, `dist/reveal.js`, to be
+  served.
 * `lab-container-basics` - `lab-container-basics` 1.1 from its published files
   image, with docker and the session registry. The workshop user builds an
   image, pushes it to the session registry through the registry's ingress and
@@ -684,10 +685,10 @@ A fixture with neither a `sample` nor `files` uses files already published, as
   `deployments` and nothing on namespaces, with the console.
 * `dashboard-console` - The dashboard actions sample, with the console.
 * `dashboard-slides` - The dashboard actions sample, with slides of its own on
-  reveal.js 3.x and a page whose action opens the Slides tab. After that page, a
-  probe from the session expects the slides to answer HTTP 200 with their title
-  slide. Note that the base image bundles no reveal.js 3.x, so the slides' own
-  page is served but the reveal.js files it loads are not.
+  reveal.js 6.x, the newest version the base image bundles, and a page whose
+  action opens the Slides tab. After that page, two probes from the session
+  expect the slides to answer HTTP 200 with their title slide, and the reveal.js
+  script they load, `dist/reveal.js`, to be served as version 6.0.1.
 * `terminal-vcluster` - The terminal actions sample with a virtual cluster,
   where kubectl and the console use the virtual cluster.
 * `ssh-tunnel` - The SSH remote access sample, which connects back over the

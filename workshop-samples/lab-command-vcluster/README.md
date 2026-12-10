@@ -13,9 +13,14 @@ the virtual cluster from the chart of the same version.
 
 The session objects create the service account the virtual cluster runs as,
 labelled so that the vcluster Helm release can adopt it, and bind the `edit`
-cluster role to it. The workshop leaves the session token on, since the CLI
-installs the virtual cluster with the workshop user's access to the session
-namespace.
+cluster role to it. In the session namespace, they also grant it what the
+syncer of the virtual cluster needs beyond `edit`, such as updating the status
+of the pods it syncs and resizing them, which the vcluster chart's own Role
+would grant. The workshop turns that Role off, since the workshop user can't
+grant what they don't hold.
+
+The workshop leaves the session token on, since the CLI installs the virtual
+cluster with the workshop user's access to the session namespace.
 
 The workshop asks for the `x-large` budget. This is because the control plane of
 the virtual cluster has a memory limit of 4Gi, all that the `large` budget
@@ -63,4 +68,32 @@ spec:
         annotations:
           meta.helm.sh/release-name: $(session_name)
           meta.helm.sh/release-namespace: $(session_namespace)
+    - apiVersion: rbac.authorization.k8s.io/v1
+      kind: Role
+      metadata:
+        name: $(session_name)-vc-syncer
+        namespace: $(session_namespace)
+      rules:
+      - apiGroups: [""]
+        resources: [pods/status, pods/ephemeralcontainers, pods/resize]
+        verbs: [patch, update]
+      - apiGroups: [""]
+        resources: [endpoints]
+        verbs: [create, delete, patch, update]
+      - apiGroups: [discovery.k8s.io]
+        resources: [endpointslices]
+        verbs: [create, delete, patch, update]
+    - apiVersion: rbac.authorization.k8s.io/v1
+      kind: RoleBinding
+      metadata:
+        name: $(session_name)-vc-syncer
+        namespace: $(session_namespace)
+      roleRef:
+        apiGroup: rbac.authorization.k8s.io
+        kind: Role
+        name: $(session_name)-vc-syncer
+      subjects:
+      - kind: ServiceAccount
+        namespace: $(session_namespace)
+        name: $(service_account)
 ```

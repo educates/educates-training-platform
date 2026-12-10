@@ -66,3 +66,33 @@ spec:
         annotations:
           meta.helm.sh/release-name: $(session_name)
           meta.helm.sh/release-namespace: $(session_namespace)
+    # What the syncer of the virtual cluster does in the session namespace beyond edit,
+    # as the Role of the vcluster chart grants it
+    - apiVersion: rbac.authorization.k8s.io/v1
+      kind: Role
+      metadata:
+        name: $(session_name)-vc-syncer
+        namespace: $(session_namespace)
+      rules:
+      - apiGroups: [""]
+        resources: [pods/status, pods/ephemeralcontainers, pods/resize]
+        verbs: [patch, update]
+      - apiGroups: [""]
+        resources: [endpoints]
+        verbs: [create, delete, patch, update]
+      - apiGroups: [discovery.k8s.io]
+        resources: [endpointslices]
+        verbs: [create, delete, patch, update]
+    - apiVersion: rbac.authorization.k8s.io/v1
+      kind: RoleBinding
+      metadata:
+        name: $(session_name)-vc-syncer
+        namespace: $(session_namespace)
+      roleRef:
+        apiGroup: rbac.authorization.k8s.io
+        kind: Role
+        name: $(session_name)-vc-syncer
+      subjects:
+      - kind: ServiceAccount
+        namespace: $(session_namespace)
+        name: $(service_account)

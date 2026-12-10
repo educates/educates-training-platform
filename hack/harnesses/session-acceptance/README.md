@@ -192,7 +192,7 @@ it:
   an acceptance run, where a console that hangs after a few minutes shows.
 
 Both profiles walk every fixture in full. With the default of three sessions at
-once, the quick profile takes about 41 minutes for all 22 fixtures on an Apple
+once, the quick profile takes about 41 minutes for every fixture on an Apple
 silicon laptop, and the full profile takes longer, since each fixture with the
 console holds it for 14 more minutes. The longest fixture is
 `gateway-websockets`, whose session lasts about 16 minutes.

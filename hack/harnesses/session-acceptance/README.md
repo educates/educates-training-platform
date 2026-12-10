@@ -865,11 +865,13 @@ its sample:
 ```
 
 For each entry the harness runs
-`educates package publish <directory> --image-tag <cluster name>` with the CLI
-under test. This will publish the package to `localhost:5001` under the name its
-manifest gives, tagged with the cluster's name as the workshop files are. The
-fixture's definition names it under `$(image_repository)`, with
-`$(workshop_version)` as its tag:
+`educates package publish <directory> --image-tag <tag>` with the CLI under
+test, where the tag is the one the workshop files take, as [fixtures](#fixtures)
+describes. That is the name of the local cluster, `default` for the default
+local cluster, or for a cluster selected with `--context` the platform and the
+context, as `v3-kind-educates`. This will publish the package to
+`localhost:5001` under the name its manifest gives. The fixture's definition
+names it under `$(image_repository)`, with `$(workshop_version)` as its tag:
 
 ```
 workshop:

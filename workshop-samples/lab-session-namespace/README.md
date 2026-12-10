@@ -1,5 +1,5 @@
-Session Namespace
-=================
+Session Namespace Test
+======================
 
 This directory holds the source code for a sample workshop that tests the
 session namespace of a workshop session. `kubectl` in the workshop terminal

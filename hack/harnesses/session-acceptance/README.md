@@ -740,12 +740,14 @@ A fixture with neither a `sample` nor `files` uses files already published, as
   expects the deployment to answer HTTP 200 with its title on
   `hello-<session>.<domain>` over `http://`. The probe also holds the walk until
   the deployment answers, so that the terminals show the CLI's version and a
-  line of the page the workshop's `curl` fetched, which the fixture expects.
+  line of the page the workshop's `curl` fetched, which the fixture expects. The
+  sample takes the CLI from the `vcluster` extension package declared as an
+  image, which a 3.x install refuses, so the fixture needs version 4.0.
 * `lab-command-nested-vcluster` - The `lab-command-nested-vcluster` sample,
   where the workshop user creates a virtual cluster with the vcluster CLI inside
   the session's own virtual cluster and deploys an application in it. The
   terminals have to show the CLI's version and that the virtual cluster was
-  created.
+  created. Like `lab-command-vcluster`, the fixture needs version 4.0.
 * `lab-session-namespace` - The `lab-session-namespace` sample, with kubectl
   under the default `admin` role in the session namespace and the console. The
   sample deploys a blog to the session namespace with `ytt` and `kapp`, with an

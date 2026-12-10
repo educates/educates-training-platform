@@ -17,10 +17,7 @@ spec:
       - /README.md
     packages:
     - name: vcluster
-      files:
-      - path: .
-        image:
-          url: ghcr.io/educates/educates-extension-packages/vcluster:v0.30.3
+      image: ghcr.io/educates/extension-packages/vcluster:0.38.0
   session:
     namespaces:
       budget: large

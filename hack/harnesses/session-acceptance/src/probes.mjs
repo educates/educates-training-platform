@@ -7,6 +7,7 @@
 
 import http from "node:http";
 import https from "node:https";
+import { isPlainObject, readPageSlug } from "./validation.mjs";
 
 // A probe is sent until it passes, every PROBE_INTERVAL_MS for up to
 // PROBE_DEADLINE_MS, since an Ingress can take a moment to be served, and
@@ -312,7 +313,7 @@ export function readProbeDefinitions(value) {
 }
 
 function readProbeDefinition(p, where) {
-  if (!p || typeof p !== "object" || Array.isArray(p)) throw new Error(`${where} must be an object`);
+  if (!isPlainObject(p)) throw new Error(`${where} must be an object`);
   if (typeof p.url !== "string" || !p.url) {
     throw new Error(`${where}.url must be a URL template, as "http://blog-$(session_namespace).$(ingress_domain)/"`);
   }
@@ -332,14 +333,12 @@ function readProbeDefinition(p, where) {
   if (from === "session" && !url.hostname.endsWith(`.${EXAMPLE_VALUES.ingress_domain}`)) {
     throw new Error(`${where}.url must name a host under $(ingress_domain) for a probe from the session, not ${p.url}`);
   }
-  if (p.after !== undefined && (typeof p.after !== "string" || !p.after)) {
-    throw new Error(`${where}.after must be the slug of an instruction page, not ${JSON.stringify(p.after)}`);
-  }
+  const after = p.after === undefined ? null : readPageSlug(p.after, `${where}.after`);
   if (!Number.isInteger(p.status) || p.status < 100 || p.status > 599) {
     throw new Error(`${where}.status must be an HTTP status, as 200, not ${JSON.stringify(p.status)}`);
   }
   if (p.marker !== undefined && (typeof p.marker !== "string" || !p.marker)) {
     throw new Error(`${where}.marker must be text the body contains, not ${JSON.stringify(p.marker)}`);
   }
-  return { url: p.url, from, after: p.after ?? null, status: p.status, marker: p.marker ?? null };
+  return { url: p.url, from, after, status: p.status, marker: p.marker ?? null };
 }

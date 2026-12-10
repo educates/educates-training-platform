@@ -4,9 +4,10 @@
 import fs from "node:fs";
 import path from "node:path";
 import { readExpectedActionResults } from "./actions.mjs";
-import { versionAtLeast } from "./install.mjs";
+import { parseVersion, versionAtLeast } from "./install.mjs";
 import { readProbeDefinitions } from "./probes.mjs";
 import { readExpectedLines } from "./terminal.mjs";
+import { isPlainObject, readRegularExpression } from "./validation.mjs";
 
 // loadFixtures reads every fixture under fixturesDir, refusing, with an
 // error naming the fixture, a fixture.json it can't read or whose keys are
@@ -38,7 +39,7 @@ function readFixture(name, dir) {
   } catch (e) {
     throw new Error(`fixture.json is not valid JSON: ${e.message}`);
   }
-  if (!meta || typeof meta !== "object" || Array.isArray(meta)) throw new Error("fixture.json must hold an object");
+  if (!isPlainObject(meta)) throw new Error("fixture.json must hold an object");
   return {
     name,
     dir,
@@ -86,19 +87,12 @@ function furtherDefinitions(dir) {
 function regularExpressions(value, key) {
   if (value === undefined) return [];
   if (!Array.isArray(value)) throw new Error(`${key} must be a list of regular expressions`);
-  return value.map((r, i) => {
-    if (typeof r !== "string") throw new Error(`${key}[${i}] is not a regular expression: ${JSON.stringify(r)}`);
-    try {
-      return new RegExp(r);
-    } catch (e) {
-      throw new Error(`${key}[${i}] is not a regular expression: ${e.message}`);
-    }
-  });
+  return value.map((r, i) => readRegularExpression(r, `${key}[${i}]`));
 }
 
 function platformVersion(value) {
   if (value === undefined) return null;
-  if (typeof value !== "string" || !/^\d+\.\d+(\.\d+)?$/.test(value)) {
+  if (typeof value !== "string" || !parseVersion(value)) {
     throw new Error(`since must be a platform version such as "4.0", not ${JSON.stringify(value)}`);
   }
   return value;

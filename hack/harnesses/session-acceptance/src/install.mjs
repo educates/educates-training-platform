@@ -3,6 +3,7 @@
 // configuration.
 
 import { parse as parseYaml } from "yaml";
+import { isPlainObject } from "./validation.mjs";
 
 // The CRDs that tell the platform a cluster runs: version 4 has the
 // EducatesClusterConfig CRD, and 3.x has the training CRDs without it.
@@ -90,7 +91,7 @@ function parseInstallConfig(text) {
   } catch (e) {
     throw new Error(`the session manager's install configuration is not YAML: ${e.message.split("\n")[0]}`);
   }
-  if (!config || typeof config !== "object" || Array.isArray(config)) {
+  if (!isPlainObject(config)) {
     throw new Error("the session manager's install configuration is not a YAML mapping");
   }
   return config;

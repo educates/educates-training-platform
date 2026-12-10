@@ -1,6 +1,8 @@
 // What the terminals showed during a walk: every line, the lines that count
 // as an error in the workshop, and the lines a fixture expects.
 
+import { isPlainObject, readPageSlug, readRegularExpression } from "./validation.mjs";
+
 // Lines in a terminal that count as an error in the workshop. Commands the
 // actions type, shown after the prompt or as continuation lines, are not
 // output and never count. The prompt is the base image's, which an activated
@@ -29,25 +31,15 @@ export function readExpectedLines(value) {
 }
 
 function readExpectedLine(e, where) {
-  if (typeof e === "string") return { pattern: regularExpression(e, where), after: null, timeoutMs: null };
-  if (!e || typeof e !== "object" || Array.isArray(e)) throw new Error(`${where} must be a regular expression, or an object naming one as line`);
+  if (typeof e === "string") return { pattern: readRegularExpression(e, where), after: null, timeoutMs: null };
+  if (!isPlainObject(e)) throw new Error(`${where} must be a regular expression, or an object naming one as line`);
   if (typeof e.line !== "string") throw new Error(`${where}.line must be a regular expression, not ${JSON.stringify(e.line)}`);
-  const pattern = regularExpression(e.line, `${where}.line`);
-  if (typeof e.after !== "string" || !e.after) {
-    throw new Error(`${where}.after must be the slug of an instruction page, not ${JSON.stringify(e.after)}`);
-  }
+  const pattern = readRegularExpression(e.line, `${where}.line`);
+  const after = readPageSlug(e.after, `${where}.after`);
   if (e.timeoutSeconds !== undefined && (!Number.isInteger(e.timeoutSeconds) || e.timeoutSeconds < 1)) {
     throw new Error(`${where}.timeoutSeconds must be a whole number of seconds, not ${JSON.stringify(e.timeoutSeconds)}`);
   }
-  return { pattern, after: e.after, timeoutMs: e.timeoutSeconds === undefined ? EXPECTED_LINE_TIMEOUT_MS : e.timeoutSeconds * 1000 };
-}
-
-function regularExpression(text, where) {
-  try {
-    return new RegExp(text);
-  } catch (e) {
-    throw new Error(`${where} is not a regular expression: ${e.message}`);
-  }
+  return { pattern, after, timeoutMs: e.timeoutSeconds === undefined ? EXPECTED_LINE_TIMEOUT_MS : e.timeoutSeconds * 1000 };
 }
 
 // matchExpectedLines takes the regular expressions a fixture expects the

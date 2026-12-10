@@ -1,6 +1,8 @@
 // The results of the actions the walk clicked, as each instruction page
 // showed them when the walk left it, and the results a fixture expects.
 
+import { isPlainObject } from "./validation.mjs";
+
 const RESULTS = ["success", "failure"];
 
 // readExpectedActionResults reads a fixture's expectActionResults, which maps
@@ -8,10 +10,10 @@ const RESULTS = ["success", "failure"];
 // them, and the result each has to end in. It returns them as a list.
 export function readExpectedActionResults(value) {
   if (value === undefined) return [];
-  if (!isObject(value)) throw new Error("expectActionResults must map page slugs to the results of their actions");
+  if (!isPlainObject(value)) throw new Error("expectActionResults must map page slugs to the results of their actions");
   return Object.entries(value).flatMap(([page, actions]) => {
     const where = `expectActionResults[${JSON.stringify(page)}]`;
-    if (!isObject(actions)) throw new Error(`${where} must map action titles to results`);
+    if (!isPlainObject(actions)) throw new Error(`${where} must map action titles to results`);
     return Object.entries(actions).map(([title, result]) => {
       if (!RESULTS.includes(result)) throw new Error(`${where}[${JSON.stringify(title)}] must be success or failure, not ${JSON.stringify(result)}`);
       return { page, title, result };
@@ -42,8 +44,4 @@ export function describeActionResult(m) {
   if (m.observed === null) return `the walk saw no action titled ${m.title} on ${m.page}`;
   const ended = { success: "ended in success", failure: "ended in failure", pending: "ended pending", "not run": "was not run" }[m.observed] ?? `ended ${m.observed}`;
   return `${m.title} on ${m.page} ${ended}`;
-}
-
-function isObject(value) {
-  return !!value && typeof value === "object" && !Array.isArray(value);
 }

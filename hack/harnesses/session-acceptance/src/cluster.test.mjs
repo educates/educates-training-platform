@@ -131,6 +131,14 @@ websiteStyling:
   assert.equal(c.workshopVersion, "v3-kind-educates");
 });
 
+test("a cluster selected by its context whose CRDs can't be listed is refused, with kubectl's message", async () => {
+  const c = new ContextCluster({ context: "kind-educates", ingressAddress: "127.0.0.1", cli: "/bin/echo" });
+  const refused = 'error: context "kind-educates" does not exist';
+  c.kubectl = async () => ({ code: 1, stdout: "", stderr: `${refused}\n` });
+  c.kubectlJson = async (args) => assert.fail(`unexpected kubectl ${args.join(" ")}`);
+  await assert.rejects(c.resolve(), { message: `listing the CRDs of the cluster of kube context kind-educates failed: ${refused}` });
+});
+
 test("a cluster selected by its context runs CLI commands with its kube context", async () => {
   const c = new ContextCluster({ context: "kind-educates", ingressAddress: "127.0.0.1", cli: "/bin/echo" });
   const { stdout } = await c.educates(["cluster", "portal", "delete", "--portal", "p"]);

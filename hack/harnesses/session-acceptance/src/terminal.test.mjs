@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { loadFixtures } from "./fixture-catalog.mjs";
 import { TerminalTranscript, describeExpectedLine, describeTerminalSources, expectedLineChecks, expectedLineProblems, isTerminalError, matchExpectedLines, wholeLines } from "./terminal.mjs";
 
 const REFERENCE =
@@ -282,4 +284,110 @@ test("the report says where the walk read the terminals' lines", () => {
     "the rows each terminal renders in view, as a line each, and whole lines from each terminal's buffer, scrollback included",
   );
   assert.equal(describeTerminalSources([]), "none, since the walk found no terminal");
+});
+
+// The lab-command-vcluster fixture as the catalog reads it from its
+// fixture.json.
+const VCLUSTER = loadFixtures(fileURLToPath(new URL("../fixtures", import.meta.url))).find((f) => f.name === "lab-command-vcluster");
+const HIT_PING = VCLUSTER.expectTerminalLines.find((e) => e.pattern.test('    Hit <a href="/ping"><code>/ping</code></a> for a simple test response.'));
+
+// The command line the fixture's last action types at the base image's
+// prompt, which the terminal shows before curl's output.
+const CURL_COMMAND =
+  "[~] $ curl --silent --show-error --retry 30 --retry-delay 2 --retry-all-errors --fail-with-body http://hello-session-acceptance-w01-s001.labs-dev.educates.test";
+
+// What curl printed on a terminal for that command, captured from the curl of
+// the workshop base image, curl 8.18.0, run with 'docker run -t', against a
+// server answering as Envoy does while the Ingress has no ready endpoint: 503
+// with the body "no healthy upstream", which ends in no newline. curl prints
+// its error on standard error once it has written the answer's body, so each
+// retry's error follows the body of the answer before it on the same line.
+//
+// RETRIED_THEN_ANSWERED is two 503 answers, then the app's page, the
+// testcontainers/helloworld:1.3.0 index.html.
+const RETRIED_THEN_ANSWERED = [
+  "curl: (22) The requested URL returned error: 503",
+  "no healthy upstreamcurl: (22) The requested URL returned error: 503",
+  "no healthy upstream<!doctype html>",
+  "",
+  '<html lang="en">',
+  "<head>",
+  '    <meta charset="utf-8">',
+  "    <title>Hello world</title>",
+  "    <style>",
+  "        body {",
+  "            font-family: sans-serif;",
+  "            max-width: 38rem;",
+  "            padding: 2rem;",
+  "            margin: auto;",
+  "        }",
+  "",
+  "        * {",
+  "            max-width: 100%;",
+  "        }",
+  "    </style>",
+  "</head>",
+  "",
+  "<body>",
+  "<h1>Hello world</h1>",
+  '<img src="logo.png" alt="Testcontainers logo"/>',
+  "<p>",
+  '    This is a test server used for Testcontainers\' own self-tests. Find out more about this image on <a href="https://github.com/testcontainers/helloworld">GitHub</a>.',
+  "</p>",
+  "<p>",
+  '    Find out more about Testcontainers at <a href="https://www.testcontainers.org">www.testcontainers.org</a>.',
+  "</p>",
+  "<p>",
+  '    Hit <a href="/ping"><code>/ping</code></a> for a simple test response.',
+  "</p>",
+  "<p>",
+  '    Hit <a href="/uuid"><code>/uuid</code></a> for a UUID that is unique to this running instance of the container.',
+  "</p>",
+  "</body>",
+  "</html>",
+];
+
+// NEVER_ANSWERED is 503 answers until the retries ran out: the first
+// answer's error, the second line once for each of the 30 retries, and the
+// last answer's body, after which curl exits 22.
+const NEVER_ANSWERED = [
+  "curl: (22) The requested URL returned error: 503",
+  ...Array(30).fill("no healthy upstreamcurl: (22) The requested URL returned error: 503"),
+  "no healthy upstream",
+];
+
+// walkShowing returns the lines a walk of the fixture's page keeps from a
+// terminal 80 columns wide showing the output after the command line, as the
+// walk reads them, and those it reports as terminal errors with ignore.
+function walkShowing(output, ignore) {
+  const rows = [];
+  for (const line of [CURL_COMMAND, ...output]) {
+    rows.push({ text: line.slice(0, 80), wrapped: false });
+    for (let i = 80; i < line.length; i += 80) rows.push({ text: line.slice(i, i + 80), wrapped: true });
+  }
+  const transcript = new TerminalTranscript();
+  const added = transcript.add("01-workshop-instructions", [{ terminal: "2", lines: wholeLines(rows), full: false }]);
+  return { lines: transcript.lines, errors: added.filter((l) => isTerminalError(l.line, ignore)).map((l) => l.line) };
+}
+
+test("lab-command-vcluster's curl, answered after retrying 503s, shows no terminal error but those the fixture ignores, and the expected page line", () => {
+  const walk = walkShowing(RETRIED_THEN_ANSWERED, VCLUSTER.ignoreTerminalLines);
+  assert.deepEqual(walk.errors, []);
+  assert.deepEqual(walkShowing(RETRIED_THEN_ANSWERED, []).errors, [
+    "curl: (22) The requested URL returned error: 503",
+    "no healthy upstreamcurl: (22) The requested URL returned error: 503",
+  ]);
+  const results = expectedLineChecks({ expected: [HIT_PING] }).results(walk.lines);
+  assert.deepEqual(
+    results.map((r) => [r.page, r.line]),
+    [["01-workshop-instructions", '    Hit <a href="/ping"><code>/ping</code></a> for a simple test response.']],
+  );
+  assert.deepEqual(expectedLineProblems(results), []);
+});
+
+test("lab-command-vcluster's curl, never answered before its retries ran out, fails the fixture on the expected page line, not on a terminal error", () => {
+  const walk = walkShowing(NEVER_ANSWERED, VCLUSTER.ignoreTerminalLines);
+  assert.deepEqual(walk.errors, []);
+  const results = expectedLineChecks({ expected: [HIT_PING] }).results(walk.lines);
+  assert.deepEqual(expectedLineProblems(results), [`terminal: no line the terminals showed matched the expected line /${HIT_PING.pattern.source}/`]);
 });

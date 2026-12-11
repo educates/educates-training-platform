@@ -22,6 +22,23 @@ if os.path.exists("/opt/app-root/config/kyverno-policies.yaml"):
     with open("/opt/app-root/config/kyverno-policies.yaml") as fp:
         kyverno_policies = list(yaml.load_all(fp.read(), Loader=yaml.Loader))
 
+# Bundled per-workshop policies on the RBAC a workshop's objects may grant,
+# loaded from their own key of the educates-config Secret. Each environment's
+# copy is scoped to the objects carrying the environment's label, wherever
+# they are, rather than to its session namespaces: a namespace selector never
+# exempts a cluster-scoped object such as a ClusterRoleBinding, and the
+# bindings a workshop makes often sit outside its session namespaces.
+kyverno_object_policies = []
+
+if os.path.exists("/opt/app-root/config/kyverno-object-policies.yaml"):
+    with open("/opt/app-root/config/kyverno-object-policies.yaml") as fp:
+        kyverno_object_policies = list(yaml.load_all(fp.read(), Loader=yaml.Loader))
+
+# The bundled rule refusing bindings to cluster-admin. A workshop asking
+# session-manager to bind cluster-admin in a session namespace falls under it
+# too, and is refused when its workshop environment is created.
+CLUSTER_ADMIN_BINDING_RULE = "restrict-binding-clusteradmin"
+
 # Kinds in the policies.kyverno.io group whose per-workshop scoping is a
 # matchConstraints.namespaceSelector injection (all VAP-shaped). We ship
 # ValidatingPolicy today; MutatingPolicy and the other new Policy types
@@ -50,18 +67,38 @@ def _session_namespace_selector(environment_name):
     }
 
 
+def _environment_object_selector(environment_name):
+    """Selector restricting a policy to the objects session-manager creates
+    for a workshop environment, which all carry the environment's name as a
+    label, in any namespace or none."""
+    return {
+        "matchExpressions": [
+            {
+                "key": "training.educates.dev/environment.name",
+                "operator": "In",
+                "values": [environment_name],
+            },
+        ]
+    }
+
+
 def _validation_actions(action):
     """Map the workshop rules action onto ValidatingPolicy
-    spec.validationActions. Enforce blocks (Deny); Audit only records."""
-    if action == "Audit":
+    spec.validationActions: enforce blocks (Deny) and audit only records
+    (Audit). The Workshop CRD gives the action in lower case and the
+    default here is capitalised, so it is compared case-insensitively."""
+    if action.lower() == "audit":
         return ["Audit"]
     return ["Deny"]
 
 
-def _scoped_validating_policy(policy, workshop_spec, environment_name):
-    """Build a per-environment copy of a new-style Policy, scoped to the
-    environment's session namespaces via matchConstraints.namespaceSelector.
-    Returns None when the policy is excluded."""
+def _scoped_validating_policy(
+    policy, workshop_spec, environment_name, selector_field="namespaceSelector"
+):
+    """Build a per-environment copy of a new-style Policy. With
+    selector_field namespaceSelector, the copy is scoped to the environment's
+    session namespaces; with objectSelector, to the objects carrying the
+    environment's label. Returns None when the policy is excluded."""
     action = xget(workshop_spec, "session.namespaces.security.rules.action", "Enforce")
     exclude = xget(workshop_spec, "session.namespaces.security.rules.exclude", [])
 
@@ -71,12 +108,17 @@ def _scoped_validating_policy(policy, workshop_spec, environment_name):
 
     spec = copy.deepcopy(xget(policy, "spec", {}))
 
-    # Inject the session-namespace selector. Append to any selector the
-    # source policy already carries (AND semantics) rather than replace it.
+    if selector_field == "objectSelector":
+        selector = _environment_object_selector(environment_name)
+    else:
+        selector = _session_namespace_selector(environment_name)
+
+    # Inject the selector. Append to any selector the source policy already
+    # carries (AND semantics) rather than replace it.
     match_constraints = spec.setdefault("matchConstraints", {})
-    namespace_selector = match_constraints.setdefault("namespaceSelector", {})
-    expressions = namespace_selector.setdefault("matchExpressions", [])
-    expressions.extend(_session_namespace_selector(environment_name)["matchExpressions"])
+    existing_selector = match_constraints.setdefault(selector_field, {})
+    expressions = existing_selector.setdefault("matchExpressions", [])
+    expressions.extend(selector["matchExpressions"])
 
     # The workshop's rules action governs, overriding the bundled policy's
     # own validationActions (matching the legacy validationFailureAction
@@ -147,15 +189,37 @@ def _scoped_cluster_policy_rules(policy, workshop_spec, environment_name):
     return rules
 
 
-def _environment_rules(policies, workshop_spec, environment_name):
-    """Core, testable: turn the per-workshop policy stream into the
-    environment-scoped policy objects to create. New-style Policy types
-    each become their own scoped object; legacy ClusterPolicy rules are
-    merged into a single ClusterPolicy as before."""
+def _environment_rules(policies, workshop_spec, environment_name, object_policies=()):
+    """Core, testable: turn the per-workshop policy streams into the
+    environment-scoped policy objects to create. From policies, scoped to the
+    environment's session namespaces, new-style Policy types each become
+    their own scoped object and legacy ClusterPolicy rules are merged into a
+    single ClusterPolicy as before. From object_policies, each new-style
+    Policy becomes its own object scoped to the objects carrying the
+    environment's label."""
     action = xget(workshop_spec, "session.namespaces.security.rules.action", "Enforce")
 
     objects = []
     cluster_policy_rules = []
+
+    for policy in object_policies:
+        if not policy:
+            continue
+
+        if policy.get("kind") in NEW_POLICY_KINDS:
+            scoped = _scoped_validating_policy(
+                policy, workshop_spec, environment_name, "objectSelector"
+            )
+            if scoped is not None:
+                objects.append(scoped)
+        else:
+            logger.warning(
+                "Ignoring bundled workshop object policy %r with unsupported "
+                "kind %r; expected a policies.kyverno.io Policy type (e.g. "
+                "ValidatingPolicy).",
+                xget(policy, "metadata.name"),
+                policy.get("kind"),
+            )
 
     for policy in policies:
         if not policy:
@@ -200,4 +264,116 @@ def _environment_rules(policies, workshop_spec, environment_name):
 
 @synchronized
 def kyverno_environment_rules(workshop_spec, environment_name):
-    return _environment_rules(kyverno_policies, workshop_spec, environment_name)
+    return _environment_rules(
+        kyverno_policies, workshop_spec, environment_name, kyverno_object_policies
+    )
+
+
+def _cluster_admin_role_settings(workshop_spec):
+    """Describe each setting by which a workshop asks session-manager to bind
+    cluster-admin in a session namespace: the primary namespace's role, a
+    secondary namespace's role, or the role annotation of a Namespace in
+    session.objects."""
+    settings = []
+
+    namespaces = xget(workshop_spec, "session.namespaces", {})
+
+    if namespaces.get("role") == "cluster-admin":
+        settings.append("session.namespaces.role")
+
+    for index, item in enumerate(namespaces.get("secondary") or []):
+        if (item or {}).get("role") == "cluster-admin":
+            settings.append(f"session.namespaces.secondary[{index}].role")
+
+    for object_body in xget(workshop_spec, "session.objects", []) or []:
+        object_body = object_body or {}
+
+        if object_body.get("apiVersion") != "v1":
+            continue
+
+        if str(object_body.get("kind", "")).lower() != "namespace":
+            continue
+
+        annotations = xget(object_body, "metadata.annotations", {})
+
+        if annotations.get("training.educates.dev/session.role") == "cluster-admin":
+            settings.append(
+                "the training.educates.dev/session.role annotation of Namespace "
+                f"{xget(object_body, 'metadata.name')} in session.objects"
+            )
+
+    return settings
+
+
+def _cluster_admin_role_refusal(object_policies, workshop_spec):
+    """Core, testable: the reason to refuse a workshop which asks
+    session-manager to bind cluster-admin in a session namespace, or None.
+    Mirrors what the environment's copy of the cluster-admin binding rule
+    would do to the binding: it refuses only when the rule is bundled, the
+    workshop does not exclude it, and the workshop's action denies."""
+    bundled = any(
+        policy
+        and policy.get("kind") in NEW_POLICY_KINDS
+        and xget(policy, "metadata.name") == CLUSTER_ADMIN_BINDING_RULE
+        for policy in object_policies
+    )
+
+    if not bundled:
+        return None
+
+    exclude = xget(workshop_spec, "session.namespaces.security.rules.exclude", [])
+
+    if CLUSTER_ADMIN_BINDING_RULE in exclude:
+        return None
+
+    action = xget(workshop_spec, "session.namespaces.security.rules.action", "Enforce")
+
+    if _validation_actions(action) != ["Deny"]:
+        return None
+
+    settings = _cluster_admin_role_settings(workshop_spec)
+
+    if not settings:
+        return None
+
+    return (
+        f"Workshop grants the cluster-admin role through {', '.join(settings)}, "
+        f"which the workshop security rule {CLUSTER_ADMIN_BINDING_RULE} refuses. "
+        f"To grant it, list {CLUSTER_ADMIN_BINDING_RULE} in "
+        "session.namespaces.security.rules.exclude."
+    )
+
+
+def cluster_admin_role_refusal(workshop_spec):
+    return _cluster_admin_role_refusal(kyverno_object_policies, workshop_spec)
+
+
+def _condition_true(conditions, condition_type):
+    for condition in conditions or []:
+        if condition.get("type") == condition_type:
+            return condition.get("status") == "True"
+    return False
+
+
+def policy_admission_ready(policy):
+    """Whether Kyverno has configured a policy in its admission webhook, so
+    that it is enforced. Kyverno enforces a new policy only once it has, so
+    objects created before then are admitted unchecked.
+
+    A new-style Policy reports it with its WebhookConfigured condition. Its
+    status.conditionStatus.ready is not used: with background evaluation on,
+    it also needs Kyverno's reports controller to be able to read every kind
+    the policy matches, which admission does not. A legacy ClusterPolicy
+    reports it with its Ready condition, which Kyverno's webhook controller
+    sets."""
+    kind = policy.get("kind")
+
+    if kind in NEW_POLICY_KINDS:
+        return _condition_true(
+            xget(policy, "status.conditionStatus.conditions", []), "WebhookConfigured"
+        )
+
+    if kind == "ClusterPolicy":
+        return _condition_true(xget(policy, "status.conditions", []), "Ready")
+
+    return True

@@ -519,6 +519,27 @@ rules:
     resources: [validatingpolicies]
     verbs: [get, list, watch, create, update, patch, delete]
 ---
+{{- if eq .Values.workshopSecurity.rulesEngine "Kyverno" }}
+# Lets Kyverno's reports controller read the RBAC kinds the bundled workshop
+# object policies (files/kyverno-policies/workshop-object-policies/) match.
+# They evaluate in the background too, and Kyverno reports a background
+# policy not ready, and records no background results for it, until its
+# reports controller can get, list and watch every kind the policy matches.
+# Kyverno's own reports controller role aggregates ClusterRoles carrying
+# this label. Admission enforces the policies either way.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: educates:session-manager:kyverno-reports-controller
+  labels:
+    {{- include "session-manager.labels" . | nindent 4 }}
+    rbac.kyverno.io/aggregate-to-reports-controller: "true"
+rules:
+  - apiGroups: [rbac.authorization.k8s.io]
+    resources: [roles, clusterroles, rolebindings, clusterrolebindings]
+    verbs: [get, list, watch]
+---
+{{- end }}
 # Extends session-manager's permissions with the host-cluster RBAC a vcluster
 # workshop needs. session-manager creates per-session Roles + a ClusterRole
 # for the vcluster ServiceAccount (see

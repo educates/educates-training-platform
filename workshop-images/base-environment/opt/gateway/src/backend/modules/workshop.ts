@@ -6,8 +6,15 @@ import { createProxyMiddleware } from "http-proxy-middleware"
 let axios_retry = require("axios-retry").default
 
 import { config } from "./config"
+import { UpgradeRoute, request_pathname } from "./upgrades"
 
-export function setup_workshop(app: express.Application) {
+// Sets up access to the workshop content. When the content is proxied, the
+// route returned is how the gateway's own upgrade handler hands WebSocket
+// connections over to the proxy, once it has checked the user has logged in.
+
+export function setup_workshop(app: express.Application): UpgradeRoute[] {
+    let routes: UpgradeRoute[] = []
+
     let workshop_url = config.workshop_url || '/workshop/'
 
     app.get('/workshop/.redirect-when-workshop-is-ready', function (req, res) {
@@ -93,11 +100,11 @@ export function setup_workshop(app: express.Application) {
 
         let target = `${protocol}://${host}:${port}`
 
-        app.use(createProxyMiddleware("/workshop/content/", {
+        let proxy = createProxyMiddleware("/workshop/content/", {
             target: target,
             changeOrigin: change_origin,
             pathRewrite: path_rewrite_map,
-            ws: true,
+            ws: false,
             onProxyReq: (proxyReq, req, res) => {
                 for (let i = 0; i < headers.length; i++) {
                     let header = headers[i]
@@ -132,7 +139,15 @@ export function setup_workshop(app: express.Application) {
                 if (res.writeHead)
                     res.status(503).render("proxy-error-page")
             }
-        }))
+        })
+
+        app.use(proxy)
+
+        routes.push({
+            matches: (req) => request_pathname(req).startsWith("/workshop/content/"),
+            authenticate: true,
+            handle: proxy.upgrade
+        })
     }
     else {
         // Workshop instructions rendered locally, and static workshop
@@ -145,6 +160,8 @@ export function setup_workshop(app: express.Application) {
 
         app.use("/workshop/content/", express.static(config.workshop_path))
     }
+
+    return routes
 }
 
 // We expose select URLs for accessing workshop configuration.

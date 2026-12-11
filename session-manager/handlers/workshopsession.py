@@ -16,7 +16,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 
 from .analytics import report_analytics_event
 from .applications import pod_template_spec_patches, session_objects_list
-from .helpers import (Applications, gets_image_pull_secrets,
+from .helpers import (Applications, api_error_message, gets_image_pull_secrets,
                       image_pull_policy, smart_overlay_merge,
                       substitute_variables, vcluster_namespace_names,
                       without_vcluster_application_label, xget)
@@ -1449,6 +1449,8 @@ def workshop_session_create(name, body, meta, uid, spec, status, patch, retry, *
                     session_name,
                 )
 
+                message = f"Unable to create workshop session objects, failed creating object {object_name} of type {object_type} in namespace {object_namespace} for workshop session {session_name}: {api_error_message(exc)}"
+
                 report_analytics_event(
                     "Resource/PermanentError",
                     {
@@ -1456,20 +1458,18 @@ def workshop_session_create(name, body, meta, uid, spec, status, patch, retry, *
                         "name": name,
                         "uid": uid,
                         "retry": retry,
-                        "message": f"Unable to create workshop session objects, failed creating object {object_name} of type {object_type} in namespace {object_namespace} for workshop session {session_name}.",
+                        "message": message,
                     },
                 )
 
                 patch["status"] = {
                     "educates": {
                         "phase": "Failed",
-                        "message": f"Unable to create workshop session objects, failed creating object {object_name} of type {object_type} in namespace {object_namespace} for workshop session {session_name}.",
+                        "message": message,
                     }
                 }
 
-                raise kopf.PermanentError(
-                    f"Unable to create workshop session objects, failed creating object {object_name} of type {object_type} in namespace {object_namespace} for workshop session {session_name}."
-                ) from exc
+                raise kopf.PermanentError(message) from exc
 
             target_namespace = object_body["metadata"]["name"]
 
@@ -1513,6 +1513,8 @@ def workshop_session_create(name, body, meta, uid, spec, status, patch, retry, *
                     session_name,
                 )
 
+                message = f"Unable to create workshop session objects, failed creating object {object_name} of type {object_type} in namespace {object_namespace} for workshop session {session_name}: {api_error_message(exc)}"
+
                 report_analytics_event(
                     "Resource/PermanentError",
                     {
@@ -1520,20 +1522,18 @@ def workshop_session_create(name, body, meta, uid, spec, status, patch, retry, *
                         "name": name,
                         "uid": uid,
                         "retry": retry,
-                        "message": f"Unable to create workshop session objects, failed creating object {object_name} of type {object_type} in namespace {object_namespace} for workshop session {session_name}.",
+                        "message": message,
                     },
                 )
 
                 patch["status"] = {
                     "educates": {
                         "phase": "Failed",
-                        "message": f"Unable to create workshop session objects, failed creating object {object_name} of type {object_type} in namespace {object_namespace} for workshop session {session_name}.",
+                        "message": message,
                     }
                 }
 
-                raise kopf.PermanentError(
-                    f"Unable to create workshop session objects, failed creating object {object_name} of type {object_type} in namespace {object_namespace} for workshop session {session_name}."
-                ) from exc
+                raise kopf.PermanentError(message) from exc
 
         if object_api_version == "v1" and object_type.lower() == "resourcequota":
             # Verify that the status of the resource quota has been

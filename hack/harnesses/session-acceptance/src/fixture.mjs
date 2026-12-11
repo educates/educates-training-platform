@@ -8,6 +8,7 @@ import { consoleLog, kubectlChecks, tunnelCheck, waitForSessionPod } from "./che
 import { copyPasteProblems, runCopyPaste } from "./copypaste.mjs";
 import { workshopName } from "./portal.mjs";
 import { DASHBOARD_STYLESHEET, PORTAL_STYLESHEET, checkTheme, themeOutcome } from "./theme.mjs";
+import { websocketChecks, websocketProblems } from "./websockets.mjs";
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -35,6 +36,7 @@ export async function runFixture(h, fixture) {
       vcluster: !!spec.vcluster?.enabled,
       tunnel: !!(spec.sshd?.enabled && spec.sshd?.tunnel?.enabled),
       terminalCopyPaste: fixture.terminalCopyPaste,
+      websockets: fixture.websockets,
       mirror: !!h.mirror,
     },
     problems: [],
@@ -127,6 +129,12 @@ export async function runFixture(h, fixture) {
     log("theme-dashboard", result.theme.dashboard);
     for (const [where, t] of Object.entries(result.theme)) {
       if (!t.served || !t.applied) result.problems.push(`theme: the ${where} ${themeOutcome(t)}`);
+    }
+
+    if (result.features.websockets) {
+      say("connecting websockets through the session's ingresses, with and without the login");
+      result.websockets = await websocketChecks({ cluster: h.cluster, session: details.name, workshop: h.workshops[fixture.name], newPage, log });
+      result.problems.push(...websocketProblems(result.websockets));
     }
 
     if (result.features.console) {

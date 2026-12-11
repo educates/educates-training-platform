@@ -223,6 +223,11 @@ their own, outside the repository.
    `vcluster_session_objects_list` under `uv run --no-project --with pyyaml`.
    Apply the deltas, and **preserve Educates' customizations**:
    - the `k8s_image` init container and `LOFTSH_VCLUSTER_IMAGE` syncer image;
+   - the init container's memory limit of `1Gi`, above the chart's
+     `controlPlane.distro.k8s.resources` default (`256Mi` in 0.37). The page
+     cache of its copy is charged to it, and at the chart default it can be
+     OOM-killed. Keep the chart's request, and take the chart's limit only
+     when it is higher;
    - parametrized resources (`syncer_memory` / `syncer_storage`);
    - `storageClassName: None` on the data volumeClaimTemplate;
    - the pod `securityContext` storage-group (`CLUSTER_STORAGE_GROUP`);

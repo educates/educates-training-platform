@@ -1,0 +1,38 @@
+apiVersion: training.educates.dev/v1beta1
+kind: Workshop
+metadata:
+  name: gateway-websockets
+spec:
+  title: Gateway Websockets Test
+  description: Editor actions, with a websocket echo server behind a session ingress of each authentication type.
+  duration: 15m
+  difficulty: beginner
+  publish:
+    image: "$(image_repository)/session-acceptance-gateway-websockets-files:$(workshop_version)"
+  workshop:
+    files:
+    - image:
+        url: "$(image_repository)/session-acceptance-gateway-websockets-files:$(workshop_version)"
+      includePaths:
+      - /exercises/**
+      - /workshop/**
+      - /README.md
+  session:
+    namespaces:
+      security:
+        token:
+          enabled: true
+    applications:
+      terminal:
+        enabled: true
+      editor:
+        enabled: true
+    ingresses:
+    - name: ws-session
+      port: 8080
+      authentication:
+        type: session
+    - name: ws-open
+      port: 8080
+      authentication:
+        type: none

@@ -215,7 +215,7 @@ Note that a failed release whose chart and values have not changed since it fail
 Configuring the runtime
 -----------------------
 
-In the last stage, the `session-manager` chart serialises its values into the `educates-config` secret, under the key `educates-operator-config.yaml`, along with the Kyverno policies for each workshop under `kyverno-policies.yaml`. This is what the Educates runtime reads when creating training portals and workshop sessions, and is the last stop of the pipeline.
+In the last stage, the `session-manager` chart serialises its values into the `educates-config` secret, under the key `educates-operator-config.yaml`, along with the Kyverno policies for each workshop environment under `kyverno-policies.yaml` and `kyverno-object-policies.yaml`. This is what the Educates runtime reads when creating training portals and workshop sessions, and is the last stop of the pipeline.
 
 To see the runtime configuration, run:
 

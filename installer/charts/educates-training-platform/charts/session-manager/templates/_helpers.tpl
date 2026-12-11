@@ -284,6 +284,30 @@ Each document is separated by `---\n`.
 {{- end -}}
 
 {{/*
+Build the YAML stream for the `kyverno-object-policies.yaml` key of the
+`educates-config` Secret: the bundled workshop policies under
+files/kyverno-policies/workshop-object-policies/, when
+workshopSecurity.rulesEngine == "Kyverno". session-manager creates a
+per-workshop-environment copy of each, scoped to the objects carrying the
+environment's `training.educates.dev/environment.name` label rather than to
+its session namespaces (see handlers/kyverno_rules.py). The stream is kept
+apart from `kyverno-policies.yaml` because the key a policy arrives under is
+what tells session-manager how to scope it; additionalKyvernoPolicies never
+join this stream.
+*/}}
+{{- define "session-manager.kyvernoObjectPoliciesContent" -}}
+{{- $ws := .Values.workshopSecurity -}}
+{{- $output := "" -}}
+{{- if eq $ws.rulesEngine "Kyverno" -}}
+  {{- range $path, $_ := .Files.Glob "files/kyverno-policies/workshop-object-policies/*.yaml" -}}
+    {{- $content := $.Files.Get $path | trim -}}
+    {{- $output = printf "%s---\n%s\n" $output $content -}}
+  {{- end -}}
+{{- end -}}
+{{- $output -}}
+{{- end -}}
+
+{{/*
 Default `imageVersions` set the chart ships, mirroring v3's
 carvel-installer `images.yaml`. Two kinds of entries:
 

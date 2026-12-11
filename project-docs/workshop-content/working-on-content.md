@@ -161,6 +161,7 @@ You can tell in which phase the error occurred, as there will be a corresponding
 
 Extension packages are reported in `download-workshop.log` along with the workshop content, whether they were downloaded or mounted into the session. Each extension package declared as an image contributes one line naming the package and how it arrived, and a package which did not arrive is named on a line of its own saying that its package manifest is missing. The most common cause is an image reference which points at an ordinary application image rather than an image built as an extension package.
 
+(live-updates-to-the-content)=
 Live updates to the content
 ---------------------------
 
@@ -171,6 +172,10 @@ update-workshop
 ```
 
 This command will download any workshop content from the OCI artifact registry, Git repository or web server, then unpack it into the live workshop session and re-run any script files found in the ``workshop/setup.d`` directory.
+
+If the new copy of the workshop content no longer has a file which the earlier copy had, because the file was renamed or removed, the file is removed from the workshop session. Files the workshop content did not deliver, such as files you created in the workshop session or files built into a custom workshop image, are left in place. If downloading the workshop content fails, no files are removed.
+
+Note that a file you changed in the workshop session is replaced by the new copy, or removed if the new copy no longer has it. This is because the workshop content is tracked by the path of each file, not by what the file holds.
 
 Once the workshop content has been updated you can reload the current page of the workshop instructions by clicking on the reload icon on the dashboard while holding down the `<SHIFT>` key.
 

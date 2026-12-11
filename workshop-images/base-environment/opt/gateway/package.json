@@ -9,7 +9,8 @@
   "main": "build/backend/server.js",
   "scripts": {
     "compile": "./scripts/compile.sh",
-    "start": "node build/backend/server.js"
+    "start": "node build/backend/server.js",
+    "test": "./scripts/test.sh"
   },
   "author": "Graham Dumpleton",
   "license": "Apache-2.0",

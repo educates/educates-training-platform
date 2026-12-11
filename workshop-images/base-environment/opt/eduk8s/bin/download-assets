@@ -7,6 +7,13 @@ mkdir -p /opt/assets
 
 cd /opt/assets
 
+# Mark the workshop files as incomplete until every download has succeeded.
+# Each download replaces its directory whole, so after a failure the workshop
+# files can lack what an earlier download delivered. While the marker is
+# present, merge-workshop removes nothing from the workshop session.
+
+touch /opt/assets/files.incomplete
+
 # For assets can be multiple vendor files as we need to separate contents into
 # separate files so can have overlapping target directories.
 
@@ -49,3 +56,5 @@ done
 # hard failure in that case.
 
 chmod -R go=u-w * || true
+
+rm -f /opt/assets/files.incomplete

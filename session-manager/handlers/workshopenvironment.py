@@ -2,6 +2,7 @@ import os
 import base64
 import copy
 import logging
+import time
 
 import yaml
 
@@ -17,6 +18,7 @@ from .objects import (
     SecretCopier,
 )
 from .helpers import (
+    api_error_message,
     xget,
     resource_owned_by,
     substitute_variables,
@@ -25,7 +27,11 @@ from .helpers import (
     Applications,
 )
 from .applications import environment_objects_list, workshop_spec_patches
-from .kyverno_rules import kyverno_environment_rules
+from .kyverno_rules import (
+    cluster_admin_role_refusal,
+    kyverno_environment_rules,
+    policy_admission_ready,
+)
 from .tunnel_manager import (
     tunnel_manager_deployment,
     tunnel_manager_role,
@@ -68,6 +74,52 @@ __all__ = ["workshop_environment_create", "workshop_environment_delete"]
 logger = logging.getLogger("educates.workshopenvironment")
 
 api = pykube.HTTPClient(pykube.KubeConfig.from_env())
+
+# How long to wait for Kyverno to configure the policies of a workshop
+# environment in its admission webhook before the workshop environment fails.
+
+KYVERNO_POLICY_ADMISSION_TIMEOUT = 120
+
+
+def wait_for_policies_admission_ready(
+    policy_bodies, timeout=KYVERNO_POLICY_ADMISSION_TIMEOUT
+):
+    """Wait until Kyverno has configured each of the policies in its
+    admission webhook, checking every second. Returns the name of a policy
+    still not configured when the timeout expires, or None once all are."""
+
+    pending = list(policy_bodies)
+    deadline = time.monotonic() + timeout
+
+    while pending:
+        still_pending = []
+
+        for policy_body in pending:
+            policy_name = policy_body["metadata"]["name"]
+
+            try:
+                policy_type = pykube.object_factory(
+                    api, policy_body["apiVersion"], policy_body["kind"]
+                )
+                policy = policy_type.objects(api).get(name=policy_name).obj
+
+            except pykube.exceptions.KubernetesError:
+                logger.debug("Unable to query Kyverno policy %s.", policy_name)
+                still_pending.append(policy_body)
+                continue
+
+            if not policy_admission_ready(policy):
+                still_pending.append(policy_body)
+
+        pending = still_pending
+
+        if pending:
+            if time.monotonic() >= deadline:
+                return pending[0]["metadata"]["name"]
+
+            time.sleep(1)
+
+    return None
 
 
 @kopf.index("training.educates.dev", "v1beta1", "workshopenvironments")
@@ -317,6 +369,38 @@ def workshop_environment_create(
             smart_overlay_merge(workshop_spec, workshop_config_patch.get("spec", {}))
 
     applications = Applications(workshop_spec["session"].get("applications", {}))
+
+    # A workshop asking for cluster-admin in a session namespace would have
+    # the role binding granting it refused by the workshop security rule on
+    # cluster-admin bindings, unless the workshop excludes the rule. Refuse
+    # the workshop environment now, before anything is created for it, rather
+    # than failing each of its workshop sessions.
+
+    if WORKSHOP_SECURITY_RULES_ENGINE == "kyverno":
+        refusal = cluster_admin_role_refusal(workshop_spec)
+
+        if refusal:
+            patch["status"] = {
+                "educates": {
+                    "phase": "Failed",
+                    "message": refusal,
+                }
+            }
+
+            report_analytics_event(
+                "Resource/PermanentError",
+                {
+                    "kind": "WorkshopEnvironment",
+                    "name": name,
+                    "uid": uid,
+                    "retry": retry,
+                    "message": refusal,
+                },
+            )
+
+            raise kopf.PermanentError(
+                f"Workshop environment {environment_name} refused. {refusal}"
+            )
 
     # Create the namespace for holding the workshop environment before we create
     # anything else. Before we attempt to create the namespace, we first see
@@ -1682,6 +1766,11 @@ def workshop_environment_create(
                         "**": {"anonymousPolicy": ["read"]},
                     },
                 },
+                # Zot only syncs and serves images with Docker media types,
+                # such as the extension packages imgpkg pushes, when its
+                # Docker compatibility is enabled. It keeps them as they are,
+                # with their upstream digests.
+                "compat": ["docker2s2"],
             },
             "log": {"level": "debug"},
             "extensions": {"sync": {"enable": True, "registries": []}},
@@ -2237,9 +2326,42 @@ def workshop_environment_create(
     # workshop.
 
     if WORKSHOP_SECURITY_RULES_ENGINE == "kyverno":
-        for object_body in kyverno_environment_rules(workshop_spec, environment_name):
+        policy_bodies = kyverno_environment_rules(workshop_spec, environment_name)
+
+        for object_body in policy_bodies:
             kopf.adopt(object_body, namespace_instance.obj)
             create_from_dict(object_body)
+
+        # Kyverno enforces a new policy only once it has configured it in its
+        # admission webhook, so the workshop environment objects are created
+        # only after every policy of the workshop environment is configured.
+
+        unready_policy = wait_for_policies_admission_ready(policy_bodies)
+
+        if unready_policy:
+            message = f"Kyverno did not configure policy {unready_policy} of workshop environment {environment_name} in its admission webhook within {KYVERNO_POLICY_ADMISSION_TIMEOUT} seconds."
+
+            logger.error(message)
+
+            report_analytics_event(
+                "Resource/PermanentError",
+                {
+                    "kind": "WorkshopEnvironment",
+                    "name": name,
+                    "uid": uid,
+                    "retry": retry,
+                    "message": message,
+                },
+            )
+
+            patch["status"] = {
+                "educates": {
+                    "phase": "Failed",
+                    "message": message,
+                }
+            }
+
+            raise kopf.PermanentError(message)
 
     # Create any additional resources required for the workshop, as defined by
     # the workshop resource definition and extras from the workshop environment
@@ -2331,6 +2453,8 @@ def workshop_environment_create(
                 environment_name,
             )
 
+            message = f"Unable to create workshop environment objects, failed creating object {object_name} of type {object_type} in namespace {object_namespace} for workshop environment {environment_name}: {api_error_message(exc)}"
+
             report_analytics_event(
                 "Resource/PermanentError",
                 {
@@ -2338,20 +2462,18 @@ def workshop_environment_create(
                     "name": name,
                     "uid": uid,
                     "retry": retry,
-                    "message": f"Unable to create workshop environment objects, failed creating object {object_name} of type {object_type} in namespace {object_namespace} for workshop environment {environment_name}.",
+                    "message": message,
                 },
             )
 
             patch["status"] = {
                 "educates": {
                     "phase": "Failed",
-                    "message": f"Unable to create workshop environment objects, failed creating object {object_name} of type {object_type} in namespace {object_namespace} for workshop environment {environment_name}.",
+                    "message": message,
                 }
             }
 
-            raise kopf.PermanentError(
-                f"Unable to create workshop environment objects, failed creating object {object_name} of type {object_type} in namespace {object_namespace} for workshop environment {environment_name}."
-            ) from exc
+            raise kopf.PermanentError(message) from exc
 
     # Report analytics event workshop environment should be ready.
 

@@ -427,9 +427,9 @@ COPY --from=vendir-build /vendir /opt/kubernetes/bin/vendir
 COPY --from=package-fetcher-build /educates-package-fetcher /opt/kubernetes/bin/educates-package-fetcher
 
 RUN <<EOF
-    HELM_VERSION=4.3.1
-    CHECKSUM_amd64="0403a88ae20913d11b10a2467b50087721fea7581736da6b9d3992f5357fe54b"
-    CHECKSUM_arm64="8cf8f66ecbc252ac8f7f06cca68aba88508ddfde3a6a34feb1678ad1694b4f88"
+    HELM_VERSION=4.3.3
+    CHECKSUM_amd64="6cdf79e68da335e67f615c89c9ff090ff4733dbfef5ee8fd5f93ffbdd7460656"
+    CHECKSUM_arm64="4df87b2eb63600185b960efb3eb16524e4cc50a0165555943639fae4ca462637"
     CHECKSUM=CHECKSUM_${TARGETARCH}
     set -eo pipefail
     curl --silent --fail -L -o /tmp/helm.tar.gz https://get.helm.sh/helm-v${HELM_VERSION}-linux-${TARGETARCH}.tar.gz
@@ -516,6 +516,8 @@ RUN cd /opt/httpd && \
 RUN cd /opt/gateway && \
     npm install && \
     npm run compile && \
+    npm test && \
+    rm -rf build-test && \
     npm prune --production && \
     npm cache clean --force && \
     find node_modules -type d  \( -name test -o -name tests -o -name __tests__ \) -prune -exec rm -rf {} +

@@ -1,0 +1,41 @@
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: restrict-wildcard-roles
+  annotations:
+    policies.kyverno.io/title: Restrict wildcards in Roles and ClusterRoles
+    policies.kyverno.io/category: Educates
+    policies.kyverno.io/severity: medium
+    policies.kyverno.io/subject: Role, ClusterRole, RBAC
+    policies.kyverno.io/description: >-
+      A rule with `*` in both its resources and its verbs grants every action
+      on every resource of its API groups, which is as good as cluster-admin
+      when the role is bound cluster-wide. This policy refuses a Role or
+      ClusterRole with such a rule, whatever its apiGroups. A rule with `*` in
+      only its resources, or only its verbs, is allowed. Educates-internal
+      policy (no upstream variant): upstream's restrict-wildcard-resources and
+      restrict-wildcard-verbs each refuse either wildcard on its own.
+spec:
+  validationActions:
+    - Audit
+  evaluation:
+    background:
+      enabled: true
+  matchConstraints:
+    resourceRules:
+      - apiGroups:
+          - rbac.authorization.k8s.io
+        apiVersions:
+          - v1
+        operations:
+          - CREATE
+          - UPDATE
+        resources:
+          - roles
+          - clusterroles
+  validations:
+    - expression: >-
+        !has(object.rules) || object.rules.all(rule,
+        !(has(rule.resources) && '*' in rule.resources &&
+        has(rule.verbs) && '*' in rule.verbs))
+      message: Rules with '*' in both resources and verbs are not allowed.

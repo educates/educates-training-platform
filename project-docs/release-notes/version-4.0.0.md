@@ -353,6 +353,21 @@ Features Changed
   install yourself needs to serve `ValidatingPolicy`. For more details see
   [Installing the cluster services](installing-the-cluster-services).
 
+* When Kyverno is the workshop policy engine, a workshop definition can no
+  longer grant the `cluster-admin` cluster role, through its objects or
+  `session.namespaces.role`, nor define a role with `*` in both the resources
+  and the verbs of a rule. A workshop which needs to must list
+  `restrict-binding-clusteradmin` or `restrict-wildcard-roles` in
+  `session.namespaces.security.rules.exclude`, which Educates 3.x already
+  accepts. For more details see [Relaxing the workshop security
+  rules](relaxing-the-workshop-security-rules).
+
+* When creating a resource listed in the `environment.objects`,
+  `session.objects` or `request.objects` of a workshop definition fails, the
+  status message of the `WorkshopEnvironment`, `WorkshopSession` or
+  `WorkshopAllocation` resource now gives the reason Kubernetes gave, such as
+  the workshop security rule which refused it.
+
 * The training portal is now more resilient when many workshop sessions are
   requested at once, or when the Kubernetes REST API is slow to respond or is
   throttling requests. Updates it makes to Kubernetes no longer block other
@@ -404,6 +419,13 @@ Features Changed
 * Expanding the collapsed panel holding the workshop instructions now restores
   the width it had before it was collapsed, rather than the default width. For
   more details see [Workshop instructions layout](workshop-instructions-layout).
+
+* The workshop dashboard menu item which opens the instructions in a separate
+  window is now named "Open Instructions", and the tab which holds them in the
+  `tab` layout is now named "Instructions". Clickable actions accept either
+  `Instructions` or `Workshop` for the tab, but instructions which name the old
+  labels need updating. For more details see [Workshop instructions
+  layout](workshop-instructions-layout).
 
 * The cluster roles Educates creates are now named with an `educates:` prefix,
   and those bound to the service account of a workshop session are now
@@ -606,7 +628,7 @@ Features Changed
   custom front end coordinates workshop sessions through the training portal
   REST API.
 
-* Updated Helm version to 4.3.1. Helm 4 is a new major release which introduces
+* Updated Helm version to 4.3.3. Helm 4 is a new major release which introduces
   breaking changes relative to Helm 3, so any workshops which use the `helm` CLI
   should be verified against it to ensure they still behave as expected.
 
@@ -627,14 +649,15 @@ Features Changed
   dependencies, as the published binaries carry critical vulnerabilities which
   no newer release fixes.
 
-* Updated Zot version to 2.1.22 for the shared OCI image cache of workshop
-  environments. The synchronization rules given under
-  `environment.images.registries` of a workshop definition take the same form as
-  before. For more details see [Shared OCI image cache](shared-oci-image-cache).
+* Updated Zot version to 2.1.24 for the shared OCI image cache of workshop
+  environments. Images with Docker media types are now cached unchanged, with
+  their upstream digests, rather than converted to OCI images, and the
+  `preserveDigest` setting of a synchronization rule is ignored. For more
+  details see [Shared OCI image cache](shared-oci-image-cache).
 
 * Updated the version of the CNCF Distribution registry, deployed for the image
   registry of a workshop session and for the image mirror of a workshop
-  environment, to 3.1.3. Workshop definitions need no change, but note that the
+  environment, to 3.1.4. Workshop definitions need no change, but note that the
   registry no longer serves images in the legacy Docker schema 1 format. For
   more details see [Enabling session image
   registry](enabling-session-image-registry).
@@ -1248,6 +1271,11 @@ Bugs Fixed
   [Pointing the installation at the
   mirror](pointing-the-installation-at-the-mirror).
 
+* When the `vcluster` application of a workshop session started on a busy node,
+  the init container which copies the Kubernetes binaries of the virtual cluster
+  could exceed its memory limit of `256Mi` and be killed, delaying the workshop
+  session by minutes as it restarted. Its memory limit is now `1Gi`.
+
 * When the values the operator gave a Helm release it manages became empty, such
   as those of Kyverno after `spec.imageRegistry.prefix` was removed in `Managed`
   mode, the release kept its previous values and was upgraded again on every
@@ -1501,6 +1529,60 @@ Bugs Fixed
   Docker already held, which could be older than the image of the local image
   registry, and if Docker held none, creating the mirror failed. Creating a
   mirror now pulls its image first, as creating the local image registry does.
+
+* When `update-workshop` was run in a workshop session, files which the workshop
+  content had renamed or removed stayed behind, so a renamed page of the
+  workshop instructions appeared under both its old and its new name. Such files
+  are now removed, while files the workshop content did not deliver are left in
+  place. For more details see [Live updates to the
+  content](live-updates-to-the-content).
+
+* When the browser page of a workshop dashboard was hidden as the workshop
+  session neared its expiration time, the countdown timer could keep its usual
+  colour for up to 15 seconds after the page was shown again. It now turns
+  orange or red as soon as the page is shown. For more details see [Expiring of
+  workshop sessions](expiring-of-workshop-sessions).
+
+* When the workshop dashboard could not get the schedule of a workshop session
+  from the training portal, such as while the training portal was unavailable,
+  it asked for it again twice a second. It now asks every 15 seconds.
+
+* When a workshop user extended a workshop session by clicking the countdown
+  timer, the timer could go back to its earlier time and colour for up to 15
+  seconds. It now keeps the extended time.
+
+* When using a 4.0.0 alpha release, if a workshop definition set
+  `session.namespaces.security.rules.action` to `audit`, requests which broke
+  the workshop security rules were still rejected, as with `enforce`. Such
+  requests are now allowed, and Kyverno only reports them. For more details see
+  [Relaxing the workshop security rules](relaxing-the-workshop-security-rules).
+
+* When Educates installed Kyverno, its reports controller could stay at its
+  memory limit of `128Mi` and keep reading its own binary back from disk,
+  loading the node with disk reads for as long as it ran. Its memory limit is
+  now `256Mi`.
+
+* When a workshop session reused the hostname of an earlier workshop session in
+  the same web browser, the editor could open with the files the earlier
+  workshop session had open, including files of another workshop. The editor
+  now keeps its open files and layout with the workshop session. For more
+  details see [Enabling the integrated editor](enabling-the-integrated-editor).
+
+* When a workshop installed editor extensions with
+  `code-server --install-extension`, they went into
+  `$HOME/.local/share/code-server/extensions`, while the documentation gave
+  `$HOME/.config/code-server/extensions`. It also said extensions could be put
+  in a `workshop/code-server/extensions` directory, which the editor has not
+  read since version 2.0.0. The documentation now gives the right directory,
+  and says to install a `.vsix` file from a `workshop/setup.d` script. For more
+  details see [Enabling the integrated editor](enabling-the-integrated-editor).
+
+* When an ingress in `session.ingresses` had the `authentication.type` of
+  `session`, a websocket connection through it was accepted without the
+  workshop user having logged in, as were websocket connections to the editor
+  and the console. Such a connection is now refused with HTTP status 401 unless
+  the client has logged in on the hostname of the ingress. For more details see
+  [Defining additional ingress points](defining-additional-ingress-points).
 
 * When Kyverno was the cluster security policy engine, or the cluster was
   OpenShift, a pod in a restricted session namespace that used an `image`

@@ -1052,6 +1052,21 @@ Setting ``session.namespaces.role`` to ``custom`` gives the service account no r
 
 The ``admin``, ``edit`` and ``view`` roles are granted through a role binding in the session namespace to the cluster role ``educates:session:admin``, ``educates:session:edit`` or ``educates:session:view``. A role binding of your own in ``session.objects`` can name the same cluster roles, such as to grant another service account the same access.
 
+Setting ``session.namespaces.role`` to ``cluster-admin`` binds the ``cluster-admin`` cluster role in the session namespace instead. This gives the service account every permission in the session namespace, so the resource quota, limit ranges and network policy Educates sets on the namespace become the workshop user's to change. When Kyverno is the workshop policy engine, the role binding falls under the ``restrict-binding-clusteradmin`` workshop security rule, so the workshop must also list that rule in ``session.namespaces.security.rules.exclude``.
+
+```yaml
+spec:
+  session:
+    namespaces:
+      role: cluster-admin
+      security:
+        rules:
+          exclude:
+          - restrict-binding-clusteradmin
+```
+
+The same holds for the ``role`` of a secondary namespace and for the ``training.educates.dev/session.role`` annotation of a ``Namespace`` in ``session.objects``. If the rule is not excluded, the workshop environment fails when it is created, with a status message naming the rule. For more details see [Relaxing the workshop security rules](relaxing-the-workshop-security-rules).
+
 Whatever the role, the service account can always get its own session namespace, so ``kubectl get namespace $SESSION_NAMESPACE`` works in the workshop terminal, and with a ``custom`` role the terminal and the console still use the session namespace as their default namespace. The service account cannot list the namespaces of the cluster, which would show the other workshops and tenants sharing it, so ``kubectl get namespaces`` is forbidden. Instructions which need to show a namespace should name it, as ``kubectl get namespace $SESSION_NAMESPACE`` does.
 
 If the users of a workshop must be able to list every namespace, the workshop can grant it with a ``ClusterRole`` and ``ClusterRoleBinding`` in ``session.objects``, in the same way as for ``cluster-admin`` below, accepting that its users then see every namespace in the cluster.
@@ -1105,6 +1120,11 @@ Adding additional resources via ``session.objects`` can also be used to grant cl
 ```yaml
 spec:
   session:
+    namespaces:
+      security:
+        rules:
+          exclude:
+          - restrict-binding-clusteradmin
     objects:
     - apiVersion: rbac.authorization.k8s.io/v1
       kind: ClusterRoleBinding
@@ -1121,6 +1141,12 @@ spec:
 ```
 
 In this case the name of the cluster role binding resource embeds ``$(session_name)`` so that its name is unique to the workshop instance and doesn't overlap with a binding for a different workshop instance.
+
+As the binding is to ``cluster-admin``, the workshop must list the ``restrict-binding-clusteradmin`` workshop security rule in ``session.namespaces.security.rules.exclude`` when Kyverno is the workshop policy engine, as the example does. Otherwise the binding is refused, and the workshop session fails with a status message giving the reason.
+
+Care should be taken in granting ``cluster-admin`` to the service account. This is because the workshop user then has full control of the cluster, including the workshop sessions of other users.
+
+If the workshop user needs to act as a cluster admin, such as to install operators, you can instead provision a virtual cluster for the workshop session, where the workshop user is a cluster admin of the virtual cluster alone. For more details see [Provisioning a virtual cluster](provisioning-a-virtual-cluster).
 
 (blocking-access-to-kubernetes)=
 Blocking access to Kubernetes
@@ -1158,6 +1184,62 @@ spec:
 ```
 
 This setting applies to the primary session namespace and any secondary namespaces that may be created.
+
+(relaxing-the-workshop-security-rules)=
+Relaxing the workshop security rules
+------------------------------------
+
+When Kyverno is the workshop policy engine of the Educates installation, which it is by default, a set of security rules applies to the primary session namespace and any secondary namespaces. The rules are in addition to the security policy for pods, and block resources which could give a workshop user access to the node, expose services outside of the cluster, or interfere with other workshop sessions.
+
+The rules, each given by its name, are:
+
+* ``disallow-container-sock-mounts`` - Blocks pods which mount the socket of the Docker, containerd or CRI-O container runtime.
+* ``disallow-empty-ingress-host`` - Blocks ingresses with a rule which gives no host name.
+* ``disallow-ingress-nginx-custom-snippets`` - Blocks ingresses with an annotation ending in ``-snippet``, and config maps which set ``allow-snippet-annotations`` to other than ``false``.
+* ``no-localhost-service`` - Blocks services of type ``ExternalName`` whose external name is ``localhost``.
+* ``no-loadbalancer-service`` - Blocks services of type ``LoadBalancer``.
+* ``prevent-cr8escape`` - Blocks pods which set a sysctl with ``+`` or ``=`` in its value.
+* ``require-ingress-session-name`` - Blocks ingresses with a host name which does not include the name of the workshop session.
+* ``restrict-annotations`` - Blocks ingresses with annotation values which ingress-nginx could be made to act on unsafely, such as paths of files holding credentials.
+* ``restrict-external-ips`` - Blocks services which set ``externalIPs``.
+* ``restrict-ingress-paths`` - Blocks ingresses with paths which ingress-nginx could be made to serve files holding credentials from.
+* ``restrict-nodeport`` - Blocks services of type ``NodePort``.
+
+Two further rules apply to the resources the workshop definition itself creates, those in ``environment.objects``, ``session.objects`` and ``request.objects``, wherever they are created, and to the role binding made for ``session.namespaces.role``. They block a workshop from granting what amounts to cluster admin access:
+
+* ``restrict-binding-clusteradmin`` - Blocks role bindings and cluster role bindings to the ``cluster-admin`` cluster role.
+* ``restrict-wildcard-roles`` - Blocks roles and cluster roles with a rule giving ``*`` in both its resources and its verbs, whatever its API groups. A rule with ``*`` in only one of them is allowed.
+
+By default a request which breaks a rule is rejected. If you want the request to be allowed instead, with the violation only recorded in the policy reports of Kyverno, you can set ``session.namespaces.security.rules.action`` to ``audit``.
+
+```yaml
+spec:
+  session:
+    namespaces:
+      security:
+        rules:
+          action: audit
+```
+
+The other value of ``session.namespaces.security.rules.action`` is ``enforce``, the default. Setting ``audit`` can be useful while developing a workshop, to find out which rules its steps break without the steps failing.
+
+If a workshop needs a resource which one of the rules blocks, such as a service of type ``LoadBalancer``, you can leave that rule out by listing its name in ``session.namespaces.security.rules.exclude``.
+
+```yaml
+spec:
+  session:
+    namespaces:
+      security:
+        rules:
+          exclude:
+          - no-loadbalancer-service
+```
+
+The rules which are not excluded still apply, with the action ``session.namespaces.security.rules.action`` gives.
+
+Care should be taken when relaxing the rules. This is because each rule closes a way a workshop user could reach the node, expose services outside of the cluster, affect other workshop sessions or take control of the cluster.
+
+If the workshop policy engine of the Educates installation is ``None``, the rules do not apply and these settings have no effect.
 
 (creating-additional-namespaces)=
 Creating additional namespaces
@@ -1465,7 +1547,9 @@ spec:
       memory: 512Mi
 ```
 
-For more details on configuring the synchronization rules for registries see the Zot Registry documentation on [mirroring](https://zotregistry.dev/v2.1.18/articles/mirroring/). Only details under ``registries`` can be supplied, with the exception that providing certificates via ``certDir`` is not supported.
+For more details on configuring the synchronization rules for registries see the Zot Registry documentation on [mirroring](https://zotregistry.dev/v2.1.24/articles/mirroring/). Only details under ``registries`` can be supplied, with the exception that providing certificates via ``certDir`` is not supported.
+
+Note that the image cache keeps the media types and digests images have in the remote registry, whether Docker or OCI, so an image can be referenced through the image cache by its upstream digest. The ``preserveDigest`` setting of a synchronization rule is ignored.
 
 (injecting-workshop-secrets)=
 Injecting workshop secrets
@@ -1789,6 +1873,8 @@ spec:
 
 Accessing any service via the ingress will be protected by any access controls enforced by the workshop environment or training portal. If the training portal is used this should be transparent, otherwise you will need to supply any login credentials for the workshop again when prompted by your web browser.
 
+Note that a websocket connection through an ingress with the ``session`` authentication type is accepted only from a client which has already logged in on the hostname of the ingress, and is otherwise refused with HTTP status 401. This is because a websocket connection cannot follow the redirect to the login. A web browser has logged in on the hostname once it has loaded a page from it, or from any hostname of the workshop session when the cookie domain is overridden, as described in [Allowing the portal in an iframe](allowing-the-portal-in-an-iframe).
+
 If you want to disable the access controls you can override the authentication type for the ingress. The default for ``authentication.type`` is ``session``. To disable, set this to ``none``.
 
 ```yaml
@@ -1888,7 +1974,11 @@ spec:
         layout: tab
 ```
 
-The name of the tab displayed in the workshop dashboard will be ``Workshop`` and it will appear first amongst any tabs. If you want to change the name of the tab, you will need to disable the standard layouts for the workshop instructions and configure your own additional dashboard tab.
+The name of the tab displayed in the workshop dashboard will be ``Instructions`` and it will appear first amongst any tabs. Clickable actions for the dashboard, such as ``dashboard:open-dashboard``, can refer to the tab as either ``Instructions`` or ``Workshop``.
+
+Note that if you add a dashboard tab of your own named ``Instructions``, clickable actions which give that name refer to your tab instead. This is because an action looks for a tab of the exact name it gives first. In either case a ``dashboard:create-dashboard`` action cannot add a further tab named ``Instructions``.
+
+If you want to change the name of the tab, you will need to disable the standard layouts for the workshop instructions and configure your own additional dashboard tab.
 
 ```yaml
 spec:
@@ -2105,6 +2195,7 @@ The console works whatever role ``session.namespaces.role`` sets, ``view`` and `
 
 The ``vendor`` property is deprecated and will be removed in a future version. It is still accepted so that existing workshop definitions remain valid, but the only value it can be given is ``kubernetes``. Any other value, such as ``octant``, is ignored and the Kubernetes dashboard is used in its place, with a warning being logged against the workshop session.
 
+(enabling-the-integrated-editor)=
 Enabling the integrated editor
 ------------------------------
 
@@ -2122,6 +2213,8 @@ The integrated editor which is used is based on VS Code. Details of the editor c
 
 * [https://github.com/cdr/code-server](https://github.com/cdr/code-server)
 
+The editor keeps its state, such as its open files and layout, in the home directory of the workshop session under ``$HOME/.local/share/code-server``, rather than in the web browser. A workshop user who opens the workshop session in another web browser finds the same files open, and a new workshop session opens the editor without the files an earlier workshop session had open.
+
 If you need to install additional VS Code extensions, this can be done from the editor. Alternatively, if building a custom workshop, you can install them from your ``Dockerfile`` into your workshop image by running:
 
 ```text
@@ -2130,9 +2223,9 @@ code-server --install-extension vendor.extension
 
 Replace ``vendor.extension`` with the name of the extension, where the name identifies the extension on the VS Code extensions marketplace used by the editor, or provide a path name to a local ``.vsix`` file.
 
-This will install the extensions into ``$HOME/.config/code-server/extensions``.
+This will install the extensions into ``$HOME/.local/share/code-server/extensions``.
 
-If downloading extensions yourself and unpacking them, or you have them as part of your Git repository, you can instead locate them in the ``workshop/code-server/extensions`` directory.
+If you have an extension as a ``.vsix`` file in your workshop files, you can instead install it when the workshop session starts, by running ``code-server --install-extension`` with the path of the ``.vsix`` file from a script in the ``workshop/setup.d`` directory. For more details see [Running steps on container start](running-steps-on-container-start).
 
 (provisioning-a-virtual-cluster)=
 Provisioning a virtual cluster

@@ -10,6 +10,8 @@ import { ResizeSensor } from "css-element-queries"
 
 import * as amplitude from '@amplitude/analytics-browser'
 
+import { CountdownDisplay, SessionCountdown, format_countdown } from "./countdown"
+
 const FontFaceObserver = require("fontfaceobserver")
 
 const _ = require("lodash")
@@ -77,6 +79,20 @@ function string_to_slug(str: string) {
         .replace(/-+$/, "") // trim - from end of text
 }
 
+// The id of the dashboard tab a name refers to, the tab being "#<id>-tab".
+// The tab holding the workshop instructions shows the label "Instructions"
+// but has the id "workshop-tab", so the name "Instructions" refers to it
+// unless a dashboard tab of that name exists.
+
+function dashboard_id(name: string): string {
+    let id = string_to_slug(name)
+
+    if (id == "instructions" && !document.getElementById("instructions-tab") && document.getElementById("workshop-tab"))
+        return "workshop"
+
+    return id
+}
+
 function update_refresh_button_tooltip() {
     // Keep the recycle button tooltip in sync with what it will currently do.
     // When a terminal has dropped, the button reconnects rather than reloads.
@@ -124,6 +140,70 @@ function update_countdown_button_tooltip(text: string) {
         return
 
     tooltip.setContent({ ".tooltip-inner": text })
+}
+
+function show_countdown_button(display: CountdownDisplay | undefined) {
+    // Show the time remaining in the workshop session on the countdown
+    // button, coloured for what it warns of, or hide the button while the
+    // session's schedule is not known.
+
+    let button = $("#countdown-button")
+    let timer = $("#countdown-timer")
+
+    if (display === undefined) {
+        button.addClass('d-none')
+        timer.html('')
+
+        return
+    }
+
+    timer.html(format_countdown(display.remaining))
+    button.removeClass('d-none')
+
+    if (display.warning == "extendable") {
+        button.addClass("btn-warning")
+        button.removeClass("btn-default")
+        button.removeClass("btn-transparent")
+        button.removeClass("btn-danger")
+
+        update_countdown_button_tooltip("Click to extend the session")
+    }
+    else if (display.warning == "ending") {
+        button.addClass("btn-danger")
+        button.removeClass("btn-default")
+        button.removeClass("btn-transparent")
+        button.removeClass("btn-warning")
+
+        update_countdown_button_tooltip("Session ending soon")
+    }
+    else {
+        button.addClass("btn-default")
+        button.addClass("btn-transparent")
+        button.removeClass("btn-warning")
+        button.removeClass("btn-danger")
+
+        update_countdown_button_tooltip("Session time remaining")
+    }
+}
+
+async function show_workshop_expired() {
+    // Show the dialog saying the workshop session has expired, the first
+    // time only.
+
+    if ($("#workshop-expired-dialog").data("expired"))
+        return
+
+    $("#workshop-expired-dialog").data("expired", "true")
+
+    let modal
+
+    modal = new bootstrap.Modal(document.getElementById("workshop-failed-dialog"))
+    modal.hide()
+
+    modal = new bootstrap.Modal(document.getElementById("workshop-expired-dialog"))
+    modal.show()
+
+    await send_analytics_event("Workshop/Expired", {}, 2500)
 }
 
 async function send_analytics_event(event: string, data = {}, timeout = 0) {
@@ -1509,9 +1589,6 @@ class Terminals {
 class Dashboard {
     private dashboard: any
     private workshop_panel_sizes: number[] = [...WORKSHOP_PANEL_DEFAULT_SIZES]
-    private expiration: number
-    private extendable: boolean
-    private expiring: boolean
     private messages: MessagesChannel
     private terminal_dialog_open: boolean = false
 
@@ -1894,144 +1971,34 @@ class Dashboard {
         // add a click action to the button so the workshop session can be
         // extended.
 
-        let self = this
+        if ($("#countdown-button").length) {
+            let countdown = new SessionCountdown({
+                now: () => Math.floor(new Date().getTime() / 1000),
+                request_schedule: () => new Promise((resolve, reject) => {
+                    $.ajax({
+                        type: 'GET',
+                        url: "/session/schedule",
+                        cache: false,
+                        success: (data) => resolve(data),
+                        error: (xhr, textStatus) => reject(new Error(textStatus))
+                    })
+                }),
+                show: show_countdown_button,
+                expired: show_workshop_expired
+            })
 
-        async function check_countdown() {
-            function current_time() {
-                return Math.floor(new Date().getTime() / 1000)
-            }
+            async function check_countdown() {
+                await countdown.tick()
 
-            function time_remaining() {
-                let now = current_time()
-                return Math.max(0, self.expiration - now)
-            }
-
-            function format_time_digits(num: number, pad: boolean = true) {
-                if (num < 10 && pad) {
-                    let s = "0" + num
-                    return s.substr(s.length - 2)
-                }
-                else {
-                    return num.toString()
-                }
-            }
-
-            function format_countdown(countdown: number) {
-                let text = ' '
-
-                let hours = Math.floor(countdown / (60 * 60))
-                let minutes = Math.floor((countdown - (hours * 60 * 60)) / 60)
-                let seconds = countdown % 60
-
-                if (hours) {
-                    text = text + format_time_digits(hours, false)
-                    text = text + ':' + format_time_digits(minutes)
-                }
-                else {
-                    text = text + format_time_digits(minutes)
-                }
-
-                text = text + ':' + format_time_digits(seconds)
-
-                return text
-            }
-
-            let button = $("#countdown-button")
-            let timer = $("#countdown-timer")
-            let update = false
-
-            if (self.expiration !== undefined) {
-                let countdown = time_remaining()
-
-                timer.html(format_countdown(countdown))
-                button.removeClass('d-none')
-
-                // let extendable = self.extendable
-
-                // if (extendable === undefined)
-                //     extendable = countdown <= 300
-
-                if (self.expiring) {
-                    if (self.extendable) {
-                        button.addClass("btn-warning")
-                        button.removeClass("btn-default")
-                        button.removeClass("btn-transparent")
-                        button.removeClass("btn-danger")
-
-                        update_countdown_button_tooltip("Click to extend the session")
-                    }
-                    else {
-                        button.addClass("btn-danger")
-                        button.removeClass("btn-default")
-                        button.removeClass("btn-transparent")
-                        button.removeClass("btn-warning")
-
-                        update_countdown_button_tooltip("Session ending soon")
-                    }
-                }
-                else {
-                    button.addClass("btn-default")
-                    button.addClass("btn-transparent")
-                    button.removeClass("btn-warning")
-                    button.removeClass("btn-danger")
-
-                    update_countdown_button_tooltip("Session time remaining")
-                }
-
-                if (countdown && !((countdown + 2) % 15))
-                    update = true
-
-                if (countdown <= 0) {
-                    if (!$("#workshop-expired-dialog").data("expired")) {
-                        $("#workshop-expired-dialog").data("expired", "true")
-
-                        let modal
-
-                        modal = new bootstrap.Modal(document.getElementById("workshop-failed-dialog"))
-                        modal.hide()
-
-                        modal = new bootstrap.Modal(document.getElementById("workshop-expired-dialog"))
-                        modal.show()
-
-                        await send_analytics_event("Workshop/Expired", {}, 2500)
-                    }
-                }
-            }
-            else {
-                button.addClass('d-none')
-                timer.html('')
-
-                update = true
-            }
-
-            if (update) {
-                $.ajax({
-                    type: 'GET',
-                    url: "/session/schedule",
-                    cache: false,
-                    success: (data, textStatus, xhr) => {
-                        if (data.expires) {
-                            let now = current_time()
-                            let countdown = Math.max(0, Math.floor(data.countdown))
-                            self.expiration = now + countdown
-                            self.extendable = data.extendable
-                            self.expiring = data.expiring
-                        }
-
-                        setTimeout(check_countdown, 500)
-                    },
-                    error: () => {
-                        setTimeout(check_countdown, 500)
-                    }
-                })
-            }
-            else {
                 setTimeout(check_countdown, 500)
             }
-        }
 
-        if ($("#countdown-button").length) {
             setTimeout(check_countdown, 500)
+
+            document.addEventListener("visibilitychange", () => {
+                if (document.visibilityState == "visible")
+                    countdown.shown()
+            })
 
             $("#countdown-button").on("click", () => {
                 $.ajax({
@@ -2039,18 +2006,7 @@ class Dashboard {
                     url: "/session/extend",
                     cache: false,
                     success: (data, textStatus, xhr) => {
-                        if (data.expires) {
-                            let now = Math.floor(new Date().getTime() / 1000)
-                            let countdown = Math.max(0, Math.floor(data.countdown))
-                            self.expiration = now + countdown
-                            self.extendable = data.extendable
-                            self.expiring = data.expiring
-                            let button = $("#countdown-button")
-                            button.addClass("btn-default")
-                            button.addClass("btn-transparent")
-                            button.removeClass("btn-danger")
-                            button.removeClass("btn-warning")
-                        }
+                        countdown.extended(data)
                     },
                     error: () => { }
                 })
@@ -2185,7 +2141,7 @@ class Dashboard {
     }
 
     reload_dashboard(name: string, url: string = "", focus: boolean = true): boolean {
-        let id = string_to_slug(name)
+        let id = dashboard_id(name)
 
         let tab_anchor = document.querySelector(`#${id}-tab`)
 
@@ -2252,7 +2208,7 @@ class Dashboard {
     }
 
     expose_dashboard(name: string): boolean {
-        let id = string_to_slug(name)
+        let id = dashboard_id(name)
 
         let tab_anchor = $(`#${id}-tab`)
 
@@ -2273,7 +2229,7 @@ class Dashboard {
         if (!name)
             return
 
-        let id = string_to_slug(name)
+        let id = dashboard_id(name)
 
         // Make sure dashboard with desired name doesn't already exist.
 
@@ -2362,7 +2318,7 @@ class Dashboard {
     }
 
     delete_dashboard(name: string): boolean {
-        let id = string_to_slug(name)
+        let id = dashboard_id(name)
 
         let tab_anchor = $(`#${id}-tab`)
         let panel_div = $(`#${id}-panel`)

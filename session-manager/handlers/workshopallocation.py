@@ -7,7 +7,12 @@ import kopf
 import pykube
 
 from .objects import create_from_dict
-from .helpers import xget, substitute_variables, without_vcluster_application_label
+from .helpers import (
+    api_error_message,
+    xget,
+    substitute_variables,
+    without_vcluster_application_label,
+)
 from .operator_config import IMAGE_PULL_SECRETS_IN_SESSION_NAMESPACES
 from .analytics import report_analytics_event
 
@@ -541,6 +546,8 @@ def workshop_allocation_create(
                 session_name,
             )
 
+            message = f"Unable to create workshop request objects for workshop session, failed on creating workshop request object {object_name} of type {object_type} in namespace {object_namespace} for workshop session {session_name}: {api_error_message(exc)}"
+
             report_analytics_event(
                 "Resource/PermanentError",
                 {
@@ -548,20 +555,18 @@ def workshop_allocation_create(
                     "name": name,
                     "uid": uid,
                     "retry": retry,
-                    "message": f"Unable to create workshop request objects for workshop session, failed on creating workshop request object {object_name} of type {object_type} in namespace {object_namespace} for workshop session {session_name}.",
+                    "message": message,
                 },
             )
 
             patch["status"] = {
                 "educates": {
                     "phase": "Failed",
-                    "message": f"Unable to create workshop request objects for workshop session, failed on creating workshop request object {object_name} of type {object_type} in namespace {object_namespace} for workshop session {session_name}.",
+                    "message": message,
                 }
             }
 
-            raise kopf.PermanentError(
-                f"Unable to create workshop request objects for workshop session, failed on creating workshop request object {object_name} of type {object_type} in namespace {object_namespace} for workshop session {session_name}."
-            ) from exc
+            raise kopf.PermanentError(message) from exc
 
     # Set the status of the workshop allocation request to "Allocated" to
     # indicate that the request has been processed.

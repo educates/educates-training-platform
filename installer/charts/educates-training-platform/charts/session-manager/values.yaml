@@ -71,7 +71,11 @@ clusterSecurity:
 # (operational best-practices + Educates-internal `require-ingress-session-name`)
 # into the `kyverno-policies.yaml` key of the `educates-config` Secret;
 # session-manager clones each rule per workshop environment with a namespace
-# selector added.
+# selector added. A second bundle, the rules on RBAC that workshop objects may
+# grant (`restrict-binding-clusteradmin`, `restrict-wildcard-roles`), goes into
+# the `kyverno-object-policies.yaml` key; session-manager clones each of those
+# per workshop environment with a selector on the environment's label on the
+# objects it creates instead.
 #
 # `additionalKyvernoPolicies` is appended to the same feed and is silently
 # ignored when rulesEngine is not Kyverno. Entries must be a legacy

@@ -7,7 +7,6 @@ import * as session from "express-session"
 import { v4 as uuidv4 } from "uuid"
 import { createProxyMiddleware } from "http-proxy-middleware"
 import * as morgan from "morgan"
-import * as url from "url"
 
 import { setup_access, is_user_authenticated } from "./modules/access"
 import { setup_proxy } from "./modules/proxy"
@@ -22,6 +21,7 @@ import { setup_workshop, setup_workshop_config } from "./modules/workshop"
 import { setup_files } from "./modules/files"
 import { setup_uploads } from "./modules/uploads"
 import { setup_routing } from "./modules/routing"
+import { UpgradeRoute, upgrade_handler, request_pathname } from "./modules/upgrades"
 
 import { logger } from "./modules/logger"
 import { config } from "./modules/config"
@@ -75,6 +75,14 @@ app.get("/session/activity", (req, res) => {
     res.json({ "idle-time": idle_time, "last-view": last_view })
 })
 
+// WebSocket upgrade requests are all handled by one listener on the server,
+// which is given a route for each endpoint accepting WebSocket connections.
+// Routes are added in the same order as the HTTP routes for the endpoints
+// are set up, so an upgrade request goes where a normal request for the same
+// URL would.
+
+let upgrade_routes: UpgradeRoute[] = []
+
 // Short circuit WebDAV access as it handles its own authentication.
 
 const ENABLE_WEBDAV = process.env.ENABLE_WEBDAV
@@ -84,11 +92,22 @@ if (ENABLE_WEBDAV == "true") {
         target: `http://127.0.0.1:${config.webdav_port}`,
         ws: true
     }))
+
+    // The WebDAV proxy subscribes to upgrade requests itself, so its route
+    // has no handler. It only stops later routes taking WebDAV requests.
+
+    upgrade_routes.push({
+        matches: (req) => {
+            let pathname = request_pathname(req)
+            return pathname == "/webdav" || pathname.startsWith("/webdav/")
+        },
+        authenticate: false
+    })
 }
 
 // Setup proxies for ingresses where authentication is disabled.
 
-setup_proxy(app, "none")
+upgrade_routes.push(...setup_proxy(app, "none"))
 
 // Enable use of a client side session cookie for the user. This is used to
 // track whether the user has logged in when using OAuth. Session will expire
@@ -183,14 +202,22 @@ async function main() {
 
         oauth2_client = await setup_access(app)
 
-        setup_proxy(app, "session")
+        upgrade_routes.push(...setup_proxy(app, "session"))
 
         setup_session(app, oauth2_client)
 
         setup_workshop_config(app)
 
         setup_terminals(app, server)
-        setup_workshop(app)
+
+        upgrade_routes.push({
+            matches: (req) => terminals.is_enabled() && request_pathname(req) == "/terminal/server",
+            authenticate: true,
+            handle: (req, socket, head) => terminals.session_manager().handle_upgrade(req, socket, head)
+        })
+
+        upgrade_routes.push(...setup_workshop(app))
+
         setup_slides(app)
         setup_examiner(app)
         setup_files(app)
@@ -198,48 +225,28 @@ async function main() {
 
         setup_messages(app, server)
 
+        upgrade_routes.push({
+            matches: (req) => messages.is_enabled() && request_pathname(req) == "/message/server",
+            authenticate: true,
+            handle: (req, socket, head) => messages.session_manager().handle_upgrade(req, socket, head)
+        })
+
         setup_dashboard(app, oauth2_client)
 
         setup_routing(app)
 
-        server.on("upgrade", (req, socket, head) => {
-            let parsedUrl = url.parse(req.url, true)
+        // WebSocket upgrade requests bypass the Express middleware stack,
+        // so the authentication that protects normal HTTP routes is never
+        // applied to them. For a route requiring the user to have logged in,
+        // we therefore replay the session middleware against the upgrade
+        // request to populate req.session and then explicitly verify the
+        // user is authenticated.
 
-            let is_terminal = terminals.is_enabled() && parsedUrl.pathname == "/terminal/server"
-            let is_message = messages.is_enabled() && parsedUrl.pathname == "/message/server"
-
-            // Ignore upgrade requests which aren't for one of the WebSocket
-            // endpoints we handle, leaving them to be dealt with elsewhere.
-
-            if (!is_terminal && !is_message)
-                return
-
-            // WebSocket upgrade requests bypass the Express middleware stack,
-            // so the authentication that protects normal HTTP routes is never
-            // applied to them. We therefore replay the session middleware
-            // against the upgrade request to populate req.session and then
-            // explicitly verify the user is authenticated. A WebSocket
-            // handshake cannot survive an HTTP redirect through the OAuth
-            // flow, so when the user isn't authenticated we reject the
-            // connection with a 401 rather than attempting to redirect.
-
+        server.on("upgrade", upgrade_handler(upgrade_routes, (req, done) => {
             session_parser(<any>req, <any>{}, () => {
-                if (!is_user_authenticated(req)) {
-                    logger.warn("Rejecting unauthenticated websocket upgrade", { url: req.url })
-
-                    socket.write("HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n")
-                    socket.destroy()
-
-                    return
-                }
-
-                if (is_terminal) {
-                    terminals.session_manager().handle_upgrade(req, socket, head)
-                } else if (is_message) {
-                    messages.session_manager().handle_upgrade(req, socket, head)
-                }
+                done(is_user_authenticated(req))
             })
-        })
+        }))
 
         start_http_server()
     } catch (error) {

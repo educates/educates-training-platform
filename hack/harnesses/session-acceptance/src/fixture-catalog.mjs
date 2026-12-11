@@ -4,7 +4,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { readExpectedActionResults } from "./actions.mjs";
-import { parseVersion, versionAtLeast } from "./install.mjs";
+import { versionAtLeast } from "./install.mjs";
 import { readProbeDefinitions } from "./probes.mjs";
 import { readExpectedLines } from "./terminal.mjs";
 import { isPlainObject, readRegularExpression } from "./validation.mjs";
@@ -90,9 +90,12 @@ function regularExpressions(value, key) {
   return value.map((r, i) => readRegularExpression(r, `${key}[${i}]`));
 }
 
+// platformVersion checks the since key of a fixture.json, a release of the
+// platform, as "4.0" or "4.0.1": a version read from an install may carry a
+// v or a pre-release, but the version a fixture needs never does.
 function platformVersion(value) {
   if (value === undefined) return null;
-  if (typeof value !== "string" || !parseVersion(value)) {
+  if (typeof value !== "string" || !/^\d+\.\d+(\.\d+)?$/.test(value)) {
     throw new Error(`since must be a platform version such as "4.0", not ${JSON.stringify(value)}`);
   }
   return value;

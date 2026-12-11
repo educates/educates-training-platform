@@ -55,6 +55,14 @@ test("probes, expected terminal lines and the version a fixture needs are read",
   assert.equal(f.since, "4.0");
 });
 
+test("the version a fixture needs is a release, of a major and a minor version and maybe a patch", () => {
+  const fixtures = loaded({ "needs-minor": { since: "4.0" }, "needs-patch": { since: "4.0.1" } });
+  assert.deepEqual(
+    fixtures.map((f) => f.since),
+    ["4.0", "4.0.1"],
+  );
+});
+
 test("an expected line naming a page is read with the page and how long the walk waits for it after the page", () => {
   const [f] = loaded({
     "lab-container-basics": {
@@ -160,6 +168,8 @@ for (const [why, meta, message] of [
   ["an ignored line that is not a regular expression", { ignoreTerminalLines: ["[a-"] }, /ignoreTerminalLines\[0\] is not a regular expression/],
   ["a version given as a number", { since: 4.0 }, /since must be a platform version such as "4\.0"/],
   ["a version that is not one", { since: "latest" }, /since must be a platform version such as "4\.0"/],
+  ["a version with a v before it", { since: "v4.0" }, /since must be a platform version such as "4\.0", not "v4\.0"/],
+  ["a version naming a pre-release", { since: "4.1-rc.2" }, /since must be a platform version such as "4\.0", not "4\.1-rc\.2"/],
   ["packages that are not a list", { packages: "packages/greeter" }, /packages must be a list of directories of the workshop files/],
   ["a package that is not a path", { packages: [7] }, /packages\[0\] must be a directory of the workshop files/],
   ["a package outside the workshop files", { packages: ["../greeter"] }, /packages\[0\] must be a directory of the workshop files/],

@@ -72,3 +72,208 @@ test("a 3.x install takes the run's website theme only when its configuration na
 test("a version 4 install takes the run's website theme without a check, since the run names it in the SessionManager", () => {
   assert.doesNotThrow(() => VERSION_4.themeNaming.checkInstall({ themeDataRefs: null }, "session-acceptance-theme"));
 });
+
+// fakeCluster returns a cluster holding objects, each under the kubectl
+// arguments that get it, without '-o json'. kubectlJson returns the object
+// and kubectl prints it as JSON; for an object it doesn't hold, kubectlJson
+// throws and kubectl fails, as kubectl does for one the cluster lacks.
+function fakeCluster(objects) {
+  const notFound = (args) => `Error from server (NotFound): ${args.join(" ")} not found`;
+  return {
+    description: "the cluster of kube context kind-educates",
+    async kubectlJson(args) {
+      const key = args.join(" ");
+      if (!(key in objects)) throw new Error(`kubectl ${key} -o json failed (exit 1): ${notFound(args)}`);
+      return objects[key];
+    },
+    async kubectl(args) {
+      const key = args.join(" ").replace(/ -o json$/, "");
+      if (!(key in objects)) return { code: 1, stdout: "", stderr: notFound(args) };
+      return { code: 0, stdout: JSON.stringify(objects[key]), stderr: "" };
+    },
+  };
+}
+
+const CLUSTER_CONFIG = "get educatesclusterconfigs.config.educates.dev cluster";
+const SESSION_MANAGER = "get sessionmanagers.platform.educates.dev cluster";
+
+// clusterConfig returns an EducatesClusterConfig publishing ingress in its
+// status.
+function clusterConfig(ingress) {
+  return { apiVersion: "config.educates.dev/v1alpha1", kind: "EducatesClusterConfig", metadata: { name: "cluster" }, status: { phase: "Ready", ingress } };
+}
+
+const PUBLISHED_INGRESS = {
+  domain: "labs-dev.educates.test",
+  ingressClassName: "contour",
+  protocol: "https",
+  wildcardCertificateSecretRef: { name: "educates-wildcard-tls", namespace: "educates" },
+  caCertificateSecretRef: { name: "educates-ingress-ca", namespace: "educates" },
+};
+
+test("a version 4 install is read from its EducatesClusterConfig's status.ingress and its SessionManager's status.installedVersion", async () => {
+  const cluster = fakeCluster({
+    [CLUSTER_CONFIG]: clusterConfig(PUBLISHED_INGRESS),
+    [SESSION_MANAGER]: { kind: "SessionManager", metadata: { name: "cluster" }, status: { phase: "Ready", installedVersion: "4.0.0-alpha.15" } },
+  });
+  assert.deepEqual(await VERSION_4.readInstall(cluster), {
+    domain: "labs-dev.educates.test",
+    protocol: "https",
+    ingressFrom: "the EducatesClusterConfig's status.ingress",
+    installedVersion: "4.0.0-alpha.15",
+    themeDataRefs: null,
+  });
+});
+
+test("a version 4 install whose SessionManager can't be read, or records no version, is read without a version", async () => {
+  for (const sessionManager of [{}, { [SESSION_MANAGER]: { kind: "SessionManager", metadata: { name: "cluster" }, status: { phase: "Pending" } } }]) {
+    const install = await VERSION_4.readInstall(fakeCluster({ [CLUSTER_CONFIG]: clusterConfig(PUBLISHED_INGRESS), ...sessionManager }));
+    assert.equal(install.domain, "labs-dev.educates.test");
+    assert.equal(install.installedVersion, null);
+  }
+});
+
+test("a version 4 install whose EducatesClusterConfig publishes no ingress yet is refused", async () => {
+  for (const ingress of [undefined, { ...PUBLISHED_INGRESS, domain: "" }, { ...PUBLISHED_INGRESS, protocol: "" }]) {
+    await assert.rejects(
+      VERSION_4.readInstall(fakeCluster({ [CLUSTER_CONFIG]: clusterConfig(ingress) })),
+      { message: "the EducatesClusterConfig of the cluster of kube context kind-educates publishes no ingress domain and protocol yet" },
+    );
+  }
+});
+
+const V3_SESSION_MANAGER = "-n educates get deployment session-manager";
+const V3_INSTALL_CONFIG = "-n educates get secret educates-config-ver-2";
+
+// v3SessionManager is the session-manager Deployment of a 3.8.0 install,
+// whose config volume kapp points at the second version of the install
+// configuration Secret.
+const v3SessionManager = {
+  apiVersion: "apps/v1",
+  kind: "Deployment",
+  metadata: { name: "session-manager", namespace: "educates" },
+  spec: {
+    template: {
+      spec: {
+        serviceAccountName: "session-manager",
+        containers: [
+          {
+            name: "operator",
+            image: "ghcr.io/educates/educates-session-manager:3.8.0",
+            volumeMounts: [
+              { name: "config", mountPath: "/opt/app-root/config/" },
+              { name: "token", mountPath: "/var/run/secrets/kubernetes.io/serviceaccount", readOnly: true },
+            ],
+          },
+        ],
+        volumes: [
+          { name: "config", secret: { secretName: "educates-config-ver-2" } },
+          { name: "token", secret: { secretName: "session-manager-token" } },
+        ],
+      },
+    },
+  },
+};
+
+// v3InstallConfig returns the install configuration a 3.8.0 install renders
+// from its data values for the domain v38.educates.test, with the given
+// clusterIngress.tlsCertificateRef, and naming the run's website theme.
+function v3InstallConfig({ tlsCertificateRef }) {
+  return `version: 3.8.0
+operator:
+  namespace: educates
+sessionManager:
+  clusterAdmin: true
+imageRegistry:
+  host: ""
+  namespace: ""
+imageVersions: []
+clusterRuntime:
+  class: ""
+clusterIngress:
+  domain: v38.educates.test
+  class: ""
+  protocol: ""
+  tlsCertificate:
+    tls.crt: ""
+    tls.key: ""
+  tlsCertificateRef:
+    namespace: ${JSON.stringify(tlsCertificateRef.namespace)}
+    name: ${JSON.stringify(tlsCertificateRef.name)}
+  caCertificate:
+    ca.crt: ""
+  caCertificateRef:
+    namespace: ""
+    name: ""
+  caNodeInjector:
+    enabled: false
+sessionCookies:
+  domain: ""
+clusterSecurity:
+  policyEngine: kyverno
+workshopSecurity:
+  rulesEngine: kyverno
+websiteStyling:
+  workshopDashboard:
+    html: ""
+    script: ""
+    style: ""
+  defaultTheme: ""
+  themeDataRefs:
+  - name: session-acceptance-theme
+    namespace: session-acceptance-theme
+`;
+}
+
+// v3InstallConfigSecret returns the install configuration Secret of a 3.x
+// install holding data, each key's text base64-encoded.
+function v3InstallConfigSecret(data) {
+  return {
+    apiVersion: "v1",
+    kind: "Secret",
+    metadata: { name: "educates-config-ver-2", namespace: "educates" },
+    type: "Opaque",
+    data: Object.fromEntries(Object.entries(data).map(([key, text]) => [key, Buffer.from(text).toString("base64")])),
+  };
+}
+
+test("a 3.x install is read from the install configuration Secret its session-manager Deployment mounts", async () => {
+  const config = v3InstallConfig({ tlsCertificateRef: { namespace: "educates-secrets", name: "v38.educates.test-tls" } });
+  const cluster = fakeCluster({
+    [V3_SESSION_MANAGER]: v3SessionManager,
+    [V3_INSTALL_CONFIG]: v3InstallConfigSecret({ "educates-operator-config.yaml": config, "kyverno-policies.yaml": "[]\n" }),
+  });
+  assert.deepEqual(await VERSION_3.readInstall(cluster), {
+    domain: "v38.educates.test",
+    protocol: "https",
+    ingressFrom:
+      "the session manager's install configuration, Secret educates/educates-config-ver-2: the domain from clusterIngress.domain, " +
+      "the protocol from clusterIngress.tlsCertificateRef, which names a TLS certificate",
+    installedVersion: null,
+    themeDataRefs: [{ name: "session-acceptance-theme", namespace: "session-acceptance-theme" }],
+  });
+});
+
+test("a 3.x install whose configuration names no TLS certificate is read as served over HTTP", async () => {
+  const config = v3InstallConfig({ tlsCertificateRef: { namespace: "", name: "" } });
+  const cluster = fakeCluster({
+    [V3_SESSION_MANAGER]: v3SessionManager,
+    [V3_INSTALL_CONFIG]: v3InstallConfigSecret({ "educates-operator-config.yaml": config }),
+  });
+  const install = await VERSION_3.readInstall(cluster);
+  assert.equal(install.protocol, "http");
+  assert.equal(
+    install.ingressFrom,
+    "the session manager's install configuration, Secret educates/educates-config-ver-2: the domain from clusterIngress.domain, " +
+      "the protocol from clusterIngress, which has no TLS certificate",
+  );
+});
+
+test("a 3.x install whose configuration Secret holds no install configuration is refused", async () => {
+  for (const data of [{ "kyverno-policies.yaml": "[]\n" }, { "educates-operator-config.yaml": "" }]) {
+    const cluster = fakeCluster({ [V3_SESSION_MANAGER]: v3SessionManager, [V3_INSTALL_CONFIG]: v3InstallConfigSecret(data) });
+    await assert.rejects(VERSION_3.readInstall(cluster), {
+      message: "the session manager's install configuration, Secret educates/educates-config-ver-2, holds no educates-operator-config.yaml",
+    });
+  }
+});

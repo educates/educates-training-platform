@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { VERSION_3, VERSION_4, platformFromCrds } from "./platforms.mjs";
+import { VERSION_3, VERSION_4, describeInstall, platformFromCrds } from "./platforms.mjs";
 
 // crds lists CRD names as 'kubectl get crds -o name' prints them.
 function crds(...names) {
@@ -71,6 +71,49 @@ test("a 3.x install takes the run's website theme only when its configuration na
 
 test("a version 4 install takes the run's website theme without a check, since the run names it in the SessionManager", () => {
   assert.doesNotThrow(() => VERSION_4.themeNaming.checkInstall({ themeDataRefs: null }, "session-acceptance-theme"));
+});
+
+// What the CLIs print for their platform's cliVersionArgs, captured from the
+// released 3.8.0 CLI's 'educates version' and the 4.0.0-alpha.15 CLI's
+// 'educates version --full': both print their version on standard error.
+const CLI_3_8_0 = { stdout: "", stderr: "3.8.0\n" };
+const CLI_4_ALPHA_15 = { stdout: "", stderr: "4.0.0-alpha.15 [commit: 2a8c3f0 (2026-12-05)]\n" };
+
+test("a 3.x install driven by its release's CLI takes that CLI's version, which the CLI prints on standard error", () => {
+  assert.deepEqual(describeInstall(VERSION_3, { installedVersion: null, cli: "/bin/educates3", cliOutput: CLI_3_8_0, authenticatedMirror: false }), {
+    cliVersion: "3.8.0",
+    version: "3.8.0",
+    versionFrom: "the 3.x CLI's version, as a 3.x install records none",
+    description: "Educates 3.8.0, a 3.x install",
+  });
+});
+
+test("a version 4 install takes the version its SessionManager records, and the CLI's full version is kept as the CLI's", () => {
+  assert.deepEqual(describeInstall(VERSION_4, { installedVersion: "4.0.0-alpha.14", cli: "/bin/educates", cliOutput: CLI_4_ALPHA_15, authenticatedMirror: false }), {
+    cliVersion: "4.0.0-alpha.15 [commit: 2a8c3f0 (2026-12-05)]",
+    version: "4.0.0-alpha.14",
+    versionFrom: "the SessionManager's status.installedVersion",
+    description: "Educates 4.0.0-alpha.14, a version 4 install",
+  });
+});
+
+test("a 3.x install driven by a CLI printing no 3.x version is refused, naming what the CLI printed", () => {
+  for (const [cliOutput, printed] of [
+    [{ stdout: "", stderr: "4.0.0-alpha.15\n" }, "4.0.0-alpha.15"],
+    [{ stdout: "", stderr: "" }, "unknown"],
+  ]) {
+    assert.throws(
+      () => describeInstall(VERSION_3, { installedVersion: null, cli: "/bin/educates", cliOutput, authenticatedMirror: false }),
+      { message: `the cluster runs Educates 3.x, which the 3.x CLI of its release drives: pass it with --cli; /bin/educates reports "${printed}"` },
+    );
+  }
+});
+
+test("an authenticated mirror is refused on a 3.x install, and taken on a version 4 install", () => {
+  assert.throws(() => describeInstall(VERSION_3, { installedVersion: null, cli: "/bin/educates3", cliOutput: CLI_3_8_0, authenticatedMirror: true }), {
+    message: "--authenticated-mirror needs Educates version 4: a 3.x install takes its image pull secrets when it is deployed",
+  });
+  assert.doesNotThrow(() => describeInstall(VERSION_4, { installedVersion: "4.0.0-alpha.15", cli: "/bin/educates", cliOutput: CLI_4_ALPHA_15, authenticatedMirror: true }));
 });
 
 // fakeCluster returns a cluster holding objects, each under the kubectl

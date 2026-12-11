@@ -123,6 +123,22 @@ export const VERSION_3 = {
   },
 };
 
+// describeInstall returns what a run on the platform takes from the install
+// and the CLI driving it: the CLI's version, from what the CLI printed for
+// the platform's cliVersionArgs, on standard error as both platforms' CLIs
+// print it, the install's version and where it was taken from, and the
+// install's description. It refuses an install whose version the platform
+// can't take, and an authenticated mirror the platform can't give the
+// install.
+export function describeInstall(platform, { installedVersion, cli, cliOutput, authenticatedMirror }) {
+  const cliVersion = (cliOutput.stderr || cliOutput.stdout).trim() || "unknown";
+  const install = platform.installVersion({ installedVersion, cliVersion, cli });
+  if (authenticatedMirror && !platform.authenticatedMirror) {
+    throw new Error("--authenticated-mirror needs Educates version 4: a 3.x install takes its image pull secrets when it is deployed");
+  }
+  return { cliVersion, version: install.version, versionFrom: install.from, description: `Educates ${install.version}, a ${platform.name} install` };
+}
+
 // platformFromCrds returns the platform a cluster runs, from its CRD names as
 // 'kubectl get crds -o name' prints them.
 export function platformFromCrds(output) {

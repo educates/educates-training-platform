@@ -13,6 +13,7 @@ import { applicableFixtures, loadFixtures } from "./fixture-catalog.mjs";
 import { runFixture } from "./fixture.mjs";
 import { onInterrupt, once } from "./interrupt.mjs";
 import { AuthenticatedMirror } from "./mirror.mjs";
+import { describeInstall } from "./platforms.mjs";
 import { deployPortal, removePortal, robotCredentials } from "./portal.mjs";
 import { markdownReport, summaryTable } from "./report.mjs";
 import { WebsiteTheme } from "./theme.mjs";
@@ -167,13 +168,11 @@ async function main() {
       : new LocalCluster({ name: values["local-cluster"] ?? process.env.EDUCATES_LOCAL_CLUSTER ?? "", cli });
   await refusedAsUsage(() => cluster.resolve());
   const { platform } = cluster;
-  const version = await mustRun(cli, platform.cliVersionArgs);
-  const cliVersion = (version.stderr || version.stdout).trim() || "unknown";
-  const install = await refusedAsUsage(() => platform.installVersion({ installedVersion: cluster.installedVersion, cliVersion, cli }));
-  if (values["authenticated-mirror"] && !platform.authenticatedMirror) {
-    throw new UsageError("--authenticated-mirror needs Educates version 4: a 3.x install takes its image pull secrets when it is deployed");
-  }
-  const installDescription = `Educates ${install.version}, a ${platform.name} install`;
+  const cliOutput = await mustRun(cli, platform.cliVersionArgs);
+  const install = await refusedAsUsage(() =>
+    describeInstall(platform, { installedVersion: cluster.installedVersion, cli, cliOutput, authenticatedMirror: values["authenticated-mirror"] }),
+  );
+  const { cliVersion, description: installDescription } = install;
   say(`Driving ${cluster.description} (${cluster.context}), ${installDescription}: ${cluster.protocol}://*.${cluster.domain} through ${cluster.reachedThrough}`);
 
   const theme = new WebsiteTheme({ cluster, portal: values.portal, log: say });
@@ -210,7 +209,7 @@ async function main() {
   const run = {
     cluster,
     installDescription,
-    installVersionFrom: install.from,
+    installVersionFrom: install.versionFrom,
     notApplicable,
     cli,
     cliVersion,

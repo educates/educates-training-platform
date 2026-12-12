@@ -70,6 +70,10 @@ Although pod security standards are the proposed future solution to this problem
 
 As such, for standard Kubernetes clusters it is recommended that neither pod security policies or pod security standards be used. The recommended cluster security policy enforcement engine when using Educates is instead the third party solution [Kyverno](https://kyverno.io/). You therefore need to have Kyverno installed. You do not need to configure Kyverno as Educates will provide the security policies for it when enforcing cluster level security requirements.
 
+When Kyverno is the cluster security policy engine, Educates applies the ``baseline`` and ``restricted`` profiles of the Pod Security Standards as Kyverno policies, which admit and reject the pods of a session namespace as the Pod Security admission built into Kubernetes does at the same level. The policies also check the workloads which create pods, such as deployments and jobs, so a workload whose pods would be rejected is itself rejected when it is created.
+
+Note that the Kyverno policies follow the Pod Security Standards of Kubernetes 1.35 and later. On an earlier Kubernetes version they admit a pod which sets ``spec.hostUsers`` to ``false`` and runs as ``root``, which the Pod Security admission of that version rejects.
+
 When Kyverno is the cluster security policy engine, the Pod Security admission built into Kubernetes still checks pods independently of Kyverno, at the default level the cluster's administrator configured, which is ``privileged`` unless changed. Educates labels the namespace of each workshop environment, in which its workshop session pods run, with ``pod-security.kubernetes.io/enforce: privileged``, so that a stricter default level does not reject workshop session pods which need privileges, such as those with Docker enabled.
 
 Educates does not label the namespaces of training portals or workshop sessions, so the cluster's default level applies to them. If the default level is stricter than ``privileged``, a workshop whose ``session.namespaces.security.policy`` allows more than that level is still limited to it in its session namespaces.

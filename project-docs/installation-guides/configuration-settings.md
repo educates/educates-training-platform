@@ -251,6 +251,8 @@ educatesClusterConfig:
 
 In `Managed` mode, `educatesClusterConfig.policyEnforcement` is required. Workshop security is enforced by Kyverno, and both the `clusterPolicy` and the `workshopPolicy` engines default to `Kyverno`, so whenever either engine is `Kyverno` the `kyverno` block must say how Kyverno is provided. With `Bundled` the operator installs it, and with `External` it uses a Kyverno already installed in the cluster.
 
+Note that an `External` Kyverno must be version 1.19.1 or later. This is because the security policies Educates gives it are written for that version, and an earlier one may not enforce them.
+
 Setting both engines to `None` runs Educates without workshop security, which is only acceptable for trusted users (see [cluster requirements](cluster-requirements)). A spec that leaves out either block fails validation before any cluster service is installed, with the `ValidationSucceeded` condition of the `EducatesClusterConfig` naming the missing field.
 
 ```yaml

@@ -74,7 +74,8 @@ async function readFromInstallConfig(cluster) {
 // - installVersion({ installedVersion, cliVersion, cli }): the version of the
 //   install, which a fixture's since is compared with, and where it was
 //   taken from, from the version the install records or the CLI's;
-// - themeNaming: how the run's website theme is named to the install;
+// - themeNaming: how the run's website theme is named to the install, of
+//   theme.mjs;
 // - authenticatedMirror: whether the run can give the install an
 //   authenticated registry mirror.
 
@@ -128,14 +129,10 @@ export const VERSION_3 = {
 // the platform's cliVersionArgs, on standard error as both platforms' CLIs
 // print it, the install's version and where it was taken from, and the
 // install's description. It refuses an install whose version the platform
-// can't take, and an authenticated mirror the platform can't give the
-// install.
-export function describeInstall(platform, { installedVersion, cli, cliOutput, authenticatedMirror }) {
+// can't take.
+export function describeInstall(platform, { installedVersion, cli, cliOutput }) {
   const cliVersion = (cliOutput.stderr || cliOutput.stdout).trim() || "unknown";
   const install = platform.installVersion({ installedVersion, cliVersion, cli });
-  if (authenticatedMirror && !platform.authenticatedMirror) {
-    throw new Error("--authenticated-mirror needs Educates version 4: a 3.x install takes its image pull secrets when it is deployed");
-  }
   return { cliVersion, version: install.version, versionFrom: install.from, description: `Educates ${install.version}, a ${platform.name} install` };
 }
 

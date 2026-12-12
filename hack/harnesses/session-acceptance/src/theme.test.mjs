@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { VERSION_3 } from "./platforms.mjs";
+import { VERSION_3, VERSION_4 } from "./platforms.mjs";
 import { WebsiteTheme } from "./theme.mjs";
 
 const THEME = "session-acceptance-theme";
@@ -18,7 +18,7 @@ function v3Cluster() {
   const noSessionManager = (args) => `error: the server doesn't have a resource type "${args.find((a) => a.startsWith("sessionmanagers")) ?? ""}"`;
   return {
     platform: VERSION_3,
-    themeDataRefs,
+    install: { themeDataRefs },
     namespaces,
     async kubectl(args, options) {
       const command = args.join(" ");
@@ -54,6 +54,11 @@ function v3Cluster() {
     },
   };
 }
+
+test("a version 4 install takes the run's website theme without a check, since the run names it in the SessionManager", () => {
+  const cluster = { platform: VERSION_4, install: { themeDataRefs: null } };
+  assert.doesNotThrow(() => new WebsiteTheme({ cluster, portal: "session-acceptance", log: () => {} }).checkInstall());
+});
 
 test("a 3.x install takes the run's website theme from its own namespace into educates, and the run names it to no SessionManager", async () => {
   const cluster = v3Cluster();

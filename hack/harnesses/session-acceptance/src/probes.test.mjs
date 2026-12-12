@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import http from "node:http";
 import { test } from "node:test";
+import { fakeClock } from "./fake-clock.mjs";
 import {
   describeProbeExpected,
   describeProbeObserved,
@@ -157,12 +158,6 @@ test("no answer fails", () => {
   assert.equal(judgeProbe(BLOG, observed), false);
 });
 
-// fakeClock is a clock that moves only when the probe sleeps or sends.
-function fakeClock({ sendMs = 0 } = {}) {
-  let t = 0;
-  return { now: () => t, sleep: async (ms) => void (t += ms), tick: () => void (t += sendMs) };
-}
-
 test("a probe is retried until an answer passes", async () => {
   const answers = [{ error: "connect ECONNREFUSED 10.10.10.1:80" }, { status: 503, body: "no healthy upstream" }, { status: 200, body: "Educates Blog" }];
   const clock = fakeClock();
@@ -173,11 +168,11 @@ test("a probe is retried until an answer passes", async () => {
 });
 
 test("a probe that never passes is judged on its last answer once the deadline passes", async () => {
-  const clock = fakeClock({ sendMs: 1000 });
+  const clock = fakeClock();
   let sent = 0;
   const send = async () => {
     sent++;
-    clock.tick();
+    clock.advance(1000);
     return sent < 3 ? { error: "no answer within 15s" } : { status: 301, location: "https://blog-s-1.labs-dev.educates.test/", body: "" };
   };
   const r = await probeUntil(BLOG, send, { deadlineMs: 60_000, intervalMs: 5000, now: clock.now, sleep: clock.sleep });
@@ -216,6 +211,39 @@ test("probes are sent after the page they name and the others after the walk, an
       ["http://c.test/", "09-never", false, 0, null, "not sent: the walk did not finish the page 09-never"],
     ],
   );
+});
+
+test("the probes a fixture that failed never sent are recorded as not sent, and failed, each once", async () => {
+  const probes = [
+    { ...BLOG, url: "http://a.test/", after: "02-next" },
+    { ...BLOG, url: "http://b.test/", after: null },
+    { ...BLOG, url: "http://c.test/", after: "09-never" },
+  ];
+  const sent = [];
+  const checks = probeChecks({
+    probes,
+    send: async (p) => {
+      sent.push(p.url);
+      return { status: 200, body: "<title>Educates Blog</title>" };
+    },
+  });
+  await checks.afterPage("02-next");
+  checks.abandon();
+  checks.abandon();
+  assert.deepEqual(sent, ["http://a.test/"]);
+  const notSent = "not sent: the fixture failed before the probe was due";
+  assert.deepEqual(
+    checks.results.map((r) => [r.url, r.passed, r.attempts, r.observed.error]),
+    [
+      ["http://a.test/", true, 1, null],
+      ["http://b.test/", false, 0, notSent],
+      ["http://c.test/", false, 0, notSent],
+    ],
+  );
+  assert.deepEqual(probeProblems(checks.results), [
+    `probe: GET http://b.test/ from this host: expected HTTP 200 with "Educates Blog" in the body, observed ${notSent}`,
+    `probe: GET http://c.test/ from this host after 09-never: expected HTTP 200 with "Educates Blog" in the body, observed ${notSent}`,
+  ]);
 });
 
 test("a failed probe is a problem of the fixture, naming what it expected and observed", async () => {
@@ -271,6 +299,14 @@ test("a URL template is expanded with the session's values", () => {
     "https://session-acceptance-w01-s001.labs-dev.educates.test/ns/session-acceptance-w01-s001?x=session-acceptance-w01-s001",
   );
   assert.equal(expandUrl("http://example.test/", VALUES), "http://example.test/");
+});
+
+test("a URL template keeps the variables it is given no value for, as those of a session never requested", () => {
+  const cluster = { ingress_domain: VALUES.ingress_domain, ingress_protocol: VALUES.ingress_protocol };
+  assert.equal(expandUrl("$(ingress_protocol)://$(session_name).$(ingress_domain)/ns/$(session_namespace)", cluster), "https://$(session_name).labs-dev.educates.test/ns/$(session_namespace)");
+  const [probe] = fixtureProbes([{ url: "http://blog-$(session_namespace).$(ingress_domain)/", from: "host", after: null, status: 200, marker: "Educates Blog" }], cluster);
+  assert.equal(probe.url, "http://blog-$(session_namespace).labs-dev.educates.test/");
+  assert.equal(probe.protocol, "http");
 });
 
 test("a fixture's probes are built from its definitions, each with its URL and protocol", () => {

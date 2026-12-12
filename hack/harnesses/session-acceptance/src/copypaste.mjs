@@ -4,7 +4,7 @@
 // and paste shortcut is pressed and what a workshop user would observe is
 // judged against the key behaviour each platform's terminals follow.
 
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+import { sleep } from "./timing.mjs";
 
 // The platforms the dashboard is loaded under: navigator.platform as each
 // reports it, which is what the dashboard tells platforms apart by, the

@@ -9,24 +9,9 @@ cluster, then fetches it with `curl` over `http://`.
 
 The vcluster CLI comes from the vcluster extension package, which the workshop
 definition in `resources/workshop.yaml` declares as an image of a pinned
-version, and which needs Educates 4.0 or later. The workshop creates the virtual
-cluster from the chart of the CLI's version.
-
-The session objects create the service account the virtual cluster runs as,
-labelled so that the vcluster Helm release can adopt it, and bind the `edit`
-cluster role to it. In the session namespace, they also grant it what the
-syncer of the virtual cluster needs beyond `edit`, such as updating the status
-of the pods it syncs and resizing them, which the vcluster chart's own Role
-would grant. The workshop turns that Role off, since the workshop user can't
-grant what they don't hold.
-
-The workshop leaves the session token on, since the CLI installs the virtual
-cluster with the workshop user's access to the session namespace.
-
-The workshop asks for the `x-large` budget. This is because the control plane of
-the virtual cluster has a memory limit of 4Gi, all that the `large` budget
-allows, which would leave no room for the pods the virtual cluster syncs to the
-session namespace.
+version, and which needs Educates 4.0 or later. The comments in the definition
+say why it asks for the `x-large` budget and leaves the session token on, and
+what each of its session objects is for.
 
 To run the sample, publish its workshop files to the local image registry and
 deploy it to a training portal from this directory:

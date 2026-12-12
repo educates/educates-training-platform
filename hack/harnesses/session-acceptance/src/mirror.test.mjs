@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { AuthenticatedMirror, htpasswdEntry, mirrorOf, pullSecret } from "./mirror.mjs";
-import { VERSION_3 } from "./platforms.mjs";
+import { VERSION_3, VERSION_4 } from "./platforms.mjs";
 
 // fakeHtpasswd writes an executable standing for htpasswd, removed when the
 // test ends, and returns its path.
@@ -67,6 +67,14 @@ test("an image naming no registry is mirrored from Docker Hub", () => {
     image: "localhost:31234/envoyproxy/envoy:v1.31.5",
     upstream: "https://registry-1.docker.io",
   });
+});
+
+test("an authenticated mirror is refused on a 3.x install, and taken on a version 4 install", () => {
+  const mirror = (platform) => new AuthenticatedMirror({ cluster: { platform }, portal: "session-acceptance", log: () => {} });
+  assert.throws(() => mirror(VERSION_3).checkInstall(), {
+    message: "--authenticated-mirror needs Educates version 4: a 3.x install takes its image pull secrets when it is deployed",
+  });
+  assert.doesNotThrow(() => mirror(VERSION_4).checkInstall());
 });
 
 test("a 3.x install, which a run never gives a mirror, has no mirror to remove, and removing it asks the cluster nothing", async () => {

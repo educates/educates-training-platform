@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { ContextCluster, LocalCluster, contextWorkshopVersion } from "./cluster.mjs";
+import { ContextCluster, LocalCluster, contextRunTag } from "./cluster.mjs";
 import { VERSION_3, VERSION_4 } from "./platforms.mjs";
 
 // LIST is what 'educates local cluster list' prints with the default local
@@ -69,7 +69,7 @@ test("the default local cluster resolves to the router address", async (t) => {
   assert.equal(c.domain, "educates.test");
   assert.equal(c.protocol, "https");
   assert.equal(c.platform, VERSION_4);
-  assert.equal(c.installedVersion, "4.0.0-alpha.1");
+  assert.equal(c.install.installedVersion, "4.0.0-alpha.1");
 });
 
 test("a named local cluster resolves to the router address", async (t) => {
@@ -122,13 +122,14 @@ websiteStyling:
   assert.equal(c.domain, "v38.educates.test");
   assert.equal(c.protocol, "https");
   assert.equal(
-    c.ingressFrom,
+    c.install.ingressFrom,
     "the session manager's install configuration, Secret educates/educates-config-ver-1: the domain from clusterIngress.domain, " +
       "the protocol from clusterIngress.tlsCertificateRef, which names a TLS certificate",
   );
-  assert.deepEqual(c.themeDataRefs, [{ name: "session-acceptance-theme", namespace: "session-acceptance-theme" }]);
+  assert.deepEqual(c.install.themeDataRefs, [{ name: "session-acceptance-theme", namespace: "session-acceptance-theme" }]);
   assert.equal(c.ingressAddress, "127.0.0.1");
-  assert.equal(c.workshopVersion, "v3-kind-educates");
+  assert.equal(c.runTag, "v3-kind-educates");
+  assert.equal(c.selectedWith, "--context and --ingress-address");
 });
 
 test("a cluster selected by its context whose CRDs can't be listed is refused, with kubectl's message", async () => {
@@ -145,18 +146,19 @@ test("a cluster selected by its context runs CLI commands with its kube context"
   assert.equal(stdout.trim(), `cluster portal delete --portal p --kubeconfig ${path.join(os.homedir(), ".kube", "config")} --context kind-educates`);
 });
 
-test("a local cluster's fixture images are tagged with its name, or default", () => {
-  assert.equal(new LocalCluster({ name: "", cli: "educates" }).workshopVersion, "default");
-  assert.equal(new LocalCluster({ name: "labs-dev", cli: "educates" }).workshopVersion, "labs-dev");
+test("a local cluster's run tag, which its fixture images are tagged with, is its name, or default", () => {
+  assert.equal(new LocalCluster({ name: "", cli: "educates" }).runTag, "default");
+  assert.equal(new LocalCluster({ name: "labs-dev", cli: "educates" }).runTag, "labs-dev");
+  assert.equal(new LocalCluster({ name: "labs-dev", cli: "educates" }).selectedWith, "--local-cluster");
 });
 
-test("a cluster selected by its context tags fixture images with the platform's major version and the context", () => {
-  assert.equal(contextWorkshopVersion("3", "kind-educates"), "v3-kind-educates");
+test("the run tag of a cluster selected by its context is the platform's major version and the context, as an image tag", () => {
+  assert.equal(contextRunTag("3", "kind-educates"), "v3-kind-educates");
   assert.equal(
-    contextWorkshopVersion("4", "arn:aws:eks:eu-west-1:123456789012:cluster/workshops"),
+    contextRunTag("4", "arn:aws:eks:eu-west-1:123456789012:cluster/workshops"),
     "v4-arn-aws-eks-eu-west-1-123456789012-cluster-workshops",
   );
-  const long = contextWorkshopVersion("4", `gke_${"x".repeat(200)}`);
+  const long = contextRunTag("4", `gke_${"x".repeat(200)}`);
   assert.equal(long.length, 128);
   assert.match(long, /^v4-gke_x+$/);
 });

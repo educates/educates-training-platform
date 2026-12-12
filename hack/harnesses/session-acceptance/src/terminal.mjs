@@ -1,6 +1,8 @@
 // What the terminals showed during a walk: every line, the lines that count
 // as an error in the workshop, and the lines a fixture expects.
 
+import { pageChecks } from "./page-checks.mjs";
+import { sleep as realSleep } from "./timing.mjs";
 import { isPlainObject, readPageSlug, readRegularExpression } from "./validation.mjs";
 
 // Lines in a terminal that count as an error in the workshop. Commands the
@@ -42,16 +44,13 @@ function readExpectedLine(e, where) {
   return { pattern, after, timeoutMs: e.timeoutSeconds === undefined ? EXPECTED_LINE_TIMEOUT_MS : e.timeoutSeconds * 1000 };
 }
 
-// matchExpectedLines takes the regular expressions a fixture expects the
-// terminals to show and the walk's lines, and returns for each the first
-// line it matched and that line's page, or nulls when none did. As for the
-// error rule, commands the actions typed are not output and never match.
-export function matchExpectedLines(expected, lines) {
-  const output = lines.filter((l) => !TERMINAL_INPUT.test(l.line));
-  return expected.map((r) => {
-    const found = output.find((l) => r.test(l.line));
-    return { pattern: r.source, page: found?.page ?? null, line: found?.line ?? null };
-  });
+// matchExpectedLine takes a regular expression a fixture expects the
+// terminals to show and the walk's lines, and returns the first line it
+// matched and that line's page, or nulls when none did. As for the error
+// rule, commands the actions typed are not output and never match.
+export function matchExpectedLine(pattern, lines) {
+  const found = lines.find((l) => !TERMINAL_INPUT.test(l.line) && pattern.test(l.line));
+  return { pattern: pattern.source, page: found?.page ?? null, line: found?.line ?? null };
 }
 
 // expectedLineChecks judges a fixture's expected lines over its walk.
@@ -65,14 +64,13 @@ export function matchExpectedLines(expected, lines) {
 // wait found it, and a line naming a page the walk never finished as not
 // reached.
 export function expectedLineChecks({ expected, log = () => {}, timing = {} }) {
-  const { intervalMs = EXPECTED_LINE_INTERVAL_MS, now = Date.now, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = timing;
-  const waited = new Map();
+  const { intervalMs = EXPECTED_LINE_INTERVAL_MS, now = Date.now, sleep = realSleep } = timing;
+  const checks = pageChecks(expected);
   return {
     afterPage: async (slug, { lines, collect }) => {
       const started = now();
-      const pending = () => expected.filter((e) => e.after === slug && !waited.has(e));
       for (;;) {
-        for (const e of pending()) {
+        for (const e of checks.dueAfter(slug)) {
           const found = lines.find((l) => l.page === slug && !TERMINAL_INPUT.test(l.line) && e.pattern.test(l.line));
           if (!found && now() < started + e.timeoutMs) continue;
           const result = {
@@ -85,9 +83,9 @@ export function expectedLineChecks({ expected, log = () => {}, timing = {} }) {
             reached: true,
           };
           log("expected-terminal-line-waited", result);
-          waited.set(e, result);
+          checks.settle(e, result);
         }
-        const left = pending();
+        const left = checks.dueAfter(slug);
         if (!left.length) return;
         await sleep(Math.min(intervalMs, Math.min(...left.map((e) => started + e.timeoutMs)) - now()));
         await collect();
@@ -95,9 +93,9 @@ export function expectedLineChecks({ expected, log = () => {}, timing = {} }) {
     },
     results: (lines) =>
       expected.map((e) => {
-        if (e.after === null) return matchExpectedLines([e.pattern], lines)[0];
+        if (e.after === null) return matchExpectedLine(e.pattern, lines);
         const unreached = { pattern: e.pattern.source, after: e.after, page: null, line: null, waitedSeconds: null, timeoutSeconds: e.timeoutMs / 1000, reached: false };
-        return waited.get(e) ?? unreached;
+        return checks.resultOf(e) ?? unreached;
       }),
   };
 }

@@ -11,9 +11,8 @@ import { workshopName } from "./portal.mjs";
 import { fixtureProbes, probeChecks, probeProblems, probeSender, sendFromHost, sendFromSession } from "./probes.mjs";
 import { expectedLineChecks, expectedLineProblems } from "./terminal.mjs";
 import { DASHBOARD_STYLESHEET, PORTAL_STYLESHEET, checkTheme, themeOutcome } from "./theme.mjs";
+import { sleep } from "./timing.mjs";
 import { websocketChecks, websocketProblems } from "./websockets.mjs";
-
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // Session requests are spaced out: the portal has failed a request made in
 // the same second as others with "database is locked".
@@ -46,8 +45,39 @@ export async function runFixture(h, fixture) {
     problems: [],
     notes: [],
   };
+  // A probe's URL names the session, whose namespace is named after it, and
+  // until the session is requested it keeps the session's variables. A probe
+  // from the session runs in a page of the fixture's browser context, which
+  // holds the portal's login from opening the dashboard.
+  const probesFor = (session) =>
+    probeChecks({
+      probes: fixtureProbes(fixture.probes, {
+        session_name: session,
+        session_namespace: session,
+        ingress_domain: h.cluster.domain,
+        ingress_protocol: h.cluster.protocol,
+      }),
+      send: probeSender({
+        host: (url, options) => sendFromHost(h.cluster, url, options),
+        session: (url, options) => sendFromSession(newPage, url, options),
+      }),
+      log,
+    });
+  let probes = probesFor();
+  // reportProbes puts the probes' results in the fixture's result, with a
+  // problem for each that failed.
+  const reportProbes = () => {
+    result.probes = probes.results;
+    result.problems.push(...probeProblems(result.probes));
+  };
   const started = Date.now();
   const finish = () => {
+    // A fixture that failed before it sent its probes records each of them
+    // as not sent, and failed.
+    if (result.features.probes && !result.probes) {
+      probes.abandon();
+      reportProbes();
+    }
     result.seconds = Math.round((Date.now() - started) / 1000);
     result.passed = result.problems.length === 0;
     fs.writeFileSync(path.join(dir, "result.json"), JSON.stringify(result, null, 2));
@@ -110,6 +140,7 @@ export async function runFixture(h, fixture) {
     if (request.status !== 200) throw new Error(`session request failed: HTTP ${request.status} ${request.body.slice(0, 200)}`);
     const details = request.details;
     result.session = details.name;
+    probes = probesFor(details.name);
     log("session-requested", { name: details.name, environment, workshop: details.workshop });
     say(`session ${details.name} requested`);
 
@@ -133,24 +164,6 @@ export async function runFixture(h, fixture) {
     result.kubectl = await kubectlChecks(h.cluster, environment, pod);
     log("kubectl-checks", result.kubectl);
     say(`kubectl checks done, walking the instructions`);
-
-    // The session's namespace is named after the session. A probe from the
-    // session runs in a page of this browser context, which holds the
-    // portal's login from opening the dashboard.
-    const probes = probeChecks({
-      probes: fixtureProbes(fixture.probes, {
-        session_name: details.name,
-        session_namespace: details.name,
-        ingress_domain: h.cluster.domain,
-        ingress_protocol: h.cluster.protocol,
-      }),
-      send: probeSender({
-        host: (url, options) => sendFromHost(h.cluster, url, options),
-        session: (url, options) => sendFromSession(newPage, url, options),
-      }),
-      log,
-    });
-    if (result.features.probes) result.probes = probes.results;
 
     // After a page, the walk waits for the lines expected after it, then
     // sends the probes due after it.
@@ -181,9 +194,9 @@ export async function runFixture(h, fixture) {
     if (result.features.probes) {
       say("sending the probes due at the end of the walk");
       await probes.afterWalk();
+      reportProbes();
       const passed = result.probes.filter((p) => p.passed).length;
       say(`${passed} of ${result.probes.length} probes answered as expected`);
-      result.problems.push(...probeProblems(result.probes));
     }
 
     // The walk leaves the page on the dashboard, served from the session's

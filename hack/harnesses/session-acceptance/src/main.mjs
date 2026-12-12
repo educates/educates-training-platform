@@ -146,37 +146,25 @@ async function main() {
     throw new UsageError("--withhold-pull-secret needs --authenticated-mirror");
   }
   if (values.clean && values.keep) throw new UsageError("--clean and --keep can't be given together");
-  if (values.context !== undefined) {
-    if (!values.context) throw new UsageError("--context needs the name of a kube context");
-    if (values["local-cluster"] !== undefined) throw new UsageError("--context and --local-cluster can't be given together");
-    if (!values["ingress-address"]) throw new UsageError("--context needs --ingress-address, the address the cluster's ingress answers on from this host");
-    if (!net.isIP(values["ingress-address"])) throw new UsageError(`--ingress-address must be an IP address, not '${values["ingress-address"]}'`);
-  } else if (values["ingress-address"] !== undefined) {
-    throw new UsageError("--ingress-address needs --context: a local cluster is reached through the router");
-  }
 
   const cli = resolvePath(values.cli) || defaultCli();
+  const cluster = selectCluster(values, cli);
   if (!fs.existsSync(cli)) throw new UsageError(`no educates CLI at ${cli}; build it or pass --cli`);
   const chrome = resolvePath(values.chrome) || defaultChrome();
   if (!fs.existsSync(chrome)) throw new UsageError(`no Chrome at ${chrome}; pass --chrome or set CHROME_PATH`);
 
   const say = (message) => console.log(`${new Date().toISOString().slice(11, 19)} ${message}`);
 
-  const cluster =
-    values.context !== undefined
-      ? new ContextCluster({ context: values.context, ingressAddress: values["ingress-address"], cli })
-      : new LocalCluster({ name: values["local-cluster"] ?? process.env.EDUCATES_LOCAL_CLUSTER ?? "", cli });
   await refusedAsUsage(() => cluster.resolve());
   const { platform } = cluster;
   const cliOutput = await mustRun(cli, platform.cliVersionArgs);
-  const install = await refusedAsUsage(() =>
-    describeInstall(platform, { installedVersion: cluster.installedVersion, cli, cliOutput, authenticatedMirror: values["authenticated-mirror"] }),
-  );
+  const install = await refusedAsUsage(() => describeInstall(platform, { installedVersion: cluster.install.installedVersion, cli, cliOutput }));
   const { cliVersion, description: installDescription } = install;
   say(`Driving ${cluster.description} (${cluster.context}), ${installDescription}: ${cluster.protocol}://*.${cluster.domain} through ${cluster.reachedThrough}`);
 
   const theme = new WebsiteTheme({ cluster, portal: values.portal, log: say });
   const mirror = new AuthenticatedMirror({ cluster, portal: values.portal, withholdPullSecret: values["withhold-pull-secret"], log: say });
+  if (values["authenticated-mirror"]) await refusedAsUsage(() => mirror.checkInstall());
   // removeAll removes the test portal first, since its sessions use the
   // theme and the mirror, and then the theme and the mirror.
   const removeAll = async () => {
@@ -202,7 +190,7 @@ async function main() {
 
   say(`CLI ${cli} (${cliVersion}), profile ${profileName}, fixtures ${fixtures.map((f) => f.name).join(", ")}`);
 
-  const outDir = resolvePath(values.out) || path.join(HARNESS_DIR, "results", `${timestamp()}-${cluster.workshopVersion}`);
+  const outDir = resolvePath(values.out) || path.join(HARNESS_DIR, "results", `${timestamp()}-${cluster.runTag}`);
   fs.mkdirSync(outDir, { recursive: true });
   const buildDir = path.join(outDir, "build");
 
@@ -236,8 +224,7 @@ async function main() {
     await Promise.all([...browsers].map((b) => b.close().catch(() => {})));
     fs.rmSync(path.join(outDir, "chrome-profile"), { recursive: true, force: true });
     if (values.keep) {
-      const selection = values.context !== undefined ? "--context and --ingress-address" : "--local-cluster";
-      say(`Keeping the test portal ${values.portal}, its website theme and any mirror; remove them with 'run.sh --clean' and the same ${selection}, --cli and --portal`);
+      say(`Keeping the test portal ${values.portal}, its website theme and any mirror; remove them with 'run.sh --clean' and the same ${cluster.selectedWith}, --cli and --portal`);
     } else {
       await removeAll().catch((e) => {
         say(`Removing the test portal, its website theme or the mirror failed: ${e.message}`);
@@ -324,6 +311,22 @@ async function main() {
   console.log("");
   say(`${exitCode === 0 ? "PASS" : "FAIL"}: report in ${path.join(outDir, "report.md")}`);
   return exitCode;
+}
+
+// selectCluster returns the cluster the options select: the cluster of a
+// kube context, reached on the ingress address given with it, or else a
+// local cluster, named or the default one. It refuses options that select
+// neither.
+function selectCluster(values, cli) {
+  if (values.context === undefined) {
+    if (values["ingress-address"] !== undefined) throw new UsageError("--ingress-address needs --context: a local cluster is reached through the router");
+    return new LocalCluster({ name: values["local-cluster"] ?? process.env.EDUCATES_LOCAL_CLUSTER ?? "", cli });
+  }
+  if (!values.context) throw new UsageError("--context needs the name of a kube context");
+  if (values["local-cluster"] !== undefined) throw new UsageError("--context and --local-cluster can't be given together");
+  if (!values["ingress-address"]) throw new UsageError("--context needs --ingress-address, the address the cluster's ingress answers on from this host");
+  if (!net.isIP(values["ingress-address"])) throw new UsageError(`--ingress-address must be an IP address, not '${values["ingress-address"]}'`);
+  return new ContextCluster({ context: values.context, ingressAddress: values["ingress-address"], cli });
 }
 
 // A UsageError is a run that could not start, which exits with status 2 and

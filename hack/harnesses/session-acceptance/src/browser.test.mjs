@@ -73,8 +73,8 @@ for (const [signal, status] of [
   });
 }
 
-// element returns a stand-in for a DOM element, with what describeAction and
-// actionTarget read of one.
+// element returns a stand-in for a DOM element, with what an action markup's
+// describe and target read of one.
 function element({ attributes = {}, dataset = {}, text = "", classes = [], children = {}, next = null } = {}) {
   return {
     getAttribute: (name) => attributes[name] ?? null,
@@ -86,18 +86,20 @@ function element({ attributes = {}, dataset = {}, text = "", classes = [], child
   };
 }
 
-const { ACTION_SELECTORS, actionTarget, describeAction } = await import(BROWSER);
+const { ACTION_MARKUPS } = await import(BROWSER);
+const V4_ACTIONS = ACTION_MARKUPS[VERSION_4.actionMarkup];
+const V3_ACTIONS = ACTION_MARKUPS[VERSION_3.actionMarkup];
 
 test("a version 4 action is a .clickable-action, named by data-handler and clicked on its header", () => {
-  assert.equal(ACTION_SELECTORS[VERSION_4.actionMarkup], ".clickable-action");
+  assert.equal(V4_ACTIONS.selector, ".clickable-action");
   const header = element();
   const action = element({
     attributes: { "data-handler": "terminal:execute" },
     dataset: { actionResult: "success" },
     children: { ".clickable-action__title": element({ text: " Terminal: Execute command in terminal \"1\" " }), ".clickable-action__header": header },
   });
-  assert.deepEqual(describeAction(action, VERSION_4.actionMarkup), { handler: "terminal:execute", title: "Terminal: Execute command in terminal \"1\"", result: "success", form: false });
-  assert.equal(actionTarget(action, VERSION_4.actionMarkup, false), header);
+  assert.deepEqual(V4_ACTIONS.describe(action), { handler: "terminal:execute", title: "Terminal: Execute command in terminal \"1\"", result: "success", form: false });
+  assert.equal(V4_ACTIONS.target(action, false), header);
 });
 
 test("a version 4 action taking its input from a form is submitted through it", () => {
@@ -107,21 +109,21 @@ test("a version 4 action taking its input from a form is submitted through it", 
     dataset: { clickDisabled: "true" },
     children: { ".clickable-action__form [type=submit]": submit },
   });
-  assert.equal(describeAction(action, VERSION_4.actionMarkup).form, true);
-  assert.equal(describeAction(action, VERSION_4.actionMarkup).result, "not run");
-  assert.equal(actionTarget(action, VERSION_4.actionMarkup, true), submit);
+  assert.equal(V4_ACTIONS.describe(action).form, true);
+  assert.equal(V4_ACTIONS.describe(action).result, "not run");
+  assert.equal(V4_ACTIONS.target(action, true), submit);
 });
 
 test("a 3.x action is the .magic-code-block-title before its code block, named by data-action-name and clicked itself", () => {
-  assert.equal(ACTION_SELECTORS[VERSION_3.actionMarkup], ".magic-code-block-title");
+  assert.equal(V3_ACTIONS.selector, ".magic-code-block-title");
   const title = element({
     attributes: { "data-action-name": "terminal:execute" },
     dataset: { actionResult: "failure" },
     text: "Terminal: Execute command in terminal \"1\"",
     next: element({ classes: ["magic-code-block-parent"] }),
   });
-  assert.deepEqual(describeAction(title, VERSION_3.actionMarkup), { handler: "terminal:execute", title: "Terminal: Execute command in terminal \"1\"", result: "failure", form: false });
-  assert.equal(actionTarget(title, VERSION_3.actionMarkup, false), title);
+  assert.deepEqual(V3_ACTIONS.describe(title), { handler: "terminal:execute", title: "Terminal: Execute command in terminal \"1\"", result: "failure", form: false });
+  assert.equal(V3_ACTIONS.target(title, false), title);
 });
 
 test("a 3.x action whose form follows its title is submitted through the form", () => {
@@ -131,6 +133,6 @@ test("a 3.x action whose form follows its title is submitted through the form", 
     text: "Examiner: Submit your name",
     next: element({ classes: ["magic-code-block-form"], children: { "[type=submit]": submit } }),
   });
-  assert.equal(describeAction(title, VERSION_3.actionMarkup).form, true);
-  assert.equal(actionTarget(title, VERSION_3.actionMarkup, true), submit);
+  assert.equal(V3_ACTIONS.describe(title).form, true);
+  assert.equal(V3_ACTIONS.target(title, true), submit);
 });

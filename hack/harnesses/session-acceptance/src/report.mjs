@@ -50,7 +50,6 @@ function websocketsCell(r) {
 
 function probesCell(r) {
   if (!r.features.probes) return "-";
-  if (!r.probes) return "not sent";
   return `${r.probes.filter((p) => p.passed).length} of ${r.probes.length} passed`;
 }
 
@@ -263,7 +262,7 @@ export function markdownReport(run, results) {
     `- Cluster: ${run.cluster.description}, kube context ${run.cluster.context}, ` +
       `${run.cluster.protocol}://*.${run.cluster.domain} through ${run.cluster.reachedThrough}`,
     `- Platform: ${run.installDescription}, the version from ${run.installVersionFrom}`,
-    `- Ingress domain and protocol from ${run.cluster.ingressFrom}`,
+    `- Ingress domain and protocol from ${run.cluster.install.ingressFrom}`,
     `- CLI: ${run.cli} (${run.cliVersion})`,
     `- Profile: ${run.profileName}, console held ${Math.round(run.profile.holdMs / 1000)}s, probed every ${Math.round(run.profile.probeEvery / 1000)}s`,
     `- Test portal: ${run.portal}; robot credentials from ${run.credentialsSource}`,

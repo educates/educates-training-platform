@@ -27,7 +27,12 @@ spec:
       image: ghcr.io/educates/extension-packages/vcluster:0.38.0
   session:
     namespaces:
+      # The control plane of the virtual cluster has a memory limit of 4Gi, all that
+      # the large budget allows, which would leave no room for the pods the virtual
+      # cluster syncs to the session namespace
       budget: x-large
+      # The session token stays on, as it is by default: the vcluster CLI installs the
+      # virtual cluster with the workshop user's access to the session namespace
       security:
         policy: baseline
     applications:
@@ -42,8 +47,8 @@ spec:
         enabled: false
       files:
         enabled: true
-    # We need cluster rolebindings to allow the vcluster CLI to create virtual clusters
     objects:
+    # The edit cluster role, bound to the service account the virtual cluster runs as
     - apiVersion: rbac.authorization.k8s.io/v1
       kind: ClusterRoleBinding
       metadata:
@@ -56,6 +61,8 @@ spec:
       - kind: ServiceAccount
         namespace: $(session_namespace)
         name: $(service_account)
+    # The service account the virtual cluster runs as, labelled and annotated so that
+    # the vcluster Helm release adopts it
     - apiVersion: v1
       kind: ServiceAccount
       metadata:
@@ -67,7 +74,8 @@ spec:
           meta.helm.sh/release-name: $(session_name)
           meta.helm.sh/release-namespace: $(session_namespace)
     # What the syncer of the virtual cluster does in the session namespace beyond edit,
-    # as the Role of the vcluster chart grants it
+    # as the Role of the vcluster chart grants it. The values in exercises/values.yaml
+    # turn that Role off, since the workshop user can't grant what they don't hold
     - apiVersion: rbac.authorization.k8s.io/v1
       kind: Role
       metadata:

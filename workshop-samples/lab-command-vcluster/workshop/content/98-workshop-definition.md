@@ -2,8 +2,8 @@
 title: Workshop Definition
 ---
 
-To see how to enable virtual cluster support, use the embedded editor to open
-the workshop definition file `~/exercises/workshop.yaml`.
+To see how the workshop session is set up for the vcluster CLI, use the embedded
+editor to open the workshop definition file `~/resources/workshop.yaml`.
 
 ```editor:open-file
 file: ~/resources/workshop.yaml

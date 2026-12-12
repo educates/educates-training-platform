@@ -4,8 +4,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { run } from "./cluster.mjs";
-
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+import { sleep } from "./timing.mjs";
 
 const PULL_FAILURES = new Set(["ErrImagePull", "ImagePullBackOff"]);
 

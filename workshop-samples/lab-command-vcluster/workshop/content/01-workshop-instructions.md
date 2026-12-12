@@ -9,37 +9,41 @@ running:
 vcluster version
 ```
 
-We need a config file for our environment like the following
+We need a config file for our environment. It is `values.yaml`, in the `exercises` directory the
+terminals start in, and holds the following:
 
 ```
 controlPlane:
-ingress:
+  ingress:
     enabled: false
-advanced:
+  advanced:
     serviceAccount:
-    enabled: true
-    name: {{< param session_name >}} 
+      enabled: true
+      name: {{< param session_name >}}
 sync:
-fromHost:
+  fromHost:
     events:
-    enabled: false
+      enabled: false
+  toHost:
+    ingresses:
+      enabled: true
 rbac:
-role:
+  role:
     enabled: false
-clusterRole:
+  clusterRole:
     enabled: false
-enableVolumeSnapshotRules:
+  enableVolumeSnapshotRules:
     enabled: false
 policies:
-resourceQuota:
+  resourceQuota:
     enabled: false
-limitRange:
+  limitRange:
     enabled: false
 ```
 
 As a developer, you have limited access to a namespace, but we want to test features that will require
 cluster admin or dedicated access to a full cluster. We will use vCluster for this.
-Let's go ahead and create a `development` vcluster inside your user namespace:
+Let's go ahead and create a vcluster, named after your session, inside your user namespace:
 
 ```execute-1
 vcluster create {{< param session_name >}} --chart-version 0.38.0 --create-namespace=false --connect=false -f values.yaml
@@ -54,7 +58,7 @@ instruct the `vcluster` CLI to not connect to it. We will do it later.
 The chart version we give is the version of the `vcluster` CLI, so the virtual cluster is always
 created from the same chart.
 
-A `development` cluster has been now created. Let's see how we can list the vclusters we have,
+The vcluster has now been created. Let's see how we can list the vclusters we have,
 
 ```execute-1
 vcluster list
@@ -70,7 +74,7 @@ vcluster connect {{< param session_name >}}
 The `vcluster connect` command keeps running in the first terminal, forwarding a local port to the
 vcluster, so we use the second terminal from now on. Once the vcluster is up, `vcluster connect`
 switches the kube context to it. The next command waits for that, then verifies that we have access
-to our new `development` cluster.
+to our new vcluster.
 
 ```execute-2
 until kubectl config current-context | grep -q '^vcluster_{{< param session_name >}}_'; do sleep 5; done; kubectl get namespaces

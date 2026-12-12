@@ -3,8 +3,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
-
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+import { sleep } from "./timing.mjs";
 
 // Sessions stay alive this long without the portal's page open, since the
 // harness holds sessions outside it, and the portal reports activity only
@@ -42,8 +41,8 @@ export function workshopName(portal, fixture) {
 
 // deployPortal creates the test portal with the website theme whose Secret
 // is named theme, and deploys each fixture to it with the CLI, publishing
-// first what publishFixture publishes for it, tagged with the cluster's
-// workshop version. It returns the portal and, for each fixture left
+// first what publishFixture publishes for it, tagged with the cluster's run
+// tag. It returns the portal and, for each fixture left
 // undeployed because something failed to publish, the problem that fails
 // the fixture. A portal an earlier run left must be removed first, with
 // removePortal.
@@ -80,7 +79,7 @@ export async function deployPortal({ cluster, portal, theme, fixtures, samplesDi
       "--file", dir,
       "--portal", portal,
       "--name", workshopName(portal, fixture),
-      "--workshop-version", cluster.workshopVersion,
+      "--workshop-version", cluster.runTag,
       "--reserved", "0",
       "--initial", "0",
       "--orphaned", SESSION_LIFETIME,
@@ -99,7 +98,6 @@ export async function deployPortal({ cluster, portal, theme, fixtures, samplesDi
 // publish that fails, and returns the problem that fails the fixture, with
 // the CLI's message, or null when everything published.
 async function publishFixture({ cluster, fixture, dir, log }) {
-  const { workshopVersion } = cluster;
   const publishes = [];
   // A package is published under the package's own name, tagged like the
   // workshop files, where the fixture's definition names it.
@@ -107,21 +105,21 @@ async function publishFixture({ cluster, fixture, dir, log }) {
     publishes.push({
       what: "package",
       message: `Publishing the extension package ${p} of ${fixture.name}`,
-      args: ["package", "publish", path.join(dir, p), "--image-tag", workshopVersion],
+      args: ["package", "publish", path.join(dir, p), "--image-tag", cluster.runTag],
     });
   }
   if (fixture.sample || fixture.files) {
     publishes.push({
       what: "files",
       message: `Publishing the files of ${fixture.name}${fixture.sample ? ` (from workshop-samples/${fixture.sample})` : ""}`,
-      args: ["workshop", "publish", dir, "--workshop-version", workshopVersion],
+      args: ["workshop", "publish", dir, "--workshop-version", cluster.runTag],
     });
   }
   for (const definition of fixture.publish) {
     publishes.push({
       what: "files",
       message: `Publishing the files image of ${fixture.name} that publish/${path.basename(definition)} names`,
-      args: ["workshop", "publish", dir, "--workshop-file", definition, "--workshop-version", workshopVersion],
+      args: ["workshop", "publish", dir, "--workshop-file", definition, "--workshop-version", cluster.runTag],
     });
   }
   for (const { what, message, args } of publishes) {

@@ -38,7 +38,7 @@ function deployment({ fixtures, samples, failing = () => null }) {
     kubectlJson: async () => trainingPortal,
     runCli: cli,
     educates: cli,
-    workshopVersion: "labs-dev",
+    runTag: "labs-dev",
   };
   return {
     root,
@@ -58,7 +58,7 @@ function deployment({ fixtures, samples, failing = () => null }) {
 
 const verb = (args) => args.slice(0, args[0] === "cluster" ? 3 : 2).join(" ");
 
-test("a fixture's extension packages are published from its workshop files, tagged with the run's workshop version, before its files and its deploy", async () => {
+test("a fixture's extension packages are published from its workshop files, tagged with the cluster's run tag, before its files and its deploy", async () => {
   const d = deployment({
     fixtures: { "lab-extension-packages": { sample: "lab-extension-packages", packages: ["packages/greeter"] } },
     samples: { "lab-extension-packages": ["packages/greeter/package.yaml", "workshop/content/00-workshop-overview.md"] },
@@ -167,12 +167,12 @@ for (const [what, failing, published] of [
 
 // fakeCluster records the CLI commands deployPortal runs, and answers its
 // kubectl calls as a portal that is running. Its fixture images are tagged
-// with workshopVersion.
-function fakeCluster(workshopVersion) {
+// with runTag.
+function fakeCluster(runTag) {
   const commands = [];
   return {
     commands,
-    workshopVersion,
+    runTag,
     kubectl: async () => ({ code: 0, stdout: "", stderr: "" }),
     kubectlJson: async () => ({ status: { educates: { phase: "Running", url: "https://portal", namespace: "portal-ui" } } }),
     runCli: async (args) => commands.push(args),

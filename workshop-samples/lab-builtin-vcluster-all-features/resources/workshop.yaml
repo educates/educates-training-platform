@@ -38,6 +38,7 @@ spec:
         enabled: true
       vcluster:
         enabled: true
+        version: "1.34"
         ingress:
           enabled: true
           subdomains:

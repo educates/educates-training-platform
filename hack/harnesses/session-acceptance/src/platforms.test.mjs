@@ -59,18 +59,14 @@ test("a 3.x install driven by another CLI than a 3.x one is refused", () => {
 });
 
 test("a 3.x install takes the run's website theme only when its configuration names the theme's Secret", () => {
-  const named = { themeDataRefs: [{ name: "session-acceptance-theme", namespace: "session-acceptance-theme" }] };
+  const named = { install: { themeDataRefs: [{ name: "session-acceptance-theme", namespace: "session-acceptance-theme" }] } };
   assert.doesNotThrow(() => VERSION_3.themeNaming.checkInstall(named, "session-acceptance-theme"));
   for (const themeDataRefs of [[], [{ name: "session-acceptance-theme", namespace: "default" }]]) {
     assert.throws(
-      () => VERSION_3.themeNaming.checkInstall({ themeDataRefs }, "session-acceptance-theme"),
+      () => VERSION_3.themeNaming.checkInstall({ install: { themeDataRefs } }, "session-acceptance-theme"),
       /the 3\.x install configuration names no website theme session-acceptance-theme in websiteStyling\.themeDataRefs/,
     );
   }
-});
-
-test("a version 4 install takes the run's website theme without a check, since the run names it in the SessionManager", () => {
-  assert.doesNotThrow(() => VERSION_4.themeNaming.checkInstall({ themeDataRefs: null }, "session-acceptance-theme"));
 });
 
 // What the CLIs print for their platform's cliVersionArgs, captured from the
@@ -80,7 +76,7 @@ const CLI_3_8_0 = { stdout: "", stderr: "3.8.0\n" };
 const CLI_4_ALPHA_15 = { stdout: "", stderr: "4.0.0-alpha.15 [commit: 2a8c3f0 (2026-12-05)]\n" };
 
 test("a 3.x install driven by its release's CLI takes that CLI's version, which the CLI prints on standard error", () => {
-  assert.deepEqual(describeInstall(VERSION_3, { installedVersion: null, cli: "/bin/educates3", cliOutput: CLI_3_8_0, authenticatedMirror: false }), {
+  assert.deepEqual(describeInstall(VERSION_3, { installedVersion: null, cli: "/bin/educates3", cliOutput: CLI_3_8_0 }), {
     cliVersion: "3.8.0",
     version: "3.8.0",
     versionFrom: "the 3.x CLI's version, as a 3.x install records none",
@@ -89,7 +85,7 @@ test("a 3.x install driven by its release's CLI takes that CLI's version, which 
 });
 
 test("a version 4 install takes the version its SessionManager records, and the CLI's full version is kept as the CLI's", () => {
-  assert.deepEqual(describeInstall(VERSION_4, { installedVersion: "4.0.0-alpha.14", cli: "/bin/educates", cliOutput: CLI_4_ALPHA_15, authenticatedMirror: false }), {
+  assert.deepEqual(describeInstall(VERSION_4, { installedVersion: "4.0.0-alpha.14", cli: "/bin/educates", cliOutput: CLI_4_ALPHA_15 }), {
     cliVersion: "4.0.0-alpha.15 [commit: 2a8c3f0 (2026-12-05)]",
     version: "4.0.0-alpha.14",
     versionFrom: "the SessionManager's status.installedVersion",
@@ -103,17 +99,10 @@ test("a 3.x install driven by a CLI printing no 3.x version is refused, naming w
     [{ stdout: "", stderr: "" }, "unknown"],
   ]) {
     assert.throws(
-      () => describeInstall(VERSION_3, { installedVersion: null, cli: "/bin/educates", cliOutput, authenticatedMirror: false }),
+      () => describeInstall(VERSION_3, { installedVersion: null, cli: "/bin/educates", cliOutput }),
       { message: `the cluster runs Educates 3.x, which the 3.x CLI of its release drives: pass it with --cli; /bin/educates reports "${printed}"` },
     );
   }
-});
-
-test("an authenticated mirror is refused on a 3.x install, and taken on a version 4 install", () => {
-  assert.throws(() => describeInstall(VERSION_3, { installedVersion: null, cli: "/bin/educates3", cliOutput: CLI_3_8_0, authenticatedMirror: true }), {
-    message: "--authenticated-mirror needs Educates version 4: a 3.x install takes its image pull secrets when it is deployed",
-  });
-  assert.doesNotThrow(() => describeInstall(VERSION_4, { installedVersion: "4.0.0-alpha.15", cli: "/bin/educates", cliOutput: CLI_4_ALPHA_15, authenticatedMirror: true }));
 });
 
 // fakeCluster returns a cluster holding objects, each under the kubectl

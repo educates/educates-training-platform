@@ -66,29 +66,3 @@ We need to wait until the workload is ready to be used.
 ```execute-2
 kubectl rollout status deployment/hello -n default
 ```
-
-
-<!-- TODO: Work out how to expose this externally
-
-We can verify it's details:
-
-```execute-2
-kubectl describe deploy hello -n default
-```
-
-Expose the deployment:
-
-```execute-2
-kubectl expose deploy/hello --port=8080 -n default
-```
-
-Create an ingress for external access:
-```execute-2
-kubectl create ingress hello --rule="hello-{{< param session_name >}}.{{< param ingress_domain >}}/=hello:8080" -n default
-```
-
-Once it's ready, we can go ahead and access it.
-
-```execute-2
-curl http://hello-{{< param session_name >}}.{{< param ingress_domain >}}
-``` -->

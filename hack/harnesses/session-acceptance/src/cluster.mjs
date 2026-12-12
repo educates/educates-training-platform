@@ -43,18 +43,21 @@ export async function mustRun(command, args, options) {
   return result;
 }
 
-// contextWorkshopVersion returns the workshop version a run on the cluster
-// of a kube context tags fixture images with: the platform's major version
-// and the context, made a valid image tag, so that a 3.x run and a version 4
-// run never share a tag in the local registry, even on clusters of the same
-// context name.
-export function contextWorkshopVersion(major, context) {
+// contextRunTag returns the run tag of the cluster of a kube context: the
+// platform's major version and the context, made a valid image tag, so that
+// a 3.x run and a version 4 run never share a tag in the local registry,
+// even on clusters of the same context name.
+export function contextRunTag(major, context) {
   return `v${major}-${context}`.replace(/[^A-Za-z0-9_.-]+/g, "-").slice(0, 128);
 }
 
 // Cluster holds what every cluster a run drives shares: its kube context,
 // the commands that reach it, and what resolve reads of its Educates
-// install.
+// install. Each kind of cluster adds how a run describes it and what it is
+// reached through, the options that select it, as selectedWith, and its run
+// tag, runTag, which names the cluster in what a run leaves: the run tags
+// the fixture images it publishes with it, and names its results directory
+// after it.
 class Cluster {
   constructor({ cli, context }) {
     this.cli = cli;
@@ -66,16 +69,21 @@ class Cluster {
     // The address Chrome and the harness's own requests reach the
     // cluster's ingress on.
     this.ingressAddress = null;
-    this.domain = null;
-    this.protocol = null;
-    // The platform the cluster runs, of platforms.mjs, where the ingress
-    // domain and protocol were read, and the session-manager chart version
-    // a version 4 install records.
+    // The platform the cluster runs, of platforms.mjs, and what the platform
+    // read of its install: the ingress domain and protocol, where they were
+    // read, the session-manager chart version a version 4 install records,
+    // and the website theme Secrets a 3.x install configuration names.
     this.platform = null;
-    this.ingressFrom = null;
-    this.installedVersion = null;
-    // On 3.x, the website theme Secrets the install configuration names.
-    this.themeDataRefs = null;
+    this.install = null;
+  }
+
+  // The ingress domain and protocol of the cluster's install.
+  get domain() {
+    return this.install.domain;
+  }
+
+  get protocol() {
+    return this.install.protocol;
   }
 
   // readPlatform tells the platform the cluster runs from its CRDs.
@@ -85,16 +93,9 @@ class Cluster {
     this.platform = platformFromCrds(crds.stdout);
   }
 
-  // readInstall reads the cluster's ingress domain and protocol, where they
-  // were read, the version the install records and the website themes it
-  // copies, as the cluster's platform reads them.
+  // readInstall reads the cluster's install as its platform reads it.
   async readInstall() {
-    const install = await this.platform.readInstall(this);
-    this.domain = install.domain;
-    this.protocol = install.protocol;
-    this.ingressFrom = install.ingressFrom;
-    this.installedVersion = install.installedVersion;
-    this.themeDataRefs = install.themeDataRefs;
+    this.install = await this.platform.readInstall(this);
   }
 
   kubectl(args, options) {
@@ -133,7 +134,11 @@ export class LocalCluster extends Cluster {
     return `the router on ${this.ingressAddress}`;
   }
 
-  get workshopVersion() {
+  get selectedWith() {
+    return "--local-cluster";
+  }
+
+  get runTag() {
     return this.name || "default";
   }
 
@@ -183,8 +188,12 @@ export class ContextCluster extends Cluster {
     return `the ingress address ${this.ingressAddress}`;
   }
 
-  get workshopVersion() {
-    return contextWorkshopVersion(this.platform.major, this.context);
+  get selectedWith() {
+    return "--context and --ingress-address";
+  }
+
+  get runTag() {
+    return contextRunTag(this.platform.major, this.context);
   }
 
   // resolve reads the cluster's platform and install.

@@ -7,6 +7,8 @@
 
 import http from "node:http";
 import https from "node:https";
+import { pageChecks } from "./page-checks.mjs";
+import { sleep as realSleep } from "./timing.mjs";
 import { isPlainObject, readPageSlug } from "./validation.mjs";
 
 // A probe is sent until it passes, every PROBE_INTERVAL_MS for up to
@@ -18,8 +20,6 @@ const PROBE_TIMEOUT_MS = 15_000;
 
 // A probe's marker is looked for in the first MAX_BODY_BYTES of the body.
 const MAX_BODY_BYTES = 1024 * 1024;
-
-const realSleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // The variables a probe's URL template can name, as $(name).
 export const URL_VARIABLES = ["session_name", "session_namespace", "ingress_domain", "ingress_protocol"];
@@ -38,14 +38,16 @@ const EXAMPLE_VALUES = {
 
 const VARIABLE = /\$\(([^)]*)\)/g;
 
-// expandUrl replaces each $(name) in a URL template with its value.
+// expandUrl replaces each $(name) in a URL template with its value, and
+// keeps one it is given no value for as the template has it.
 export function expandUrl(template, values) {
-  return template.replace(VARIABLE, (whole, name) => (URL_VARIABLES.includes(name) ? values[name] : whole));
+  return template.replace(VARIABLE, (whole, name) => (URL_VARIABLES.includes(name) ? (values[name] ?? whole) : whole));
 }
 
 // fixtureProbes builds the probes of a fixture's definitions for a session,
 // each with its URL expanded with the session's values and the protocol
-// the URL names.
+// the URL names. Without the values of a session, as before one is
+// requested, each URL keeps the session's variables.
 export function fixtureProbes(definitions, values) {
   return definitions.map((d) => {
     const url = expandUrl(d.url, values);
@@ -119,16 +121,16 @@ export function probeSender(senders) {
 }
 
 // probeChecks sends a fixture's probes over its walk, each with send, and
-// keeps their results in the order they were sent. afterPage sends those
-// naming the page the walk has just done; afterWalk sends those naming no
-// page, and reports as not sent, and failed, those naming a page the walk
-// never finished.
+// keeps their results in the order they were recorded. afterPage sends
+// those naming the page the walk has just done; afterWalk sends those naming
+// no page, and records as not sent, and failed, those naming a page the walk
+// never finished. abandon records as not sent, and failed, every probe a
+// fixture that failed has not sent, so that each of its probes has a result.
 export function probeChecks({ probes, send, log = () => {}, timing = {} }) {
   const results = [];
-  const done = new Set();
+  const checks = pageChecks(probes);
   const record = (probe, outcome) => {
-    done.add(probe);
-    const result = {
+    const result = checks.settle(probe, {
       url: probe.url,
       protocol: probe.protocol,
       from: probe.from,
@@ -136,7 +138,7 @@ export function probeChecks({ probes, send, log = () => {}, timing = {} }) {
       after: probe.after,
       expected: { status: probe.status, marker: probe.marker },
       ...outcome,
-    };
+    });
     log("probe", result);
     results.push(result);
   };
@@ -147,16 +149,19 @@ export function probeChecks({ probes, send, log = () => {}, timing = {} }) {
       record(probe, { observed, attempts, seconds: Math.round((Date.now() - started) / 1000), passed });
     }
   };
+  const recordUnsent = (why) => {
+    for (const probe of checks.unsettled()) {
+      record(probe, { observed: observeAnswer(probe, { error: `not sent: ${why(probe)}` }), attempts: 0, seconds: 0, passed: false });
+    }
+  };
   return {
     results,
-    afterPage: (slug) => sendEach(probes.filter((p) => p.after === slug && !done.has(p))),
+    afterPage: (slug) => sendEach(checks.dueAfter(slug)),
     afterWalk: async () => {
-      await sendEach(probes.filter((p) => p.after === null));
-      for (const probe of probes.filter((p) => !done.has(p))) {
-        const observed = observeAnswer(probe, { error: `not sent: the walk did not finish the page ${probe.after}` });
-        record(probe, { observed, attempts: 0, seconds: 0, passed: false });
-      }
+      await sendEach(checks.dueAfter(null));
+      recordUnsent((probe) => `the walk did not finish the page ${probe.after}`);
     },
+    abandon: () => recordUnsent(() => "the fixture failed before the probe was due"),
   };
 }
 

@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { fakeClock } from "./fake-clock.mjs";
 import { loadFixtures } from "./fixture-catalog.mjs";
-import { TerminalTranscript, describeExpectedLine, describeTerminalSources, expectedLineChecks, expectedLineProblems, isTerminalError, matchExpectedLines, wholeLines } from "./terminal.mjs";
+import { TerminalTranscript, describeExpectedLine, describeTerminalSources, expectedLineChecks, expectedLineProblems, isTerminalError, matchExpectedLine, wholeLines } from "./terminal.mjs";
 
 const REFERENCE =
   "image-cache.lab-extension-packages-w01.svc.cluster.local/educates@sha256:57483034b94baa2d57a4656b5ff8aa1de67b39fd758835c68e537040e603bf29";
@@ -46,22 +47,23 @@ const LINES = [
   { page: "04-cleanup", line: "deployment.apps \"blog\" deleted" },
 ];
 
-test("each expected line is matched by the first output line it matches, with its page", () => {
-  const matched = matchExpectedLines([/<title>Educates Blog<\/title>/, /deleted$/], LINES);
-  assert.deepEqual(matched, [
-    { pattern: "<title>Educates Blog<\\/title>", page: "03-cluster-ingress", line: "<title>Educates Blog</title>" },
-    { pattern: "deleted$", page: "04-cleanup", line: "deployment.apps \"blog\" deleted" },
-  ]);
+test("an expected line is matched by the first output line it matches, with its page", () => {
+  assert.deepEqual(matchExpectedLine(/<title>Educates Blog<\/title>/, LINES), {
+    pattern: "<title>Educates Blog<\\/title>",
+    page: "03-cluster-ingress",
+    line: "<title>Educates Blog</title>",
+  });
+  assert.deepEqual(matchExpectedLine(/deleted$/, LINES), { pattern: "deleted$", page: "04-cleanup", line: "deployment.apps \"blog\" deleted" });
 });
 
 test("an expected line no output line matches is left unmatched", () => {
-  assert.deepEqual(matchExpectedLines([/no healthy upstream/], LINES), [{ pattern: "no healthy upstream", page: null, line: null }]);
+  assert.deepEqual(matchExpectedLine(/no healthy upstream/, LINES), { pattern: "no healthy upstream", page: null, line: null });
 });
 
 test("a command an action typed never matches an expected line, only its output does", () => {
-  assert.deepEqual(matchExpectedLines([/blog-s-1/], LINES), [{ pattern: "blog-s-1", page: null, line: null }]);
+  assert.deepEqual(matchExpectedLine(/blog-s-1/, LINES), { pattern: "blog-s-1", page: null, line: null });
   const continued = [{ page: "p", line: "> http://blog-s-1.labs-dev.educates.test/" }];
-  assert.deepEqual(matchExpectedLines([/blog-s-1/], continued), [{ pattern: "blog-s-1", page: null, line: null }]);
+  assert.deepEqual(matchExpectedLine(/blog-s-1/, continued), { pattern: "blog-s-1", page: null, line: null });
 });
 
 test("a command typed at the prompt of an activated conda environment is not output either", () => {
@@ -69,19 +71,20 @@ test("a command typed at the prompt of an activated conda environment is not out
     { page: "13-conda-version", line: "(base) [~] $ conda --version" },
     { page: "13-conda-version", line: "conda 26.10.0" },
   ];
-  assert.deepEqual(matchExpectedLines([/conda/], lines), [{ pattern: "conda", page: "13-conda-version", line: "conda 26.10.0" }]);
+  assert.deepEqual(matchExpectedLine(/conda/, lines), { pattern: "conda", page: "13-conda-version", line: "conda 26.10.0" });
   assert.equal(isTerminalError("(base) [~] $ echo 'no error here'"), false);
   assert.equal(isTerminalError("(base) [~] $"), false);
   assert.equal(isTerminalError("bash: kubectl: command not found"), true);
 });
 
 test("a fixture expecting no lines has nothing to match and no problem from it", () => {
-  assert.deepEqual(matchExpectedLines([], LINES), []);
-  assert.deepEqual(expectedLineProblems(matchExpectedLines([], LINES)), []);
+  const matched = expectedLineChecks({ expected: [] }).results(LINES);
+  assert.deepEqual(matched, []);
+  assert.deepEqual(expectedLineProblems(matched), []);
 });
 
 test("an expected line no output line matched is a problem of the fixture, a matched one is not", () => {
-  const matched = matchExpectedLines([/<title>Educates Blog<\/title>/, /no healthy upstream/], LINES);
+  const matched = [/<title>Educates Blog<\/title>/, /no healthy upstream/].map((pattern) => matchExpectedLine(pattern, LINES));
   assert.deepEqual(expectedLineProblems(matched), ["terminal: no line the terminals showed matched the expected line /no healthy upstream/"]);
 });
 
@@ -159,12 +162,6 @@ test("a line a terminal redraws in place is shown anew, and the lines it kept ar
   ]);
   assert.deepEqual(redrawn, [{ page: "08-sharing-images", line: "d2e4bc8b1021: Pushed" }]);
 });
-
-// fakeClock is a clock that moves only when the walk sleeps.
-function fakeClock() {
-  let t = 0;
-  return { now: () => t, sleep: async (ms) => void (t += ms) };
-}
 
 const DIGEST = (c) => `latest: digest: sha256:${c.repeat(64)} size: 855`;
 const PUSHED = { pattern: /^latest: digest: sha256:[0-9a-f]{64} size: \d+$/, after: "08-sharing-images", timeoutMs: 300_000 };

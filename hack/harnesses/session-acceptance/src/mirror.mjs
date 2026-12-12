@@ -62,6 +62,13 @@ export class AuthenticatedMirror {
     this.checks = null;
   }
 
+  // checkInstall refuses an install whose platform takes no authenticated
+  // mirror.
+  checkInstall() {
+    if (this.cluster.platform.authenticatedMirror) return;
+    throw new Error("--authenticated-mirror needs Educates version 4: a 3.x install takes its image pull secrets when it is deployed");
+  }
+
   describe() {
     const secret = this.withholdPullSecret
       ? `pull Secret withheld: the EducatesClusterConfig names none, so nothing copies or injects one`

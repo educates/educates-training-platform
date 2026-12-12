@@ -2,11 +2,10 @@ Builtin Virtual Cluster All Features Test
 =========================================
 
 This directory holds the source code for a sample workshop that tests the
-options of the builtin virtual cluster of a workshop session. These are an
-ingress controller inside the virtual cluster, the memory of the virtual
-cluster's syncer, objects created in the virtual cluster when the session
-starts, and services mapped from the virtual cluster to the host cluster and
-from the host cluster into the virtual cluster.
+options of the builtin virtual cluster of a workshop session. These are the
+Kubernetes version of the virtual cluster, an ingress controller inside it, the
+memory of its syncer, objects created in it when the session starts and services
+mapped both ways between it and the host cluster.
 
 With `ingress.enabled`, the session manager installs Contour inside the virtual
 cluster, and the host cluster sends it every request for a name under the
@@ -41,6 +40,7 @@ spec:
     applications:
       vcluster:
         enabled: true
+        version: "1.34"
         ingress:
           enabled: true
           subdomains:

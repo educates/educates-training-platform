@@ -350,7 +350,7 @@ Features Changed
   profiles of the cluster and for the rules of each workshop environment, are
   now `ValidatingPolicy` resources in place of `ClusterPolicy` resources. A
   workshop relying on the builtin rules needs no change, and a Kyverno you
-  install yourself needs to serve `ValidatingPolicy`. For more details see
+  install yourself needs to be version 1.19.1 or later. For more details see
   [Installing the cluster services](installing-the-cluster-services).
 
 * When Kyverno is the workshop policy engine, a workshop definition can no
@@ -869,6 +869,24 @@ Features Changed
   registry itself. A mirror of `reg.kyverno.io` caches its images when deployed
   with `--url ghcr.io`. For more details see [Deploying a local registry
   mirror](local-mirror-deploy).
+
+* When Kyverno is the cluster security policy engine, the `baseline` and
+  `restricted` security policies of a session namespace now admit and reject
+  pods as Pod Security admission does at the same level. A pod is now rejected
+  for an `Unconfined` AppArmor profile or a probe naming a host and, under
+  `restricted`, for having no seccomp profile or a pod level `runAsNonRoot` of
+  `false`, so a workshop whose pods have only run under Kyverno may need
+  changes. For more details see [Cluster security
+  enforcement](cluster-security-enforcement).
+
+* When using OpenShift, the `educates-restricted` security context constraint
+  now drops every capability of a container and lets it add back only
+  `NET_BIND_SERVICE`, so a workshop whose containers need another capability
+  now needs the `baseline` security policy. It also allows `csi` and
+  `ephemeral` volumes, and `educates-baseline` now allows the capabilities and
+  volume types of the `baseline` profile of the Pod Security Standards, but
+  `MKNOD`. For more details see [Cluster security
+  enforcement](cluster-security-enforcement).
 
 Features Deprecated
 -------------------
@@ -1583,3 +1601,14 @@ Bugs Fixed
   and the console. Such a connection is now refused with HTTP status 401 unless
   the client has logged in on the hostname of the ingress. For more details see
   [Defining additional ingress points](defining-additional-ingress-points).
+
+* When Kyverno was the cluster security policy engine, or the cluster was
+  OpenShift, a pod in a `restricted` session namespace with an `image` volume
+  was rejected, though the `restricted` profile of the Pod Security Standards
+  allows that volume type. Such a pod is now admitted.
+
+* The workshop security rule `disallow-container-sock-mounts` did not block a
+  pod which mounted the socket of a container runtime by a path with a `.`
+  segment, such as `/var/run/./docker.sock`. Such a pod is now blocked. For
+  more details see [Relaxing the workshop security
+  rules](relaxing-the-workshop-security-rules).

@@ -143,6 +143,8 @@ With the `None` provider no certificate is involved at all. If `none.caCertifica
 
 Kyverno is installed only with the `Bundled` Kyverno provider, and only when the `clusterPolicy` or `workshopPolicy` engine is `Kyverno`. With either provider, `Bundled` or `External`, a `Kyverno` engine also makes the stage wait until the cluster serves the Kyverno `ValidatingPolicy` kinds Educates creates, with the `PolicyEnforcementReady` condition `False` and reason `KyvernoNotFound` until it does.
 
+Note that the stage checks the kinds an `External` Kyverno serves, not its version. The Kyverno must be version 1.19.1 or later, since the security policies Educates creates are written for that version.
+
 In Inline mode this stage installs nothing. The reconciler only validates that the referenced secrets and ingress class exist, and that Kyverno serves the policy kinds Educates creates when a declared engine is `Kyverno`. It also checks the wildcard certificate as it checks a `StaticCertificate`, and derives `educates-ingress-ca` from the CA secret when one is named.
 
 Either way, the stage ends by publishing the status of the `EducatesClusterConfig`. This holds the validated ingress contract, the resolved policy engines, the image registry, the resolved extension package delivery and the versions of the installed charts.

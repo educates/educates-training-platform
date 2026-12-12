@@ -519,14 +519,22 @@ rules:
     resources: [validatingpolicies]
     verbs: [get, list, watch, create, update, patch, delete]
 ---
-{{- if eq .Values.workshopSecurity.rulesEngine "Kyverno" }}
-# Lets Kyverno's reports controller read the RBAC kinds the bundled workshop
-# object policies (files/kyverno-policies/workshop-object-policies/) match.
-# They evaluate in the background too, and Kyverno reports a background
-# policy not ready, and records no background results for it, until its
-# reports controller can get, list and watch every kind the policy matches.
-# Kyverno's own reports controller role aggregates ClusterRoles carrying
-# this label. Admission enforces the policies either way.
+{{- $cs := include "session-manager.resolvedClusterSecurity" . | fromYaml }}
+{{- $workshopKyverno := eq .Values.workshopSecurity.rulesEngine "Kyverno" }}
+{{- $clusterKyverno := eq $cs.policyEngine "Kyverno" }}
+{{- if or $workshopKyverno $clusterKyverno }}
+# Lets Kyverno's reports controller read the kinds the bundled policies match
+# beyond those Kyverno's own role grants. The policies evaluate in the
+# background too, and Kyverno reports a background policy not ready, and
+# records no background results for it, until its reports controller can
+# get, list and watch every kind the policy matches. Kyverno's own reports
+# controller role aggregates ClusterRoles carrying this label. Admission
+# enforces the policies either way.
+#
+#   - The workshop object policies (files/kyverno-policies/workshop-object-policies/)
+#     match the RBAC kinds.
+#   - The cluster policies (files/kyverno-policies/cluster-policies/) match
+#     updates of the ephemeral containers of a pod.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
@@ -535,9 +543,16 @@ metadata:
     {{- include "session-manager.labels" . | nindent 4 }}
     rbac.kyverno.io/aggregate-to-reports-controller: "true"
 rules:
+  {{- if $workshopKyverno }}
   - apiGroups: [rbac.authorization.k8s.io]
     resources: [roles, clusterroles, rolebindings, clusterrolebindings]
     verbs: [get, list, watch]
+  {{- end }}
+  {{- if $clusterKyverno }}
+  - apiGroups: [""]
+    resources: [pods/ephemeralcontainers]
+    verbs: [get, list, watch]
+  {{- end }}
 ---
 {{- end }}
 # Extends session-manager's permissions with the host-cluster RBAC a vcluster

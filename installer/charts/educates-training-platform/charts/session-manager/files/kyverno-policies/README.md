@@ -8,15 +8,23 @@ The chart applies the cluster policies across the cluster, and session-manager
 copies the workshop policies and the workshop object policies for each
 workshop environment, scoping each set its own way.
 
+The policies that come from upstream are vendored from the branch
+`release-1.20` of [kyverno/policies](https://github.com/kyverno/policies), at
+commit `3a7e5e95`, although the operator bundles Kyverno 1.19,
+`KyvernoAppVersion` in `installer/operator/vendored-charts/embed.go`. The
+policies of that branch need Kyverno 1.19.1 or later, as their
+`policies.kyverno.io/minversion` annotation says, so an `External` Kyverno must
+be that version or later too. Its Pod Security policies check what Pod
+Security Admission checks, which those of `release-1.19` do not. The operator
+stays on Kyverno 1.19 because Kyverno 1.20 no longer serves `ClusterPolicy`,
+which the `additionalKyvernoPolicies` values still accept.
+
 Cluster policies
 ----------------
 
 The policies under `cluster-policies/` are vendored from the
-`pod-security-vpol` set of
-[kyverno/policies](https://github.com/kyverno/policies), from the branch
-`release-1.19`, which matches the Kyverno version the operator bundles,
-`KyvernoAppVersion` in `installer/operator/vendored-charts/embed.go`.
-Both Pod Security Standards profiles are installed whenever
+`pod-security-vpol` set of `kyverno/policies`. Both Pod Security Standards
+profiles are installed whenever
 `clusterSecurity.policyEngine` is `Kyverno`. This is because workshops do not
 pick a profile, so both must be present.
 
@@ -56,6 +64,22 @@ The upstream `pod-security-vpol` baseline drops the alternate
 `disallow-host-ports` rejects every non-zero `hostPort`, which covers
 everything the range policy rejected.
 
+The policies follow the Pod Security Standards of Kubernetes 1.35 and later.
+On Kubernetes 1.34 they therefore admit a pod that sets `spec.hostUsers` to
+`false` and runs as root, which Pod Security Admission of that release refuses.
+
+Most of the policies match pods, the pod controllers and updates of the
+ephemeral containers of a pod. `disallow-host-probes`,
+`restrict-apparmor-profiles` and `disallow-proc-mount-strict` match pods alone,
+and Kyverno applies them to the pod controllers itself. The policies also
+evaluate in the background, so the chart gives the reports controller of
+Kyverno read access to `pods/ephemeralcontainers`, as the workshop object
+policies describe.
+
+To check the cluster policies against Pod Security Admission on a cluster, run
+the [Pod Security parity
+harness](../../../../../../../hack/harnesses/pod-security-parity/README.md).
+
 Workshop policies
 -----------------
 
@@ -81,7 +105,8 @@ The policies come from these sources:
   `restrict-loadbalancer.yaml` - From `other-vpol/*` of `kyverno/policies`.
 * `disallow-ingress-nginx-custom-snippets.yaml`, `restrict-annotations.yaml`
   and `restrict-ingress-paths.yaml` - Ported by hand to `ValidatingPolicy` from
-  `nginx-ingress-cel/*`, which has no `-vpol` variant.
+  `nginx-ingress-cel/*` of the branch `release-1.19`, which has no `-vpol`
+  variant, and which `release-1.20` no longer holds.
 * `require-ingress-session-name.yaml` - Written for Educates, rewritten from
   the legacy JMESPath `ClusterPolicy` to `ValidatingPolicy` CEL. It reads the
   session name from `namespaceObject`.
@@ -144,7 +169,9 @@ can get, list and watch every kind the policy matches. The chart therefore
 gives the reports controller that access to roles, cluster roles and their
 bindings, with the cluster role
 `educates:session-manager:kyverno-reports-controller`, which carries the
-`rbac.kyverno.io/aggregate-to-reports-controller` label.
+`rbac.kyverno.io/aggregate-to-reports-controller` label. When
+`clusterSecurity.policyEngine` is `Kyverno`, the same cluster role gives it
+read access to `pods/ephemeralcontainers`, which the cluster policies match.
 
 Note that session-manager waits on `WebhookConfigured` rather than on the
 `ready` status of a copy. This is because a Kyverno whose reports controller
@@ -182,10 +209,12 @@ Refreshing the bundle
 ---------------------
 
 Re-vendor the policies whenever the bundled Kyverno chart is bumped in
-`installer/operator/vendored-charts/`. The branch must match the new
-`KyvernoAppVersion`, so Kyverno `v1.19.x` takes the branch `release-1.19`.
+`installer/operator/vendored-charts/`, and whenever `kyverno/policies` fixes a
+policy the bundle carries. Take the newest release branch whose policies
+declare a `policies.kyverno.io/minversion` the bundled Kyverno meets, and name
+the branch and its commit at the top of this README.
 
-To get the policies, clone the matching release branch by running:
+To get the policies, clone the release branch by running:
 
 ```
 git clone --depth 1 --branch release-1.NN https://github.com/kyverno/policies
@@ -210,6 +239,11 @@ The cluster policies should render as `ValidatingPolicy` resources with
 of the policies in their streams should be unchanged. This is because
 session-manager names each copy after its policy, and the `exclude` list of a
 workshop names the policies.
+
+Then deploy the chart on a cluster and run the [Pod Security parity
+harness](../../../../../../../hack/harnesses/pod-security-parity/README.md)
+against it. Note that the harness checks only the cluster policies, so check a
+change to a workshop policy against real resources too.
 
 To refresh the session-manager subchart tarball the operator embeds, run:
 

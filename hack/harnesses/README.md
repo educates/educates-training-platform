@@ -25,6 +25,11 @@ The harnesses are:
   two named local clusters it creates and deletes itself. It checks that new
   sessions alternate between two portals of equal capacity, and that a returning
   user gets their session back.
+* [pod-security-parity](pod-security-parity/README.md) - The Kyverno cluster
+  policies the session-manager chart bundles, against Pod Security Admission.
+  It dry runs the same pods at the `baseline` and `restricted` levels under
+  both, and checks that Kyverno admits and denies what Pod Security Admission
+  does.
 
 Running a harness on a cluster of its own
 -----------------------------------------

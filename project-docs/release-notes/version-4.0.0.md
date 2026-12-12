@@ -879,6 +879,15 @@ Features Changed
   changes. For more details see [Cluster security
   enforcement](cluster-security-enforcement).
 
+* When using OpenShift, the `educates-restricted` security context constraint
+  now drops every capability of a container and lets it add back only
+  `NET_BIND_SERVICE`, so a workshop whose containers need another capability
+  now needs the `baseline` security policy. It also allows `csi` and
+  `ephemeral` volumes, and `educates-baseline` now allows the capabilities and
+  volume types of the `baseline` profile of the Pod Security Standards, but
+  `MKNOD`. For more details see [Cluster security
+  enforcement](cluster-security-enforcement).
+
 Features Deprecated
 -------------------
 
@@ -1593,10 +1602,10 @@ Bugs Fixed
   the client has logged in on the hostname of the ingress. For more details see
   [Defining additional ingress points](defining-additional-ingress-points).
 
-* When Kyverno was the cluster security policy engine, a pod in a `restricted`
-  session namespace with an `image` volume was rejected, though the
-  `restricted` profile of the Pod Security Standards allows that volume type.
-  Such a pod is now admitted.
+* When Kyverno was the cluster security policy engine, or the cluster was
+  OpenShift, a pod in a `restricted` session namespace with an `image` volume
+  was rejected, though the `restricted` profile of the Pod Security Standards
+  allows that volume type. Such a pod is now admitted.
 
 * The workshop security rule `disallow-container-sock-mounts` did not block a
   pod which mounted the socket of a container runtime by a path with a `.`

@@ -88,6 +88,10 @@ If Kyverno is not installed or enabled, nor pod security policies or pod securit
 
 In the case of OpenShift, there is currently no option but to use OpenShift's own security context constraints feature for cluster security enforcement.
 
+Educates then provides the security context constraints ``educates-baseline`` and ``educates-restricted``, which follow the ``baseline`` and ``restricted`` profiles of the Pod Security Standards as far as a security context constraint can. Where a pod in a ``restricted`` session namespace leaves unset a setting the profile requires, such as its seccomp profile, the security context constraint sets it rather than rejecting the pod. Unlike the ``baseline`` profile, ``educates-baseline`` also drops the ``MKNOD`` capability from every container, as the ``anyuid`` security context constraint of OpenShift does.
+
+Be aware that a security context constraint cannot express every check of the Pod Security Standards. On OpenShift a session namespace admits a probe or lifecycle handler which names a host, any AppArmor profile and, in a ``restricted`` session namespace, a ``procMount`` of ``Unmasked`` in a pod which sets ``spec.hostUsers`` to ``false``. It rejects a ``Localhost`` seccomp profile, an SELinux type other than the one OpenShift assigns and a ``runAsUser`` of ``0`` in a pod which sets ``spec.hostUsers`` to ``false``.
+
 Even if using one of the supported security policy engines, if you want to try and apply an even greater level of security protection, Educates supports use of Kata Containers or similar systems which rely on setting the runtime class for pods in a Kubernetes cluster. See configuration settings for Educates for more information.
 
 (workshop-security-enforcement)=

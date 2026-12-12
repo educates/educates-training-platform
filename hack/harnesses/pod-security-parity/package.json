@@ -1,0 +1,14 @@
+{
+  "name": "educates-pod-security-parity-harness",
+  "private": true,
+  "description": "Checks that the Kyverno cluster policies Educates bundles admit and deny the same pods as Pod Security Admission, profile by profile.",
+  "type": "module",
+  "license": "Apache-2.0",
+  "scripts": {
+    "harness": "node src/main.mjs",
+    "test": "node --test src/*.test.mjs"
+  },
+  "volta": {
+    "node": "24.16.0"
+  }
+}

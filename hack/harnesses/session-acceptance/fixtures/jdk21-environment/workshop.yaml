@@ -1,0 +1,34 @@
+apiVersion: training.educates.dev/v1beta1
+kind: Workshop
+metadata:
+  name: jdk21-environment
+spec:
+  title: JDK 21 Environment Test
+  description: Terminal actions on the jdk21-environment workshop image, running the JDK and Maven, with files from two workshop files sources.
+  duration: 15m
+  difficulty: beginner
+  publish:
+    image: "$(image_repository)/session-acceptance-jdk21-environment-files:$(workshop_version)"
+  workshop:
+    image: jdk21-environment:*
+    files:
+    - image:
+        url: "$(image_repository)/session-acceptance-jdk21-environment-files:$(workshop_version)"
+      includePaths:
+      - /workshop/**
+      - /README.md
+    - image:
+        url: "$(image_repository)/session-acceptance-jdk21-environment-exercises-files:$(workshop_version)"
+      path: exercises
+  session:
+    namespaces:
+      security:
+        token:
+          enabled: true
+    applications:
+      terminal:
+        enabled: true
+        layout: split/2
+    dashboards:
+    - name: Terminal#4
+      url: terminal:4

@@ -1,0 +1,15 @@
+{
+  "sample": "lab-terminal-actions",
+  "summary": "terminal actions sample on the conda-environment workshop image with JupyterLab on, a page of its own running conda --version, and a probe from the session on JupyterLab through the deprecated <session>-jupyterlab hostname form",
+  "expectTerminalLines": [
+    "^conda \\d+\\.\\d+\\.\\d+$"
+  ],
+  "probes": [
+    {
+      "url": "$(ingress_protocol)://$(session_namespace)-jupyterlab.$(ingress_domain)/login",
+      "from": "session",
+      "status": 200,
+      "marker": "<title>Jupyter Server</title>"
+    }
+  ]
+}

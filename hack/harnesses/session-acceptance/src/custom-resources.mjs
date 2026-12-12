@@ -1,7 +1,7 @@
 // Reading and changing the platform's custom resources, for the changes a
 // run makes to them, and waiting for the session-manager to run with them.
 
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+import { sleep } from "./timing.mjs";
 
 // patchResource reads the resource, computes a JSON patch for it with
 // compute, and applies it. The patches compute returns test the values they

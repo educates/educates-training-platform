@@ -1,0 +1,41 @@
+apiVersion: training.educates.dev/v1beta1
+kind: Workshop
+metadata:
+  name: conda-environment
+spec:
+  title: Conda Environment Test
+  description: Terminal actions on the conda-environment workshop image, with JupyterLab reached through a session ingress.
+  duration: 15m
+  difficulty: beginner
+  publish:
+    image: "$(image_repository)/session-acceptance-conda-environment-files:$(workshop_version)"
+  workshop:
+    image: conda-environment:*
+    files:
+    - image:
+        url: "$(image_repository)/session-acceptance-conda-environment-files:$(workshop_version)"
+      includePaths:
+      - /workshop/**
+      - /README.md
+  session:
+    namespaces:
+      security:
+        token:
+          enabled: true
+    resources:
+      memory: 1Gi
+    applications:
+      terminal:
+        enabled: true
+        layout: split/2
+    env:
+    - name: ENABLE_JUPYTERLAB
+      value: "true"
+    ingresses:
+    - name: jupyterlab
+      port: 8888
+    dashboards:
+    - name: Terminal#4
+      url: terminal:4
+    - name: JupyterLab
+      url: "$(ingress_protocol)://$(session_namespace)-jupyterlab.$(ingress_domain)/"

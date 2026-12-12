@@ -1,0 +1,10 @@
+apiVersion: training.educates.dev/v1beta1
+kind: Workshop
+metadata:
+  name: jdk21-environment-exercises
+spec:
+  publish:
+    image: "$(image_repository)/session-acceptance-jdk21-environment-exercises-files:$(workshop_version)"
+    files:
+    - directory:
+        path: exercises

@@ -2,10 +2,13 @@ Session Acceptance Harness
 ==========================
 
 This directory holds a harness that drives real workshop sessions on a local
-cluster the way a workshop user would, and reports what it saw. You can run it
-to check a build of Educates on a local cluster of its own, as [running a
-harness on a cluster of its
-own](../README.md#running-a-harness-on-a-cluster-of-its-own) describes.
+cluster, or on the cluster of a kube context, the way a workshop user would, and
+reports what it saw. You can run it to check a build of Educates on a local
+cluster of its own, as [running a harness on a cluster of its
+own](../README.md#running-a-harness-on-a-cluster-of-its-own) describes. You can
+also run it against a cluster running an Educates 3.x release, to tell which
+features worked in the last release, as [running against a 3.x
+release](#running-against-a-3x-release) describes.
 
 Its test training portal takes a web site theme from a Secret in another
 namespace, as [the web site theme](#the-web-site-theme) describes. With
@@ -27,8 +30,20 @@ For each fixture workshop, the harness takes these steps in order:
   kube context.
 * It walks every instruction page and clicks every action, skipping
   `dashboard:open-url`, which opens a browser window that stalls a headless
-  page. It reports every line a terminal shows that looks like an error, and
-  checks that the workshop dashboard serves the web site theme.
+  page, and `section:end`, which the page never shows, since only a cascade
+  from the action before it triggers it. An action that takes its input from a
+  form, such as an examiner test with `inputs`, ignores a click, so the walk
+  submits its form with the values the form shows. It keeps every line the
+  terminals show, as [the terminal lines](#the-terminal-lines) describes, and
+  reports each that looks like an error. It records the result each action
+  shows when the walk leaves its page, and checks that the workshop dashboard
+  serves the web site theme.
+* When the fixture asks for it, it sends HTTP probes from this host or from a
+  page of the session after an instruction page or at the end of the walk, as
+  [the probes](#the-probes) describes, and checks that the terminals showed the
+  lines it expects. It waits after an instruction page for the lines it expects
+  there, as [the expected terminal lines](#the-expected-terminal-lines)
+  describes.
 * When the fixture asks for it, it connects websockets through the session's
   ingresses with and without the session's login, as [the websocket
   step](#the-websocket-step) describes.
@@ -56,6 +71,15 @@ and no terminal errors. Depending on the fixture, it also has to meet these
 conditions:
 
 * For the SSH fixture, the tunnel connected.
+* For a fixture with probes, every probe's last answer had the status it
+  expects, with its marker in the body when it names one.
+* For a fixture with expected terminal lines, each matched at least one line
+  the terminals showed during the walk, or, for one naming a page, on that page
+  or while the walk waited after it.
+* For a fixture with expected action results, each action it names showed the
+  result it expects when the walk left its page.
+* For a fixture with extension packages, each was published, as [the extension
+  packages](#the-extension-packages) describes.
 * For a fixture with the copy and paste step, every shortcut behaved as the key
   behaviour table says under every platform.
 * For a fixture with the websocket step, every websocket connected or was
@@ -74,7 +98,9 @@ Before you run the harness, you need the following:
 * A running local cluster with Educates installed, the default one or a named
   one. [local-cluster.sh](../local-cluster.sh) creates a named one from a local
   build, served over HTTPS or over plain HTTP with `--insecure`, as the
-  [harnesses README](../README.md) describes.
+  [harnesses README](../README.md) describes. A cluster running a 3.x release
+  is selected by its kube context instead, as [running against a 3.x
+  release](#running-against-a-3x-release) describes.
 * The `educates` CLI of the build under test. It defaults to this checkout's
   `client-programs/bin/educates-<os>-<arch>`, which `make local-build` writes,
   since the `educates` on your `PATH` may be another build.
@@ -93,8 +119,13 @@ Before you run the harness, you need the following:
   `educates local secrets add ca` arranges. Chrome needs neither, since the
   harness maps the cluster's names to the router address in Chrome itself and
   accepts its certificate.
-* The router, which `educates local cluster create` makes, running and sending
-  the cluster's domain to the cluster, as `educates local router status` shows.
+* For a local cluster, the router, which `educates local cluster create` makes,
+  running and sending the cluster's domain to the cluster, as
+  `educates local router status` shows.
+* For the `jdk21-environment` and `conda-environment` fixtures, the workshop
+  image of the build of the same name, which `make local-build` doesn't build,
+  named in the cluster's config, as [workshop language
+  images](#workshop-language-images) describes.
 
 Running the harness
 -------------------
@@ -125,6 +156,18 @@ Chrome reaches the cluster at the router address.
 Note that the harness refuses to start when the router does not run, or does not
 send the cluster's domain to the cluster.
 
+The harness tells the platform a cluster runs by its CRDs. A cluster with the
+`EducatesClusterConfig` CRD runs version 4, and one with the `TrainingPortal`
+CRD but not the `EducatesClusterConfig` CRD runs 3.x. A local cluster has to run
+version 4, and a 3.x cluster is selected with `--context` and
+`--ingress-address`, as [running against a 3.x
+release](#running-against-a-3x-release) describes.
+
+On version 4 the harness reads the version of the install from the
+`SessionManager` status, `status.installedVersion`. On 3.x it takes the version
+of the 3.x CLI driving it, since a 3.x install records none. It skips a fixture
+whose `since` names a later version, as [fixtures](#fixtures) describes.
+
 To reach a cluster served over plain HTTP, the harness's Chrome runs with its
 `HttpsFirstBalancedModeAutoEnable` feature turned off. Chrome turns its
 HTTPS-First balanced mode on by itself, and with it on, headless Chrome refuses
@@ -149,12 +192,18 @@ it:
   an acceptance run, where a console that hangs after a few minutes shows.
 
 Both profiles walk every fixture in full. With the default of three sessions at
-once, the quick profile takes about 25 minutes on a laptop, and the full profile
-takes longer, since each of the six fixtures with the console holds it for 14
-more minutes.
+once, the quick profile takes about 41 minutes for every fixture on an Apple
+silicon laptop, and the full profile takes longer, since each fixture with the
+console holds it for 14 more minutes. The longest fixture is
+`gateway-websockets`, whose session lasts about 16 minutes.
 
 To repeat only what a fix touches, name the fixtures with `--fixtures`, and
 shorten or lengthen the hold with `--hold`.
+
+Note that the `jdk21-environment` and `conda-environment` fixtures check the
+build under test only after you build their images and name them in the
+cluster's config, as [workshop language images](#workshop-language-images)
+describes. Without that, a run checks the published images instead.
 
 Options
 -------
@@ -163,7 +212,12 @@ The harness takes these options:
 
 * `--local-cluster <name>` - The named local cluster to drive. An empty value,
   as in `--local-cluster=`, selects the default local cluster.
-* `--cli <path>` - The `educates` CLI of the build under test.
+* `--context <name>` - Drive the cluster of this kube context instead, from
+  `~/.kube/config`, running version 4 or 3.x. It needs `--ingress-address`.
+* `--ingress-address <ip>` - With `--context`, the IP address the cluster's
+  ingress answers on from this host.
+* `--cli <path>` - The `educates` CLI of the build under test, or on a 3.x
+  install the 3.x CLI of its release.
 * `--profile quick|full` - The [profile](#profiles) of the run.
 * `--fixtures <a,b,...>` - Run only these fixtures.
 * `--list-fixtures` - Print the fixtures and exit.
@@ -173,7 +227,7 @@ The harness takes these options:
   in this directory.
 * `--portal <name>` - The test portal's name, `session-acceptance` by default.
 * `--authenticated-mirror` - Pull the workshop image from [the authenticated
-  mirror](#the-authenticated-mirror).
+  mirror](#the-authenticated-mirror). Version 4 only.
 * `--withhold-pull-secret` - With `--authenticated-mirror`, name no pull secret
   for the mirror, so that sessions can't pull the workshop image, as a negative
   control.
@@ -256,6 +310,208 @@ hack/harnesses/session-acceptance/run.sh --local-cluster mycheck --authenticated
 This will fail every fixture it runs, since their sessions can't pull the
 workshop image.
 
+Running against a 3.x release
+-----------------------------
+
+The harness can drive a cluster running an Educates 3.x release, so that a run
+there shows which features worked in the last release, for a comparison with a
+run against a build of `develop`. It tells a 3.x install by the absence of the
+`EducatesClusterConfig` CRD.
+
+A 3.x local cluster can't run beside the version 4 local clusters. Its kind
+cluster is always named `educates`, as the version 4 default local cluster is.
+It publishes ports 80 and 443, which the router holds, and its DNS resolver
+container has the name of the version 4 resolver's.
+
+The commands below therefore remove the version 4 default cluster, the router
+and the resolver first, and put them back at the end. They keep the local
+registry, `educates-registry`, and the registry mirrors, which the 3.x CLI uses
+by the same names.
+
+Note that the contents of the version 4 default cluster are lost. The named
+local clusters keep running, but can't be reached until the router is back.
+
+To remove the version 4 default cluster, the router and the resolver, run:
+
+```
+educates local cluster delete
+docker rm -f educates-router
+educates local resolver delete
+```
+
+This will delete the default local cluster, keeping its config in the data
+home, and the router and the resolver containers.
+
+To install the 3.8.0 CLI, and run it with a data home of its own so that the
+version 4 data home, with its configs, CA root and secrets cache, stays as it
+is, run:
+
+```
+educatesenv install 3.8.0
+educates3() { XDG_DATA_HOME=/tmp/educates-3.8.0 ~/.educatesenv/bin/educates-3.8.0 "$@"; }
+```
+
+The 3.x cluster is served over HTTPS on `v38.educates.test`, with a wildcard
+certificate signed by the CA root of the version 4 secrets cache, which this
+host already trusts. Only the certificate and the CA's public certificate go
+into the 3.x secrets cache and the cluster. To sign the certificate with the CA
+root `educates-ca`, as `educates local secrets add ca educates-ca` created it,
+and cache it for the 3.x CLI, run:
+
+```
+mkdir -p /tmp/educates-3.8.0/certs && cd /tmp/educates-3.8.0/certs
+root=$(educates local secrets view educates-ca-root-key-pair | sed -n 's/^Location: *//p')
+{ printf 'apiVersion: v1\nkind: Secret\n'; cat "$root"; } | kubectl label --local -f - x=y -o jsonpath='{.data.tls\.crt}' | base64 -d > ca.crt
+{ printf 'apiVersion: v1\nkind: Secret\n'; cat "$root"; } | kubectl label --local -f - x=y -o jsonpath='{.data.tls\.key}' 2>/dev/null | base64 -d > ca.key
+openssl req -new -newkey rsa:2048 -nodes -keyout tls.key -subj '/CN=*.v38.educates.test' -out tls.csr
+printf 'subjectAltName=DNS:*.v38.educates.test\nextendedKeyUsage=serverAuth\nbasicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature,keyEncipherment\nsubjectKeyIdentifier=hash\nauthorityKeyIdentifier=keyid\n' > tls.ext
+openssl x509 -req -in tls.csr -CA ca.crt -CAkey ca.key -CAcreateserial -days 30 -extfile tls.ext -out tls.crt
+rm ca.key
+educates3 local secrets add tls v38.educates.test-tls --cert tls.crt --key tls.key --domain v38.educates.test
+educates3 local secrets add ca v38.educates.test-ca --cert ca.crt --domain v38.educates.test
+```
+
+This will read the CA root's certificate and key from its file in the version 4
+secrets cache, which `educates local secrets view` names, sign the certificate
+for 30 days and delete the copy of the key. The file holds the Secret without
+its `apiVersion` and `kind`, which `kubectl` needs to read it, so the commands
+add them as they read it.
+
+Note that the key's command discards what `kubectl` reports on an error. This is
+because that would print the file, key included.
+
+The certificate's extensions include an authority key identifier, without which
+Python 3.13 and later refuse the certificate.
+
+The 3.x install copies each Secret its install configuration names under
+`websiteStyling.themeDataRefs` into its `educates` namespace, where the training
+portals take their themes from. The harness's web site theme reaches a 3.x
+install this way, so the install configuration has to name it. Write the
+install configuration, `/tmp/educates-3.8.0/config.yaml`, as follows:
+
+```
+clusterInfrastructure:
+  provider: kind
+clusterIngress:
+  domain: v38.educates.test
+  tlsCertificateRef:
+    namespace: educates-secrets
+    name: v38.educates.test-tls
+  caCertificateRef:
+    namespace: educates-secrets
+    name: v38.educates.test-ca
+localKindCluster:
+  registryMirrors:
+  - mirror: ghcr.io
+  - mirror: docker.io
+    url: registry-1.docker.io
+  - mirror: reg.kyverno.io
+    url: ghcr.io
+  - mirror: registry.k8s.io
+websiteStyling:
+  themeDataRefs:
+  - name: session-acceptance-theme
+    namespace: session-acceptance-theme
+```
+
+The `clusterIngress` entries name the certificate and the CA cached above,
+which `local cluster create` copies into the `educates-secrets` namespace. The
+3.x CLI would also find them in its secrets cache by their domain, so the
+entries only make the install configuration say what it serves.
+
+The `registryMirrors` entries are the registry mirrors of the version 4 local
+clusters, as `mirrors.yaml` in the version 4 data home lists them. The 3.x CLI
+finds each mirror's container by its name, `educates-registry-mirror-<mirror>`,
+leaves it as it is and has the cluster's node pull through it. Without the
+entries the 3.x cluster pulls from the registries themselves.
+
+The `themeDataRefs` entry names the Secret of the test portal's theme,
+`<portal>-theme` in a namespace of the same name, so a run with another
+`--portal` needs an entry of its own. The harness refuses to start when the
+install configuration doesn't name the theme.
+
+To create the 3.x local cluster and its DNS resolver, run:
+
+```
+educates3 local cluster create --config /tmp/educates-3.8.0/config.yaml
+educates3 local resolver deploy --config /tmp/educates-3.8.0/config.yaml
+```
+
+This will create the kind cluster `educates`, with the kube context
+`kind-educates`, install Educates 3.8.0 on it with the cached certificate and
+start the 3.x resolver, which answers the cluster's names with this host's
+address.
+
+To run every fixture against it, run:
+
+```
+hack/harnesses/session-acceptance/run.sh --context kind-educates --ingress-address 127.0.0.1 --cli ~/.educatesenv/bin/educates-3.8.0
+```
+
+Note that on 3.8.0 such a run loses most of its workshop environments. This is
+because the harness deploys every fixture to the test portal at once and the 3.x
+session manager creates a Kyverno policy for each workshop environment. Under
+that many at once, Kyverno's webhook times out.
+
+The session manager gives up on a workshop environment it could not set up
+within 5 minutes, and each fixture whose environment failed fails after waiting
+10 minutes for it. To avoid this, run the fixtures alone or two at a time, by
+naming them with `--fixtures`.
+
+A run against a 3.x install takes these options:
+
+* `--context` - The kube context of the 3.x cluster, `kind-educates`. The
+  harness runs every `educates` command with `--kubeconfig` and `--context` in
+  place of `--local-cluster`.
+* `--ingress-address` - The address the cluster's ingress answers on from this
+  host, where Chrome, the probes and the websocket step send their requests.
+  The 3.x kind cluster publishes ports 80 and 443 on every address of this
+  host, so `127.0.0.1` reaches it.
+* `--cli` - The 3.x CLI of the release. The harness reads its version with
+  `educates version`, since the 3.x CLI has no `--full`, and takes it as the
+  install's version. It refuses a CLI that doesn't report a 3.x version.
+
+A 3.x run differs from a version 4 run in these ways:
+
+* The ingress domain and protocol come from the session manager's install
+  configuration, the key `educates-operator-config.yaml` of the Secret the
+  `session-manager` Deployment in `educates` mounts as its config. The domain is
+  `clusterIngress.domain`. The protocol is `clusterIngress.protocol` when set,
+  else `https` when `clusterIngress` names a TLS certificate, else `http`, as
+  the 3.x session manager takes it.
+* The robot credentials come from the `TrainingPortal` status itself, under
+  `status.educates.credentials.robot` and `status.educates.clients.robot`.
+* The harness creates and removes the theme's Secret as on version 4, but
+  changes no `SessionManager`, which 3.x has not.
+* `--authenticated-mirror` is refused with exit status 2. This is because a 3.x
+  install takes its image pull secrets when it is deployed.
+* Fixture images are tagged `v3-kind-educates`, so a 3.x run never overwrites
+  the images of a version 4 run in the shared local registry.
+* A fixture whose `since` names version 4 is skipped, and reported as not
+  applicable.
+
+To remove the 3.x local cluster and its resolver, run:
+
+```
+educates3 local cluster delete
+educates3 local resolver delete
+```
+
+Note that `local cluster delete` is run without `--all`, which would also
+delete the local registry and the registry mirrors the version 4 local clusters
+share.
+
+To put back the version 4 default cluster, the router and the resolver, run
+with the `educates` CLI of your version 4 install:
+
+```
+educates local cluster create
+educates local resolver deploy
+```
+
+This will create the default local cluster from the config it kept, and the
+router with it, which serves every local cluster again.
+
 The test portal
 ---------------
 
@@ -270,11 +526,14 @@ as a `Workshop` named `session-acceptance-<fixture>`, with `orphaned` and
 portal's page, which is what reports their activity, so a shorter `orphaned`
 time lets the portal delete a session in the middle of a console hold.
 
-Sessions are requested through the portal's REST API as its robot client. The
-robot credentials come from the Secret the status of the `TrainingPortal` names
-under `status.educates.credentialSecrets.robot`, in the portal's namespace, with
-the keys `username`, `password`, `client-id` and `client-secret`. The report
-names the Secret.
+Sessions are requested through the portal's REST API as its robot client.
+
+The robot credentials come from the Secret the status of the `TrainingPortal`
+names under `status.educates.credentialSecrets.robot`, in the portal's
+namespace, with the keys `username`, `password`, `client-id` and
+`client-secret`. When the status names no Secret, as on 3.x, they come from the
+status itself, under `status.educates.credentials.robot` and
+`status.educates.clients.robot`. The report says where they came from.
 
 Session requests are spaced 10 seconds apart, and one that fails with a server
 error is retried twice, with a note in the report. This is because the portal
@@ -318,6 +577,13 @@ does in a few seconds while the session manager keeps running. At the end the
 harness takes the theme out of `spec.themes`, which removes the chart's
 `SecretCopier` and with it the copy in `educates`, and deletes the theme's
 namespace. A theme an interrupted run left is replaced by the next run's.
+
+On 3.x the install configuration names the theme's Secret under
+`websiteStyling.themeDataRefs` instead of `spec.themes`, and a `SecretCopier`
+of the install copies it into `educates`, as [running against a 3.x
+release](#running-against-a-3x-release) describes. The harness then changes no
+custom resource for the theme. It creates the Secret, waits for the copy and
+at the end deletes the theme's namespace.
 
 The authenticated mirror
 ------------------------
@@ -392,22 +658,79 @@ Each fixture is a directory under `fixtures/` holding the `Workshop` definition,
   `lab-k8s-fundamentals` ignores the `Error Log File` line of the server it
   deploys, and `gateway-websockets` the `ls` line showing that deleted files are
   gone.
+* `expectTerminalLines` - Regular expressions for lines the terminals have to
+  show during the walk. Each has to match at least one line of the workshop's
+  output, which a command an action types is not, so that the workshop user's
+  own `curl` counts only when it shows the page. An entry can also name a page
+  after which the walk waits for its line, as [the expected terminal
+  lines](#the-expected-terminal-lines) describes.
+* `expectActionResults` - The result actions have to show when the walk leaves
+  their page, `success` or `failure`, keyed by the page's slug and then by the
+  action's title as the page shows it, prefix included. For example,
+  `lab-examiner-actions` expects `"Examiner: Verify test fails"` on
+  `01-basic-test` to show `failure`. An action still running shows `pending`,
+  and one that never ran, `not run`, and neither passes.
+* `packages` - Directories of the fixture's workshop files, each holding the
+  source of an extension package that the harness publishes before it deploys
+  the fixture, as [the extension packages](#the-extension-packages) describes.
+* `probes` - HTTP requests sent from this host or from a page of the session,
+  each with the answer it expects, as [the probes](#the-probes) describes.
+* `since` - The platform version the fixture needs, as a string such as `"4.0"`.
+  The harness skips the fixture on an install of an earlier version, and
+  reports it as not applicable. A pre-release counts as the version it leads
+  to, so a `since` of `"4.0"` applies to `4.0.0-alpha.1`.
 * `terminalCopyPaste` - When `true`, runs [the terminal copy and paste
   step](#the-terminal-copy-and-paste-step) in the session.
 * `websockets` - When `true`, runs [the websocket step](#the-websocket-step) in
   the session.
 
+The harness refuses to start when it can't read a fixture's `fixture.json`, or
+when a key holds what it can't take, such as a regular expression that doesn't
+compile or a probe with no expected status. Its message names the fixture and
+the key.
+
 A fixture can also hold a `files` directory of workshop files of its own. The
 harness copies the sample, then puts the fixture's own files over it and the
 fixture's definition in place of the sample's. It publishes the workshop files
-to the local registry with `educates workshop publish`, tagged with the
-cluster's name, and deploys the workshop.
+to the local registry with `educates workshop publish` and deploys the workshop.
+
+The files are tagged with the name of the local cluster, or `default` for the
+default local cluster. For a cluster selected with `--context` they are tagged
+with the platform and the context, as `v3-kind-educates`.
+
+A fixture can also hold a `publish` directory of further workshop definitions,
+so that its `workshop.files` can take files from more than one image. Each
+names another image in `publish.image`, and which of the workshop files it holds
+in `publish.files`, where a relative `directory.path` is taken from the
+workshop files the harness assembled. The harness publishes each after the
+fixture's own image, in the order of their file names, with
+`educates workshop publish --workshop-file`.
+
+When the workshop files or a further image fail to publish, the harness doesn't
+deploy the fixture. The fixture fails with the CLI's message and without a
+session, and the run goes on with the other fixtures.
 
 A fixture with neither a `sample` nor `files` uses files already published, as
-`lab-k8s-fundamentals` does. The fixtures are:
+`lab-k8s-fundamentals` and `lab-container-basics` do. The fixtures are:
 
 * `lab-k8s-fundamentals` - `lab-k8s-fundamentals` 9.0 from its published files
-  image, with kubectl under the default `admin` role and the console.
+  image, with kubectl under the default `admin` role and the console. A probe at
+  the end of the walk expects the blog, which the workshop exposes on
+  `blog-<session>.<domain>` through an Ingress, to answer HTTP 200 with its
+  title over `http://`. Two probes from the session expect its slides, on
+  reveal.js 4.x, the oldest version the base image bundles, to answer with their
+  title slide, and the reveal.js 4.x script they load, `dist/reveal.js`, to be
+  served. Note that the blog's image is
+  `ghcr.io/educates/lab-k8s-fundamentals-frontend:3.0`, a tag rebuilt on every
+  push to the lab's main branch, whose image can change under the fixture.
+* `lab-container-basics` - `lab-container-basics` 1.1 from its published files
+  image, with docker and the session registry. The workshop user builds an
+  image, pushes it to the session registry through the registry's ingress and
+  pulls it back. After the page that pushes and pulls the image, the walk waits
+  for the digest the push ended with and the pull's status for the image in the
+  session registry. This is because the image is still building when the walk
+  reaches that page. Note that the workshop pulls `busybox:latest` and
+  `fedora:37` from Docker Hub, tags whose images can change under the fixture.
 * `terminal-view` - The terminal actions sample under `role: view`, with the
   console.
 * `terminal-custom-edit` - The terminal actions sample under `role: custom`,
@@ -417,6 +740,11 @@ A fixture with neither a `sample` nor `files` uses files already published, as
   with a Role in the session namespace on `pods`, `pods/log`, `services` and
   `deployments` and nothing on namespaces, with the console.
 * `dashboard-console` - The dashboard actions sample, with the console.
+* `dashboard-slides` - The dashboard actions sample, with slides of its own on
+  reveal.js 6.x, the newest version the base image bundles, and a page whose
+  action opens the Slides tab. After that page, two probes from the session
+  expect the slides to answer HTTP 200 with their title slide, and the reveal.js
+  script they load, `dist/reveal.js`, to be served as version 6.0.1.
 * `terminal-vcluster` - The terminal actions sample with a virtual cluster,
   where kubectl and the console use the virtual cluster.
 * `ssh-tunnel` - The SSH remote access sample, which connects back over the
@@ -426,10 +754,104 @@ A fixture with neither a `sample` nor `files` uses files already published, as
 * `gateway-websockets` - The editor actions sample, with the websocket step. Its
   own files add a websocket echo server behind the `session.ingresses` entries
   `ws-session`, with the `session` authentication type, and `ws-open`, with
-  `none`.
+  `none`. Two probes at the end of the walk expect `ws-open` to answer a plain
+  request with HTTP 200 and the server's page, under both hostname forms of a
+  session ingress, `ws-open-<session>.<domain>` and
+  `<session>-ws-open.<domain>`, which is deprecated but still served.
+* `jdk21-environment` - The terminal actions sample on the workshop image
+  `jdk21-environment:*`, with a page of its own whose actions run
+  `java -version` and `mvn -v` and show a file. The terminals have to show the
+  JDK's version as 21, Maven's version and the file's line. The file comes from
+  a second `workshop.files` source, an image of the fixture's own files that its
+  `publish` directory names, placed in `exercises`.
+* `lab-builtin-vcluster` - The `lab-builtin-vcluster` sample, with kubectl as
+  cluster admin and the console in the builtin virtual cluster. The sample
+  installs nginx inside the virtual cluster with a Helm chart, whose Ingress
+  with no class for `nginx-<session>.<domain>` the virtual cluster syncs to the
+  host. A probe at the end of the walk expects that Ingress to answer HTTP 200
+  with the nginx welcome page over `http://`, and the terminals have to show
+  the page's heading from the sample's own `curl`.
+* `lab-builtin-vcluster-all-features` - The `lab-builtin-vcluster-all-features`
+  sample, with a Kubernetes version of the virtual cluster's own through
+  `vcluster.version`, its own ingress controller through
+  `vcluster.ingress.enabled` and `subdomains`, the syncer's memory, `objects`
+  and services mapped both ways. The terminals have to show the virtual
+  cluster's API server at the version the sample asks for. A probe and an
+  expected line as for `lab-builtin-vcluster` check the nginx the sample serves
+  on `nginx.<session>.<domain>`, a name under the session's own, through the
+  virtual cluster's ingress controller.
+* `lab-command-vcluster` - The `lab-command-vcluster` sample, where the workshop
+  user creates a virtual cluster in the session namespace with the vcluster CLI
+  and exposes a deployment in it through an Ingress with no class, which the
+  virtual cluster syncs to the host cluster. A probe after its instruction page
+  expects the deployment to answer HTTP 200 with its title on
+  `hello-<session>.<domain>` over `http://`. The probe also holds the walk until
+  the deployment answers, so that the terminals show the CLI's version and a
+  line of the page the workshop's `curl` fetched, which the fixture expects.
+  That `curl` retries for about a minute while the Ingress is not yet served,
+  printing a `curl: (22)` line for each 404 or 503 answer, which the fixture
+  ignores, so that a `curl` that never gets the page fails the fixture by the
+  line it expects. The sample takes the CLI from the `vcluster` extension
+  package declared as an image, which a 3.x install refuses, so the fixture
+  needs version 4.0.
+* `lab-command-nested-vcluster` - The `lab-command-nested-vcluster` sample,
+  where the workshop user creates a virtual cluster with the vcluster CLI inside
+  the session's own virtual cluster and deploys an application in it. The
+  terminals have to show the CLI's version and that the virtual cluster was
+  created. Like `lab-command-vcluster`, the fixture needs version 4.0.
+* `lab-session-namespace` - The `lab-session-namespace` sample, with kubectl
+  under the default `admin` role in the session namespace and the console. The
+  sample deploys a blog to the session namespace with `ytt` and `kapp`, with an
+  Ingress with no class for `blog-<session>.<domain>`. A probe after the page
+  that deploys it expects the blog to answer HTTP 200 with its title over
+  `http://`. The probe also holds the walk until the blog answers, so that the
+  terminals show the blog's heading from the sample's own `curl` on the next
+  page, which the fixture expects. The fixture ignores the refusal of the
+  sample's `kubectl` request in the `default` namespace, which the sample
+  expects.
+* `lab-examiner-actions` - The examiner actions sample. Each examiner test has
+  to show the result the sample says it ends in, a failure for those made to
+  fail, such as a test killed by its timeout, and a success for the others.
+  The walk submits the tests that take their input from a form, and clicks the
+  action that creates the file a test retrying without end waits for.
+* `lab-extension-packages` - The `lab-extension-packages` sample, with its
+  `greeter` extension package declared as an image, which the harness
+  publishes first. The terminals have to show the greeting of the package's
+  program, which runs by name from the package's `bin` directory on the `PATH`
+  with the configuration the package's setup script wrote, and the program's
+  path under `/opt/packages/greeter`. The fixture needs version 4.0, since a 3.x
+  install refuses a package given as an image.
+* `session-services` - The markdown basics sample, with pages of its own on
+  what a session reaches besides its own container. A probe from the session at
+  the end of the walk expects the session ingress `echo`, whose `host` names a
+  Service that `environment.objects` creates in the environment's namespace, to
+  answer HTTP 200 with the Service's text. One page pushes a commit to the
+  session's Git server, and the terminals have to show the branch the push
+  created. Another runs `kubectl` in a secondary namespace, `<session>-extra`,
+  from a terminal dashboard of its own, and the terminals have to show the
+  ConfigMap it created there.
+* `extension-package-image-cache` - The `educates` 3.3.2 package of the Educates
+  extension packages, pinned by its digest and pulled through the workshop
+  environment's image cache, which fronts ghcr.io for it, as [the image
+  cache](#the-image-cache) describes. Its own files hold its instructions. The
+  terminals have to show that vendir downloaded the package from the image
+  cache at that digest, and the path and version of the package's program. It
+  declares the package with the `files` form, which a 3.x install accepts too,
+  so a run against a 3.x release takes it as well.
+* `conda-environment` - The terminal actions sample on the `conda-environment`
+  workshop image, with JupyterLab turned on and served through the session
+  ingress `jupyterlab`, as the image's README shows. A page of its own runs
+  `conda --version`, whose answer the terminals have to show. A probe from the
+  session expects JupyterLab to answer HTTP 200 with its login page on
+  `<session>-jupyterlab.<domain>`, the hostname form with the ingress name
+  after the session's, which is deprecated but which the workshop gateway still
+  accepts.
 
-Every sample turns the session token off, and each fixture built from one turns
-it back on, so its session has a service account token, as most workshops do.
+Most samples turn the session token off, and each fixture built from one turns
+it on, so its session has a service account token, as most workshops do.
+`lab-container-basics` turns it on too, although its release turns it off.
+This is because the harness waits for the kubeconfig the token gives the
+workshop container before it walks the instructions.
 
 Note that the session manager refuses a Role in `session.objects` that grants
 more than it holds itself. This is why `terminal-custom-strict` lists its verbs
@@ -439,6 +861,302 @@ To add a fixture, add a directory with its `workshop.yaml` and `fixture.json`,
 which the harness picks up by its directory name. A fixture that publishes files
 names its image after itself under `$(image_repository)` and tags it
 `$(workshop_version)`, as the existing ones do.
+
+The extension packages
+----------------------
+
+A fixture whose `fixture.json` lists `packages` has each published to the local
+registry before the harness publishes the fixture's workshop files and deploys
+it. Each entry names a directory of the fixture's workshop files, the sample's
+with the fixture's own files over them, holding the source of an extension
+package. For example, `lab-extension-packages` lists the `greeter` package of
+its sample:
+
+```
+"packages": ["packages/greeter"]
+```
+
+For each entry the harness runs
+`educates package publish <directory> --image-tag <tag>` with the CLI under
+test, where the tag is the one the workshop files take, as [fixtures](#fixtures)
+describes. That is the name of the local cluster, `default` for the default
+local cluster, or for a cluster selected with `--context` the platform and the
+context, as `v3-kind-educates`.
+
+This will publish the package to `localhost:5001` under the name its manifest
+gives. The fixture's definition names it under `$(image_repository)`, with
+`$(workshop_version)` as its tag:
+
+```
+workshop:
+  packages:
+  - name: greeter
+    image: "$(image_repository)/greeter:$(workshop_version)"
+```
+
+When a package fails to publish, the harness doesn't deploy the fixture. The
+fixture fails with the CLI's message and without a session, and the run goes on
+with the other fixtures.
+
+The image cache
+---------------
+
+The `extension-package-image-cache` fixture pulls an extension package through
+the workshop environment's image cache, which fronts ghcr.io for it. The
+package is the `educates` 3.3.2 package of the Educates extension packages,
+pinned by its digest:
+
+```
+workshop:
+  packages:
+  - name: educates
+    files:
+    - path: .
+      image:
+        url: "$(oci_image_cache)/educates@sha256:57483034b94baa2d57a4656b5ff8aa1de67b39fd758835c68e537040e603bf29"
+environment:
+  images:
+    registries:
+    - urls:
+      - https://ghcr.io
+      onDemand: true
+      content:
+      - prefix: /educates/educates-extension-packages/educates
+        destination: /educates
+        stripPrefix: true
+```
+
+The image cache pulls the package from ghcr.io when the session's vendir asks
+for it. The fixture's instructions show the image vendir downloaded it from,
+which its lock file `/opt/packages/vendir.lock.yaml` records by digest, and the
+catalog of the image cache.
+
+The image cache can front the local registry the harness publishes `greeter` to.
+Pods reach the local registry over plain HTTP as
+`registry.default.svc.cluster.local`, and the image cache pulls from an
+`http://` URL without TLS.
+
+It still can't deliver `greeter`, so the fixture takes a package from ghcr.io
+instead. This is because a workshop names the image cache with
+`$(oci_image_cache)` only in a package declared with `files`, since the platform
+refuses the variable in a package's `image`. vendir downloads such a package,
+and refuses an image index, which is what `educates package publish` publishes.
+
+Workshop language images
+------------------------
+
+The `jdk21-environment` and `conda-environment` fixtures run on the workshop
+images of the same names, which `make local-build` doesn't build. A cluster
+deployed by the CLI of a local build resolves `jdk21-environment:*` and
+`conda-environment:*` to the published image of the version the session-manager
+chart carries, such as `ghcr.io/educates/educates-jdk21-environment:3.7.1`,
+unless the cluster's config names the image under `imageVersions`. The fixtures
+would then not run the images of the build under test.
+
+To build the images under the tag of the local build and push them to the local
+registry, run:
+
+```
+make image-jdk21-environment PACKAGE_VERSION=<tag>
+make image-conda-environment PACKAGE_VERSION=<tag>
+```
+
+Note that the build of `jdk21-environment` can fail in the image's `gradle init`
+step on the `educates-multiarch-builder` buildx builder, since Gradle's client
+can't connect to its daemon there. To build that image with Docker's default
+builder instead and push it, run:
+
+```
+make image-jdk21-environment PACKAGE_VERSION=<tag> PUSH_IMAGES=false
+docker push localhost:5001/educates-jdk21-environment:<tag>
+```
+
+Then name the images in the cluster's config, which
+`educates local config edit --local-cluster <name>` opens:
+
+```
+imageVersions:
+- name: jdk21-environment
+  image: localhost:5001/educates-jdk21-environment:<tag>
+- name: conda-environment
+  image: localhost:5001/educates-conda-environment:<tag>
+```
+
+The CLI still adds the core images of the local build, since it adds each one
+the config doesn't name. To deploy the change to a cluster that is already
+running, run:
+
+```
+educates admin platform deploy --local-config --local-cluster <name>
+```
+
+This will upgrade the session-manager chart with the images, so that sessions
+started from then on run them.
+
+The terminal lines
+------------------
+
+The walk looks at the terminals after each action it clicks and at the end of
+each page. It reads the whole lines of each terminal's xterm buffer, the lines
+that scrolled out of view included, from the terminals the workshop dashboard's
+script exposes as `window.educates.terminals`.
+
+A line wider than the terminal wraps onto several rows, which the walk joins
+back into the one line, so that an anchored regular expression matches it whole.
+For example, `extension-package-image-cache` expects the image reference of its
+package, which runs past the terminal's width.
+
+The walk keeps a line once for as long as its terminal shows it, with the page
+it first showed on, so that an error is reported once however often the walk
+looks. A line a terminal shows again later, such as a second push of the same
+image, is kept again, with the page it showed on. So is a line a terminal
+shows again after it was cleared.
+
+When the dashboard doesn't expose its terminals, the walk reads instead the
+rows xterm renders into the page, as a line each. Note that these are only the
+rows in view, so a line that wraps is split, and a line that scrolls out of
+view between two looks is never seen. The report says, for each fixture, which
+of the two the walk read.
+
+The expected terminal lines
+---------------------------
+
+A fixture whose `fixture.json` lists `expectTerminalLines` has each matched
+against the lines the terminals showed during the walk. An entry given as a
+regular expression has to match a line of the workshop's output shown at any
+point of the walk. For example, `lab-builtin-vcluster` expects the heading of
+the page its sample's own `curl` fetches:
+
+```
+"expectTerminalLines": ["^<h1>Welcome to nginx!</h1>$"]
+```
+
+An entry can instead be an object naming an instruction page, for a line from a
+command that runs longer than the walk stays on its page. Once the walk has
+clicked the page's actions, it waits after the page until a line matches,
+looking at the terminals every 5 seconds, and then goes on. For example,
+`lab-container-basics` waits after the page that pushes its image to the session
+registry, since the image is still building when the walk reaches the page:
+
+```
+{
+  "line": "^latest: digest: sha256:[0-9a-f]{64} size: \\d+$",
+  "after": "02-creating-images/08-sharing-images",
+  "timeoutSeconds": 600
+}
+```
+
+Each object takes these keys:
+
+* `line` - The regular expression.
+* `after` - The slug of the instruction page after which the walk waits for the
+  line.
+* `timeoutSeconds` - The most the walk waits for the line, counted from the end
+  of the page, 300 seconds by default.
+
+The walk waits for the lines expected after the same page together, until each
+has shown or its time has run out.
+
+Only a line first shown on that page, or while the walk waits after it, counts,
+so a line from an earlier page never ends the wait. A line an earlier page
+showed counts when a terminal shows it again from that page on, since the walk
+keeps it again, as [the terminal lines](#the-terminal-lines) describes.
+
+A line that doesn't show in time fails the fixture, and the walk goes on. The
+report gives, for each expected line, the page it showed on and, for one naming
+a page, how long the walk waited after it. A line naming a page the walk never
+finished is not looked for, and fails.
+
+When a page has both, the walk waits for the lines expected after it before it
+sends the probes due after it.
+
+The probes
+----------
+
+A fixture whose `fixture.json` lists `probes` has each sent as an HTTP `GET`, by
+default from this host to the router address, or to the ingress address of a
+cluster selected with `--context`, naming the URL's host in the TLS server name
+and the `Host` header. For example, the probe of
+`lab-k8s-fundamentals` on its blog is:
+
+```
+{
+  "url": "http://blog-$(session_namespace).$(ingress_domain)/",
+  "status": 200,
+  "marker": "<title>Educates Blog</title>"
+}
+```
+
+Each probe takes these keys:
+
+* `url` - The URL, as a template. The harness replaces `$(session_name)`,
+  `$(session_namespace)`, `$(ingress_domain)` and `$(ingress_protocol)` with the
+  session's values. It refuses a template that names any other variable, or
+  that doesn't make an `http` or `https` URL.
+* `status` - The HTTP status the probe expects.
+* `marker` - Text the body has to contain, when given. The harness looks for it
+  in the first megabyte of the body. For a probe without one, it reads none of
+  the body, so that a body which never ends, such as an event stream, doesn't
+  hold up the answer.
+* `after` - The slug of the instruction page after which the probe is sent,
+  once the walk has clicked the page's actions. Without it, the probe is sent at
+  the end of the walk.
+* `from` - Where the probe is sent from, `host` for this host, the default, or
+  `session` for a page of the session in Chrome, with the session's login.
+
+A probe never follows a redirect, so a `301` where a `200` was expected fails
+it, and the report shows the `Location` it pointed to.
+
+The probe is sent every 5 seconds until an answer passes, for up to 3 minutes,
+and judged on its last answer. This is because an Ingress can take a moment to
+be served after the workshop creates it. Each request waits 15 seconds for an
+answer.
+
+Note that a probe over HTTPS doesn't verify the server's certificate, as the
+harness's Chrome accepts it. The report gives each probe's URL, and with it the
+protocol the probe used.
+
+A probe naming a page the walk never finished is not sent and fails. The same
+goes for every probe a fixture had not sent when it failed, so that every probe
+a fixture lists shows in the report. For a fixture that failed before its
+session was requested, each probe's URL keeps the variables of the session, as
+`$(session_name)`.
+
+A probe with `"from": "session"` reaches what answers a request without the
+session's login with a redirect or HTTP 401, such as the slides and a session
+ingress with the `session` authentication type. For example, the probe of
+`lab-k8s-fundamentals` on its slides is:
+
+```
+{
+  "url": "$(ingress_protocol)://$(session_name).$(ingress_domain)/slides/",
+  "from": "session",
+  "status": 200,
+  "marker": "<h2>Kubernetes Fundamentals</h2>"
+}
+```
+
+The harness loads the probe's URL in a new page of the fixture's Chrome, which
+logs in through the training portal as the dashboard's own frames do, as the
+pages of [the websocket step](#the-websocket-step) do. The page is on the
+probe's own host, the session's hostname or another, such as that of a session
+ingress. From that page the harness sends the `GET` with `fetch`, following no
+redirect, and judges and reports the answer as for a probe from this host.
+
+Note that Chrome hides a redirect's status and `Location` from the page. The
+harness takes them from what Chrome's network reports for the request, through
+the DevTools protocol.
+
+A probe from the session gets no answer when its page lands on another host,
+such as the training portal's login page, or when Chrome loads no page for the
+URL, as for an answer with HTTP 204. The report then says where the page landed
+or why it didn't load. Each attempt loads the page again, waiting up to a minute
+for it, and the request from it waits 15 seconds for an answer.
+
+The harness refuses a probe from the session whose URL names a host outside
+`$(ingress_domain)`. This is because the session's login, and the harness's
+mapping of the cluster's names to its router or ingress address in Chrome, hold
+only for that domain.
 
 The terminal copy and paste step
 --------------------------------
@@ -555,7 +1273,8 @@ For each entry the step connects twice:
   From that page it opens a websocket to the same hostname and path, sends a
   message and waits for it to come back. Every entry has to connect and echo.
 * Without a login, from this host. It sends the upgrade request with no cookie
-  to the router address, naming the entry's hostname. An entry with the `none`
+  to the router address, or to the ingress address of a cluster selected with
+  `--context`, naming the entry's hostname. An entry with the `none`
   authentication type has to connect and echo, and one with the `session` type
   has to refuse the upgrade with HTTP 401.
 
@@ -571,16 +1290,30 @@ The report
 
 The results directory holds the following:
 
-* `report.md` - The run's cluster, CLI, profile, robot credentials source, web
-  site theme and mirror, and a summary table. For each fixture it shows the
-  workshop image and pull secrets with the mirror, whether the portal and the
-  dashboard served the theme, its walk, each kubectl check with the first lines
-  of its output, the console's probes, process and settings, the tunnel, the
-  copy and paste cases, each websocket of the websocket step and any problems.
+* `report.md` - The run's cluster, platform and version, where the ingress
+  domain and protocol came from, CLI, profile, robot credentials source, web
+  site theme and mirror, the fixtures not applicable to the install and a
+  summary table. For each fixture it shows the workshop image and pull secrets
+  with the mirror, whether the portal and the dashboard served the theme, its
+  walk with where it read the terminal lines, each expected terminal line with
+  the line that matched it, each kubectl check with the first lines of its
+  output, the console's probes, process and settings, the tunnel, the copy and
+  paste cases, each websocket of the websocket step, its HTTP probes and any
+  problems.
 * `report.json` - The same, as data.
-* A directory per fixture - Its `result.json`, `log.jsonl`, the event log of the
-  session, and screenshots of each instruction page and console probe, and of
-  the terminal after each platform's copy and paste cases.
+* A directory per fixture - Its `result.json`, which holds every line the
+  terminals showed during the walk, `log.jsonl`, the event log of the session,
+  and screenshots of each instruction page and console probe, and of the
+  terminal after each platform's copy and paste cases.
+
+A fixture not applicable to the install has a row of its own in the summary
+table, marked `N/A`.
+
+For a fixture with HTTP probes, the summary table counts the probes that passed.
+The fixture's section shows a table of its probes, each with its URL, where it
+was sent from, the page after which it was sent, what it expected, the status
+and `Location` of its last answer, whether the marker was found, how many
+requests were sent and whether it passed or failed.
 
 For a fixture with the copy and paste step, the summary table counts the cases
 that matched the key behaviour table. A second table shows each case per fixture
@@ -606,6 +1339,25 @@ mirrored image to the platform's custom resources and take them out again.
 They also cover the mirrored image and its pull secret, telling a session's pod
 that can't pull its image, and the websocket step's probes, its judgement of
 them and the websocket frames it sends and reads.
+
+They cover reading a fixture's `fixture.json` and refusing a malformed one, and
+the further images of a fixture's workshop files published before it is
+deployed. They also cover the HTTP probes from their URL templates to their
+judgement and retries, with the probes from the session and the redirects Chrome
+hides from their pages, and the terminal lines the walk keeps and matches
+against a fixture's expected lines. Those take the rows a long line wraps onto
+as one line, and keep a line a terminal shows again as a line of its own.
+
+They cover telling version 4 from 3.x by the cluster's CRDs, and reading the
+ingress domain, protocol and web site themes from a 3.x install configuration,
+which has to name the run's web site theme. They also cover the install's
+version, skipping the fixtures whose `since` names a later one, and reading
+robot credentials from a Secret or from the portal's status.
+
+They also cover judging the results the walk's actions showed against a
+fixture's expected results, and publishing a fixture's extension packages before
+its workshop files, its further images and its deploy, with a fixture left
+undeployed when any of them fails to publish.
 
 To run them, with the tests of the modules in [`lib/`](../lib/) that the harness
 shares with the other harnesses, run:

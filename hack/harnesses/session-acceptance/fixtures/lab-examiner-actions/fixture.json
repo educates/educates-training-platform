@@ -1,0 +1,57 @@
+{
+  "sample": "lab-examiner-actions",
+  "summary": "examiner actions sample: each examiner test, submitted through its form where it has one, has to show the result the sample says it ends in",
+  "expectActionResults": {
+    "01-basic-test": {
+      "Examiner: Verify test passes": "success",
+      "Examiner: Verify test fails": "failure",
+      "Examiner: Verify test in subdirectory passes": "success"
+    },
+    "02-test-with-args": {
+      "Examiner: Verify argument matches \"hello\"": "success",
+      "Examiner: Verify argument does not match \"world\"": "failure",
+      "Examiner: Verify /etc/hostname exists": "success",
+      "Examiner: Verify /nonexistent does not exist": "failure"
+    },
+    "03-timeout": {
+      "Examiner: Verify test completes within timeout": "success",
+      "Examiner: Verify test is killed by timeout": "failure"
+    },
+    "04-retries-and-delay": {
+      "Examiner: Verify retries are exhausted": "failure",
+      "Examiner: Verify test passes on first attempt": "success",
+      "Examiner: Verify ~/examiner-test-file exists (using .INF)": "success",
+      "Examiner: Verify ~/examiner-test-file exists (using -1)": "success"
+    },
+    "05-prefix-title-description": {
+      "Task: System check passed": "success",
+      "Examiner: Verify the system is ready": "success",
+      "Examiner: Check system status": "success",
+      "Step 1: Environment Validation": "success"
+    },
+    "06-inputs-form": {
+      "Task: Submit your name": "success",
+      "Task: Deploy application": "success"
+    },
+    "07-autostart-and-cascade": {
+      "Examiner: Auto-run verification check": "success",
+      "Examiner: First test (cascades to next)": "success",
+      "Examiner: Second test (triggered by cascade)": "success",
+      "Examiner: Auto-run first check": "success",
+      "Examiner: Auto-run second check (via cascade)": "success",
+      "Examiner: Step 1 of 3": "success",
+      "Examiner: Step 2 of 3": "success",
+      "Examiner: Step 3 of 3": "success",
+      "Examiner: First check (auto-runs on expand)": "success",
+      "Examiner: Second check (triggered by cascade)": "success",
+      "Examiner: Third check (triggered by cascade)": "success",
+      "Examiner: Test runs then section closes": "success"
+    },
+    "08-cooldown": {
+      "Examiner: Test with default cooldown": "success",
+      "Examiner: Test with 10 second cooldown": "success",
+      "Examiner: Test that can only run once (using .INF)": "success",
+      "Examiner: Test that can only run once (using -1)": "success"
+    }
+  }
+}

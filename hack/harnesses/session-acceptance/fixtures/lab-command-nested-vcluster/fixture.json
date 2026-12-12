@@ -1,0 +1,9 @@
+{
+  "sample": "lab-command-nested-vcluster",
+  "summary": "lab-command-nested-vcluster sample: a virtual cluster created with the vcluster CLI inside the session's virtual cluster, and a deployment in it",
+  "since": "4.0",
+  "expectTerminalLines": [
+    "^vcluster version 0\\.38\\.0$",
+    "Successfully created virtual cluster development in namespace vcluster-development"
+  ]
+}

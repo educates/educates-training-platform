@@ -1,0 +1,33 @@
+apiVersion: training.educates.dev/v1beta1
+kind: Workshop
+metadata:
+  name: lab-container-basics
+spec:
+  title: Container Basics
+  description: An interactive workshop on running applications in containers.
+  duration: 60m
+  version: "1.1"
+  workshop:
+    files:
+    - image:
+        url: ghcr.io/educates/lab-container-basics-files:1.1
+      includePaths:
+      - /workshop/**
+      - /exercises/**
+      - /README.md
+      path: .
+  session:
+    namespaces:
+      security:
+        token:
+          enabled: true
+    applications:
+      docker:
+        enabled: true
+      editor:
+        enabled: true
+      registry:
+        enabled: true
+      terminal:
+        enabled: true
+        layout: split

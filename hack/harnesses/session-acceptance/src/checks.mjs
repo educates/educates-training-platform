@@ -4,8 +4,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { run } from "./cluster.mjs";
-
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+import { sleep } from "./timing.mjs";
 
 const PULL_FAILURES = new Set(["ErrImagePull", "ImagePullBackOff"]);
 
@@ -29,11 +28,24 @@ export function imagePullFailure(pod) {
 // which the portal's session page deletes a session that has not started.
 const PULL_FAILURE_GRACE_MS = 45_000;
 
-// waitForSessionPod waits for the session's pod in the environment
-// namespace to be ready, and for its workshop container to have the
-// kubeconfig its setup writes. It fails early when the pod has failed to
-// pull an image for PULL_FAILURE_GRACE_MS, even if the pod has been deleted
-// since.
+// readyWorkshopPod returns the name of the ready pod, among a session's
+// pods, that runs its workshop container, or null when none is ready. The
+// session's other pods, such as its registry's, carry the same session
+// label.
+export function readyWorkshopPod(pods) {
+  const pod = pods.find(
+    (p) =>
+      p.spec?.containers?.some((c) => c.name === "workshop") &&
+      p.status?.conditions?.some((c) => c.type === "Ready" && c.status === "True"),
+  );
+  return pod?.metadata.name ?? null;
+}
+
+// waitForSessionPod waits for the pod of the session's workshop container,
+// in the environment namespace, to be ready, and for its workshop container
+// to have the kubeconfig its setup writes. It fails early when a pod of the
+// session has failed to pull an image for PULL_FAILURE_GRACE_MS, even if the
+// pod has been deleted since.
 export async function waitForSessionPod(cluster, environment, session, log) {
   const deadline = Date.now() + 10 * 60_000;
   let pod = null;
@@ -44,11 +56,8 @@ export async function waitForSessionPod(cluster, environment, session, log) {
   let pullError = "";
   while (Date.now() < deadline) {
     const pods = await cluster.kubectlJson(["-n", environment, "get", "pods", "-l", `training.educates.dev/session.name=${session}`]);
-    const ready = pods.items.find((p) => p.status?.conditions?.some((c) => c.type === "Ready" && c.status === "True"));
-    if (ready) {
-      pod = ready.metadata.name;
-      break;
-    }
+    pod = readyWorkshopPod(pods.items);
+    if (pod) break;
     const now = pods.items.map((p) => ({ pod: p.metadata.name, failure: imagePullFailure(p) })).find((f) => f.failure);
     if (now) {
       if (now.failure.reason === "ErrImagePull") pullError = now.failure.message;

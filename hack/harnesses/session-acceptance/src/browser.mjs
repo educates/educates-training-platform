@@ -5,22 +5,13 @@
 import fs from "node:fs";
 import path from "node:path";
 import puppeteer from "puppeteer-core";
-
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
-// Lines in a terminal that count as an error in the workshop. Commands the
-// actions type, shown after the prompt or as continuation lines, are not
-// output and never count.
-export const TERMINAL_ERROR = /forbidden|error|cannot|denied|refused|not found/i;
-const TERMINAL_INPUT = /^(\[[^\]]*\] ?\$ |> )/;
-
-export function isTerminalError(line, ignore = []) {
-  return TERMINAL_ERROR.test(line) && !TERMINAL_INPUT.test(line) && !ignore.some((r) => r.test(line));
-}
+import { TerminalTranscript, isTerminalError, wholeLines } from "./terminal.mjs";
+import { sleep } from "./timing.mjs";
 
 // Actions the walk skips: dashboard:open-url opens a browser window, which
-// stalls a headless page.
-const SKIPPED_HANDLERS = new Set(["dashboard:open-url"]);
+// stalls a headless page, and section:end is never shown, since only a
+// cascade from the action before it triggers it.
+export const SKIPPED_HANDLERS = new Set(["dashboard:open-url", "section:end"]);
 
 export function defaultChrome() {
   if (process.env.CHROME_PATH) return process.env.CHROME_PATH;
@@ -29,9 +20,10 @@ export function defaultChrome() {
 }
 
 // launchBrowser starts Chrome with a throwaway profile, mapping every name
-// under the cluster's ingress domain to the router address, where the
-// router serves every local cluster and sends each name to its cluster,
-// whatever the host's resolver answers for it. Chrome enables its HTTPS-First
+// under the cluster's ingress domain to its ingress address, the router
+// address for a local cluster, where the router serves every local cluster
+// and sends each name to its cluster, whatever the host's resolver answers
+// for it. Chrome enables its HTTPS-First
 // balanced mode by itself, which makes headless Chrome refuse a page served
 // over plain HTTP with net::ERR_BLOCKED_BY_CLIENT, so that is turned off for
 // a cluster served over plain HTTP; it changes nothing for one over HTTPS.
@@ -47,7 +39,7 @@ export function launchBrowser({ chrome, cluster, profileDir, headful }) {
     userDataDir: profileDir,
     acceptInsecureCerts: true,
     args: [
-      `--host-resolver-rules=MAP *.${cluster.domain} ${cluster.routerAddress}`,
+      `--host-resolver-rules=MAP *.${cluster.domain} ${cluster.ingressAddress}`,
       "--disable-features=HttpsFirstBalancedModeAutoEnable",
       "--window-size=1600,1000",
       "--no-first-run",
@@ -169,16 +161,49 @@ async function settledInstructionsFrame(page) {
   return { frame: null, slug: null };
 }
 
-// terminalLines returns the rows each terminal shows. xterm renders only
-// the visible rows into the page.
-function terminalLines(page) {
-  return page
-    .evaluate(() =>
-      [...document.querySelectorAll(".xterm-rows")].map((rows) =>
-        [...rows.children].map((r) => r.textContent.replace(/\s+$/, "")).filter((l) => l),
-      ),
-    )
-    .catch(() => []);
+// terminalLines returns the lines each terminal shows, and where it read
+// them. It reads the whole lines of each terminal's active buffer,
+// scrollback included, from the xterm terminals the dashboard's script
+// exposes as window.educates.terminals.sessions, keyed by the terminal and
+// the buffer, since a full-screen program switches a terminal to its
+// alternate buffer. A row the next row continues is read up to the
+// terminal's width, so that the line keeps the space it wrapped at. A buffer
+// is full once it holds its scrollback and a screen, and from then on drops
+// a line from its top for each it adds. An alternate buffer has no
+// scrollback, so it always is. Without those terminals it reads, as a line
+// each, the rows xterm renders into the page, only those in view, which
+// drop a row from their top each time the terminal scrolls.
+async function terminalLines(page) {
+  const read = await page
+    .evaluate(() => {
+      const sessions = Object.entries(window.educates?.terminals?.sessions ?? {}).filter(([, s]) => s?.terminal?.buffer?.active);
+      if (sessions.length) {
+        return {
+          source: "buffer",
+          terminals: sessions.map(([id, { terminal }]) => {
+            const buffer = terminal.buffer.active;
+            const rows = [];
+            for (let i = 0; i < buffer.length; i++) {
+              const row = buffer.getLine(i);
+              rows.push({ text: row.translateToString(!buffer.getLine(i + 1)?.isWrapped), wrapped: row.isWrapped });
+            }
+            const full = buffer.type === "alternate" || buffer.length >= terminal.rows + (terminal.options.scrollback ?? 1000);
+            return { terminal: `${id}/${buffer.type}`, rows, full };
+          }),
+        };
+      }
+      const rendered = [...document.querySelectorAll(".xterm-rows")];
+      return {
+        source: rendered.length ? "rows" : null,
+        terminals: rendered.map((rows, i) => ({
+          terminal: `rows/${i}`,
+          rows: [...rows.children].map((r) => ({ text: r.textContent, wrapped: false })),
+          full: true,
+        })),
+      };
+    })
+    .catch(() => ({ source: null, terminals: [] }));
+  return { source: read.source, terminals: read.terminals.map(({ terminal, rows, full }) => ({ terminal, lines: wholeLines(rows), full })) };
 }
 
 export async function screenshot(page, dir, name, log) {
@@ -189,22 +214,94 @@ export async function screenshot(page, dir, name, log) {
   }
 }
 
+// How the walk finds, reads and clicks the actions of an instructions page,
+// by the markup the platform's instruction pages render actions in. Each
+// markup holds:
+//
+// - selector: the element that marks each action;
+// - describe(el): the action's handler, its title, the result it shows,
+//   success, failure, pending or not run, and whether it runs when its form
+//   is submitted, since such an action ignores a click;
+// - target(el, form): the element to click to run the action, the submit
+//   button of its form or else the action itself.
+//
+// describe and target run in the page, on an element selector selects.
+// Chrome runs them from their source, so each names nothing outside itself.
+export const ACTION_MARKUPS = {
+  // Version 4's theme renders each action as a .clickable-action element,
+  // which a click on its header runs.
+  "clickable-action": {
+    selector: ".clickable-action",
+    describe: (el) => ({
+      handler: el.getAttribute("data-handler"),
+      title: (el.querySelector(".clickable-action__title") || el).textContent.trim(),
+      result: el.dataset.actionResult || "not run",
+      form: el.dataset.clickDisabled === "true" && !!el.querySelector(".clickable-action__form [type=submit]"),
+    }),
+    target: (el, form) => (form ? el.querySelector(".clickable-action__form [type=submit]") : el.querySelector(".clickable-action__header") || el),
+  },
+  // The 3.x dashboard script turns each action's code block into a magic
+  // code block in the page, putting a .magic-code-block-title element before
+  // it, which a click on runs, and the action's form after it.
+  "magic-code-block": {
+    selector: ".magic-code-block-title",
+    describe: (el) => {
+      const next = el.nextElementSibling;
+      const form = !!next && next.classList.contains("magic-code-block-form") && !!next.querySelector("[type=submit]");
+      return { handler: el.getAttribute("data-action-name"), title: el.textContent.trim(), result: el.dataset.actionResult || "not run", form };
+    },
+    target: (el, form) => (form ? el.nextElementSibling.querySelector("[type=submit]") : el),
+  },
+};
+
+// actionResults returns each action on the instructions page with the
+// result it shows: success, failure, pending, or not run.
+async function actionResults(page, slug, markup) {
+  const { frame } = await settledInstructionsFrame(page);
+  if (!frame) return [];
+  const actions = await frame
+    .$$(markup.selector)
+    .then((els) => Promise.all(els.map((el) => el.evaluate(markup.describe))))
+    .catch(() => []);
+  return actions.map(({ handler, title, result }) => ({ page: slug, handler, title, result }));
+}
+
 // walkInstructions walks every instruction page, clicking every action on
-// it but those SKIPPED_HANDLERS names, and collects the error lines the
-// terminals show after each action and at the end of each page, but those
-// matching one of ignore.
-export async function walkInstructions(page, dir, log, { actionPause = 4000, ignore = [] } = {}) {
-  const result = { pages: 0, clicked: 0, skipped: 0, failed: [], terminalErrors: [], completed: false };
-  const seenErrors = new Set();
-  const collectErrors = async (slug) => {
-    for (const lines of await terminalLines(page)) {
-      for (const line of lines) {
-        if (isTerminalError(line, ignore) && !seenErrors.has(line)) {
-          seenErrors.add(line);
-          result.terminalErrors.push({ page: slug, line: line.slice(0, 300) });
-          log("terminal-error", { page: slug, line });
-        }
+// it but those SKIPPED_HANDLERS names, and submitting with its form an
+// action that takes its input from one. It looks at the terminals after each
+// action and at the end of each page, keeps each line they show anew, and
+// reports as errors those the error rule matches, but those matching one of
+// ignore. It records in terminalSources where it read the lines. Once a page
+// is done, it records the result each of its actions shows and, before the
+// walk moves on, calls afterPage with the page's slug and the walk's lines,
+// with a collect that adds what the terminals show to them, so that
+// afterPage can wait for a line. It finds, reads and clicks the actions as
+// ACTION_MARKUPS says for actionMarkup, the markup the platform's instruction
+// pages render them in.
+export async function walkInstructions(page, dir, log, { actionMarkup = "clickable-action", actionPause = 4000, ignore = [], afterPage = async () => {} } = {}) {
+  const markup = ACTION_MARKUPS[actionMarkup];
+  if (!markup) throw new Error(`the walk knows no action markup ${JSON.stringify(actionMarkup)}`);
+  const transcript = new TerminalTranscript();
+  const result = { pages: 0, clicked: 0, skipped: 0, failed: [], terminalErrors: [], terminalLines: transcript.lines, terminalSources: [], actions: [], completed: false };
+  const collectLines = async (slug) => {
+    const { source, terminals } = await terminalLines(page);
+    if (source && !result.terminalSources.includes(source)) {
+      result.terminalSources.push(source);
+      log("terminal-lines-source", { page: slug, source, terminals: terminals.map((t) => t.terminal) });
+    }
+    for (const { line } of transcript.add(slug, terminals)) {
+      if (isTerminalError(line, ignore)) {
+        result.terminalErrors.push({ page: slug, line: line.slice(0, 300) });
+        log("terminal-error", { page: slug, line });
       }
+    }
+  };
+  const pageDone = async (slug) => {
+    try {
+      await afterPage(slug, { lines: transcript.lines, collect: () => collectLines(slug) });
+    } catch (e) {
+      result.failed.push({ page: slug, error: `after the page: ${String(e).slice(0, 200)}` });
+      log("after-page-failed", { slug, error: String(e).slice(0, 200) });
     }
   };
 
@@ -224,39 +321,42 @@ export async function walkInstructions(page, dir, log, { actionPause = 4000, ign
     }
     seen.add(slug);
     result.pages++;
-    const count = await frame.$$eval(".clickable-action", (els) => els.length).catch(() => 0);
+    const count = await frame.$$eval(markup.selector, (els) => els.length).catch(() => 0);
     log("instructions-page", { pageNo, slug, actions: count });
 
     for (let i = 0; i < count; i++) {
       try {
         ({ frame } = await settledInstructionsFrame(page));
         if (!frame) throw new Error("instructions page gone");
-        const actions = await frame.$$(".clickable-action");
+        const actions = await frame.$$(markup.selector);
         if (!actions[i]) throw new Error("action missing after the page reloaded");
-        const info = await actions[i].evaluate((el) => {
-          el.scrollIntoView({ block: "center" });
-          const title = el.querySelector(".clickable-action__title") || el;
-          return { handler: el.getAttribute("data-handler"), title: title.textContent.trim().slice(0, 80) };
-        });
+        await actions[i].evaluate((el) => el.scrollIntoView({ block: "center" }));
+        const { handler, title, form } = await actions[i].evaluate(markup.describe);
+        const info = { handler, title: title.slice(0, 80), form };
         if (SKIPPED_HANDLERS.has(info.handler)) {
           result.skipped++;
           log("action-skipped", { pageNo, i, ...info });
           continue;
         }
-        const header = (await actions[i].$(".clickable-action__header")) || actions[i];
-        await header.click();
+        const target = (await actions[i].evaluateHandle(markup.target, info.form)).asElement();
+        if (!target) throw new Error("the action has nothing to click");
+        await target.click();
         result.clicked++;
         log("action-clicked", { pageNo, i, ...info });
         await sleep(actionPause);
-        await collectErrors(slug);
+        await collectLines(slug);
       } catch (e) {
         result.failed.push({ page: slug, action: i, error: String(e).slice(0, 200) });
         log("action-failed", { pageNo, i, error: String(e).slice(0, 200) });
       }
     }
     await sleep(5000);
-    await collectErrors(slug);
+    await collectLines(slug);
     await screenshot(page, dir, `page-${String(pageNo).padStart(2, "0")}`, log);
+    const results = await actionResults(page, slug, markup);
+    result.actions.push(...results);
+    log("action-results", { pageNo, slug, results: results.map((a) => `${a.result}: ${a.title}`) });
+    await pageDone(slug);
 
     ({ frame } = await settledInstructionsFrame(page));
     const next = frame ? await frame.evaluate(() => document.body.getAttribute("data-next-page")).catch(() => null) : null;

@@ -1,0 +1,13 @@
+{
+  "sample": "lab-extension-packages",
+  "summary": "lab-extension-packages sample: its greeter extension package, published by the harness and declared as an image, with the package's program on the PATH",
+  "since": "4.0",
+  "packages": ["packages/greeter"],
+  "ignoreTerminalLines": [
+    "^touch: cannot touch '/opt/packages/greeter/scratch-file': Read-only file system$"
+  ],
+  "expectTerminalLines": [
+    "^Hello workshop, from the linux-(amd64|arm64) build\\.$",
+    "^/opt/packages/greeter/bin/greeter$"
+  ]
+}

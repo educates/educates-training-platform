@@ -1,0 +1,93 @@
+apiVersion: training.educates.dev/v1beta1
+kind: Workshop
+metadata:
+  name: lab-command-vcluster
+spec:
+  title: Test of using the vCluster CLI
+  description: A virtual cluster created in the session namespace with the vcluster CLI, and an Ingress synced from it to the host cluster.
+  publish:
+    image: "$(image_repository)/session-acceptance-lab-command-vcluster-files:$(workshop_version)"
+  workshop:
+    files:
+    - image:
+        url: "$(image_repository)/session-acceptance-lab-command-vcluster-files:$(workshop_version)"
+      includePaths:
+      - /exercises/**
+      - /resources/**
+      - /workshop/**
+      - /README.md
+    packages:
+    - name: vcluster
+      image: ghcr.io/educates/extension-packages/vcluster:0.38.0
+  session:
+    namespaces:
+      budget: x-large
+      security:
+        policy: baseline
+        token:
+          enabled: true
+    applications:
+      terminal:
+        enabled: true
+        layout: split
+      console:
+        enabled: false
+      editor:
+        enabled: true
+      vcluster:
+        enabled: false
+      files:
+        enabled: true
+    objects:
+    - apiVersion: rbac.authorization.k8s.io/v1
+      kind: ClusterRoleBinding
+      metadata:
+        name: $(session_name)-vc
+      roleRef:
+        apiGroup: rbac.authorization.k8s.io
+        kind: ClusterRole
+        name: edit
+      subjects:
+      - kind: ServiceAccount
+        namespace: $(session_namespace)
+        name: $(service_account)
+    - apiVersion: v1
+      kind: ServiceAccount
+      metadata:
+        name: $(service_account)
+        namespace: $(session_namespace)
+        labels:
+          app.kubernetes.io/managed-by: Helm
+        annotations:
+          meta.helm.sh/release-name: $(session_name)
+          meta.helm.sh/release-namespace: $(session_namespace)
+    # What the syncer of the virtual cluster does in the session namespace beyond edit,
+    # as the Role of the vcluster chart grants it
+    - apiVersion: rbac.authorization.k8s.io/v1
+      kind: Role
+      metadata:
+        name: $(session_name)-vc-syncer
+        namespace: $(session_namespace)
+      rules:
+      - apiGroups: [""]
+        resources: [pods/status, pods/ephemeralcontainers, pods/resize]
+        verbs: [patch, update]
+      - apiGroups: [""]
+        resources: [endpoints]
+        verbs: [create, delete, patch, update]
+      - apiGroups: [discovery.k8s.io]
+        resources: [endpointslices]
+        verbs: [create, delete, patch, update]
+    - apiVersion: rbac.authorization.k8s.io/v1
+      kind: RoleBinding
+      metadata:
+        name: $(session_name)-vc-syncer
+        namespace: $(session_namespace)
+      roleRef:
+        apiGroup: rbac.authorization.k8s.io
+        kind: Role
+        name: $(session_name)-vc-syncer
+      subjects:
+      - kind: ServiceAccount
+        namespace: $(session_namespace)
+        name: $(service_account)

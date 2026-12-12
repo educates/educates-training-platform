@@ -106,7 +106,7 @@ export function decodeFrames(buffer) {
 }
 
 // probeWithoutLogin sends a websocket upgrade with no cookie from this host
-// to the router address, naming the host in the TLS server name and the
+// to the ingress address, naming the host in the TLS server name and the
 // Host header, and resolves with the status it was answered with. For a 101
 // to a probe expecting an echo, it also says whether a message came back. A
 // probe expecting a refusal stops at the 101, since the service behind it,
@@ -128,7 +128,7 @@ export function probeWithoutLogin(cluster, { host, path, expect }, timeoutMs = P
       resolve({ via: "this host, no cookie", ...observed });
     };
     const request = (secure ? https : http).request({
-      host: cluster.routerAddress,
+      host: cluster.ingressAddress,
       port: secure ? 443 : 80,
       servername: secure ? hostname : undefined,
       rejectUnauthorized: false,

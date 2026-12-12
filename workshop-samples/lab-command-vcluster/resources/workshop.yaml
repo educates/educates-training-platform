@@ -1,0 +1,106 @@
+apiVersion: training.educates.dev/v1beta1
+kind: Workshop
+metadata:
+  name: "lab-command-vcluster"
+spec:
+  title: "Test of using the vCluster CLI"
+  description: "Test of creating a virtual cluster using the vcluster CLI"
+  publish:
+    image: $(image_repository)/lab-command-vcluster-files:$(workshop_version)
+    files:
+    - directory:
+        path: .
+      includePaths:
+      - /workshop/**
+      - /resources/**
+      - /exercises/**
+      - README.md
+      excludePaths:
+      - /workshop/.hugo_build.lock
+      - /workshop/resources/**
+  workshop:
+    files:
+    - image:
+        url:  $(image_repository)/lab-command-vcluster-files:$(workshop_version)
+    packages:
+    - name: vcluster
+      image: ghcr.io/educates/extension-packages/vcluster:0.38.0
+  session:
+    namespaces:
+      # The control plane of the virtual cluster has a memory limit of 4Gi, all that
+      # the large budget allows, which would leave no room for the pods the virtual
+      # cluster syncs to the session namespace
+      budget: x-large
+      # The session token stays on, as it is by default: the vcluster CLI installs the
+      # virtual cluster with the workshop user's access to the session namespace
+      security:
+        policy: baseline
+    applications:
+      terminal:
+        enabled: true
+        layout: split
+      console:
+        enabled: false
+      editor:
+        enabled: true
+      vcluster:
+        enabled: false
+      files:
+        enabled: true
+    objects:
+    # The edit cluster role, bound to the service account the virtual cluster runs as
+    - apiVersion: rbac.authorization.k8s.io/v1
+      kind: ClusterRoleBinding
+      metadata:
+        name: $(session_name)-vc
+      roleRef:
+        apiGroup: rbac.authorization.k8s.io
+        kind: ClusterRole
+        name: edit
+      subjects:
+      - kind: ServiceAccount
+        namespace: $(session_namespace)
+        name: $(service_account)
+    # The service account the virtual cluster runs as, labelled and annotated so that
+    # the vcluster Helm release adopts it
+    - apiVersion: v1
+      kind: ServiceAccount
+      metadata:
+        name: $(service_account)
+        namespace: $(session_namespace)
+        labels:
+          app.kubernetes.io/managed-by: Helm
+        annotations:
+          meta.helm.sh/release-name: $(session_name)
+          meta.helm.sh/release-namespace: $(session_namespace)
+    # What the syncer of the virtual cluster does in the session namespace beyond edit,
+    # as the Role of the vcluster chart grants it. The values in exercises/values.yaml
+    # turn that Role off, since the workshop user can't grant what they don't hold
+    - apiVersion: rbac.authorization.k8s.io/v1
+      kind: Role
+      metadata:
+        name: $(session_name)-vc-syncer
+        namespace: $(session_namespace)
+      rules:
+      - apiGroups: [""]
+        resources: [pods/status, pods/ephemeralcontainers, pods/resize]
+        verbs: [patch, update]
+      - apiGroups: [""]
+        resources: [endpoints]
+        verbs: [create, delete, patch, update]
+      - apiGroups: [discovery.k8s.io]
+        resources: [endpointslices]
+        verbs: [create, delete, patch, update]
+    - apiVersion: rbac.authorization.k8s.io/v1
+      kind: RoleBinding
+      metadata:
+        name: $(session_name)-vc-syncer
+        namespace: $(session_namespace)
+      roleRef:
+        apiGroup: rbac.authorization.k8s.io
+        kind: Role
+        name: $(session_name)-vc-syncer
+      subjects:
+      - kind: ServiceAccount
+        namespace: $(session_namespace)
+        name: $(service_account)

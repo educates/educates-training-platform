@@ -1,17 +1,20 @@
-// Session acceptance harness: drives real workshop sessions on a local
-// cluster the way an attendee would, and reports what it observed. See
-// README.md beside the src directory.
+// Session acceptance harness: drives real workshop sessions on a cluster
+// running Educates version 4 or 3.x the way an attendee would, and reports
+// what it observed. See README.md beside the src directory.
 
 import fs from "node:fs";
+import net from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { defaultChrome, launchBrowser } from "./browser.mjs";
-import { LocalCluster, mustRun } from "./cluster.mjs";
+import { ContextCluster, LocalCluster, mustRun } from "./cluster.mjs";
+import { applicableFixtures, loadFixtures } from "./fixture-catalog.mjs";
 import { runFixture } from "./fixture.mjs";
 import { onInterrupt, once } from "./interrupt.mjs";
 import { AuthenticatedMirror } from "./mirror.mjs";
-import { deployPortal, loadFixtures, removePortal, robotCredentials } from "./portal.mjs";
+import { describeInstall } from "./platforms.mjs";
+import { deployPortal, removePortal, robotCredentials } from "./portal.mjs";
 import { markdownReport, summaryTable } from "./report.mjs";
 import { WebsiteTheme } from "./theme.mjs";
 
@@ -25,13 +28,20 @@ export const PROFILES = {
 
 const USAGE = `Usage: run.sh [options]
 
-Drives a session of every fixture on a local cluster and writes a report.
+Drives a session of every fixture on a local cluster, or on the cluster of a
+kube context, and writes a report. Fixtures needing a later version than the
+install's are skipped.
 
   --local-cluster <name>  the named local cluster to drive; an empty value
                           selects the default local cluster (default:
                           $EDUCATES_LOCAL_CLUSTER, else the default cluster)
-  --cli <path>            the educates CLI of the build under test (default:
-                          this checkout's client-programs/bin/educates-<os>-<arch>)
+  --context <name>        drive the cluster of this kube context instead, of
+                          version 4 or 3.x, such as a 3.x local cluster
+  --ingress-address <ip>  with --context, the address the cluster's ingress
+                          answers on from this host
+  --cli <path>            the educates CLI of the build under test, or the
+                          3.x CLI of a 3.x install's release (default: this
+                          checkout's client-programs/bin/educates-<os>-<arch>)
   --profile quick|full    quick holds each console 1 minute, full 15 minutes
                           (default: quick)
   --fixtures <a,b,...>    run only these fixtures (default: every fixture)
@@ -42,7 +52,8 @@ Drives a session of every fixture on a local cluster and writes a report.
   --portal <name>         name of the test portal (default: session-acceptance)
   --authenticated-mirror  pull the workshop image from an authenticated
                           registry mirror the run starts in the cluster, with
-                          its pull secret named in the EducatesClusterConfig
+                          its pull secret named in the EducatesClusterConfig;
+                          version 4 only
   --withhold-pull-secret  with --authenticated-mirror, name no pull secret,
                           so that sessions can't pull the workshop image
   --keep                  leave the test portal, its workshops, the website
@@ -87,6 +98,8 @@ async function main() {
   const { values } = parseArgs({
     options: {
       "local-cluster": { type: "string" },
+      context: { type: "string" },
+      "ingress-address": { type: "string" },
       cli: { type: "string" },
       profile: { type: "string", default: "quick" },
       fixtures: { type: "string" },
@@ -109,7 +122,7 @@ async function main() {
     return 0;
   }
 
-  const allFixtures = loadFixtures(path.join(HARNESS_DIR, "fixtures"));
+  const allFixtures = await refusedAsUsage(() => loadFixtures(path.join(HARNESS_DIR, "fixtures")));
   if (values["list-fixtures"]) {
     for (const f of allFixtures) console.log(`${f.name.padEnd(24)} ${f.summary}`);
     return 0;
@@ -134,25 +147,24 @@ async function main() {
   }
   if (values.clean && values.keep) throw new UsageError("--clean and --keep can't be given together");
 
-  const clusterName = values["local-cluster"] ?? process.env.EDUCATES_LOCAL_CLUSTER ?? "";
   const cli = resolvePath(values.cli) || defaultCli();
+  const cluster = selectCluster(values, cli);
   if (!fs.existsSync(cli)) throw new UsageError(`no educates CLI at ${cli}; build it or pass --cli`);
   const chrome = resolvePath(values.chrome) || defaultChrome();
   if (!fs.existsSync(chrome)) throw new UsageError(`no Chrome at ${chrome}; pass --chrome or set CHROME_PATH`);
 
   const say = (message) => console.log(`${new Date().toISOString().slice(11, 19)} ${message}`);
 
-  const cluster = new LocalCluster({ name: clusterName, cli });
-  try {
-    await cluster.resolve();
-  } catch (e) {
-    throw new UsageError(e.message);
-  }
-  const cliVersion = (await mustRun(cli, ["version", "--full"])).stderr.trim() || "unknown";
-  say(`Driving ${cluster.description} (${cluster.context}): ${cluster.protocol}://*.${cluster.domain} through the router on ${cluster.routerAddress}`);
+  await refusedAsUsage(() => cluster.resolve());
+  const { platform } = cluster;
+  const cliOutput = await mustRun(cli, platform.cliVersionArgs);
+  const install = await refusedAsUsage(() => describeInstall(platform, { installedVersion: cluster.install.installedVersion, cli, cliOutput }));
+  const { cliVersion, description: installDescription } = install;
+  say(`Driving ${cluster.description} (${cluster.context}), ${installDescription}: ${cluster.protocol}://*.${cluster.domain} through ${cluster.reachedThrough}`);
 
   const theme = new WebsiteTheme({ cluster, portal: values.portal, log: say });
   const mirror = new AuthenticatedMirror({ cluster, portal: values.portal, withholdPullSecret: values["withhold-pull-secret"], log: say });
+  if (values["authenticated-mirror"]) await refusedAsUsage(() => mirror.checkInstall());
   // removeAll removes the test portal first, since its sessions use the
   // theme and the mirror, and then the theme and the mirror.
   const removeAll = async () => {
@@ -165,15 +177,28 @@ async function main() {
     say("Removed what earlier runs left in place");
     return 0;
   }
+  await refusedAsUsage(() => theme.checkInstall());
+
+  // A fixture whose since names a later version than the install's is
+  // skipped, and reported as not applicable.
+  const { applicable, notApplicable } = applicableFixtures(fixtures, install.version);
+  if (!applicable.length) {
+    throw new UsageError(`no fixture applies to ${installDescription}: ${notApplicable.map((n) => `${n.fixture} ${n.reason}`).join("; ")}`);
+  }
+  fixtures = applicable;
+  for (const n of notApplicable) say(`Skipping ${n.fixture}, not applicable: it ${n.reason}`);
 
   say(`CLI ${cli} (${cliVersion}), profile ${profileName}, fixtures ${fixtures.map((f) => f.name).join(", ")}`);
 
-  const outDir = resolvePath(values.out) || path.join(HARNESS_DIR, "results", `${timestamp()}-${clusterName || "default"}`);
+  const outDir = resolvePath(values.out) || path.join(HARNESS_DIR, "results", `${timestamp()}-${cluster.runTag}`);
   fs.mkdirSync(outDir, { recursive: true });
   const buildDir = path.join(outDir, "build");
 
   const run = {
     cluster,
+    installDescription,
+    installVersionFrom: install.versionFrom,
+    notApplicable,
     cli,
     cliVersion,
     profileName,
@@ -199,7 +224,7 @@ async function main() {
     await Promise.all([...browsers].map((b) => b.close().catch(() => {})));
     fs.rmSync(path.join(outDir, "chrome-profile"), { recursive: true, force: true });
     if (values.keep) {
-      say(`Keeping the test portal ${values.portal}, its website theme and any mirror; remove them with 'run.sh --clean' and the same --local-cluster and --portal`);
+      say(`Keeping the test portal ${values.portal}, its website theme and any mirror; remove them with 'run.sh --clean' and the same ${cluster.selectedWith}, --cli and --portal`);
     } else {
       await removeAll().catch((e) => {
         say(`Removing the test portal, its website theme or the mirror failed: ${e.message}`);
@@ -221,14 +246,13 @@ async function main() {
     await theme.install();
     run.theme = `${theme.describe()}, marker ${theme.marker}`;
 
-    const trainingPortal = await deployPortal({
+    const { trainingPortal, undeployed } = await deployPortal({
       cluster,
       portal: values.portal,
       theme: theme.name,
       fixtures,
       samplesDir: path.join(REPO_ROOT, "workshop-samples"),
       buildDir,
-      workshopVersion: clusterName || "default",
       log: say,
     });
     const credentials = await robotCredentials(cluster, trainingPortal);
@@ -237,6 +261,7 @@ async function main() {
 
     const workshops = {};
     for (const f of fixtures) {
+      if (undeployed.has(f.name)) continue;
       workshops[f.name] = await cluster.kubectlJson(["get", "workshops.training.educates.dev", `${values.portal}-${f.name}`]);
     }
 
@@ -251,6 +276,8 @@ async function main() {
       portalUrl: trainingPortal.status.educates.url.replace(/\/$/, ""),
       credentials,
       workshops,
+      // Why each fixture left undeployed fails, without a session.
+      undeployed,
       profile,
       theme,
       mirror: values["authenticated-mirror"] ? mirror : null,
@@ -280,13 +307,41 @@ async function main() {
   fs.writeFileSync(path.join(outDir, "report.json"), JSON.stringify({ ...run, cluster: { ...cluster }, results }, null, 2));
   fs.writeFileSync(path.join(outDir, "report.md"), markdownReport(run, results));
   console.log("");
-  console.log(summaryTable(results));
+  console.log(summaryTable(results, notApplicable));
   console.log("");
   say(`${exitCode === 0 ? "PASS" : "FAIL"}: report in ${path.join(outDir, "report.md")}`);
   return exitCode;
 }
 
+// selectCluster returns the cluster the options select: the cluster of a
+// kube context, reached on the ingress address given with it, or else a
+// local cluster, named or the default one. It refuses options that select
+// neither.
+function selectCluster(values, cli) {
+  if (values.context === undefined) {
+    if (values["ingress-address"] !== undefined) throw new UsageError("--ingress-address needs --context: a local cluster is reached through the router");
+    return new LocalCluster({ name: values["local-cluster"] ?? process.env.EDUCATES_LOCAL_CLUSTER ?? "", cli });
+  }
+  if (!values.context) throw new UsageError("--context needs the name of a kube context");
+  if (values["local-cluster"] !== undefined) throw new UsageError("--context and --local-cluster can't be given together");
+  if (!values["ingress-address"]) throw new UsageError("--context needs --ingress-address, the address the cluster's ingress answers on from this host");
+  if (!net.isIP(values["ingress-address"])) throw new UsageError(`--ingress-address must be an IP address, not '${values["ingress-address"]}'`);
+  return new ContextCluster({ context: values.context, ingressAddress: values["ingress-address"], cli });
+}
+
+// A UsageError is a run that could not start, which exits with status 2 and
+// no stack trace.
 class UsageError extends Error {}
+
+// refusedAsUsage runs check, and makes what it throws a UsageError: the
+// fixtures, the cluster or the install refusing the run before it starts.
+async function refusedAsUsage(check) {
+  try {
+    return await check();
+  } catch (e) {
+    throw new UsageError(e.message);
+  }
+}
 
 main().then(
   (code) => process.exit(code),

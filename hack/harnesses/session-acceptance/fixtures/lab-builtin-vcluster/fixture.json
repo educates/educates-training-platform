@@ -1,0 +1,14 @@
+{
+  "sample": "lab-builtin-vcluster",
+  "summary": "built-in virtual cluster sample with cluster admin and the console, probing the Ingress with no class its Helm chart creates inside, synced to the host",
+  "probes": [
+    {
+      "url": "http://nginx-$(session_name).$(ingress_domain)/",
+      "status": 200,
+      "marker": "<h1>Welcome to nginx!</h1>"
+    }
+  ],
+  "expectTerminalLines": [
+    "^<h1>Welcome to nginx!</h1>$"
+  ]
+}

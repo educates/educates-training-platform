@@ -1,0 +1,8 @@
+{
+  "summary": "the educates 3.3.2 extension package from ghcr.io, pinned by digest and declared with files, pulled through the workshop environment's image cache",
+  "expectTerminalLines": [
+    "^image-cache\\.[a-z0-9-]+\\.svc\\.cluster\\.local/educates@sha256:57483034b94baa2d57a4656b5ff8aa1de67b39fd758835c68e537040e603bf29$",
+    "^/opt/packages/educates/bin/educates$",
+    "^3\\.3\\.2$"
+  ]
+}

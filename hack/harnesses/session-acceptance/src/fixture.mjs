@@ -3,14 +3,16 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import { actionResultProblems, matchActionResults } from "./actions.mjs";
 import { PortalClient, holdConsole, newFixtureLog, openDashboard, screenshot, walkInstructions } from "./browser.mjs";
 import { consoleLog, kubectlChecks, tunnelCheck, waitForSessionPod } from "./checks.mjs";
 import { copyPasteProblems, runCopyPaste } from "./copypaste.mjs";
 import { workshopName } from "./portal.mjs";
+import { fixtureProbes, probeChecks, probeProblems, probeSender, sendFromHost, sendFromSession } from "./probes.mjs";
+import { expectedLineChecks, expectedLineProblems } from "./terminal.mjs";
 import { DASHBOARD_STYLESHEET, PORTAL_STYLESHEET, checkTheme, themeOutcome } from "./theme.mjs";
+import { sleep } from "./timing.mjs";
 import { websocketChecks, websocketProblems } from "./websockets.mjs";
-
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // Session requests are spaced out: the portal has failed a request made in
 // the same second as others with "database is locked".
@@ -37,12 +39,57 @@ export async function runFixture(h, fixture) {
       tunnel: !!(spec.sshd?.enabled && spec.sshd?.tunnel?.enabled),
       terminalCopyPaste: fixture.terminalCopyPaste,
       websockets: fixture.websockets,
+      probes: fixture.probes.length > 0,
       mirror: !!h.mirror,
     },
     problems: [],
     notes: [],
   };
+  // A probe's URL names the session, whose namespace is named after it, and
+  // until the session is requested it keeps the session's variables. A probe
+  // from the session runs in a page of the fixture's browser context, which
+  // holds the portal's login from opening the dashboard.
+  const probesFor = (session) =>
+    probeChecks({
+      probes: fixtureProbes(fixture.probes, {
+        session_name: session,
+        session_namespace: session,
+        ingress_domain: h.cluster.domain,
+        ingress_protocol: h.cluster.protocol,
+      }),
+      send: probeSender({
+        host: (url, options) => sendFromHost(h.cluster, url, options),
+        session: (url, options) => sendFromSession(newPage, url, options),
+      }),
+      log,
+    });
+  let probes = probesFor();
+  // reportProbes puts the probes' results in the fixture's result, with a
+  // problem for each that failed.
+  const reportProbes = () => {
+    result.probes = probes.results;
+    result.problems.push(...probeProblems(result.probes));
+  };
   const started = Date.now();
+  const finish = () => {
+    // A fixture that failed before it sent its probes records each of them
+    // as not sent, and failed.
+    if (result.features.probes && !result.probes) {
+      probes.abandon();
+      reportProbes();
+    }
+    result.seconds = Math.round((Date.now() - started) / 1000);
+    result.passed = result.problems.length === 0;
+    fs.writeFileSync(path.join(dir, "result.json"), JSON.stringify(result, null, 2));
+    say(result.passed ? "passed" : `failed: ${result.problems.length} problem(s)`);
+    return result;
+  };
+  // A fixture the run could not deploy fails without a session.
+  const undeployed = h.undeployed?.get(fixture.name);
+  if (undeployed) {
+    result.problems.push(undeployed);
+    return finish();
+  }
   // The copy and paste step drives a browser of its own: the clipboard is
   // the browser's, and other fixtures' walks click copy actions.
   const ownProfile = path.join(h.outDir, `chrome-profile-${fixture.name}`);
@@ -93,6 +140,7 @@ export async function runFixture(h, fixture) {
     if (request.status !== 200) throw new Error(`session request failed: HTTP ${request.status} ${request.body.slice(0, 200)}`);
     const details = request.details;
     result.session = details.name;
+    probes = probesFor(details.name);
     log("session-requested", { name: details.name, environment, workshop: details.workshop });
     say(`session ${details.name} requested`);
 
@@ -117,11 +165,39 @@ export async function runFixture(h, fixture) {
     log("kubectl-checks", result.kubectl);
     say(`kubectl checks done, walking the instructions`);
 
-    result.walk = await walkInstructions(page, dir, log, { ignore: fixture.ignoreTerminalLines });
+    // After a page, the walk waits for the lines expected after it, then
+    // sends the probes due after it.
+    const expectedLines = expectedLineChecks({ expected: fixture.expectTerminalLines, log });
+    result.walk = await walkInstructions(page, dir, log, {
+      actionMarkup: h.cluster.platform.actionMarkup,
+      ignore: fixture.ignoreTerminalLines,
+      afterPage: async (slug, walk) => {
+        await expectedLines.afterPage(slug, walk);
+        await probes.afterPage(slug);
+      },
+    });
     say(`walked ${result.walk.pages} pages, ${result.walk.clicked} actions clicked`);
     if (!result.walk.completed) result.problems.push("the walk did not reach the last instruction page");
     for (const f of result.walk.failed) result.problems.push(`walk: ${f.page}${f.action !== undefined ? ` action ${f.action}` : ""}: ${f.error}`);
     for (const e of result.walk.terminalErrors) result.problems.push(`terminal error on ${e.page}: ${e.line}`);
+    if (fixture.expectTerminalLines.length) {
+      result.expectedTerminalLines = expectedLines.results(result.walk.terminalLines);
+      log("expected-terminal-lines", { lines: result.expectedTerminalLines });
+      result.problems.push(...expectedLineProblems(result.expectedTerminalLines));
+    }
+    if (fixture.expectActionResults.length) {
+      result.expectedActionResults = matchActionResults(fixture.expectActionResults, result.walk.actions);
+      log("expected-action-results", { results: result.expectedActionResults });
+      result.problems.push(...actionResultProblems(result.expectedActionResults));
+    }
+
+    if (result.features.probes) {
+      say("sending the probes due at the end of the walk");
+      await probes.afterWalk();
+      reportProbes();
+      const passed = result.probes.filter((p) => p.passed).length;
+      say(`${passed} of ${result.probes.length} probes answered as expected`);
+    }
 
     // The walk leaves the page on the dashboard, served from the session's
     // environment, whose namespace holds its copy of the theme.
@@ -186,11 +262,7 @@ export async function runFixture(h, fixture) {
       fs.rmSync(ownProfile, { recursive: true, force: true });
     }
   }
-  result.seconds = Math.round((Date.now() - started) / 1000);
-  result.passed = result.problems.length === 0;
-  fs.writeFileSync(path.join(dir, "result.json"), JSON.stringify(result, null, 2));
-  say(result.passed ? "passed" : `failed: ${result.problems.length} problem(s)`);
-  return result;
+  return finish();
 }
 
 // summariseHold reduces the console probes to whether the console answered

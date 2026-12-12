@@ -4,6 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
+import { VERSION_3, VERSION_4 } from "./platforms.mjs";
 
 const BROWSER = new URL("./browser.mjs", import.meta.url).href;
 const INTERRUPT = new URL("./interrupt.mjs", import.meta.url).href;
@@ -27,7 +28,7 @@ function signalledWhileLaunched(signal) {
     }, { log: () => {} });
     launchBrowser({
       chrome: ${JSON.stringify(chrome)},
-      cluster: { domain: "example.test", routerAddress: "127.0.0.1" },
+      cluster: { domain: "example.test", ingressAddress: "127.0.0.1" },
       profileDir: ${JSON.stringify(path.join(dir, "profile"))},
       headful: false,
     }).catch(() => {});
@@ -71,3 +72,67 @@ for (const [signal, status] of [
     assert.equal(r.code, status);
   });
 }
+
+// element returns a stand-in for a DOM element, with what an action markup's
+// describe and target read of one.
+function element({ attributes = {}, dataset = {}, text = "", classes = [], children = {}, next = null } = {}) {
+  return {
+    getAttribute: (name) => attributes[name] ?? null,
+    dataset,
+    textContent: text,
+    classList: { contains: (c) => classes.includes(c) },
+    querySelector: (selector) => children[selector] ?? null,
+    nextElementSibling: next,
+  };
+}
+
+const { ACTION_MARKUPS } = await import(BROWSER);
+const V4_ACTIONS = ACTION_MARKUPS[VERSION_4.actionMarkup];
+const V3_ACTIONS = ACTION_MARKUPS[VERSION_3.actionMarkup];
+
+test("a version 4 action is a .clickable-action, named by data-handler and clicked on its header", () => {
+  assert.equal(V4_ACTIONS.selector, ".clickable-action");
+  const header = element();
+  const action = element({
+    attributes: { "data-handler": "terminal:execute" },
+    dataset: { actionResult: "success" },
+    children: { ".clickable-action__title": element({ text: " Terminal: Execute command in terminal \"1\" " }), ".clickable-action__header": header },
+  });
+  assert.deepEqual(V4_ACTIONS.describe(action), { handler: "terminal:execute", title: "Terminal: Execute command in terminal \"1\"", result: "success", form: false });
+  assert.equal(V4_ACTIONS.target(action, false), header);
+});
+
+test("a version 4 action taking its input from a form is submitted through it", () => {
+  const submit = element();
+  const action = element({
+    attributes: { "data-handler": "examiner:execute-test" },
+    dataset: { clickDisabled: "true" },
+    children: { ".clickable-action__form [type=submit]": submit },
+  });
+  assert.equal(V4_ACTIONS.describe(action).form, true);
+  assert.equal(V4_ACTIONS.describe(action).result, "not run");
+  assert.equal(V4_ACTIONS.target(action, true), submit);
+});
+
+test("a 3.x action is the .magic-code-block-title before its code block, named by data-action-name and clicked itself", () => {
+  assert.equal(V3_ACTIONS.selector, ".magic-code-block-title");
+  const title = element({
+    attributes: { "data-action-name": "terminal:execute" },
+    dataset: { actionResult: "failure" },
+    text: "Terminal: Execute command in terminal \"1\"",
+    next: element({ classes: ["magic-code-block-parent"] }),
+  });
+  assert.deepEqual(V3_ACTIONS.describe(title), { handler: "terminal:execute", title: "Terminal: Execute command in terminal \"1\"", result: "failure", form: false });
+  assert.equal(V3_ACTIONS.target(title, false), title);
+});
+
+test("a 3.x action whose form follows its title is submitted through the form", () => {
+  const submit = element();
+  const title = element({
+    attributes: { "data-action-name": "examiner:execute-test" },
+    text: "Examiner: Submit your name",
+    next: element({ classes: ["magic-code-block-form"], children: { "[type=submit]": submit } }),
+  });
+  assert.equal(V3_ACTIONS.describe(title).form, true);
+  assert.equal(V3_ACTIONS.target(title, true), submit);
+});

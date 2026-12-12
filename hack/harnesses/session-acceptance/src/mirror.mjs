@@ -17,7 +17,7 @@
 import { randomBytes } from "node:crypto";
 import { run } from "./cluster.mjs";
 import { removeNamedEntry, setNamedEntry } from "./patches.mjs";
-import { operatorNamespace, patchResource, waitForReady, waitForSessionManagerConfig } from "./platform.mjs";
+import { operatorNamespace, patchResource, waitForReady, waitForSessionManagerConfig } from "./custom-resources.mjs";
 
 const USERNAME = "session-acceptance";
 const REGISTRY_IMAGE = "docker.io/library/registry:3";
@@ -60,6 +60,13 @@ export class AuthenticatedMirror {
     this.upstream = null;
     this.operatorNamespace = null;
     this.checks = null;
+  }
+
+  // checkInstall refuses an install whose platform takes no authenticated
+  // mirror.
+  checkInstall() {
+    if (this.cluster.platform.authenticatedMirror) return;
+    throw new Error("--authenticated-mirror needs Educates version 4: a 3.x install takes its image pull secrets when it is deployed");
   }
 
   describe() {
@@ -204,8 +211,11 @@ export class AuthenticatedMirror {
   // remove puts back the SessionManager's workshop image as the run found
   // it, takes the pull Secret out of the EducatesClusterConfig, waits for
   // the session-manager to run without them, and deletes the pull Secret and
-  // the mirror. It also removes what an interrupted run left.
+  // the mirror. It also removes what an interrupted run left. An install
+  // whose platform takes no authenticated mirror, which a run never gives
+  // one, has none of these resources.
   async remove() {
+    if (!this.cluster.platform.authenticatedMirror) return;
     const restore = await this.cluster.kubectl(["-n", this.namespace, "get", "configmap", RESTORE, "-o", "json"]);
     let mirrored = null;
     if (restore.code === 0) {

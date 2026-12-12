@@ -1,0 +1,42 @@
+apiVersion: training.educates.dev/v1beta1
+kind: Workshop
+metadata:
+  name: "lab-builtin-vcluster"
+spec:
+  title: "Test of builtin virtual cluster"
+  description: "Test of using builtin support for creating a virtual cluster."
+  publish:
+    image: $(image_repository)/lab-builtin-vcluster-files:$(workshop_version)
+    files:
+    - directory:
+        path: .
+      includePaths:
+      - /exercises/**
+      - /workshop/**
+      - /resources/**
+      - /README.md
+      excludePaths:
+      - /workshop/.hugo_build.lock
+      - /workshop/resources/**
+  workshop:
+    files:
+    - image:
+        url: $(image_repository)/lab-builtin-vcluster-files:$(workshop_version)
+  session:
+    namespaces:
+      budget: medium
+      security:
+        token:
+          enabled: false
+    applications:
+      terminal:
+        enabled: true
+        layout: split
+      console:
+        enabled: true
+      editor:
+        enabled: true
+      vcluster:
+        enabled: true
+      files:
+        enabled: true

@@ -1,8 +1,12 @@
 // The run's report: a table to read at a glance and, per fixture, what was
 // observed, current behaviour included.
 
+import { describeActionResult } from "./actions.mjs";
+import { SKIPPED_HANDLERS } from "./browser.mjs";
 import { CASES, SHORTCUTS, copyPasteCaseCell, describeExpected, describeObserved } from "./copypaste.mjs";
 import { themeOutcome } from "./theme.mjs";
+import { describeProbeExpected, probeAnswerParts } from "./probes.mjs";
+import { describeExpectedLine, describeTerminalSources } from "./terminal.mjs";
 import { describeWebsocketExpected, describeWebsocketObserved } from "./websockets.mjs";
 
 function kubectlCell(check) {
@@ -44,12 +48,39 @@ function websocketsCell(r) {
   return `${matched} of ${r.websockets.probes.length} as expected`;
 }
 
+function probesCell(r) {
+  if (!r.features.probes) return "-";
+  return `${r.probes.filter((p) => p.passed).length} of ${r.probes.length} passed`;
+}
+
 function markdownTable(rows) {
+  const cell = (c) => String(c).replace(/\|/g, "\\|");
   return [
-    `| ${rows[0].join(" | ")} |`,
+    `| ${rows[0].map(cell).join(" | ")} |`,
     `|${rows[0].map(() => "---").join("|")}|`,
-    ...rows.slice(1).map((row) => `| ${row.join(" | ")} |`),
+    ...rows.slice(1).map((row) => `| ${row.map(cell).join(" | ")} |`),
   ].join("\n");
+}
+
+// probesSection shows each probe of a fixture with what it expected, the
+// status, Location and marker of its last answer, and whether it passed.
+function probesSection(probes) {
+  const rows = [["URL", "From", "After", "Expected", "Status", "Location", "Marker", "Attempts", "Outcome"]];
+  for (const p of probes) {
+    const answer = probeAnswerParts(p.expected, p.observed);
+    rows.push([
+      p.url,
+      p.via,
+      p.after ?? "the walk",
+      describeProbeExpected(p.expected),
+      answer.status,
+      answer.location ?? "-",
+      answer.marker ?? "-",
+      String(p.attempts),
+      p.passed ? "passed" : "failed",
+    ]);
+  }
+  return ["", "Probes, each judged on its last answer:", "", markdownTable(rows), ""];
 }
 
 // copyPasteTable shows, per fixture and platform, each copy and paste case.
@@ -82,9 +113,12 @@ function walkCell(r) {
   return `${r.walk.pages} pages, ${r.walk.clicked} actions, ${r.walk.terminalErrors.length} terminal errors`;
 }
 
-export function summaryTable(results) {
-  const rows = [
-    ["Fixture", "Result", "Workshop image", "Theme", "Walk", "get ns <own>", "get ns", "get pods", "Context namespace", "Console", "Tunnel", "Copy and paste", "Websockets"],
+// summaryTable shows a row per fixture run, and one per fixture not
+// applicable to the install, marked N/A.
+export function summaryTable(results, notApplicable = []) {
+  const header = ["Fixture", "Result", "Workshop image", "Theme", "Walk", "get ns <own>", "get ns", "get pods", "Context namespace", "Console", "Tunnel", "Copy and paste", "Websockets", "Probes"];
+  const body = [
+    ...notApplicable.map((n) => [n.fixture, "N/A", ...header.slice(2).map(() => "-")]),
     ...results.map((r) => [
       r.fixture,
       r.passed ? "PASS" : "FAIL",
@@ -99,8 +133,10 @@ export function summaryTable(results) {
       tunnelCell(r),
       copyPasteCell(r),
       websocketsCell(r),
+      probesCell(r),
     ]),
   ];
+  const rows = [header, ...body.sort((a, b) => a[0].localeCompare(b[0]))];
   const copyPaste = copyPasteTable(results);
   return copyPaste ? `${markdownTable(rows)}\n\n${copyPaste}` : markdownTable(rows);
 }
@@ -127,8 +163,13 @@ function fixtureSection(r) {
   if (r.walk) {
     out.push(
       `- Walk: ${r.walk.completed ? "reached the last page" : "did not finish"}, ${r.walk.pages} pages, ` +
-        `${r.walk.clicked} actions clicked, ${r.walk.skipped} skipped (dashboard:open-url)`,
+        `${r.walk.clicked} actions clicked, ${r.walk.skipped} skipped (${[...SKIPPED_HANDLERS].join(", ")})`,
     );
+    out.push(`- Terminal lines: ${describeTerminalSources(r.walk.terminalSources ?? [])}`);
+  }
+  for (const e of r.expectedTerminalLines ?? []) out.push(`- ${describeExpectedLine(e)}`);
+  for (const a of r.expectedActionResults ?? []) {
+    out.push(`- Expected ${a.expected}: ${describeActionResult(a)}, ${a.matches ? "as expected" : "NOT as expected"}`);
   }
   if (r.kubectl) {
     out.push(`- Context namespace in the workshop container: ${r.kubectl.contextNamespace}`);
@@ -177,6 +218,7 @@ function fixtureSection(r) {
       );
     }
   }
+  if (r.probes) out.push(...probesSection(r.probes));
   for (const n of r.notes) out.push(`- Note: ${n}`);
   if (r.problems.length) {
     out.push("", "Problems:", "");
@@ -213,20 +255,25 @@ function copyPasteSection(copyPaste) {
 
 export function markdownReport(run, results) {
   const passed = results.filter((r) => r.passed).length;
+  const notApplicable = run.notApplicable ?? [];
   const lines = [
     "# Session acceptance report",
     "",
     `- Cluster: ${run.cluster.description}, kube context ${run.cluster.context}, ` +
-      `${run.cluster.protocol}://*.${run.cluster.domain} through the router on ${run.cluster.routerAddress}`,
+      `${run.cluster.protocol}://*.${run.cluster.domain} through ${run.cluster.reachedThrough}`,
+    `- Platform: ${run.installDescription}, the version from ${run.installVersionFrom}`,
+    `- Ingress domain and protocol from ${run.cluster.install.ingressFrom}`,
     `- CLI: ${run.cli} (${run.cliVersion})`,
     `- Profile: ${run.profileName}, console held ${Math.round(run.profile.holdMs / 1000)}s, probed every ${Math.round(run.profile.probeEvery / 1000)}s`,
     `- Test portal: ${run.portal}; robot credentials from ${run.credentialsSource}`,
     `- Website theme: ${run.theme ?? "not installed"}`,
     `- Authenticated mirror: ${run.mirror ?? "not used"}`,
     `- Started ${run.started}, finished ${run.finished}`,
-    `- Result: ${passed === results.length ? "PASS" : "FAIL"}, ${passed} of ${results.length} fixtures passed`,
+    `- Result: ${passed === results.length ? "PASS" : "FAIL"}, ${passed} of ${results.length} fixtures passed` +
+      (notApplicable.length ? `, ${notApplicable.length} not applicable` : ""),
+    ...notApplicable.map((n) => `- Not applicable: ${n.fixture}, which ${n.reason}`),
     "",
-    summaryTable(results),
+    summaryTable(results, notApplicable),
     "",
     ...results.map(fixtureSection),
     "",

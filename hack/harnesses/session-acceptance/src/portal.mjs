@@ -3,41 +3,12 @@
 
 import fs from "node:fs";
 import path from "node:path";
-
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+import { sleep } from "./timing.mjs";
 
 // Sessions stay alive this long without the portal's page open, since the
 // harness holds sessions outside it, and the portal reports activity only
 // from its own page.
 const SESSION_LIFETIME = "120m";
-
-export function loadFixtures(fixturesDir) {
-  return fs
-    .readdirSync(fixturesDir, { withFileTypes: true })
-    .filter((e) => e.isDirectory())
-    .map((e) => {
-      const dir = path.join(fixturesDir, e.name);
-      const meta = JSON.parse(fs.readFileSync(path.join(dir, "fixture.json"), "utf8"));
-      return {
-        name: e.name,
-        dir,
-        sample: meta.sample ?? null,
-        summary: meta.summary ?? "",
-        // Terminal lines the workshop prints as expected output, which the
-        // walk would otherwise report as errors.
-        ignoreTerminalLines: (meta.ignoreTerminalLines ?? []).map((r) => new RegExp(r)),
-        // Whether the session's terminal copy and paste shortcuts are
-        // pressed under each platform.
-        terminalCopyPaste: meta.terminalCopyPaste === true,
-        // Whether websockets are checked through the session's ingresses,
-        // with and without the session's login.
-        websockets: meta.websockets === true,
-        // The fixture's own workshop files, copied over the sample's.
-        files: fs.existsSync(path.join(dir, "files")) ? path.join(dir, "files") : null,
-      };
-    })
-    .sort((a, b) => a.name.localeCompare(b.name));
-}
 
 // portalManifest returns the test portal, with the website theme whose
 // Secret is named theme.
@@ -70,14 +41,17 @@ export function workshopName(portal, fixture) {
 
 // deployPortal creates the test portal with the website theme whose Secret
 // is named theme, and deploys each fixture to it with the CLI, publishing
-// first the files of the fixtures built from a workshop sample, with the
-// fixture's own files over the sample's, or from their own files alone. A
-// portal an earlier run left must be removed first, with removePortal.
-export async function deployPortal({ cluster, portal, theme, fixtures, samplesDir, buildDir, workshopVersion, log }) {
+// first what publishFixture publishes for it, tagged with the cluster's run
+// tag. It returns the portal and, for each fixture left
+// undeployed because something failed to publish, the problem that fails
+// the fixture. A portal an earlier run left must be removed first, with
+// removePortal.
+export async function deployPortal({ cluster, portal, theme, fixtures, samplesDir, buildDir, log }) {
   log(`Creating the test portal ${portal}`);
   const apply = await cluster.kubectl(["apply", "-f", "-"], { input: JSON.stringify(portalManifest(portal, theme)) });
   if (apply.code !== 0) throw new Error(`creating the test portal ${portal} failed: ${apply.stderr.trim()}`);
 
+  const undeployed = new Map();
   for (const fixture of fixtures) {
     const dir = path.join(buildDir, fixture.name);
     fs.rmSync(dir, { recursive: true, force: true });
@@ -92,17 +66,20 @@ export async function deployPortal({ cluster, portal, theme, fixtures, samplesDi
     fs.mkdirSync(path.join(dir, "resources"), { recursive: true });
     fs.copyFileSync(path.join(fixture.dir, "workshop.yaml"), path.join(dir, "resources", "workshop.yaml"));
 
-    if (fixture.sample || fixture.files) {
-      log(`Publishing the files of ${fixture.name}${fixture.sample ? ` (from workshop-samples/${fixture.sample})` : ""}`);
-      await cluster.runCli(["workshop", "publish", dir, "--workshop-version", workshopVersion]);
+    const problem = await publishFixture({ cluster, fixture, dir, log });
+    if (problem) {
+      undeployed.set(fixture.name, problem);
+      log(`Not deploying ${fixture.name}: ${problem}`);
+      continue;
     }
+
     log(`Deploying ${fixture.name} to ${portal}`);
     await cluster.educates([
       "cluster", "workshop", "deploy",
       "--file", dir,
       "--portal", portal,
       "--name", workshopName(portal, fixture),
-      "--workshop-version", workshopVersion,
+      "--workshop-version", cluster.runTag,
       "--reserved", "0",
       "--initial", "0",
       "--orphaned", SESSION_LIFETIME,
@@ -110,7 +87,50 @@ export async function deployPortal({ cluster, portal, theme, fixtures, samplesDi
     ]);
   }
 
-  return waitForPortal({ cluster, portal, log });
+  return { trainingPortal: await waitForPortal({ cluster, portal, log }), undeployed };
+}
+
+// publishFixture publishes, from the fixture's workshop files assembled in
+// dir, first the extension packages the fixture lists, then the files of a
+// fixture built from a workshop sample, with the fixture's own files over the
+// sample's, or from its own files alone, and then each further image the
+// definitions in the fixture's publish directory name. It stops at the first
+// publish that fails, and returns the problem that fails the fixture, with
+// the CLI's message, or null when everything published.
+async function publishFixture({ cluster, fixture, dir, log }) {
+  const publishes = [];
+  // A package is published under the package's own name, tagged like the
+  // workshop files, where the fixture's definition names it.
+  for (const p of fixture.packages) {
+    publishes.push({
+      what: "package",
+      message: `Publishing the extension package ${p} of ${fixture.name}`,
+      args: ["package", "publish", path.join(dir, p), "--image-tag", cluster.runTag],
+    });
+  }
+  if (fixture.sample || fixture.files) {
+    publishes.push({
+      what: "files",
+      message: `Publishing the files of ${fixture.name}${fixture.sample ? ` (from workshop-samples/${fixture.sample})` : ""}`,
+      args: ["workshop", "publish", dir, "--workshop-version", cluster.runTag],
+    });
+  }
+  for (const definition of fixture.publish) {
+    publishes.push({
+      what: "files",
+      message: `Publishing the files image of ${fixture.name} that publish/${path.basename(definition)} names`,
+      args: ["workshop", "publish", dir, "--workshop-file", definition, "--workshop-version", cluster.runTag],
+    });
+  }
+  for (const { what, message, args } of publishes) {
+    log(message);
+    try {
+      await cluster.runCli(args);
+    } catch (e) {
+      return `${what}: ${e.message}`;
+    }
+  }
+  return null;
 }
 
 async function waitForPortal({ cluster, portal, log }) {
@@ -133,24 +153,40 @@ async function waitForPortal({ cluster, portal, log }) {
 }
 
 // robotCredentials reads the portal's robot credentials from the Secret its
-// status names under status.educates.credentialSecrets.robot.
+// status names under status.educates.credentialSecrets.robot, as version 4
+// publishes them, or, when it names none, from its status itself, under
+// status.educates.credentials.robot and status.educates.clients.robot, as
+// 3.x publishes them.
 export async function robotCredentials(cluster, trainingPortal) {
   const status = trainingPortal.status?.educates ?? {};
   const ref = status.credentialSecrets?.robot;
-  if (!ref) {
-    throw new Error(`the TrainingPortal ${trainingPortal.metadata?.name} names no robot credentials Secret under status.educates.credentialSecrets.robot`);
+  let creds;
+  if (ref) {
+    const name = typeof ref === "string" ? ref : ref.name;
+    const namespace = (typeof ref === "object" && ref.namespace) || status.namespace;
+    const secret = await cluster.kubectlJson(["-n", namespace, "get", "secret", name]);
+    const value = (key) => Buffer.from(secret.data?.[key] ?? "", "base64").toString("utf8");
+    creds = {
+      source: `Secret ${namespace}/${name}, named by status.educates.credentialSecrets.robot`,
+      username: value("username"),
+      password: value("password"),
+      clientId: value("client-id"),
+      clientSecret: value("client-secret"),
+    };
+  } else if (status.credentials?.robot) {
+    creds = {
+      source: "the TrainingPortal's status, under status.educates.credentials.robot and status.educates.clients.robot",
+      username: status.credentials.robot.username,
+      password: status.credentials.robot.password,
+      clientId: status.clients?.robot?.id,
+      clientSecret: status.clients?.robot?.secret,
+    };
+  } else {
+    throw new Error(
+      `the TrainingPortal ${trainingPortal.metadata?.name} names no robot credentials Secret under status.educates.credentialSecrets.robot, ` +
+        "nor holds them under status.educates.credentials.robot",
+    );
   }
-  const name = typeof ref === "string" ? ref : ref.name;
-  const namespace = (typeof ref === "object" && ref.namespace) || status.namespace;
-  const secret = await cluster.kubectlJson(["-n", namespace, "get", "secret", name]);
-  const value = (key) => Buffer.from(secret.data?.[key] ?? "", "base64").toString("utf8");
-  const creds = {
-    source: `Secret ${namespace}/${name}, named by status.educates.credentialSecrets.robot`,
-    username: value("username"),
-    password: value("password"),
-    clientId: value("client-id"),
-    clientSecret: value("client-secret"),
-  };
   const missing = ["username", "password", "clientId", "clientSecret"].filter((k) => !creds[k]);
   if (missing.length) throw new Error(`robot credentials from ${creds.source} lack ${missing.join(", ")}`);
   return creds;

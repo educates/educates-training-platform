@@ -40,6 +40,7 @@ from .operator_config import (AMPLITUDE_TRACKING_ID, BASE_ENVIRONMENT_IMAGE,
                               PLATFORM_ARCH,
                               RUNTIME_CLASS, SESSION_COOKIE_DOMAIN,
                               resolve_workshop_image)
+from .portal_labels import workshop_alias
 from .session_access import (console_csrf_secret, console_key_holder_secret,
                              console_role_binding, console_settings_config_map,
                              session_namespace_role_binding,
@@ -1702,6 +1703,10 @@ def workshop_session_create(name, body, meta, uid, spec, status, patch, retry, *
                                 {
                                     "name": "WORKSHOP_NAME",
                                     "value": workshop_name,
+                                },
+                                {
+                                    "name": "WORKSHOP_ALIAS",
+                                    "value": workshop_alias(environment_instance.obj),
                                 },
                                 {
                                     "name": "WORKSHOP_VERSION",

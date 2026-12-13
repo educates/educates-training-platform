@@ -323,6 +323,12 @@ New Features
   and a `Normal` event when it recovers. For more details see [Events of the
   secret copier](secret-copier-events).
 
+* Added the `WORKSHOP_ALIAS` environment variable and the `workshop_alias` data
+  variable to workshop sessions. They give the alias a training portal offers
+  the workshop under, or the name of the `Workshop` resource when it has none.
+  For more details see [Interpolation of data
+  variables](interpolation-of-data-variables).
+
 Features Changed
 ----------------
 

@@ -25,8 +25,9 @@ Key environment variables are:
 * ``SESSION_NAMESPACE`` - When session has access to a shared Kubernetes cluster, the name of the namespace the workshop instance is linked to and into which any deployed applications will run.
 * ``SESSION_URL`` - The full URL for accessing the workshop session instance dashboard.
 * ``TRAINING_PORTAL`` - The name of the training portal the workshop is being hosted by.
+* ``WORKSHOP_ALIAS`` - The name the training portal offers the workshop under. This is the ``alias`` given to the workshop in the ``TrainingPortal``, or the same as ``WORKSHOP_NAME`` when it has none.
 * ``WORKSHOP_NAMESPACE`` - The name of the namespace used for the workshop environment.
-* ``WORKSHOP_NAME`` - The name of the workshop.
+* ``WORKSHOP_NAME`` - The name of the ``Workshop`` resource for the workshop.
 
 Note that ``SESSION_NAME`` was only added in Educates version 2.6.0. In prior versions ``SESSION_NAMESPACE`` was used as a general identifier for the name of the session when in practice it identified the name of the namespace the workshop instance had access to when it was able to make use of the same Kubernetes cluster the workshop instance was deployed to. Since Educates supports configurations where there is no access to a Kubernetes cluster, or a distinct Kubernetes cluster was used with full admin access, the naming made no sense so ``SESSION_NAME`` was added. As such, if needing an identifier for the name of the session, use ``SESSION_NAME``. Only use ``SESSION_NAMESPACE`` when needing to refer to the actual namespace in a Kubernetes cluster which the session may be associated with. Although the values of each are currently the same, in the future ``SESSION_NAMESPACE`` will at some point start to be set to an empty string when there is no associated Kubernetes namespace.
 

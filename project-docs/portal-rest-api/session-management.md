@@ -55,7 +55,7 @@ When successful, the JSON response from the request will be of the form:
 }
 ```
 
-This will include the name of the workshop session, an ID for identifying the user, and a URL path with an activation token and index URL included as query string parameters.
+This will include the name of the workshop session, an ID for identifying the user, and a URL path with an activation token and index URL included as query string parameters. The ``workshop`` field names the workshop by its ``alias`` when the ``TrainingPortal`` gives it one, and otherwise by the name of the ``Workshop`` resource, as the workshops catalog does.
 
 The users browser should be redirected to this URL path on the training portal host. Accessing the URL will activate the workshop session and then redirect the user to the workshop dashboard.
 
@@ -127,6 +127,8 @@ The response will be of the form:
   ]
 }
 ```
+
+As in the response to a request for a workshop session, the ``workshop`` field names the workshop by its ``alias`` when it has one.
 
 Once a workshop has expired, or has otherwise been shutdown, an entry for the workshop will no longer be returned.
 

@@ -985,6 +985,7 @@ func generateWorkshopEnvironment(workshop *unstructured.Unstructured, localRepos
 
 	return []string{
 		fmt.Sprintf("WORKSHOP_NAME=%s", workshop.GetName()),
+		fmt.Sprintf("WORKSHOP_ALIAS=%s", workshop.GetName()),
 		"SESSION_NAME=workshop",
 		fmt.Sprintf("SESSION_URL=http://workshop.%s:%d", domain, port),
 		"INGRESS_PROTOCOL=http",

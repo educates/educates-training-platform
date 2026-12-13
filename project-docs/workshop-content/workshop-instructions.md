@@ -1388,6 +1388,7 @@ If the syntax for Hugo shortcodes conflicts with what you need to display in a c
 ```
 ~~~
 
+(interpolation-of-data-variables)=
 Interpolation of data variables
 -------------------------------
 
@@ -1423,8 +1424,9 @@ The workshop environment provides the following built-in data variables for use 
 * ``ssh_public_key`` - The public part of a unique SSH key pair generated for the workshop session.
 * ``storage_class`` - The storage class which Educates is configured to use for all storage.
 * ``training_portal`` - The name of the training portal the workshop is being hosted by.
+* ``workshop_alias`` - The name the training portal offers the workshop under. This is the ``alias`` given to the workshop in the ``TrainingPortal``, or the same as ``workshop_name`` when it has none.
 * ``workshop_description`` - The description of the workshop from the workshop definition.
-* ``workshop_name`` - The name of the workshop.
+* ``workshop_name`` - The name of the ``Workshop`` resource for the workshop.
 * ``workshop_namespace`` - The name of the namespace used for the workshop environment.
 * ``workshop_title`` - The title of the workshop from the workshop definition. May be overridden when a specific pathway through the workshop instructions is selected.
 

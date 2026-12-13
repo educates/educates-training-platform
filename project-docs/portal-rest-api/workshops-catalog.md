@@ -42,6 +42,7 @@ The JSON response will be of the form:
       "state": "RUNNING",
       "workshop": {
         "name": "lab-markdown-sample",
+        "resource": "lab-markdown-sample",
         "title": "Markdown Sample",
         "description": "A sample workshop using Markdown",
         "vendor": "",
@@ -64,6 +65,8 @@ The JSON response will be of the form:
 ```
 
 For each workshop listed under ``environments``, where a field listed under ``workshop`` has the same name as it appears in the ``Workshop`` custom resource, it has the same meaning.
+
+The ``name`` field is the ``alias`` the ``TrainingPortal`` gives the workshop, or the name of the ``Workshop`` resource when it has none. The ``resource`` field is always the name of the ``Workshop`` resource.
 
 The ``duration`` field provides the time in seconds after which the workshop environment will be expired. The value can be ``null`` if there is no expiration time for the workshop.
 
@@ -103,7 +106,7 @@ To filter out all workshop environments except for that for a specific workshop,
 curl -v -H "Authorization: Bearer <access-token>" https://lab-markdown-sample-ui.test/workshops/catalog/environments/?name=lab-markdown-sample
 ```
 
-The ``name`` query string parameter can be listed more than once if interested in more than one workshop by name, but still not the full set of workshops.
+The ``name`` query string parameter can be listed more than once if interested in more than one workshop by name, but still not the full set of workshops. It matches a workshop by its ``name`` or its ``resource``, so a workshop with an alias can be selected by either.
 
 Filtering by workshop labels can be done using the ``labels`` query string parameter, qualified by key name of the label.
 
@@ -139,6 +142,7 @@ The JSON response will be of the form:
   "workshops": [
     {
       "name": "lab-markdown-sample",
+      "resource": "lab-markdown-sample",
       "title": "Markdown Sample",
       "description": "A sample workshop using Markdown",
       "vendor": "",
@@ -184,6 +188,7 @@ The JSON response will be of the form:
   "state": "RUNNING",
   "workshop": {
     "name": "lab-markdown-sample",
+    "resource": "lab-markdown-sample",
     "title": "Markdown Sample",
     "description": "A sample workshop using Markdown",
     "vendor": "",
@@ -202,3 +207,5 @@ The JSON response will be of the form:
   "available": 2
 }
 ```
+
+The fields have the same meaning as for an entry in the list of workshop environments. Under ``workshop``, ``name`` is the ``alias`` the ``TrainingPortal`` gives the workshop, or the name of the ``Workshop`` resource when it has none, and ``resource`` is always the name of the ``Workshop`` resource.

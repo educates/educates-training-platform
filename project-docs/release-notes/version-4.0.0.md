@@ -323,6 +323,12 @@ New Features
   and a `Normal` event when it recovers. For more details see [Events of the
   secret copier](secret-copier-events).
 
+* Added the `WORKSHOP_ALIAS` environment variable and the `workshop_alias` data
+  variable to workshop sessions. They give the alias a training portal offers
+  the workshop under, or the name of the `Workshop` resource when it has none.
+  For more details see [Interpolation of data
+  variables](interpolation-of-data-variables).
+
 Features Changed
 ----------------
 
@@ -888,6 +894,13 @@ Features Changed
   `MKNOD`. For more details see [Cluster security
   enforcement](cluster-security-enforcement).
 
+* When a training portal offers a workshop under an alias, the analytics events
+  and REST API responses of its workshop sessions, and the `workshop_name`
+  analytics dimension, now name the workshop by the alias. A client keyed on the
+  name of the `Workshop` resource can read it as `resource` from the catalog.
+  For more details see [Collecting analytics on
+  workshops](collecting-analytics-on-workshops).
+
 Features Deprecated
 -------------------
 
@@ -1093,6 +1106,13 @@ Bugs Fixed
   user had activated the workshop session. The event is now reported once, when
   the workshop session is allocated to the user. For more details see
   [Collecting analytics on workshops](collecting-analytics-on-workshops).
+
+* When a training portal offered a workshop under an alias, the workshop
+  environment status REST API named it by its `Workshop` resource, and the
+  catalog's `name` filter matched only that name. The status now gives the alias
+  as `name` and the resource as `resource`, and the filter matches either. For
+  more details see [Workshop environment
+  status](workshop-environment-status).
 
 * When using a 4.0.0 alpha release, `educates cluster workshop serve` previewed
   workshop instructions without the `workshop-instructions.css`,

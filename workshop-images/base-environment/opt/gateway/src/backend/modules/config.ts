@@ -5,6 +5,7 @@ import * as path from "path"
 const PLATFORM_ARCH = process.env.PLATFORM_ARCH || ""
 
 const WORKSHOP_NAME = process.env.WORKSHOP_NAME || "workshop"
+const WORKSHOP_ALIAS = process.env.WORKSHOP_ALIAS || WORKSHOP_NAME
 const TRAINING_PORTAL = process.env.TRAINING_PORTAL || "workshop"
 const ENVIRONMENT_NAME = process.env.ENVIRONMENT_NAME || "workshop"
 const WORKSHOP_NAMESPACE = process.env.WORKSHOP_NAMESPACE || "workshop"
@@ -96,6 +97,7 @@ export let config = {
     platform_arch: PLATFORM_ARCH,
 
     workshop_name: WORKSHOP_NAME,
+    workshop_alias: WORKSHOP_ALIAS,
     training_portal: TRAINING_PORTAL,
     environment_name: ENVIRONMENT_NAME,
     workshop_namespace: WORKSHOP_NAMESPACE,

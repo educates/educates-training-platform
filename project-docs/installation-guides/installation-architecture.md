@@ -173,7 +173,7 @@ The `packageDelivery.imageMount.enabled` value decides whether extension package
 
 The `nodeCATrust` and `remoteAccess` modes of the `SessionManager` decide two extra releases, `node-ca-injector` and `remote-access`. In `Auto` mode, `node-ca-injector` is installed whenever the status publishes a CA secret reference or the `SessionManager` sets a CA override. It is given the CA the session manager uses as its `clusterIngress.caCertificateRef`, which is `educates-session-manager-ingress-ca` when overridden, and otherwise the reference from the status.
 
-While either engine is `Kyverno`, the session manager installs only once the cluster serves the Kyverno policy kinds Educates creates. This is because its chart installs Kyverno policies, and its runtime creates them for every workshop environment. Its `KyvernoAvailable` condition reports the outcome.
+While either engine is `Kyverno`, the session manager installs only once the cluster serves the Kyverno policy kinds Educates creates. This is because its chart installs Kyverno policies, among them the copies of the workshop security rules which every workshop environment shares. Its `KyvernoAvailable` condition reports the outcome.
 
 A component reports `Ready` only once the deployment of its release has rolled out. This means the deployment controller has observed its spec, every replica runs that spec, no replica of an earlier spec is left and the updated replicas are available. The `Available` condition of the deployment is not enough on its own, since right after an upgrade it still describes the pods of the previous release.
 
@@ -217,7 +217,7 @@ Note that a failed release whose chart and values have not changed since it fail
 Configuring the runtime
 -----------------------
 
-In the last stage, the `session-manager` chart serialises its values into the `educates-config` secret, under the key `educates-operator-config.yaml`, along with the Kyverno policies for each workshop environment under `kyverno-policies.yaml` and `kyverno-object-policies.yaml`. This is what the Educates runtime reads when creating training portals and workshop sessions, and is the last stop of the pipeline.
+In the last stage, the `session-manager` chart serialises its values into the `educates-config` secret, under the key `educates-operator-config.yaml`, along with the workshop security rules under `kyverno-policies.yaml` and `kyverno-object-policies.yaml`. This is what the Educates runtime reads when creating training portals and workshop sessions, and is the last stop of the pipeline.
 
 To see the runtime configuration, run:
 

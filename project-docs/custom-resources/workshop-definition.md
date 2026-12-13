@@ -1221,7 +1221,7 @@ spec:
           action: audit
 ```
 
-The other value of ``session.namespaces.security.rules.action`` is ``enforce``, the default. Setting ``audit`` can be useful while developing a workshop, to find out which rules its steps break without the steps failing.
+The other value of ``session.namespaces.security.rules.action`` is ``enforce``, the default. Setting ``audit`` can be useful while developing a workshop, to find out which rules its steps break without the steps failing. Kyverno records a violation of a rule in its policy reports against the policy ``educates-audit-<rule>``.
 
 If a workshop needs a resource which one of the rules blocks, such as a service of type ``LoadBalancer``, you can leave that rule out by listing its name in ``session.namespaces.security.rules.exclude``.
 

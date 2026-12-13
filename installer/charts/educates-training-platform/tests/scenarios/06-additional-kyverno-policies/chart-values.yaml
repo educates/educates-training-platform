@@ -5,10 +5,10 @@
 # (kyverno.io) and a new ValidatingPolicy (policies.kyverno.io). The
 # post-deploy hook asserts the bundled cluster ValidatingPolicies are
 # namespace-scoped, that both user cluster markers are applied verbatim,
-# and that the per-environment objects the runtime spawns carry the
-# bundled workshop policies plus both user workshop markers (the
-# ValidatingPolicy as its own scoped object, the ClusterPolicy merged
-# into the legacy educates-environment-<env> ClusterPolicy).
+# that the bundled workshop policies and the user ValidatingPolicy marker
+# get their shared educates-deny-<policy> and educates-audit-<policy>
+# copies, and that the user ClusterPolicy marker is merged into the legacy
+# educates-environment-<env> ClusterPolicy the runtime spawns.
 
 lookup-service:
   enabled: false
@@ -62,10 +62,11 @@ session-manager:
             - expression: "true"
               message: "scenario-06 cluster VP placeholder — never matches"
 
-  # Per-workshop rules via Kyverno (the chart default). The chart appends
-  # the user marker to the bundled workshop-policies feed; session-manager
-  # clones the combined set per-environment and the post-deploy hook
-  # asserts the marker rule appears on `educates-environment-<env>`.
+  # Per-workshop rules via Kyverno (the chart default). The chart copies
+  # the user ValidatingPolicy marker as it copies the bundled workshop
+  # policies; session-manager merges the ClusterPolicy marker into a
+  # ClusterPolicy per environment and the post-deploy hook asserts the
+  # marker rule appears on `educates-environment-<env>`.
   workshopSecurity:
     additionalKyvernoPolicies:
       - apiVersion: kyverno.io/v1

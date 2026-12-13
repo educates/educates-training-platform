@@ -1,9 +1,10 @@
 # Scenario 06 — Bundled + user Kyverno policies, end-to-end
 
 Validates both Kyverno-policy paths the chart supports: cluster-wide
-ClusterPolicies installed directly, and the per-workshop
-`educates-environment-<env>` ClusterPolicy session-manager spawns from
-the `kyverno-policies.yaml` Secret feed.
+policies installed directly, and the per-workshop rules, which the chart
+copies as `educates-deny-<policy>` and `educates-audit-<policy>`, and
+whose legacy ClusterPolicy rules session-manager merges into an
+`educates-environment-<env>` ClusterPolicy.
 
 ## What's tested
 
@@ -13,11 +14,14 @@ Two independent paths land in the cluster:
   causes the chart to apply both Pod Security Standards profiles
   (baseline + restricted) as cluster-wide ClusterPolicy resources.
 - **Per-workshop path** — `workshopSecurity.rulesEngine: Kyverno`
-  writes the operational policies + the Educates-internal
-  `require-ingress-session-name` into the `kyverno-policies.yaml`
-  Secret feed. session-manager reads it and spawns one
-  `educates-environment-<env>` ClusterPolicy per workshop, cloning
-  each rule with a namespace selector.
+  makes the chart copy the operational policies + the Educates-internal
+  `require-ingress-session-name` as `educates-deny-<policy>` and
+  `educates-audit-<policy>`, shared by every workshop environment and
+  scoped by the labels session-manager puts on session namespaces. A
+  legacy ClusterPolicy in `workshopSecurity.additionalKyvernoPolicies`
+  goes into the `kyverno-policies.yaml` Secret feed instead, and
+  session-manager spawns one `educates-environment-<env>` ClusterPolicy
+  per workshop from it, cloning each rule with a namespace selector.
 
 User-supplied extras travel on both paths through
 `clusterSecurity.additionalKyvernoPolicies` (installed directly) and
@@ -31,15 +35,17 @@ The `post-deploy.sh` hook asserts:
   - `require-run-as-nonroot` (bundled restricted)
   - `scenario-06-cluster-marker` (user-supplied via
     `clusterSecurity.additionalKyvernoPolicies`)
-- Per-environment `educates-environment-*` ClusterPolicy present with
-  rules:
+- Shared `educates-deny-<policy>` and `educates-audit-<policy>`
+  ValidatingPolicy copies present, scoped by the rules action label, for:
   - `no-loadbalancer-service` (bundled operational — the
-    `restrict-loadbalancer.yaml` file's ClusterPolicy is named
-    `no-loadbalancer-service` upstream; session-manager preserves
-    that name when cloning the single-rule policy)
+    `restrict-loadbalancer.yaml` file's policy is named
+    `no-loadbalancer-service` upstream)
   - `require-ingress-session-name` (bundled Educates-internal)
-  - `scenario-06-workshop-marker` (user-supplied via
+  - `scenario-06-workshop-marker-vp` (user-supplied via
     `workshopSecurity.additionalKyvernoPolicies`)
+- Per-environment `educates-environment-*` ClusterPolicy present with
+  the rule `scenario-06-workshop-marker` (user-supplied legacy
+  ClusterPolicy via `workshopSecurity.additionalKyvernoPolicies`)
 
 ## Layout
 

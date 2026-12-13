@@ -6,6 +6,7 @@ import base64
 import kopf
 import pykube
 
+from .kyverno_rules import merge_security_rule_labels, security_rule_labels
 from .objects import create_from_dict
 from .helpers import (
     api_error_message,
@@ -477,6 +478,8 @@ def workshop_allocation_create(
     if workshop_spec.get("request"):
         objects.extend(workshop_spec["request"].get("objects", []))
 
+    rule_labels = security_rule_labels(workshop_spec)
+
     # Create the request objects for the workshop session.
 
     for object_body in objects:
@@ -509,6 +512,13 @@ def workshop_allocation_create(
                 "training.educates.dev/session.name": session_name,
                 "training.educates.dev/session.objects": "true",
             }
+        )
+
+        # The workshop security rules apply to the object as its workshop
+        # definition sets them.
+
+        object_body["metadata"]["labels"] = merge_security_rule_labels(
+            object_body["metadata"]["labels"], rule_labels
         )
 
         # Adopt the request objects so that they are owned by the workshop

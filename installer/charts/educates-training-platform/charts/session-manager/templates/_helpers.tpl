@@ -254,17 +254,20 @@ http
 {{/*
 Build the YAML stream for the `kyverno-policies.yaml` key of the
 `educates-config` Secret. session-manager reads the result via
-`yaml.load_all` and creates a per-workshop-environment copy of each policy,
-scoped to the environment's session namespaces (see handlers/kyverno_rules.py).
+`yaml.load_all` (see handlers/kyverno_rules.py). For a policy of a new type,
+such as ValidatingPolicy, whose shared copies the
+kyverno-workshop-policies.yaml template renders, it takes the name, to label
+the session namespaces of a workshop excluding it and to wait for its copies.
+A legacy ClusterPolicy it copies for each workshop environment, scoped to the
+environment's session namespaces.
 Concatenates:
   1. Bundled workshop policies under files/kyverno-policies/workshop-policies/
-     (when workshopSecurity.rulesEngine == "Kyverno"). These are now
+     (when workshopSecurity.rulesEngine == "Kyverno"). These are
      `ValidatingPolicy` resources (policies.kyverno.io).
   2. User-supplied policies from workshopSecurity.additionalKyvernoPolicies
-     (also gated on Kyverno). A new Policy type (ValidatingPolicy, ...) is
-     scoped natively; a legacy ClusterPolicy is still scoped but deprecated
-     (the runtime logs a warning), tracking Kyverno's own ClusterPolicy
-     removal in 1.20.
+     (also gated on Kyverno). A legacy ClusterPolicy is deprecated (the
+     runtime logs a warning), tracking Kyverno's own ClusterPolicy removal in
+     1.20.
 Each document is separated by `---\n`.
 */}}
 {{- define "session-manager.kyvernoPoliciesContent" -}}
@@ -287,13 +290,13 @@ Each document is separated by `---\n`.
 Build the YAML stream for the `kyverno-object-policies.yaml` key of the
 `educates-config` Secret: the bundled workshop policies under
 files/kyverno-policies/workshop-object-policies/, when
-workshopSecurity.rulesEngine == "Kyverno". session-manager creates a
-per-workshop-environment copy of each, scoped to the objects carrying the
-environment's `training.educates.dev/environment.name` label rather than to
-its session namespaces (see handlers/kyverno_rules.py). The stream is kept
-apart from `kyverno-policies.yaml` because the key a policy arrives under is
-what tells session-manager how to scope it; additionalKyvernoPolicies never
-join this stream.
+workshopSecurity.rulesEngine == "Kyverno". The kyverno-workshop-policies.yaml
+template renders their shared copies, scoped to the objects carrying a
+`training.educates.dev/environment.name` label rather than to session
+namespaces. session-manager takes their names from this stream, to label the
+workshop objects of a workshop excluding one and to wait for their copies, and
+checks whether the cluster-admin binding rule is among them (see
+handlers/kyverno_rules.py). additionalKyvernoPolicies never join this stream.
 */}}
 {{- define "session-manager.kyvernoObjectPoliciesContent" -}}
 {{- $ws := .Values.workshopSecurity -}}

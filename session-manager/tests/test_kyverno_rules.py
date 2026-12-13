@@ -1,6 +1,6 @@
-"""Unit tests for per-workshop Kyverno policy scoping.
+"""Unit tests for the Kyverno workshop security rules.
 
-Exercises the testable core, ``_environment_rules``, directly with
+Exercises the testable cores of ``handlers.kyverno_rules`` directly with
 synthetic policy documents so no cluster or config Secret is needed.
 ``handlers`` is imported as an implicit namespace package (the repo root
 of session-manager is added to sys.path by conftest.py).
@@ -16,6 +16,9 @@ from handlers.kyverno_rules import (
     CLUSTER_ADMIN_BINDING_RULE,
     _cluster_admin_role_refusal,
     _environment_rules,
+    _security_rule_labels,
+    _shared_rule_copies,
+    merge_security_rule_labels,
     policy_admission_ready,
 )
 
@@ -70,48 +73,6 @@ def _selector_keys(namespace_selector):
     return {e["key"] for e in namespace_selector["matchExpressions"]}
 
 
-def test_validating_policy_is_scoped_per_environment():
-    out = _environment_rules([_validating_policy("disallow-host-path")], {}, ENV)
-
-    assert len(out) == 1
-    obj = out[0]
-    assert obj["kind"] == "ValidatingPolicy"
-    assert obj["apiVersion"] == "policies.kyverno.io/v1alpha1"
-    assert obj["metadata"]["name"] == f"educates-environment-{ENV}-disallow-host-path"
-
-    selector = obj["spec"]["matchConstraints"]["namespaceSelector"]
-    assert _selector_keys(selector) == SESSION_SELECTOR_KEYS
-    env_expr = next(
-        e for e in selector["matchExpressions"]
-        if e["key"] == "training.educates.dev/environment.name"
-    )
-    assert env_expr["values"] == [ENV]
-
-
-@pytest.mark.parametrize(
-    "rules, bundled_action, expected",
-    [
-        ({}, "Audit", ["Deny"]),
-        ({"action": "enforce"}, "Audit", ["Deny"]),
-        ({"action": "audit"}, "Deny", ["Audit"]),
-    ],
-    ids=["unset", "enforce", "audit"],
-)
-def test_action_maps_to_validation_actions(rules, bundled_action, expected):
-    # Each action the Workshop CRD accepts, and none set. The workshop's
-    # action overrides the bundled policy's own validationActions.
-    spec = {"session": {"namespaces": {"security": {"rules": rules}}}}
-    out = _environment_rules([_validating_policy("p", bundled_action)], spec, ENV)
-    assert out[0]["spec"]["validationActions"] == expected
-
-
-def test_exclude_skips_validating_policy():
-    spec = {"session": {"namespaces": {"security": {"rules": {"exclude": ["p"]}}}}}
-    out = _environment_rules([_validating_policy("p"), _validating_policy("q")], spec, ENV)
-    names = [o["metadata"]["name"] for o in out]
-    assert names == [f"educates-environment-{ENV}-q"]
-
-
 def test_legacy_cluster_policy_still_merged_with_warning(caplog):
     import logging
 
@@ -128,14 +89,6 @@ def test_legacy_cluster_policy_still_merged_with_warning(caplog):
     assert any("deprecated" in r.message.lower() for r in caplog.records)
 
 
-def test_mixed_stream_returns_both_shapes():
-    out = _environment_rules(
-        [_validating_policy("vp"), _cluster_policy("cp")], {}, ENV
-    )
-    kinds = sorted(o["kind"] for o in out)
-    assert kinds == ["ClusterPolicy", "ValidatingPolicy"]
-
-
 def test_unsupported_kind_skipped_with_warning(caplog):
     import logging
 
@@ -147,10 +100,7 @@ def test_unsupported_kind_skipped_with_warning(caplog):
     assert any("unsupported kind" in r.message.lower() for r in caplog.records)
 
 
-# Bundled workshop object policies: each environment's copy is scoped to the
-# objects carrying the environment's label, not to its session namespaces.
-
-OBJECT_SELECTOR_KEYS = {"training.educates.dev/environment.name"}
+# Bundled workshop object policies.
 
 POLICIES_DIR = os.path.join(
     os.path.dirname(__file__),
@@ -183,92 +133,6 @@ def _rules_spec(**rules):
     return {"session": {"namespaces": {"security": {"rules": rules}}}}
 
 
-def test_object_policy_is_scoped_by_environment_label():
-    out = _environment_rules([], {}, ENV, [_rbac_policy("restrict-binding-clusteradmin")])
-
-    assert len(out) == 1
-    obj = out[0]
-    assert obj["kind"] == "ValidatingPolicy"
-    assert obj["metadata"]["name"] == (
-        f"educates-environment-{ENV}-restrict-binding-clusteradmin"
-    )
-
-    match_constraints = obj["spec"]["matchConstraints"]
-    assert "namespaceSelector" not in match_constraints
-    selector = match_constraints["objectSelector"]
-    assert _selector_keys(selector) == OBJECT_SELECTOR_KEYS
-    assert selector["matchExpressions"][0]["operator"] == "In"
-    assert selector["matchExpressions"][0]["values"] == [ENV]
-
-
-def test_object_policy_keeps_its_own_object_selector():
-    policy = _rbac_policy("p")
-    own = {"key": "example.com/kind", "operator": "Exists"}
-    policy["spec"]["matchConstraints"]["objectSelector"] = {"matchExpressions": [own]}
-
-    out = _environment_rules([], {}, ENV, [policy])
-
-    expressions = out[0]["spec"]["matchConstraints"]["objectSelector"]["matchExpressions"]
-    assert expressions[0] == own
-    assert {e["key"] for e in expressions} == {"example.com/kind"} | OBJECT_SELECTOR_KEYS
-    # The bundled policy itself is left untouched.
-    assert policy["spec"]["matchConstraints"]["objectSelector"] == {"matchExpressions": [own]}
-
-
-def test_each_stream_keeps_its_own_scoping():
-    out = _environment_rules(
-        [_validating_policy("session-rule")], {}, ENV, [_rbac_policy("object-rule")]
-    )
-
-    by_name = {o["metadata"]["name"]: o["spec"]["matchConstraints"] for o in out}
-    session_rule = by_name[f"educates-environment-{ENV}-session-rule"]
-    object_rule = by_name[f"educates-environment-{ENV}-object-rule"]
-
-    assert _selector_keys(session_rule["namespaceSelector"]) == SESSION_SELECTOR_KEYS
-    assert "objectSelector" not in session_rule
-    assert _selector_keys(object_rule["objectSelector"]) == OBJECT_SELECTOR_KEYS
-    assert "namespaceSelector" not in object_rule
-
-
-@pytest.mark.parametrize(
-    "rules, bundled_action, expected",
-    [
-        ({}, "Audit", ["Deny"]),
-        ({"action": "enforce"}, "Audit", ["Deny"]),
-        ({"action": "audit"}, "Deny", ["Audit"]),
-    ],
-    ids=["unset", "enforce", "audit"],
-)
-def test_object_policy_follows_the_workshop_action(rules, bundled_action, expected):
-    out = _environment_rules([], _rules_spec(**rules), ENV, [_rbac_policy("p", bundled_action)])
-    assert out[0]["spec"]["validationActions"] == expected
-
-
-def test_exclude_skips_object_policy():
-    spec = _rules_spec(exclude=["restrict-binding-clusteradmin"])
-    out = _environment_rules(
-        [_validating_policy("session-rule")],
-        spec,
-        ENV,
-        [_rbac_policy("restrict-binding-clusteradmin"), _rbac_policy("restrict-wildcard-roles")],
-    )
-    names = sorted(o["metadata"]["name"] for o in out)
-    assert names == [
-        f"educates-environment-{ENV}-restrict-wildcard-roles",
-        f"educates-environment-{ENV}-session-rule",
-    ]
-
-
-def test_object_stream_skips_legacy_cluster_policy_with_warning(caplog):
-    import logging
-
-    with caplog.at_level(logging.WARNING, logger="educates.kyverno_rules"):
-        out = _environment_rules([], {}, ENV, [_cluster_policy("legacy-rule")])
-
-    assert out == []
-    assert any("unsupported kind" in r.message.lower() for r in caplog.records)
-
-
 def _bundled_names(directory):
     names = []
     for path in sorted(glob.glob(os.path.join(POLICIES_DIR, directory, "*.yaml"))):
@@ -281,13 +145,13 @@ def _bundled_names(directory):
 
 
 def test_bundled_object_policy_names():
-    # Workshops exclude a rule by its name, and the environment copies are
-    # named after it, so the names are a contract with workshops.
+    # Workshops exclude a rule by its name, and the shared copies are named
+    # after it, so the names are a contract with workshops.
     names = _bundled_names("workshop-object-policies")
     assert sorted(names) == ["restrict-binding-clusteradmin", "restrict-wildcard-roles"]
     assert CLUSTER_ADMIN_BINDING_RULE in names
 
-    # Copies of both sets share a name space per environment.
+    # Copies of both sets share one name space.
     assert not set(names) & set(_bundled_names("workshop-policies"))
 
 
@@ -421,3 +285,120 @@ def test_validating_policy_admission_readiness(status, configured):
 def test_cluster_policy_admission_readiness(conditions, configured):
     policy = {"kind": "ClusterPolicy", "metadata": {"name": "p"}, "status": {"conditions": conditions}}
     assert policy_admission_ready(policy) is configured
+
+
+# The shared copies of the ValidatingPolicy workshop rules select session
+# namespaces and workshop objects by labels session-manager puts on them: the
+# workshop's rules action, and one label for each rule the workshop excludes.
+
+ACTION_LABEL = "training.educates.dev/security-rules.action"
+
+
+def test_rule_labels_default_to_enforce():
+    labels = _security_rule_labels([_validating_policy("p")], [], {})
+    assert labels == {ACTION_LABEL: "enforce"}
+
+
+def test_rule_labels_are_none_without_workshop_rules():
+    # The chart gives session-manager no workshop rules unless Kyverno is the
+    # workshop policy engine, and a legacy ClusterPolicy has no shared copy to
+    # select anything.
+    spec = _rules_spec(action="audit", exclude=["legacy-rule"])
+    assert _security_rule_labels([], [], spec) == {}
+    assert _security_rule_labels([_cluster_policy("legacy-rule")], [], spec) == {}
+
+
+@pytest.mark.parametrize("action", ["enforce", "audit"])
+def test_rule_labels_give_the_workshop_action(action):
+    labels = _security_rule_labels([_validating_policy("p")], [], _rules_spec(action=action))
+    assert labels[ACTION_LABEL] == action
+
+
+def test_rule_labels_mark_each_excluded_rule():
+    spec = _rules_spec(exclude=["session-rule", "restrict-binding-clusteradmin"])
+    labels = _security_rule_labels(
+        [_validating_policy("session-rule"), _validating_policy("other-rule")],
+        [_rbac_policy("restrict-binding-clusteradmin")],
+        spec,
+    )
+    assert labels == {
+        ACTION_LABEL: "enforce",
+        "security-rules.training.educates.dev/session-rule": "excluded",
+        "security-rules.training.educates.dev/restrict-binding-clusteradmin": "excluded",
+    }
+
+
+def test_rule_labels_skip_names_without_a_shared_copy():
+    # A name no rule has, and a legacy ClusterPolicy, which has a copy of its
+    # own for each workshop environment, get no label. A label key must also
+    # be valid, which a name the workshop made up need not be.
+    spec = _rules_spec(exclude=["No Such Rule!", "legacy-rule"])
+    labels = _security_rule_labels(
+        [_validating_policy("session-rule"), _cluster_policy("legacy-rule")], [], spec
+    )
+    assert labels == {ACTION_LABEL: "enforce"}
+
+
+def test_merged_rule_labels_replace_those_a_workshop_sets():
+    # A workshop object carrying rule labels of its own must not choose which
+    # rules apply to it: only those of its workshop's definition count.
+    labels = {
+        "app": "example",
+        ACTION_LABEL: "audit",
+        "security-rules.training.educates.dev/restrict-nodeport": "excluded",
+    }
+    rule_labels = {
+        ACTION_LABEL: "enforce",
+        "security-rules.training.educates.dev/restrict-wildcard-roles": "excluded",
+    }
+
+    assert merge_security_rule_labels(labels, rule_labels) == {
+        "app": "example",
+        ACTION_LABEL: "enforce",
+        "security-rules.training.educates.dev/restrict-wildcard-roles": "excluded",
+    }
+
+
+# The session-manager chart renders two shared copies of each ValidatingPolicy
+# workshop rule, educates-deny-<rule> and educates-audit-<rule>. A workshop
+# environment waits for those its sessions fall under to be configured.
+
+
+def _copy_names(copies):
+    return sorted(copy["metadata"]["name"] for copy in copies)
+
+
+def test_enforcing_workshop_waits_on_the_deny_copies():
+    copies = _shared_rule_copies(
+        [_validating_policy("session-rule")], [_rbac_policy("object-rule")], {}
+    )
+
+    assert _copy_names(copies) == ["educates-deny-object-rule", "educates-deny-session-rule"]
+    for copy in copies:
+        assert copy["apiVersion"] == "policies.kyverno.io/v1alpha1"
+        assert copy["kind"] == "ValidatingPolicy"
+
+
+def test_auditing_workshop_waits_on_the_audit_copies():
+    copies = _shared_rule_copies(
+        [_validating_policy("session-rule")],
+        [_rbac_policy("object-rule")],
+        _rules_spec(action="audit"),
+    )
+    assert _copy_names(copies) == ["educates-audit-object-rule", "educates-audit-session-rule"]
+
+
+def test_workshop_waits_on_no_copy_of_an_excluded_rule():
+    copies = _shared_rule_copies(
+        [_validating_policy("session-rule"), _cluster_policy("legacy-rule")],
+        [_rbac_policy("object-rule")],
+        _rules_spec(exclude=["object-rule"]),
+    )
+    assert _copy_names(copies) == ["educates-deny-session-rule"]
+
+
+def test_validating_policy_rules_get_no_copy_per_environment():
+    out = _environment_rules(
+        [_validating_policy("session-rule"), _cluster_policy("legacy-rule")], {}, ENV
+    )
+    assert [o["kind"] for o in out] == ["ClusterPolicy"]

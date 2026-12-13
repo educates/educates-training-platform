@@ -67,20 +67,22 @@ clusterSecurity:
     #       resourceRules:
     #         - ...
 
-# Per-workshop policy enforcement. The chart concatenates a curated bundle
-# (operational best-practices + Educates-internal `require-ingress-session-name`)
-# into the `kyverno-policies.yaml` key of the `educates-config` Secret;
-# session-manager clones each rule per workshop environment with a namespace
-# selector added. A second bundle, the rules on RBAC that workshop objects may
-# grant (`restrict-binding-clusteradmin`, `restrict-wildcard-roles`), goes into
-# the `kyverno-object-policies.yaml` key; session-manager clones each of those
-# per workshop environment with a selector on the environment's label on the
-# objects it creates instead.
+# Per-workshop policy enforcement. The chart renders two copies of each rule
+# of a curated bundle (operational best-practices + Educates-internal
+# `require-ingress-session-name`), `educates-deny-<rule>` and
+# `educates-audit-<rule>`, which every workshop environment shares, with a
+# namespace selector on the labels session-manager puts on session namespaces
+# for the workshop's rules action and the rules it excludes. A second bundle,
+# the rules on RBAC that workshop objects may grant
+# (`restrict-binding-clusteradmin`, `restrict-wildcard-roles`), gets copies
+# with a selector on the same labels on the objects session-manager creates
+# for a workshop environment instead.
 #
-# `additionalKyvernoPolicies` is appended to the same feed and is silently
-# ignored when rulesEngine is not Kyverno. Entries must be a legacy
-# `ClusterPolicy` (kyverno.io) or a `ValidatingPolicy` (policies.kyverno.io);
-# these are the only kinds the runtime scopes per workshop environment today.
+# `additionalKyvernoPolicies` is copied as the first bundle is, and is
+# silently ignored when rulesEngine is not Kyverno. Entries must be a
+# `ValidatingPolicy` (policies.kyverno.io), named in at most 48 characters, or
+# a deprecated legacy `ClusterPolicy` (kyverno.io), which session-manager
+# copies for each workshop environment instead.
 workshopSecurity:
   rulesEngine: Kyverno    # Kyverno | None
   additionalKyvernoPolicies: []

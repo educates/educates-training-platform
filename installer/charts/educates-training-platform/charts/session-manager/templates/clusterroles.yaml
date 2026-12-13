@@ -502,12 +502,13 @@ rules:
     resources: [workshopsessions]
     verbs: [get, list, watch]
 ---
-# Lets session-manager create the per-workshop-environment Kyverno
-# ValidatingPolicy objects (policies.kyverno.io) that scope the bundled
-# workshop rules to a workshop's session namespaces. The Kyverno-shipped
-# `kyverno:rbac:admin:policies` role (bound separately) only covers the
-# legacy kyverno.io ClusterPolicy group, so the new Policy group needs an
-# explicit grant. Inert when Kyverno (and the CRD) isn't installed.
+# Lets session-manager read the shared copies of the workshop rules, Kyverno
+# ValidatingPolicy objects (policies.kyverno.io) the chart renders, to wait
+# until Kyverno has configured them before it creates a workshop
+# environment's objects. The Kyverno-shipped `kyverno:rbac:admin:policies`
+# role (bound separately) only covers the legacy kyverno.io ClusterPolicy
+# group, so the new Policy group needs an explicit grant. Inert when Kyverno
+# (and the CRD) isn't installed.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
@@ -517,7 +518,7 @@ metadata:
 rules:
   - apiGroups: [policies.kyverno.io]
     resources: [validatingpolicies]
-    verbs: [get, list, watch, create, update, patch, delete]
+    verbs: [get, list, watch]
 ---
 {{- $cs := include "session-manager.resolvedClusterSecurity" . | fromYaml }}
 {{- $workshopKyverno := eq .Values.workshopSecurity.rulesEngine "Kyverno" }}

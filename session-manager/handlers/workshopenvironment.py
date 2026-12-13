@@ -30,7 +30,10 @@ from .applications import environment_objects_list, workshop_spec_patches
 from .kyverno_rules import (
     cluster_admin_role_refusal,
     kyverno_environment_rules,
+    merge_security_rule_labels,
     policy_admission_ready,
+    security_rule_labels,
+    shared_rule_copies,
 )
 from .tunnel_manager import (
     tunnel_manager_deployment,
@@ -2321,9 +2324,10 @@ def workshop_environment_create(
             kopf.adopt(object_body, namespace_instance.obj)
             create_from_dict(object_body)
 
-    # If kyverno is being used as the workshop security rules engine then create
-    # a policy encapsulating all the restrictions on session namespaces for a
-    # workshop.
+    # If kyverno is being used as the workshop policy engine, the
+    # session-manager chart renders the copies of the workshop rules which
+    # every workshop environment shares. A legacy ClusterPolicy rule gets a
+    # copy for each workshop environment, created here.
 
     if WORKSHOP_SECURITY_RULES_ENGINE == "kyverno":
         policy_bodies = kyverno_environment_rules(workshop_spec, environment_name)
@@ -2334,12 +2338,14 @@ def workshop_environment_create(
 
         # Kyverno enforces a new policy only once it has configured it in its
         # admission webhook, so the workshop environment objects are created
-        # only after every policy of the workshop environment is configured.
+        # only after every policy the workshop falls under is configured.
 
-        unready_policy = wait_for_policies_admission_ready(policy_bodies)
+        unready_policy = wait_for_policies_admission_ready(
+            shared_rule_copies(workshop_spec) + policy_bodies
+        )
 
         if unready_policy:
-            message = f"Kyverno did not configure policy {unready_policy} of workshop environment {environment_name} in its admission webhook within {KYVERNO_POLICY_ADMISSION_TIMEOUT} seconds."
+            message = f"Kyverno did not configure policy {unready_policy}, which workshop environment {environment_name} falls under, in its admission webhook within {KYVERNO_POLICY_ADMISSION_TIMEOUT} seconds."
 
             logger.error(message)
 
@@ -2392,6 +2398,8 @@ def workshop_environment_create(
     if spec.get("environment", {}).get("objects"):
         objects.extend(spec["environment"]["objects"])
 
+    rule_labels = security_rule_labels(workshop_spec)
+
     for object_body in objects:
         # Substitute any data variables in the request objects.
 
@@ -2416,6 +2424,13 @@ def workshop_environment_create(
                 "training.educates.dev/environment.uid": environment_uid,
                 "training.educates.dev/environment.objects": "true",
             }
+        )
+
+        # The workshop security rules apply to the object as its workshop
+        # definition sets them.
+
+        object_body["metadata"]["labels"] = merge_security_rule_labels(
+            object_body["metadata"]["labels"], rule_labels
         )
 
         # Adopt the request objects so that they are owned by the workshop

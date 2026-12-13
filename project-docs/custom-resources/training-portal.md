@@ -52,6 +52,8 @@ spec:
     alias: lab-markdown-sample
 ```
 
+When a workshop has an ``alias``, the REST API, analytics events and the ``workshop_name`` dimension reported to Google Analytics, Microsoft Clarity and Amplitude all name the workshop by its ``alias``. Where the REST API lists the details of a workshop, it also gives the name of the ``Workshop`` resource, as ``resource``.
+
 Note that you should never use a name for a training portal which starts with a ``kube-`` prefix. This is because namespaces are created using the name of the training portal as prefix and the ``kube-`` prefix on namespace names is reserved for Kubernetes system namespaces. Although the names used may not actually clash with any used by Kubernetes at the current time, you will see issues with the Educates secrets manager, which will not apply rules when the name of namespace is seen as being one reserved for Kubernetes system namespaces. This is a fail safe to make sure Educates doesn't interfere with anything running out of the Kubernetes system namespaces. An example of what may result is that when a workshop has enabled the per session image registry, the image registry pull secret will not be injected into the ``default`` service account as this behaviour relies on a single generic rule that looks at all namespaces (excluding Kubernetes reserved namespaces), rather than a rule per workshop session where the name of the namespace is given explicitly.
 
 Limiting the number of sessions
@@ -835,6 +837,8 @@ In the case of clickable action which has been designated to generate an event, 
 
 The ``user`` field will be the same portal user identity that is returned by the REST API when creating workshop sessions. In the case of a workshop session being created, the ``user`` field can be null where the workshop session is being created in reserve as opposed to on demand for a specific user.
 
+The ``workshop`` field names the workshop by its ``alias`` when it has one, and otherwise by the name of the ``Workshop`` resource. This is the same name the REST API gives the workshop, so the events of a workshop session can be matched to the workshop it was requested for.
+
 Each workshop session gives one ``Session/Started`` event, when it is allocated to a user. For a workshop session requested via the REST API, a ``Session/Pending`` event is given when it is requested and ``Session/Started`` when the user activates it, and until then its ``WorkshopSession`` resource has the ``Allocating`` phase.
 
 Note that the event stream only produces events for things as they happen. If you need a snapshot of all current workshop sessions, you should use the REST API to request the catalog of available workshop environments, enabling the inclusion of current workshop sessions.
@@ -869,6 +873,8 @@ To support use of custom dimensions in Google Analytics you must configure the U
 ```
 
 Configuring the dimensions is no longer required in Google Analytics 4.
+
+The ``workshop_name`` dimension names the workshop by its ``alias`` when it has one, and otherwise by the name of the ``Workshop`` resource.
 
 In addition to custom dimensions against page accesses, events are also generated. These include:
 

@@ -675,9 +675,9 @@ class Session(models.Model):
     environment_name.admin_order_field = "environment__name"
 
     def workshop_name(self):
-        return self.environment.workshop.name
+        return self.environment.workshop_name
 
-    workshop_name.admin_order_field = "environment__workshop__name"
+    workshop_name.admin_order_field = "environment__workshop_name"
 
     def workshop_link(self):
         if self.environment.workshop:

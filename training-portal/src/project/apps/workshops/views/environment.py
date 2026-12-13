@@ -214,7 +214,8 @@ def environment_status(request, name):
     details["state"] = EnvironmentState(environment.state).name
 
     details["workshop"] = {
-        "name": environment.workshop.name,
+        "name": environment.workshop_name,
+        "resource": environment.resource_name,
         "title": environment.workshop.title,
         "description": environment.workshop.description,
         "vendor": environment.workshop.vendor,

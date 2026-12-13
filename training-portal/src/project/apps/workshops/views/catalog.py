@@ -169,7 +169,10 @@ def catalog_environments(request):
     query_params_labels = {k: v[-1] for k, v in query_params_labels.items()}
 
     for environment in portal.environments_in_state(environment_states):
-        if query_params_name and environment.workshop.name not in query_params_name:
+        if query_params_name and not (
+            environment.workshop_name in query_params_name
+            or environment.resource_name in query_params_name
+        ):
             continue
 
         labels = copy.deepcopy(portal.default_labels)

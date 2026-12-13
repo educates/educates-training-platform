@@ -94,7 +94,7 @@ const educates = (function () {
         if (body.dataset.amplitudeTrackingId && typeof amplitude !== 'undefined') {
             const send_to_amplitude = function () {
                 const globals = {
-                    'workshop_name': body.dataset.workshopName,
+                    'workshop_name': body.dataset.workshopAlias || body.dataset.workshopName,
                     'session_name': body.dataset.sessionNamespace,
                     'environment_name': body.dataset.workshopNamespace,
                     'training_portal': body.dataset.trainingPortal,
@@ -1682,7 +1682,7 @@ const educates = (function () {
             });
 
             const gsettings = {
-                'workshop_name': body.dataset.workshopName,
+                'workshop_name': body.dataset.workshopAlias || body.dataset.workshopName,
                 'session_name': body.dataset.sessionNamespace,
                 'environment_name': body.dataset.workshopNamespace,
                 'training_portal': body.dataset.trainingPortal,
@@ -1699,7 +1699,7 @@ const educates = (function () {
         }
 
         if (body.dataset.clarityTrackingId && typeof clarity !== 'undefined') {
-            clarity('set', 'workshop_name', body.dataset.workshopName);
+            clarity('set', 'workshop_name', body.dataset.workshopAlias || body.dataset.workshopName);
             clarity('set', 'session_name', body.dataset.sessionNamespace);
             clarity('set', 'environment_name', body.dataset.workshopNamespace);
             clarity('set', 'training_portal', body.dataset.trainingPortal);

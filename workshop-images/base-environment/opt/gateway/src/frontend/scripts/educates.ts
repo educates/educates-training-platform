@@ -259,7 +259,7 @@ async function send_analytics_event(event: string, data = {}, timeout = 0) {
     if ($body.data("amplitude-tracking-id")) {
         let send_to_amplitude = function (): Promise<unknown> {
             let globals = {
-                "workshop_name": $body.data("workshop-name"),
+                "workshop_name": $body.data("workshop-alias"),
                 "session_name": $body.data("session-namespace"),
                 "environment_name": $body.data("workshop-namespace"),
                 "training_portal": $body.data("training-portal"),
@@ -2591,7 +2591,7 @@ $(document).ready(async () => {
         })
 
         let gsettings = {
-            "workshop_name": $body.data("workshop-name"),
+            "workshop_name": $body.data("workshop-alias"),
             "session_name": $body.data("session-namespace"),
             "environment_name": $body.data("workshop-namespace"),
             "training_portal": $body.data("training-portal"),
@@ -2607,7 +2607,7 @@ $(document).ready(async () => {
     }
 
     if ($body.data("clarity-tracking-id")) {
-        clarity("set", "workshop_name", $body.data("workshop-name"))
+        clarity("set", "workshop_name", $body.data("workshop-alias"))
         clarity("set", "session_name", $body.data("session-namespace"))
         clarity("set", "environment_name", $body.data("workshop-namespace"))
         clarity("set", "training_portal", $body.data("training-portal"))

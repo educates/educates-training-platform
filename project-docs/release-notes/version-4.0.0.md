@@ -1634,3 +1634,8 @@ Bugs Fixed
   segment, such as `/var/run/./docker.sock`. Such a pod is now blocked. For
   more details see [Relaxing the workshop security
   rules](relaxing-the-workshop-security-rules).
+
+* When many workshop environments started at once, such as for a training
+  portal with many workshops, Kyverno could fall behind and workshop
+  environments failed. One set of the workshop security rules now serves every
+  workshop environment.

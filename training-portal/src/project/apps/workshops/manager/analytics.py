@@ -9,6 +9,18 @@ from .operator import background_task
 logger = logging.getLogger("educates")
 
 
+def build_analytics_spec() -> dict[str, dict[str, str]]:
+    """Build spec.analytics entries for all non-empty portal tracking IDs."""
+    analytics: dict[str, dict[str, str]] = {}
+    if settings.GOOGLE_TRACKING_ID:
+        analytics["google"] = {"trackingId": settings.GOOGLE_TRACKING_ID}
+    if settings.CLARITY_TRACKING_ID:
+        analytics["clarity"] = {"trackingId": settings.CLARITY_TRACKING_ID}
+    if settings.AMPLITUDE_TRACKING_ID:
+        analytics["amplitude"] = {"trackingId": settings.AMPLITUDE_TRACKING_ID}
+    return analytics
+
+
 @background_task
 def send_event_to_webhook(url, message):
     try:

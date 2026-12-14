@@ -1,5 +1,5 @@
 {
-  "summary": "lab-container-basics 1.1 from its published files image: docker and the session registry, with lines showing that the learner pushed the image they built to the session registry through its ingress and pulled it back. It pulls the mutable tags busybox:latest and fedora:37 from Docker Hub",
+  "summary": "lab-container-basics 1.2 from its published files image: docker and the session registry, with lines showing that the learner pushed the image they built to the session registry through its ingress and pulled it back. It pulls the mutable tags busybox:latest and alpine:3.25 from Docker Hub",
   "ignoreTerminalLines": [
     "^(<HTML><HEAD><TITLE>|<BODY><H1>)404 Not Found</",
     "^The requested URL was not found$",

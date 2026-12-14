@@ -723,14 +723,14 @@ A fixture with neither a `sample` nor `files` uses files already published, as
   served. Note that the blog's image is
   `ghcr.io/educates/lab-k8s-fundamentals-frontend:3.0`, a tag rebuilt on every
   push to the lab's main branch, whose image can change under the fixture.
-* `lab-container-basics` - `lab-container-basics` 1.1 from its published files
+* `lab-container-basics` - `lab-container-basics` 1.2 from its published files
   image, with docker and the session registry. The workshop user builds an
   image, pushes it to the session registry through the registry's ingress and
   pulls it back. After the page that pushes and pulls the image, the walk waits
   for the digest the push ended with and the pull's status for the image in the
   session registry. This is because the image is still building when the walk
   reaches that page. Note that the workshop pulls `busybox:latest` and
-  `fedora:37` from Docker Hub, tags whose images can change under the fixture.
+  `alpine:3.25` from Docker Hub, tags whose images can change under the fixture.
 * `terminal-view` - The terminal actions sample under `role: view`, with the
   console.
 * `terminal-custom-edit` - The terminal actions sample under `role: custom`,

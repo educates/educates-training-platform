@@ -1,0 +1,86 @@
+{{- /*
+Shared copies of the Kyverno workshop security rules, gated on
+`workshopSecurity.rulesEngine == "Kyverno"`. Every workshop environment shares
+them, and session-manager labels the session namespaces and workshop objects
+they select (see handlers/kyverno_rules.py).
+
+Each ValidatingPolicy rule gets two copies, whose action replaces the one of
+the rule:
+
+  - `educates-deny-<rule>`, with `validationActions: [Deny]`, and
+  - `educates-audit-<rule>`, with `validationActions: [Audit]`.
+
+Kyverno labels the reports of a copy `vpol.kyverno.io/<copy>`, and the name
+part of a label key may have at most 63 characters, so a rule name may have at
+most 48.
+
+The rules come from three sources, each scoped its own way:
+
+  1. The bundled workshop policies under
+     files/kyverno-policies/workshop-policies/, scoped by
+     `matchConstraints.namespaceSelector` to session namespaces, those
+     labelled `training.educates.dev/component: session`.
+  2. User-supplied `workshopSecurity.additionalKyvernoPolicies`, scoped as
+     the workshop policies are. A legacy ClusterPolicy among them gets no
+     shared copy: session-manager copies it for each workshop environment
+     instead.
+  3. The bundled workshop object policies under
+     files/kyverno-policies/workshop-object-policies/, scoped by
+     `matchConstraints.objectSelector` to the objects session-manager creates
+     for a workshop environment, those labelled
+     `training.educates.dev/environment.name`, in any namespace or none.
+
+The selector of each copy also requires that the namespace or object:
+
+  - carries `training.educates.dev/security-rules.action` with a value other
+    than `audit` for the deny copy, or with `audit` for the audit copy, and
+  - does not carry `security-rules.training.educates.dev/<rule>`, which marks
+    a rule its workshop excludes.
+
+A namespace or object without the labels is therefore under the deny copies.
+The expressions are added to any selector the rule already has.
+*/ -}}
+{{- if eq .Values.workshopSecurity.rulesEngine "Kyverno" -}}
+{{- $sessionNamespaces := dict "field" "namespaceSelector" "expression" (dict "key" "training.educates.dev/component" "operator" "In" "values" (list "session")) -}}
+{{- $workshopObjects := dict "field" "objectSelector" "expression" (dict "key" "training.educates.dev/environment.name" "operator" "Exists") -}}
+{{- $sources := list -}}
+{{- range $path, $_ := .Files.Glob "files/kyverno-policies/workshop-policies/*.yaml" -}}
+{{- $sources = append $sources (dict "policy" ($.Files.Get $path | fromYaml) "scope" $sessionNamespaces) -}}
+{{- end -}}
+{{- range default list .Values.workshopSecurity.additionalKyvernoPolicies -}}
+{{- $sources = append $sources (dict "policy" (deepCopy .) "scope" $sessionNamespaces) -}}
+{{- end -}}
+{{- range $path, $_ := .Files.Glob "files/kyverno-policies/workshop-object-policies/*.yaml" -}}
+{{- $sources = append $sources (dict "policy" ($.Files.Get $path | fromYaml) "scope" $workshopObjects) -}}
+{{- end -}}
+{{- range $source := $sources }}
+{{- $policy := $source.policy }}
+{{- if eq (toString $policy.kind) "ValidatingPolicy" }}
+{{- $ruleName := $policy.metadata.name }}
+{{- if gt (len $ruleName) 48 }}
+{{- fail (printf "Workshop security rule %q has a name of %d characters, but may have at most 48. Kyverno labels the reports of each copy of a rule with the name of the copy, which adds educates-deny- or educates-audit- to the name of the rule and must fit in 63 characters." $ruleName (len $ruleName)) }}
+{{- end }}
+{{- range $action := list "Deny" "Audit" }}
+{{- $copy := deepCopy $policy }}
+{{- $metadata := dict "name" (printf "educates-%s-%s" (lower $action) $ruleName) "labels" (include "session-manager.labels" $ | fromYaml) }}
+{{- with $policy.metadata.annotations }}
+{{- $_ := set $metadata "annotations" . }}
+{{- end }}
+{{- $_ := set $copy "metadata" $metadata }}
+{{- $_ := set $copy.spec "validationActions" (list $action) }}
+{{- $actionOperator := ternary "NotIn" "In" (eq $action "Deny") }}
+{{- $expressions := list
+    $source.scope.expression
+    (dict "key" "training.educates.dev/security-rules.action" "operator" $actionOperator "values" (list "audit"))
+    (dict "key" (printf "security-rules.training.educates.dev/%s" $ruleName) "operator" "DoesNotExist") }}
+{{- $matchConstraints := default dict $copy.spec.matchConstraints }}
+{{- $selector := default dict (get $matchConstraints $source.scope.field) }}
+{{- $_ := set $selector "matchExpressions" (concat (default list $selector.matchExpressions) $expressions) }}
+{{- $_ := set $matchConstraints $source.scope.field $selector }}
+{{- $_ := set $copy.spec "matchConstraints" $matchConstraints }}
+---
+{{ $copy | toYaml | trim }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end -}}

@@ -353,11 +353,12 @@ Features Changed
   image](declaring-an-extension-package-as-an-image).
 
 * The Kyverno security policies of Educates, for the Pod Security Standards
-  profiles of the cluster and for the rules of each workshop environment, are
-  now `ValidatingPolicy` resources in place of `ClusterPolicy` resources. A
-  workshop relying on the builtin rules needs no change, and a Kyverno you
-  install yourself needs to be version 1.19.1 or later. For more details see
-  [Installing the cluster services](installing-the-cluster-services).
+  profiles and the workshop security rules, are now `ValidatingPolicy`
+  resources in place of `ClusterPolicy` resources, and one set of the workshop
+  security rules serves every workshop environment. A workshop relying on the
+  builtin rules needs no change, and a Kyverno you install yourself needs to
+  be version 1.19.1 or later. For more details see [Installing the cluster
+  services](installing-the-cluster-services).
 
 * When Kyverno is the workshop policy engine, a workshop definition can no
   longer grant the `cluster-admin` cluster role, through its objects or
@@ -915,7 +916,8 @@ Features Deprecated
   chart is deprecated, since Kyverno deprecated `ClusterPolicy` in 1.18 and
   plans to remove it in 1.20. They are still scoped to each workshop
   environment, with a warning logged, until Kyverno removes `ClusterPolicy`, so
-  write them as `ValidatingPolicy` resources instead.
+  write them as `ValidatingPolicy` resources instead, each named in at most 48
+  characters.
 
 * `profile.d` scripts are deprecated, whether supplied with workshop content or
   by an extension package, and will be removed in a future version. They are
@@ -1632,3 +1634,8 @@ Bugs Fixed
   segment, such as `/var/run/./docker.sock`. Such a pod is now blocked. For
   more details see [Relaxing the workshop security
   rules](relaxing-the-workshop-security-rules).
+
+* When many workshop environments started at once, such as for a training
+  portal with many workshops, Kyverno could fall behind and workshop
+  environments failed. One set of the workshop security rules now serves every
+  workshop environment.

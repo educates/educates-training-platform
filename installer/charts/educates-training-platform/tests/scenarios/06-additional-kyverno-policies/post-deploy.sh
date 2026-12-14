@@ -13,11 +13,13 @@
 #    verbatim as a cluster-wide `ClusterPolicy`.
 # 2. Per-workshop path — the bundled workshop policies (operational + the
 #    internal require-ingress-session-name) are `ValidatingPolicy` objects
-#    that session-manager clones per environment as
-#    `educates-environment-<env>-<policy>`. The user-supplied
-#    `workshopSecurity.additionalKyvernoPolicies` marker is a legacy
-#    `ClusterPolicy`, so its rules are merged into a single
-#    `educates-environment-<env>` ClusterPolicy.
+#    the chart copies as `educates-deny-<policy>` and
+#    `educates-audit-<policy>`, which every workshop environment shares,
+#    scoped to session namespaces by the labels session-manager puts on
+#    them. The user-supplied `workshopSecurity.additionalKyvernoPolicies`
+#    ValidatingPolicy marker is copied the same way. The legacy
+#    `ClusterPolicy` marker gets no shared copy: its rules are merged into
+#    a single `educates-environment-<env>` ClusterPolicy.
 
 set -Eeuo pipefail
 
@@ -28,9 +30,8 @@ EXPECTED_RESTRICTED_VP="require-run-as-nonroot"
 #     and a new ValidatingPolicy.
 EXPECTED_USER_CLUSTER_CP="scenario-06-cluster-marker"
 EXPECTED_USER_CLUSTER_VP="scenario-06-cluster-marker-vp"
-# 2a. Bundled + user-supplied per-environment ValidatingPolicies (name
-#     suffixes). The user ValidatingPolicy marker is cloned as its own
-#     scoped per-environment object, like the bundled ones.
+# 2a. Bundled + user-supplied workshop ValidatingPolicies, each copied as
+#     educates-deny-<policy> and educates-audit-<policy>.
 EXPECTED_OPS_VP="no-loadbalancer-service"
 EXPECTED_INTERNAL_VP="require-ingress-session-name"
 EXPECTED_USER_WORKSHOP_VP="scenario-06-workshop-marker-vp"
@@ -72,31 +73,24 @@ else
   fail=1
 fi
 
-# 2a. Per-environment bundled ValidatingPolicies. session-manager spawns
-# these once the workshop environment is created; poll for them to appear.
-VPS=""
-for i in $(seq 1 30); do
-  VPS="$(kubectl get validatingpolicy -o name 2>/dev/null \
-    | grep '/educates-environment-' || true)"
-  [[ -n "$VPS" ]] && break
-  sleep 2
-done
-if [[ -z "$VPS" ]]; then
-  echo "[post-deploy] ✗ no educates-environment-* ValidatingPolicy appeared within 60s" >&2
-  echo "ValidatingPolicies in cluster:" >&2
-  kubectl get validatingpolicy >&2 || true
-  exit 1
-fi
-echo "[post-deploy] per-environment ValidatingPolicies:"
-echo "$VPS" | sed 's/^/[post-deploy]   /'
-
-for suffix in "$EXPECTED_OPS_VP" "$EXPECTED_INTERNAL_VP" "$EXPECTED_USER_WORKSHOP_VP"; do
-  if grep -qE "/educates-environment-.*-${suffix}\$" <<<"$VPS"; then
-    echo "[post-deploy] ✓ per-env ValidatingPolicy present: *-${suffix}"
-  else
-    echo "[post-deploy] ✗ per-env ValidatingPolicy missing:  *-${suffix}" >&2
-    fail=1
-  fi
+# 2a. Shared copies of the workshop ValidatingPolicies, which the chart
+# installs, scoped to session namespaces by the rules action label.
+for policy in "$EXPECTED_OPS_VP" "$EXPECTED_INTERNAL_VP" "$EXPECTED_USER_WORKSHOP_VP"; do
+  for copy in "educates-deny-${policy}" "educates-audit-${policy}"; do
+    if ! kubectl get validatingpolicy "$copy" >/dev/null 2>&1; then
+      echo "[post-deploy] ✗ workshop ValidatingPolicy copy missing:  $copy" >&2
+      fail=1
+      continue
+    fi
+    KEYS="$(kubectl get validatingpolicy "$copy" \
+      -o jsonpath='{.spec.matchConstraints.namespaceSelector.matchExpressions[*].key}' 2>/dev/null || true)"
+    if grep -q 'training.educates.dev/security-rules.action' <<<"$KEYS"; then
+      echo "[post-deploy] ✓ workshop ValidatingPolicy copy present and scoped: $copy"
+    else
+      echo "[post-deploy] ✗ workshop ValidatingPolicy copy $copy is not scoped (keys: ${KEYS:-none})" >&2
+      fail=1
+    fi
+  done
 done
 
 # 2b. Per-environment legacy ClusterPolicy carrying the user marker rule.

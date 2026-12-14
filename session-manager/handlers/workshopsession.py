@@ -20,6 +20,7 @@ from .helpers import (Applications, api_error_message, gets_image_pull_secrets,
                       image_pull_policy, smart_overlay_merge,
                       substitute_variables, vcluster_namespace_names,
                       without_vcluster_application_label, xget)
+from .kyverno_rules import merge_security_rule_labels, security_rule_labels
 from .namespace_budgets import namespace_budgets
 from .objects import (WorkshopEnvironment, create_from_dict,
                       ensure_default_service_account,
@@ -101,6 +102,7 @@ def _setup_session_namespace(
     budget,
     limits,
     security_policy,
+    rule_labels,
 ):
     # When a namespace is created, it needs to be populated with the default
     # service account, as well as potentially resource quotas and limit ranges.
@@ -267,6 +269,9 @@ def _setup_session_namespace(
             "metadata": {
                 "name": "educates-session-role",
                 "namespace": target_namespace,
+                # The workshop chooses the role, so the workshop security
+                # rules apply to the binding as its workshop definition sets
+                # them.
                 "labels": {
                     "training.educates.dev/component": "session",
                     "training.educates.dev/workshop.name": workshop_name,
@@ -275,6 +280,7 @@ def _setup_session_namespace(
                     "training.educates.dev/environment.name": environment_name,
                     "training.educates.dev/environment.uid": environment_uid,
                     "training.educates.dev/session.name": session_name,
+                    **rule_labels,
                 },
             },
             "roleRef": {
@@ -591,6 +597,11 @@ def workshop_session_create(name, body, meta, uid, spec, status, patch, retry, *
 
     workshop_version = workshop_spec.get("version", "latest")
 
+    # The labels by which the workshop security rules apply to the session
+    # namespaces and workshop objects as the workshop definition sets them.
+
+    rule_labels = security_rule_labels(workshop_spec)
+
     # Create a wrapper for determining if applications enabled and what
     # configuration they provide. Apply any patches to the workshop config
     # required by enabled applications.
@@ -759,6 +770,7 @@ def workshop_session_create(name, body, meta, uid, spec, status, patch, retry, *
                 "training.educates.dev/session.name": session_name,
                 "training.educates.dev/policy.engine": CLUSTER_SECURITY_POLICY_ENGINE,
                 "training.educates.dev/policy.name": namespace_security_policy,
+                **rule_labels,
             },
             "annotations": {"secretgen.carvel.dev/excluded-from-wildcard-matching": ""},
         },
@@ -995,6 +1007,7 @@ def workshop_session_create(name, body, meta, uid, spec, status, patch, retry, *
         budget,
         limits,
         namespace_security_policy,
+        rule_labels,
     )
 
     # List of variables that can be replaced in session objects etc. For those
@@ -1238,6 +1251,7 @@ def workshop_session_create(name, body, meta, uid, spec, status, patch, retry, *
                         "training.educates.dev/session.name": session_name,
                         "training.educates.dev/policy.engine": CLUSTER_SECURITY_POLICY_ENGINE,
                         "training.educates.dev/policy.name": target_security_policy,
+                        **rule_labels,
                     },
                     "annotations": {
                         "secretgen.carvel.dev/excluded-from-wildcard-matching": ""
@@ -1283,6 +1297,7 @@ def workshop_session_create(name, body, meta, uid, spec, status, patch, retry, *
                 target_budget,
                 target_limits,
                 target_security_policy,
+                rule_labels,
             )
 
     # Create any additional resource objects required for the session.
@@ -1344,6 +1359,10 @@ def workshop_session_create(name, body, meta, uid, spec, status, patch, retry, *
                 "training.educates.dev/session.name": session_name,
                 "training.educates.dev/session.objects": "true",
             }
+        )
+
+        object_body["metadata"]["labels"] = merge_security_rule_labels(
+            object_body["metadata"]["labels"], rule_labels
         )
 
         kopf.adopt(object_body, namespace_instance.obj)
@@ -1491,6 +1510,7 @@ def workshop_session_create(name, body, meta, uid, spec, status, patch, retry, *
                 target_budget,
                 target_limits,
                 target_security_policy,
+                rule_labels,
             )
 
         else:

@@ -52,10 +52,10 @@ subjects:
     name: session-manager
     namespace: {{ .Release.Namespace }}
 ---
-# Lets session-manager manage the per-environment ValidatingPolicy
-# objects in the new policies.kyverno.io group (the bundled workshop
-# rules are now ValidatingPolicy). Educates-owned role, so the binding is
-# always valid; inert without the Kyverno CRD.
+# Lets session-manager read the shared copies of the workshop rules,
+# ValidatingPolicy objects in the new policies.kyverno.io group.
+# Educates-owned role, so the binding is always valid; inert without the
+# Kyverno CRD.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata:

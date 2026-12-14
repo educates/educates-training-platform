@@ -82,7 +82,7 @@
       },
 
       "kyvernoWorkshopAdditionalPolicy": {
-        "description": "A policy accepted by workshopSecurity.additionalKyvernoPolicies: a legacy ClusterPolicy (kyverno.io) or a ValidatingPolicy (policies.kyverno.io). session-manager scopes these per workshop environment; only these two kinds are honoured by the runtime today.",
+        "description": "A policy accepted by workshopSecurity.additionalKyvernoPolicies: a legacy ClusterPolicy (kyverno.io) or a ValidatingPolicy (policies.kyverno.io). The chart renders copies of a ValidatingPolicy shared by every workshop environment, and session-manager copies a ClusterPolicy for each workshop environment; only these two kinds are honoured today.",
         "oneOf": [
           { "$ref": "#/definitions/kyvernoLegacyClusterPolicy" },
           { "$ref": "#/definitions/kyvernoValidatingPolicy" }

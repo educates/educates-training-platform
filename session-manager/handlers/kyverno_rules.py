@@ -10,23 +10,24 @@ from .helpers import xget
 
 logger = logging.getLogger("educates.kyverno_rules")
 
-# Bundled + user-supplied per-workshop policies, loaded from the
-# educates-config Secret rendered by the session-manager chart. Our
-# shipped rules are Kyverno ValidatingPolicy (policies.kyverno.io);
-# user-supplied workshopSecurity.additionalKyvernoPolicies may still be
-# the legacy ClusterPolicy (kyverno.io), which we keep scoping but
-# deprecate.
+# Bundled + user-supplied workshop policies, loaded from the educates-config
+# Secret rendered by the session-manager chart. The chart also renders the
+# copies of those of a new Policy type, such as ValidatingPolicy
+# (policies.kyverno.io), which every workshop environment shares. A legacy
+# ClusterPolicy (kyverno.io) in user-supplied
+# workshopSecurity.additionalKyvernoPolicies is deprecated, and
+# session-manager copies it for each workshop environment.
 kyverno_policies = []
 
 if os.path.exists("/opt/app-root/config/kyverno-policies.yaml"):
     with open("/opt/app-root/config/kyverno-policies.yaml") as fp:
         kyverno_policies = list(yaml.load_all(fp.read(), Loader=yaml.Loader))
 
-# Bundled per-workshop policies on the RBAC a workshop's objects may grant,
-# loaded from their own key of the educates-config Secret. Each environment's
-# copy is scoped to the objects carrying the environment's label, wherever
-# they are, rather than to its session namespaces: a namespace selector never
-# exempts a cluster-scoped object such as a ClusterRoleBinding, and the
+# Bundled workshop policies on the RBAC a workshop's objects may grant,
+# loaded from their own key of the educates-config Secret. The chart scopes
+# their shared copies to the objects carrying an environment's label,
+# wherever they are, rather than to session namespaces: a namespace selector
+# never exempts a cluster-scoped object such as a ClusterRoleBinding, and the
 # bindings a workshop makes often sit outside its session namespaces.
 kyverno_object_policies = []
 
@@ -39,18 +40,31 @@ if os.path.exists("/opt/app-root/config/kyverno-object-policies.yaml"):
 # too, and is refused when its workshop environment is created.
 CLUSTER_ADMIN_BINDING_RULE = "restrict-binding-clusteradmin"
 
-# Kinds in the policies.kyverno.io group whose per-workshop scoping is a
-# matchConstraints.namespaceSelector injection (all VAP-shaped). We ship
-# ValidatingPolicy today; MutatingPolicy and the other new Policy types
-# share the same matchConstraints shape and can be added here when we
-# start shipping them.
+# Kinds in the policies.kyverno.io group which the chart renders shared
+# copies of, scoped by matchConstraints selectors (all VAP-shaped). The other
+# new Policy types, such as MutatingPolicy, share the same matchConstraints
+# shape, and would be added both here and in the chart's
+# kyverno-workshop-policies.yaml template.
 NEW_POLICY_KINDS = frozenset({"ValidatingPolicy"})
+
+# The label giving the workshop's rules action, enforce or audit, on its
+# session namespaces and workshop objects.
+SECURITY_RULES_ACTION_LABEL = "training.educates.dev/security-rules.action"
+
+# The prefix of the label marking a rule the workshop excludes, followed by
+# the rule's name.
+EXCLUDED_SECURITY_RULE_LABEL_PREFIX = "security-rules.training.educates.dev/"
+
+# The prefix of the name of each shared copy of a workshop rule, by the
+# ValidatingPolicy action of the copy, followed by the rule's name. The
+# kyverno-workshop-policies.yaml template of the session-manager chart renders
+# the copies under these names.
+SHARED_COPY_PREFIXES = {"Deny": "educates-deny-", "Audit": "educates-audit-"}
 
 
 def _session_namespace_selector(environment_name):
-    """Selector restricting a policy to a workshop environment's session
-    namespaces — the same expressions the legacy path injected into
-    ClusterPolicy `match` blocks."""
+    """Selector restricting a legacy ClusterPolicy rule to a workshop
+    environment's session namespaces."""
     return {
         "matchExpressions": [
             {
@@ -67,21 +81,6 @@ def _session_namespace_selector(environment_name):
     }
 
 
-def _environment_object_selector(environment_name):
-    """Selector restricting a policy to the objects session-manager creates
-    for a workshop environment, which all carry the environment's name as a
-    label, in any namespace or none."""
-    return {
-        "matchExpressions": [
-            {
-                "key": "training.educates.dev/environment.name",
-                "operator": "In",
-                "values": [environment_name],
-            },
-        ]
-    }
-
-
 def _validation_actions(action):
     """Map the workshop rules action onto ValidatingPolicy
     spec.validationActions: enforce blocks (Deny) and audit only records
@@ -90,50 +89,6 @@ def _validation_actions(action):
     if action.lower() == "audit":
         return ["Audit"]
     return ["Deny"]
-
-
-def _scoped_validating_policy(
-    policy, workshop_spec, environment_name, selector_field="namespaceSelector"
-):
-    """Build a per-environment copy of a new-style Policy. With
-    selector_field namespaceSelector, the copy is scoped to the environment's
-    session namespaces; with objectSelector, to the objects carrying the
-    environment's label. Returns None when the policy is excluded."""
-    action = xget(workshop_spec, "session.namespaces.security.rules.action", "Enforce")
-    exclude = xget(workshop_spec, "session.namespaces.security.rules.exclude", [])
-
-    policy_name = xget(policy, "metadata.name")
-    if policy_name in exclude:
-        return None
-
-    spec = copy.deepcopy(xget(policy, "spec", {}))
-
-    if selector_field == "objectSelector":
-        selector = _environment_object_selector(environment_name)
-    else:
-        selector = _session_namespace_selector(environment_name)
-
-    # Inject the selector. Append to any selector the source policy already
-    # carries (AND semantics) rather than replace it.
-    match_constraints = spec.setdefault("matchConstraints", {})
-    existing_selector = match_constraints.setdefault(selector_field, {})
-    expressions = existing_selector.setdefault("matchExpressions", [])
-    expressions.extend(selector["matchExpressions"])
-
-    # The workshop's rules action governs, overriding the bundled policy's
-    # own validationActions (matching the legacy validationFailureAction
-    # behaviour).
-    if policy.get("kind") == "ValidatingPolicy":
-        spec["validationActions"] = _validation_actions(action)
-
-    return {
-        "apiVersion": policy["apiVersion"],
-        "kind": policy["kind"],
-        "metadata": {
-            "name": f"educates-environment-{environment_name}-{policy_name}",
-        },
-        "spec": spec,
-    }
 
 
 def _scoped_cluster_policy_rules(policy, workshop_spec, environment_name):
@@ -189,37 +144,17 @@ def _scoped_cluster_policy_rules(policy, workshop_spec, environment_name):
     return rules
 
 
-def _environment_rules(policies, workshop_spec, environment_name, object_policies=()):
-    """Core, testable: turn the per-workshop policy streams into the
-    environment-scoped policy objects to create. From policies, scoped to the
-    environment's session namespaces, new-style Policy types each become
-    their own scoped object and legacy ClusterPolicy rules are merged into a
-    single ClusterPolicy as before. From object_policies, each new-style
-    Policy becomes its own object scoped to the objects carrying the
-    environment's label."""
+def _environment_rules(policies, workshop_spec, environment_name):
+    """Core, testable: turn the workshop policy stream into the policy
+    objects to create for one workshop environment. The rules of legacy
+    ClusterPolicy policies are scoped to the environment's session namespaces
+    and merged into a single ClusterPolicy. Policies of a new type get no copy
+    per environment, as the session-manager chart renders copies of them
+    shared by every workshop environment."""
     action = xget(workshop_spec, "session.namespaces.security.rules.action", "Enforce")
 
     objects = []
     cluster_policy_rules = []
-
-    for policy in object_policies:
-        if not policy:
-            continue
-
-        if policy.get("kind") in NEW_POLICY_KINDS:
-            scoped = _scoped_validating_policy(
-                policy, workshop_spec, environment_name, "objectSelector"
-            )
-            if scoped is not None:
-                objects.append(scoped)
-        else:
-            logger.warning(
-                "Ignoring bundled workshop object policy %r with unsupported "
-                "kind %r; expected a policies.kyverno.io Policy type (e.g. "
-                "ValidatingPolicy).",
-                xget(policy, "metadata.name"),
-                policy.get("kind"),
-            )
 
     for policy in policies:
         if not policy:
@@ -228,10 +163,9 @@ def _environment_rules(policies, workshop_spec, environment_name, object_policie
         kind = policy.get("kind")
 
         if kind in NEW_POLICY_KINDS:
-            scoped = _scoped_validating_policy(policy, workshop_spec, environment_name)
-            if scoped is not None:
-                objects.append(scoped)
-        elif kind == "ClusterPolicy":
+            continue
+
+        if kind == "ClusterPolicy":
             cluster_policy_rules.extend(
                 _scoped_cluster_policy_rules(policy, workshop_spec, environment_name)
             )
@@ -262,11 +196,91 @@ def _environment_rules(policies, workshop_spec, environment_name, object_policie
     return objects
 
 
+def _rules_with_shared_copies(policies, object_policies):
+    """The workshop rules of a new Policy type, which the session-manager
+    chart renders shared copies of."""
+    return [
+        policy
+        for policy in list(policies) + list(object_policies)
+        if policy and policy.get("kind") in NEW_POLICY_KINDS
+    ]
+
+
+def _security_rule_labels(policies, object_policies, workshop_spec):
+    """Core, testable: the labels by which the shared copies of the workshop
+    rules select a workshop's session namespaces and workshop objects: the
+    workshop's rules action, and one label for each rule it excludes. There
+    are none when no rule has shared copies."""
+    rules = _rules_with_shared_copies(policies, object_policies)
+
+    if not rules:
+        return {}
+
+    action = xget(workshop_spec, "session.namespaces.security.rules.action", "enforce")
+    exclude = xget(workshop_spec, "session.namespaces.security.rules.exclude", [])
+
+    labels = {SECURITY_RULES_ACTION_LABEL: action.lower()}
+
+    for policy in rules:
+        policy_name = xget(policy, "metadata.name")
+        if policy_name in exclude:
+            labels[f"{EXCLUDED_SECURITY_RULE_LABEL_PREFIX}{policy_name}"] = "excluded"
+
+    return labels
+
+
+def _shared_rule_copies(policies, object_policies, workshop_spec):
+    """Core, testable: the shared copies of the workshop rules, as rendered
+    by the session-manager chart, which apply to a workshop's session
+    namespaces and workshop objects, each given by its apiVersion, kind and
+    name."""
+    action = xget(workshop_spec, "session.namespaces.security.rules.action", "enforce")
+    exclude = xget(workshop_spec, "session.namespaces.security.rules.exclude", [])
+
+    prefix = SHARED_COPY_PREFIXES[_validation_actions(action)[0]]
+
+    copies = []
+
+    for policy in _rules_with_shared_copies(policies, object_policies):
+        policy_name = xget(policy, "metadata.name")
+        if policy_name in exclude:
+            continue
+
+        copies.append(
+            {
+                "apiVersion": policy["apiVersion"],
+                "kind": policy["kind"],
+                "metadata": {"name": f"{prefix}{policy_name}"},
+            }
+        )
+
+    return copies
+
+
+def security_rule_labels(workshop_spec):
+    return _security_rule_labels(kyverno_policies, kyverno_object_policies, workshop_spec)
+
+
+def shared_rule_copies(workshop_spec):
+    return _shared_rule_copies(kyverno_policies, kyverno_object_policies, workshop_spec)
+
+
+def merge_security_rule_labels(labels, rule_labels):
+    """Returns labels with rule_labels in place of any rule labels of their
+    own, so a workshop object cannot choose which rules apply to it."""
+    merged = {
+        key: value
+        for key, value in (labels or {}).items()
+        if key != SECURITY_RULES_ACTION_LABEL
+        and not key.startswith(EXCLUDED_SECURITY_RULE_LABEL_PREFIX)
+    }
+    merged.update(rule_labels)
+    return merged
+
+
 @synchronized
 def kyverno_environment_rules(workshop_spec, environment_name):
-    return _environment_rules(
-        kyverno_policies, workshop_spec, environment_name, kyverno_object_policies
-    )
+    return _environment_rules(kyverno_policies, workshop_spec, environment_name)
 
 
 def _cluster_admin_role_settings(workshop_spec):
@@ -308,9 +322,9 @@ def _cluster_admin_role_settings(workshop_spec):
 def _cluster_admin_role_refusal(object_policies, workshop_spec):
     """Core, testable: the reason to refuse a workshop which asks
     session-manager to bind cluster-admin in a session namespace, or None.
-    Mirrors what the environment's copy of the cluster-admin binding rule
-    would do to the binding: it refuses only when the rule is bundled, the
-    workshop does not exclude it, and the workshop's action denies."""
+    Mirrors what the copies of the cluster-admin binding rule would do to the
+    binding: it refuses only when the rule is bundled, the workshop does not
+    exclude it, and the workshop's action denies."""
     bundled = any(
         policy
         and policy.get("kind") in NEW_POLICY_KINDS

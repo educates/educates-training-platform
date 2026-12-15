@@ -126,6 +126,17 @@ func TestLoad_LocalMultinodeConfig_ParsesNodes(t *testing.T) {
 	}
 }
 
+// fullExternalAccountBinding is what the full GKE and EKS fixtures set as
+// acme.externalAccountBinding.
+var fullExternalAccountBinding = &v1alpha1.ACMEExternalAccountBinding{
+	KeyID: "example-key-id",
+	KeySecretRef: v1alpha1.SecretKeyRef{
+		Name:      "acme-eab",
+		Namespace: "acme-credentials",
+		Key:       "hmac",
+	},
+}
+
 func TestLoad_FullGKEConfig_RoundTripsAllFields(t *testing.T) {
 	cfg, err := Load(filepath.Join("testdata", "gke-full.yaml"))
 	if err != nil {
@@ -155,6 +166,9 @@ func TestLoad_FullGKEConfig_RoundTripsAllFields(t *testing.T) {
 	}
 	if got, want := gke.ACME.Server, "https://acme-staging-v02.api.letsencrypt.org/directory"; got != want {
 		t.Errorf("ACME.Server = %q, want %q", got, want)
+	}
+	if got, want := gke.ACME.ExternalAccountBinding, fullExternalAccountBinding; !reflect.DeepEqual(got, want) {
+		t.Errorf("ACME.ExternalAccountBinding = %+v, want %+v", got, want)
 	}
 	if !gke.ExternalTLSTermination {
 		t.Errorf("ExternalTLSTermination = false, want true")
@@ -232,6 +246,9 @@ func TestLoad_FullEKSConfig_RoundTripsAllFields(t *testing.T) {
 	}
 	if got, want := eks.ACME.Server, "https://acme-staging-v02.api.letsencrypt.org/directory"; got != want {
 		t.Errorf("ACME.Server = %q, want %q", got, want)
+	}
+	if got, want := eks.ACME.ExternalAccountBinding, fullExternalAccountBinding; !reflect.DeepEqual(got, want) {
+		t.Errorf("ACME.ExternalAccountBinding = %+v, want %+v", got, want)
 	}
 	if !eks.ExternalTLSTermination {
 		t.Errorf("ExternalTLSTermination = false, want true")
@@ -556,6 +573,34 @@ func TestLoad_ExternalTLSTerminationWithoutCertificateSource_Loads(t *testing.T)
 				t.Fatalf("LoadBytes: %v", err)
 			}
 		})
+	}
+}
+
+// An external account binding needs both the key ID and the Secret holding
+// the HMAC key, as the CRD it maps to does.
+func TestLoad_ExternalAccountBindingIncomplete_Rejected(t *testing.T) {
+	cases := []struct {
+		name, binding, want string
+	}{
+		{"without the key ID", "{keySecretRef: {name: acme-eab}}", "keyID"},
+		{"without the Secret", "{keyID: example-key-id}", "keySecretRef"},
+		{"without the Secret's name", "{keyID: example-key-id, keySecretRef: {key: hmac}}", "name"},
+		{"with the HMAC key inline", "{keyID: example-key-id, keySecretRef: {name: acme-eab}, hmacKey: abc}", "hmacKey"},
+	}
+	for _, fixture := range []string{"gke-minimal.yaml", "eks-minimal.yaml"} {
+		for _, tc := range cases {
+			t.Run(fixture+"/"+tc.name, func(t *testing.T) {
+				config := string(withoutFields(t, fixture, "acme")) +
+					"acme:\n  email: ops@example.com\n  externalAccountBinding: " + tc.binding + "\n"
+				_, err := LoadBytes([]byte(config), fixture)
+				if err == nil {
+					t.Fatal("LoadBytes: expected error, got nil")
+				}
+				if !strings.Contains(err.Error(), "acme.externalAccountBinding") || !strings.Contains(err.Error(), tc.want) {
+					t.Errorf("error %q does not name acme.externalAccountBinding and %q", err, tc.want)
+				}
+			})
+		}
 	}
 }
 

@@ -46,18 +46,10 @@ func eksECCSpec(cfg *v1alpha1.EducatesEKSConfig) map[string]interface{} {
 			"region":       cfg.AWS.Region,
 			"iamRoleARN":   cfg.AWS.CertManagerRoleARN,
 		}
-		acme := map[string]interface{}{
-			"email": cfg.ACME.Email,
-			"solvers": map[string]interface{}{
-				"dns01": map[string]interface{}{
-					"provider": "Route53",
-					"route53":  route53,
-				},
-			},
-		}
-		if cfg.ACME.Server != "" {
-			acme["server"] = cfg.ACME.Server
-		}
+		acme := acmeSpec(cfg.ACME, map[string]interface{}{
+			"provider": "Route53",
+			"route53":  route53,
+		})
 		ingress["certificates"] = map[string]interface{}{
 			"provider": string(CertificatesProviderBundledCertManager),
 			"bundledCertManager": map[string]interface{}{

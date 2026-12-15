@@ -11,6 +11,12 @@ domain: academy-01.google.educates.dev
 acme:
   email: ops@example.com
   server: https://acme-staging-v02.api.letsencrypt.org/directory
+  externalAccountBinding:
+    keyID: example-key-id
+    keySecretRef:
+      name: acme-eab
+      namespace: acme-credentials
+      key: hmac
 
 externalTLSTermination: true
 

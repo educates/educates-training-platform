@@ -4,7 +4,7 @@ const KindEducatesGKEConfig = "EducatesGKEConfig"
 
 // EducatesGKEConfig is the GKE production scenario kind. All cluster
 // services are operator-installed and authenticated via Workload
-// Identity — no static credentials anywhere.
+// Identity, with no static cloud credentials.
 //
 // Locked invariants applied by TranslateGKE:
 //   - mode: Managed
@@ -72,8 +72,9 @@ type GCPConfig struct {
 	ExternalDNSServiceAccount string `yaml:"externalDNSServiceAccount,omitempty"`
 }
 
-// ACMEConfig is the user-controllable ACME surface — email + optional
-// server override. The solver provider (CloudDNS for GKE, Route53 for
+// ACMEConfig is the user-controllable ACME surface: the email, an
+// optional server override and the external account binding some ACME CAs
+// require. The solver provider (CloudDNS for GKE, Route53 for
 // EKS) is an invariant of the kind, not user-controlled here.
 type ACMEConfig struct {
 	// Email is the contact address registered with the ACME server.
@@ -83,6 +84,36 @@ type ACMEConfig struct {
 	// Server is the ACME directory URL. Empty defers to the CRD
 	// default (Let's Encrypt production).
 	Server string `yaml:"server,omitempty"`
+
+	// ExternalAccountBinding holds the credentials of an ACME CA that
+	// requires External Account Binding, such as ZeroSSL.
+	ExternalAccountBinding *ACMEExternalAccountBinding `yaml:"externalAccountBinding,omitempty"`
+}
+
+// ACMEExternalAccountBinding mirrors the external account binding of the
+// EducatesClusterConfig ACME issuer. The HMAC key is never in the
+// configuration file, only a reference to the Secret holding it.
+type ACMEExternalAccountBinding struct {
+	// KeyID is the key identifier the ACME CA issued. Required.
+	KeyID string `yaml:"keyID"`
+
+	// KeySecretRef names the Secret key holding the HMAC key issued with
+	// KeyID. Required.
+	KeySecretRef SecretKeyRef `yaml:"keySecretRef"`
+}
+
+// SecretKeyRef references a key within a Secret in the cluster.
+type SecretKeyRef struct {
+	// Name of the Secret. Required.
+	Name string `yaml:"name"`
+
+	// Namespace of the Secret. Empty defers to the operator, which reads
+	// it from its own namespace.
+	Namespace string `yaml:"namespace,omitempty"`
+
+	// Key within the Secret. Empty defers to the operator's default for
+	// the field.
+	Key string `yaml:"key,omitempty"`
 }
 
 // WithDefaults applies static + project-derived defaults.

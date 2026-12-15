@@ -4,7 +4,7 @@ const KindEducatesEKSConfig = "EducatesEKSConfig"
 
 // EducatesEKSConfig is the EKS production scenario kind. All cluster
 // services are operator-installed and authenticated via IRSA (IAM Roles
-// for Service Accounts) — no static credentials anywhere.
+// for Service Accounts), with no static cloud credentials.
 //
 // Locked invariants applied by TranslateEKS:
 //   - mode: Managed

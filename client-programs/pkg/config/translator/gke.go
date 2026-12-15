@@ -46,18 +46,10 @@ func gkeECCSpec(cfg *v1alpha1.EducatesGKEConfig) map[string]interface{} {
 			"project":                        cfg.GCP.Project,
 			"workloadIdentityServiceAccount": cfg.GCP.CertManagerServiceAccount,
 		}
-		acme := map[string]interface{}{
-			"email": cfg.ACME.Email,
-			"solvers": map[string]interface{}{
-				"dns01": map[string]interface{}{
-					"provider": "CloudDNS",
-					"cloudDNS": cloudDNS,
-				},
-			},
-		}
-		if cfg.ACME.Server != "" {
-			acme["server"] = cfg.ACME.Server
-		}
+		acme := acmeSpec(cfg.ACME, map[string]interface{}{
+			"provider": "CloudDNS",
+			"cloudDNS": cloudDNS,
+		})
 		ingress["certificates"] = map[string]interface{}{
 			"provider": string(CertificatesProviderBundledCertManager),
 			"bundledCertManager": map[string]interface{}{
@@ -87,6 +79,32 @@ func gkeECCSpec(cfg *v1alpha1.EducatesGKEConfig) map[string]interface{} {
 			"kyverno":        map[string]interface{}{"provider": "Bundled"},
 		},
 	}
+}
+
+// acmeSpec is the bundledCertManager.acme block the GKE and EKS kinds
+// share: what cfg sets and the DNS01 solver the kind fixes.
+func acmeSpec(cfg v1alpha1.ACMEConfig, dns01 map[string]interface{}) map[string]interface{} {
+	acme := map[string]interface{}{
+		"email":   cfg.Email,
+		"solvers": map[string]interface{}{"dns01": dns01},
+	}
+	if cfg.Server != "" {
+		acme["server"] = cfg.Server
+	}
+	if eab := cfg.ExternalAccountBinding; eab != nil {
+		ref := map[string]interface{}{"name": eab.KeySecretRef.Name}
+		if eab.KeySecretRef.Namespace != "" {
+			ref["namespace"] = eab.KeySecretRef.Namespace
+		}
+		if eab.KeySecretRef.Key != "" {
+			ref["key"] = eab.KeySecretRef.Key
+		}
+		acme["externalAccountBinding"] = map[string]interface{}{
+			"keyID":        eab.KeyID,
+			"keySecretRef": ref,
+		}
+	}
+	return acme
 }
 
 // scenarioSecretsManagerSpec is the shared body used by SecretsManager —

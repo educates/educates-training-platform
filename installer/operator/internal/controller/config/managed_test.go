@@ -2787,6 +2787,35 @@ var _ = Describe("EducatesClusterConfig Managed-mode reconciler", func() {
 			Should(Equal("ExternalAccountBindingKeyNotFound"))
 	})
 
+	It("recovers from a failed validation once the Secret it names exists in a namespace the operator does not watch", func() {
+		const unwatchedNamespace = "test-unwatched-secrets"
+		ensureNamespace(unwatchedNamespace)
+		DeferCleanup(func() {
+			_ = k8sClient.DeleteAllOf(ctx, &corev1.Secret{}, client.InNamespace(unwatchedNamespace))
+		})
+
+		spec := acmeEABSpec()
+		spec.Ingress.Certificates.BundledCertManager.ACME.ExternalAccountBinding.KeySecretRef.Namespace = unwatchedNamespace
+		Expect(k8sClient.Create(ctx, &configv1alpha1.EducatesClusterConfig{
+			ObjectMeta: metav1.ObjectMeta{Name: "cluster"},
+			Spec:       spec,
+		})).To(Succeed())
+		Eventually(certificatesReadyReason, 10*time.Second, 200*time.Millisecond).
+			Should(Equal("ExternalAccountBindingKeyNotFound"))
+
+		// No watch reports this Secret, so only a retry can find it.
+		Expect(k8sClient.Create(ctx, makeSecret(unwatchedNamespace, "acme-eab", map[string][]byte{
+			"secret": []byte(eabHMACKey),
+		}))).To(Succeed())
+		Eventually(func() bool {
+			obj := &configv1alpha1.EducatesClusterConfig{}
+			if err := k8sClient.Get(ctx, types.NamespacedName{Name: "cluster"}, obj); err != nil {
+				return false
+			}
+			return meta.IsStatusConditionTrue(obj.Status.Conditions, conditionValidationSucceeded)
+		}, 30*time.Second, 200*time.Millisecond).Should(BeTrue())
+	})
+
 	DescribeTable("removes cert-manager's copy of the external account binding key",
 		func(change func(obj *configv1alpha1.EducatesClusterConfig)) {
 			Expect(k8sClient.Create(ctx, makeSecret(testCASecretsNamespace, "acme-eab", map[string][]byte{

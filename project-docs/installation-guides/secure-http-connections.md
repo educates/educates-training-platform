@@ -72,9 +72,11 @@ The operator checks the key before installing anything, and reports each problem
 * `ExternalAccountBindingKeyIncomplete` - The secret does not hold the key, or its value is empty.
 * `ExternalAccountBindingKeyUnparseable` - The value is not base64url without padding.
 
+The operator keeps checking the key, so the installation continues once you create or correct the secret.
+
 The operator copies only that key into the `cert-manager` namespace, where cert-manager reads it, and keeps the copy current when the secret changes.
 
-Note that the operator selects the namespaces it watches for changes to secrets when it starts. If you keep the secret in a namespace other than the operator namespace, create it before deploying, and restart the operator after the first deploy so that it notices later changes to the secret.
+Note that the operator selects the namespaces it watches for changes to secrets when it starts. If you keep the secret in a namespace other than the operator namespace, and change it after Educates is installed, you may need to restart the operator so that it notices the change.
 
 If the provider refuses the credentials when you first install Educates, `CertificatesReady` stays `False` with the reason `WaitingForCertificate`, and its message gives the error cert-manager reports. Once you correct the key ID or the secret, cert-manager registers again.
 

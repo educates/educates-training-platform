@@ -123,7 +123,7 @@ func (r *EducatesClusterConfigReconciler) reconcileManaged(ctx context.Context, 
 	if err != nil {
 		if verr, ok := errors.AsType[*validationError](err); ok {
 			r.markValidationFailed(obj, verr)
-			return ctrl.Result{}, r.updateStatusWithTransitionLog(ctx, obj)
+			return ctrl.Result{RequeueAfter: validationRetryInterval}, r.updateStatusWithTransitionLog(ctx, obj)
 		}
 		return ctrl.Result{}, err
 	}

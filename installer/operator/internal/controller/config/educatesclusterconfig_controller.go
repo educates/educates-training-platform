@@ -110,7 +110,8 @@ type EducatesClusterConfigReconciler struct {
 	// CachedSecretNamespaces is the set of namespaces the operator's
 	// Secret informer covers. Determined at startup from
 	// (operatorNamespace ∪ namespaces referenced by the
-	// EducatesClusterConfig and SessionManager SecretReference fields).
+	// EducatesClusterConfig and SessionManager SecretReference and
+	// SecretKeyRef fields).
 	// The reconciler uses this to detect when a freshly-edited ref points
 	// outside the cached set: Secret watch events don't fire there, so it
 	// logs a message asking the user to restart the operator pod for
@@ -179,9 +180,10 @@ type EducatesClusterConfigReconciler struct {
 
 // Managed-mode operations:
 //   - Namespaces (create/patch for cluster-service installs).
-//   - Secrets (write: copy CustomCA into cert-manager namespace,
-//     derive educates-ingress-ca in the operator namespace, and copy
-//     the image pull Secrets into the namespaces charts install into).
+//   - Secrets (write: copy CustomCA and the ACME external account
+//     binding key into cert-manager namespace, derive
+//     educates-ingress-ca in the operator namespace, and copy the image
+//     pull Secrets into the namespaces charts install into).
 //   - Deployments (watch — cert-manager readiness gate).
 //   - cert-manager ClusterIssuers + Certificates (SSA + watch).
 // Helm-managed resources (cert-manager's own ConfigMaps, Services,

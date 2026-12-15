@@ -209,6 +209,42 @@
                         "email": {
                           "type": "string"
                         },
+                        "externalAccountBinding": {
+                          "description": "externalAccountBinding holds the credentials of an ACME CA that\nrequires External Account Binding, such as ZeroSSL. cert-manager\nuses them only when it registers its ACME account, so changing\nthem does not affect an account already registered.",
+                          "properties": {
+                            "keyID": {
+                              "description": "keyID is the EAB key identifier the CA issued.",
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "keySecretRef": {
+                              "description": "keySecretRef references the Secret key holding the EAB HMAC key\nthe CA issued with keyID, encoded as unpadded base64url. The\ndefault key is \"secret\". Namespace defaults to the operator\nnamespace when empty. The operator copies only that key into\ncert-manager's namespace and keeps the copy current.",
+                              "properties": {
+                                "key": {
+                                  "description": "key within the Secret. Defaults vary by use site.",
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "description": "name of the Secret.",
+                                  "type": "string"
+                                },
+                                "namespace": {
+                                  "description": "namespace of the Secret. Empty means the operator namespace.",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "name"
+                              ],
+                              "type": "object"
+                            }
+                          },
+                          "required": [
+                            "keyID",
+                            "keySecretRef"
+                          ],
+                          "type": "object"
+                        },
                         "server": {
                           "description": "server is the ACME directory URL. Defaults to Let's Encrypt\nproduction. Override for Let's Encrypt staging or another CA.",
                           "type": "string"
@@ -278,6 +314,10 @@
                                         },
                                         "name": {
                                           "description": "name of the Secret.",
+                                          "type": "string"
+                                        },
+                                        "namespace": {
+                                          "description": "namespace of the Secret. Empty means the operator namespace.",
                                           "type": "string"
                                         }
                                       },

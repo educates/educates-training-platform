@@ -62,6 +62,7 @@ const (
 	wildcardCertificate   = "educates-wildcard"
 	wildcardTLSSecretName = "educates-wildcard-tls"
 	acmeAccountKeySecret  = "educates-acme-account-key"
+	acmeEABKeySecret      = "educates-acme-eab"
 	letsEncryptProdServer = "https://acme-v02.api.letsencrypt.org/directory"
 )
 
@@ -158,10 +159,11 @@ func isCertManagerCRDMissingErr(err error) bool {
 
 // cleanupCertManager unwinds the cert-manager phase in reverse
 // install order: wildcard Certificate → ClusterIssuer → copied
-// CustomCA Secret → helm uninstall cert-manager → cert-manager
-// namespace. Each step is idempotent (deleteIfPresent swallows
-// NotFound + NoMatchError), so a retried reconcile after partial
-// drain re-attempts only what's still present.
+// CustomCA Secret and ACME external account binding key → helm
+// uninstall cert-manager → cert-manager namespace. Each step is
+// idempotent (deleteIfPresent swallows NotFound + NoMatchError), so a
+// retried reconcile after partial drain re-attempts only what's still
+// present.
 //
 // The cleanup runs only when the provider is BundledCertManager. For
 // any other provider the operator installed nothing here, and a
@@ -187,6 +189,9 @@ func (r *EducatesClusterConfigReconciler) cleanupCertManager(ctx context.Context
 		ObjectMeta: metav1.ObjectMeta{Namespace: certManagerNamespace, Name: customCASecretName},
 	}); err != nil {
 		return fmt.Errorf("delete copied CustomCA Secret: %w", err)
+	}
+	if err := r.deleteACMEEABKeyCopy(ctx); err != nil {
+		return err
 	}
 
 	// Helm uninstall is idempotent in the wrapper (IgnoreNotFound on
@@ -223,7 +228,8 @@ func (r *EducatesClusterConfigReconciler) cleanupCertManager(ctx context.Context
 //
 //  1. helm install/upgrade cert-manager from the vendored chart.
 //  2. Wait for cert-manager Deployments to roll out.
-//  3. Copy the CustomCA Secret into cert-manager's namespace.
+//  3. Copy the CustomCA Secret, or the ACME external account binding
+//     key, into cert-manager's namespace.
 //  4. SSA the ClusterIssuer.
 //  5. SSA the wildcard Certificate.
 //  6. Wait for the Certificate to report Ready.
@@ -290,11 +296,12 @@ func (r *EducatesClusterConfigReconciler) reconcileCertificatesPhase(ctx context
 		return phaseStop(ctrl.Result{}, err)
 	}
 
-	// CustomCA-only prerequisite: copy the CA Secret into the
-	// cert-manager namespace so the CA-typed ClusterIssuer can read
-	// it. ACME issuers don't reference a user-supplied Secret; the
-	// account key is generated on first use into a Secret cert-manager
-	// owns. Each helper is idempotent (SSA) so re-running converges.
+	// Prerequisite: copy the user-supplied Secret the ClusterIssuer
+	// reads into the cert-manager namespace, the CA key pair of a
+	// CustomCA issuer or the external account binding key of an ACME
+	// one. An ACME issuer's account key is generated on first use into
+	// a Secret cert-manager owns. Each helper is idempotent (SSA) so
+	// re-running converges.
 	bcm := obj.Spec.Ingress.Certificates.BundledCertManager
 	if bcm.IssuerType == configv1alpha1.IssuerTypeCustomCA {
 		if err := r.ensureCustomCASecretCopy(ctx, obj, bcm.CustomCA.CAKeyPairSecretRef); err != nil {
@@ -302,6 +309,13 @@ func (r *EducatesClusterConfigReconciler) reconcileCertificatesPhase(ctx context
 				return phaseStop(r.handleCertManagerCRDsMissing(ctx, obj, err))
 			}
 			r.markCertificatesProgressing(obj, "CustomCACopyFailed", err.Error())
+			_ = r.updateStatusWithTransitionLog(ctx, obj)
+			return phaseStop(ctrl.Result{}, err)
+		}
+	}
+	if eab := acmeExternalAccountBinding(obj); eab != nil {
+		if err := r.ensureACMEEABKeyCopy(ctx, obj, eab); err != nil {
+			r.markCertificatesProgressing(obj, "ExternalAccountBindingKeyCopyFailed", err.Error())
 			_ = r.updateStatusWithTransitionLog(ctx, obj)
 			return phaseStop(ctrl.Result{}, err)
 		}
@@ -316,6 +330,15 @@ func (r *EducatesClusterConfigReconciler) reconcileCertificatesPhase(ctx context
 		r.markCertificatesProgressing(obj, "ClusterIssuerApplyFailed", err.Error())
 		_ = r.updateStatusWithTransitionLog(ctx, obj)
 		return phaseStop(ctrl.Result{}, err)
+	}
+	if acmeExternalAccountBinding(obj) == nil {
+		// The ClusterIssuer applied above no longer reads a copy an
+		// earlier spec made.
+		if err := r.deleteACMEEABKeyCopy(ctx); err != nil {
+			r.markCertificatesProgressing(obj, "ExternalAccountBindingKeyCleanupFailed", err.Error())
+			_ = r.updateStatusWithTransitionLog(ctx, obj)
+			return phaseStop(ctrl.Result{}, err)
+		}
 	}
 	if err := r.ensureWildcardCertificate(ctx, obj, obj.Spec.Ingress.Domain); err != nil {
 		if isCertManagerCRDMissingErr(err) {
@@ -412,20 +435,27 @@ func (r *EducatesClusterConfigReconciler) ensureCustomCASecretCopy(ctx context.C
 		return fmt.Errorf("read source CustomCA Secret %s/%s: %w", srcNS, src.Name, err)
 	}
 
+	return r.applyCertManagerSecret(ctx, owner, customCASecretName, corev1.SecretTypeTLS, copyCASecretData(secret.Data))
+}
+
+// applyCertManagerSecret server-side-applies a Secret the ClusterIssuer
+// reads into cert-manager's namespace, owned by the
+// EducatesClusterConfig.
+func (r *EducatesClusterConfigReconciler) applyCertManagerSecret(ctx context.Context, owner *configv1alpha1.EducatesClusterConfig, name string, secretType corev1.SecretType, data map[string][]byte) error {
 	dst := &corev1.Secret{
 		TypeMeta: metav1.TypeMeta{
 			APIVersion: "v1",
 			Kind:       "Secret",
 		},
 		ObjectMeta: metav1.ObjectMeta{
-			Name:      customCASecretName,
+			Name:      name,
 			Namespace: certManagerNamespace,
 			Labels: map[string]string{
 				ownership.ManagedByLabel: ownership.ManagedByValue,
 			},
 		},
-		Type: corev1.SecretTypeTLS,
-		Data: copyCASecretData(secret.Data),
+		Type: secretType,
+		Data: data,
 	}
 	if err := controllerSetOwnerOnCrossNamespaceCopy(owner, dst, r.Scheme); err != nil {
 		return err
@@ -571,12 +601,23 @@ func buildACMEIssuer(acme *configv1alpha1.ACMEConfig) (*cmacme.ACMEIssuer, error
 	default:
 		return nil, fmt.Errorf("unsupported DNS01 provider %q", dns01.Provider)
 	}
-	return &cmacme.ACMEIssuer{
+	issuer := &cmacme.ACMEIssuer{
 		Email:      acme.Email,
 		Server:     server,
 		PrivateKey: cmmeta.SecretKeySelector{LocalObjectReference: cmmeta.LocalObjectReference{Name: acmeAccountKeySecret}},
 		Solvers:    []cmacme.ACMEChallengeSolver{solver},
-	}, nil
+	}
+	if eab := acme.ExternalAccountBinding; eab != nil {
+		// The key is read from the copy ensureACMEEABKeyCopy applies.
+		issuer.ExternalAccountBinding = &cmacme.ACMEExternalAccountBinding{
+			KeyID: eab.KeyID,
+			Key: cmmeta.SecretKeySelector{
+				LocalObjectReference: cmmeta.LocalObjectReference{Name: acmeEABKeySecret},
+				Key:                  acmeEABCopyKey,
+			},
+		}
+	}
+	return issuer, nil
 }
 
 // ensureWildcardCertificate applies the wildcard Certificate in the

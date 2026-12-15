@@ -26,6 +26,7 @@ import (
 	"sync"
 	"time"
 
+	cmacme "github.com/cert-manager/cert-manager/pkg/apis/acme/v1"
 	cmv1 "github.com/cert-manager/cert-manager/pkg/apis/certmanager/v1"
 	cmmeta "github.com/cert-manager/cert-manager/pkg/apis/meta/v1"
 	. "github.com/onsi/ginkgo/v2"
@@ -274,6 +275,95 @@ func makeCustomCASecret() *corev1.Secret {
 		"tls.crt": root.CertPEM,
 		"tls.key": root.KeyPEM,
 	})
+}
+
+// eabHMACKey is an EAB HMAC key as an ACME CA issues it: unpadded
+// base64url, with both characters standard base64 does not have.
+const eabHMACKey = "-__-ZXhhbXBsZS1obWFjLWtleQ"
+
+// acmeEABSpec returns a Managed-mode spec whose ACME issuer registers
+// with a CA that requires External Account Binding, with the HMAC key in
+// the Secret acme-eab of testCASecretsNamespace, under the default key.
+func acmeEABSpec() configv1alpha1.EducatesClusterConfigSpec {
+	spec := validManagedSpec()
+	spec.Ingress.Certificates.BundledCertManager = &configv1alpha1.BundledCertManagerConfig{
+		IssuerType: configv1alpha1.IssuerTypeACME,
+		ACME: &configv1alpha1.ACMEConfig{
+			Email:  "ops@example.com",
+			Server: "https://acme.zerossl.com/v2/DV90",
+			ExternalAccountBinding: &configv1alpha1.ACMEExternalAccountBinding{
+				KeyID: "example-key-id",
+				KeySecretRef: configv1alpha1.SecretKeyRef{
+					Name:      "acme-eab",
+					Namespace: testCASecretsNamespace,
+				},
+			},
+			Solvers: configv1alpha1.ACMESolvers{
+				DNS01: configv1alpha1.ACMEDNS01Solver{
+					Provider: configv1alpha1.DNS01ProviderCloudDNS,
+					CloudDNS: &configv1alpha1.CloudDNSConfig{
+						Project:                        "my-gcp-project",
+						WorkloadIdentityServiceAccount: "cert-manager@my-gcp-project.iam.gserviceaccount.com",
+					},
+				},
+			},
+		},
+	}
+	return spec
+}
+
+// wildcardIssuerEAB returns the External Account Binding of the
+// operator's ClusterIssuer, or nil while it has none.
+func wildcardIssuerEAB() *cmacme.ACMEExternalAccountBinding {
+	issuer := &cmv1.ClusterIssuer{}
+	if err := k8sClient.Get(ctx, types.NamespacedName{Name: wildcardClusterIssuer}, issuer); err != nil {
+		return nil
+	}
+	if issuer.Spec.ACME == nil {
+		return nil
+	}
+	return issuer.Spec.ACME.ExternalAccountBinding
+}
+
+// certManagerSecretData returns the data of a Secret in cert-manager's
+// namespace, or nil while it does not exist.
+func certManagerSecretData(name string) map[string][]byte {
+	s := &corev1.Secret{}
+	if err := k8sClient.Get(ctx, types.NamespacedName{Namespace: certManagerNamespace, Name: name}, s); err != nil {
+		return nil
+	}
+	return s.Data
+}
+
+// driveCertManagerRolledOut waits for the operator to install
+// cert-manager and rolls out its Deployments, so the operator goes on to
+// the ClusterIssuer.
+func driveCertManagerRolledOut() {
+	GinkgoHelper()
+	Eventually(func() error {
+		return k8sClient.Get(ctx, types.NamespacedName{Name: certManagerNamespace}, &corev1.Namespace{})
+	}, 30*time.Second, 200*time.Millisecond).Should(Succeed())
+	for _, name := range certManagerDeployments {
+		markDeploymentRolledOut(name, certManagerNamespace)
+	}
+}
+
+// driveACMEToReady takes a config with the ACME issuer to Ready: it rolls
+// out cert-manager, issues the wildcard Certificate and stands up Contour.
+func driveACMEToReady() {
+	GinkgoHelper()
+	driveCertManagerRolledOut()
+	Eventually(func() error {
+		return k8sClient.Get(ctx, types.NamespacedName{Namespace: testOperatorNamespace, Name: wildcardCertificate}, &cmv1.Certificate{})
+	}, 30*time.Second, 200*time.Millisecond).Should(Succeed())
+	markCertificateReady()
+	Eventually(func() error {
+		return k8sClient.Get(ctx, types.NamespacedName{Name: contourNamespace}, &corev1.Namespace{})
+	}, 30*time.Second, 200*time.Millisecond).Should(Succeed())
+	markDeploymentRolledOut(contourControllerDeployment, contourNamespace)
+	markEnvoyRolledOut()
+	Eventually(readyConditionStatus, 30*time.Second, 200*time.Millisecond).
+		Should(Equal(metav1.ConditionTrue))
 }
 
 // makeSecret returns a Secret with the given data, for CA key pairs and
@@ -2585,4 +2675,138 @@ var _ = Describe("EducatesClusterConfig Managed-mode reconciler", func() {
 			return cond.Message
 		}, 30*time.Second, 200*time.Millisecond).Should(ContainSubstring("not yet supported"))
 	})
+
+	DescribeTable("rejects an unusable ACME external account binding key with a specific reason before installing cert-manager",
+		func(data map[string][]byte, wantReason, wantMessage string) {
+			if data != nil {
+				Expect(k8sClient.Create(ctx, makeSecret(testCASecretsNamespace, "acme-eab", data))).To(Succeed())
+			}
+			Expect(k8sClient.Create(ctx, &configv1alpha1.EducatesClusterConfig{
+				ObjectMeta: metav1.ObjectMeta{Name: "cluster"},
+				Spec:       acmeEABSpec(),
+			})).To(Succeed())
+
+			Eventually(certificatesReadyReason, 30*time.Second, 200*time.Millisecond).Should(Equal(wantReason))
+
+			// The validation condition names the Secret and the field.
+			Expect(validationSucceededMessage()).To(And(
+				ContainSubstring(testCASecretsNamespace+"/acme-eab"),
+				ContainSubstring("externalAccountBinding.keySecretRef"),
+				ContainSubstring(wantMessage)))
+			got := &configv1alpha1.EducatesClusterConfig{}
+			Expect(k8sClient.Get(ctx, types.NamespacedName{Name: "cluster"}, got)).To(Succeed())
+			Expect(got.Status.Phase).To(Equal(configv1alpha1.ClusterConfigPhaseDegraded))
+
+			hc, err := helmFac.For(certManagerNamespace)
+			Expect(err).NotTo(HaveOccurred())
+			_, statusErr := hc.Status(certManagerReleaseName)
+			Expect(statusErr).To(MatchError(helm.ErrReleaseNotFound))
+		},
+		Entry("when the Secret does not exist",
+			nil,
+			"ExternalAccountBindingKeyNotFound", "not found"),
+		Entry("when the Secret lacks the key",
+			map[string][]byte{"hmac": []byte(eabHMACKey)},
+			"ExternalAccountBindingKeyIncomplete", `"secret"`),
+		Entry("when the key is empty",
+			map[string][]byte{"secret": []byte("\n")},
+			"ExternalAccountBindingKeyIncomplete", `"secret"`),
+		Entry("when the key is padded base64",
+			map[string][]byte{"secret": []byte("ZXhhbXBsZS1obWFjLWs=")},
+			"ExternalAccountBindingKeyUnparseable", "unpadded base64url"),
+	)
+
+	It("gives the ACME ClusterIssuer the external account binding, from a copy of its key alone", func() {
+		Expect(k8sClient.Create(ctx, makeSecret(testOperatorNamespace, "acme-eab", map[string][]byte{
+			"hmac":  []byte(eabHMACKey),
+			"other": []byte("not for cert-manager"),
+		}))).To(Succeed())
+		spec := acmeEABSpec()
+		spec.Ingress.Certificates.BundledCertManager.ACME.ExternalAccountBinding.KeySecretRef = configv1alpha1.SecretKeyRef{
+			Name: "acme-eab",
+			Key:  "hmac",
+		}
+		Expect(k8sClient.Create(ctx, &configv1alpha1.EducatesClusterConfig{
+			ObjectMeta: metav1.ObjectMeta{Name: "cluster"},
+			Spec:       spec,
+		})).To(Succeed())
+		driveCertManagerRolledOut()
+
+		Eventually(wildcardIssuerEAB, 30*time.Second, 200*time.Millisecond).ShouldNot(BeNil())
+		eab := wildcardIssuerEAB()
+		Expect(eab.KeyID).To(Equal("example-key-id"))
+
+		// cert-manager finds the HMAC key, and nothing else of the
+		// source, where the issuer points.
+		Expect(certManagerSecretData(eab.Key.Name)).To(Equal(map[string][]byte{
+			eab.Key.Key: []byte(eabHMACKey),
+		}))
+		copied := &corev1.Secret{}
+		Expect(k8sClient.Get(ctx, types.NamespacedName{Namespace: certManagerNamespace, Name: eab.Key.Name}, copied)).To(Succeed())
+		Expect(copied.Type).To(Equal(corev1.SecretTypeOpaque))
+		Expect(copied.Labels).To(HaveKeyWithValue(ownership.ManagedByLabel, ownership.ManagedByValue))
+		Expect(copied.OwnerReferences).To(HaveLen(1))
+		Expect(copied.OwnerReferences[0].Kind).To(Equal("EducatesClusterConfig"))
+	})
+
+	It("keeps cert-manager's copy of the external account binding key following its source, and reports the source once deleted", func() {
+		source := makeSecret(testCASecretsNamespace, "acme-eab", map[string][]byte{"secret": []byte(eabHMACKey)})
+		Expect(k8sClient.Create(ctx, source)).To(Succeed())
+		Expect(k8sClient.Create(ctx, &configv1alpha1.EducatesClusterConfig{
+			ObjectMeta: metav1.ObjectMeta{Name: "cluster"},
+			Spec:       acmeEABSpec(),
+		})).To(Succeed())
+		driveACMEToReady()
+		copyName := wildcardIssuerEAB().Key.Name
+		Expect(certManagerSecretData(copyName)).To(Equal(map[string][]byte{"secret": []byte(eabHMACKey)}))
+
+		// No spec change and no requeue once Ready: only the Secret watch
+		// can carry these through.
+		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(source), source)).To(Succeed())
+		source.Data = map[string][]byte{"secret": []byte("cmVwbGFjZWQta2V5")}
+		Expect(k8sClient.Update(ctx, source)).To(Succeed())
+		Eventually(func() map[string][]byte { return certManagerSecretData(copyName) }, 10*time.Second, 200*time.Millisecond).
+			Should(Equal(map[string][]byte{"secret": []byte("cmVwbGFjZWQta2V5")}))
+
+		Expect(k8sClient.Delete(ctx, source)).To(Succeed())
+		Eventually(certificatesReadyReason, 10*time.Second, 200*time.Millisecond).
+			Should(Equal("ExternalAccountBindingKeyNotFound"))
+	})
+
+	DescribeTable("removes cert-manager's copy of the external account binding key",
+		func(change func(obj *configv1alpha1.EducatesClusterConfig)) {
+			Expect(k8sClient.Create(ctx, makeSecret(testCASecretsNamespace, "acme-eab", map[string][]byte{
+				"secret": []byte(eabHMACKey),
+			}))).To(Succeed())
+			Expect(k8sClient.Create(ctx, &configv1alpha1.EducatesClusterConfig{
+				ObjectMeta: metav1.ObjectMeta{Name: "cluster"},
+				Spec:       acmeEABSpec(),
+			})).To(Succeed())
+			driveACMEToReady()
+			copyName := wildcardIssuerEAB().Key.Name
+			Expect(certManagerSecretData(copyName)).NotTo(BeNil())
+
+			obj := &configv1alpha1.EducatesClusterConfig{}
+			Expect(k8sClient.Get(ctx, types.NamespacedName{Name: "cluster"}, obj)).To(Succeed())
+			change(obj)
+
+			Eventually(func() map[string][]byte { return certManagerSecretData(copyName) }, 30*time.Second, 200*time.Millisecond).
+				Should(BeNil())
+			Expect(wildcardIssuerEAB()).To(BeNil())
+			// The Secret the spec named is not the operator's to delete.
+			Expect(k8sClient.Get(ctx, types.NamespacedName{Namespace: testCASecretsNamespace, Name: "acme-eab"}, &corev1.Secret{})).To(Succeed())
+		},
+		Entry("when the spec unsets the binding", func(obj *configv1alpha1.EducatesClusterConfig) {
+			obj.Spec.Ingress.Certificates.BundledCertManager.ACME.ExternalAccountBinding = nil
+			Expect(k8sClient.Update(ctx, obj)).To(Succeed())
+		}),
+		Entry("when the issuer type changes to CustomCA", func(obj *configv1alpha1.EducatesClusterConfig) {
+			Expect(k8sClient.Create(ctx, makeCustomCASecret())).To(Succeed())
+			obj.Spec.Ingress.Certificates.BundledCertManager = validManagedSpec().Ingress.Certificates.BundledCertManager
+			Expect(k8sClient.Update(ctx, obj)).To(Succeed())
+		}),
+		Entry("when the config is deleted", func(obj *configv1alpha1.EducatesClusterConfig) {
+			Expect(k8sClient.Delete(ctx, obj)).To(Succeed())
+		}),
+	)
 })

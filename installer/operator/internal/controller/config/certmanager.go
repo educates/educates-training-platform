@@ -360,7 +360,11 @@ func (r *EducatesClusterConfigReconciler) reconcileCertificatesPhase(ctx context
 		return phaseStop(ctrl.Result{}, err)
 	}
 	if !ready {
-		r.markCertificatesProgressing(obj, "WaitingForCertificate", "wildcard Certificate not yet Ready")
+		message := "wildcard Certificate not yet Ready"
+		if failure := r.clusterIssuerFailure(ctx); failure != "" {
+			message += ": " + failure
+		}
+		r.markCertificatesProgressing(obj, "WaitingForCertificate", message)
 		r.markManagedPhase(obj, configv1alpha1.ClusterConfigPhaseInstalling)
 		// Same belt-and-suspenders RequeueAfter as the other
 		// "Waiting" branches — there's exactly one Ready=False→True
@@ -672,4 +676,26 @@ func (r *EducatesClusterConfigReconciler) certificateReady(ctx context.Context) 
 		}
 	}
 	return false, nil
+}
+
+// clusterIssuerFailure returns why cert-manager reports the wildcard
+// ClusterIssuer as not Ready, or "" when it reports no failure.
+// cert-manager does not retry a registration the ACME CA refuses, for
+// wrong external account binding credentials for example, so without the
+// reason the wait would look like a slow issuance.
+//
+// The reason only informs the message, so an issuer that can't be read
+// reports nothing. APIReader reads it as it is now, rather than from a
+// cache that may trail the event that started this reconcile.
+func (r *EducatesClusterConfigReconciler) clusterIssuerFailure(ctx context.Context) string {
+	issuer := &cmv1.ClusterIssuer{}
+	if err := r.APIReader.Get(ctx, types.NamespacedName{Name: wildcardClusterIssuer}, issuer); err != nil {
+		return ""
+	}
+	for _, c := range issuer.Status.Conditions {
+		if c.Type == cmv1.IssuerConditionReady && c.Status == cmmeta.ConditionFalse {
+			return fmt.Sprintf("ClusterIssuer %s is not Ready (%s): %s", wildcardClusterIssuer, c.Reason, c.Message)
+		}
+	}
+	return ""
 }

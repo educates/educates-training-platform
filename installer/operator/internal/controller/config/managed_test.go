@@ -389,6 +389,20 @@ func certificatesReadyReason() string {
 	return cond.Reason
 }
 
+// certificatesReadyMessage returns the message of the singleton's
+// CertificatesReady condition, or "" when it is not set yet.
+func certificatesReadyMessage() string {
+	got := &configv1alpha1.EducatesClusterConfig{}
+	if err := k8sClient.Get(ctx, types.NamespacedName{Name: "cluster"}, got); err != nil {
+		return ""
+	}
+	cond := meta.FindStatusCondition(got.Status.Conditions, conditionCertificatesReady)
+	if cond == nil {
+		return ""
+	}
+	return cond.Message
+}
+
 // ingressCAData returns the data of the derived CA trust Secret, or nil
 // while it does not exist.
 func ingressCAData() map[string][]byte {
@@ -2809,4 +2823,39 @@ var _ = Describe("EducatesClusterConfig Managed-mode reconciler", func() {
 			Expect(k8sClient.Delete(ctx, obj)).To(Succeed())
 		}),
 	)
+
+	It("says why the ClusterIssuer is not Ready while it waits for the wildcard Certificate", func() {
+		Expect(k8sClient.Create(ctx, makeSecret(testCASecretsNamespace, "acme-eab", map[string][]byte{
+			"secret": []byte(eabHMACKey),
+		}))).To(Succeed())
+		Expect(k8sClient.Create(ctx, &configv1alpha1.EducatesClusterConfig{
+			ObjectMeta: metav1.ObjectMeta{Name: "cluster"},
+			Spec:       acmeEABSpec(),
+		})).To(Succeed())
+		driveCertManagerRolledOut()
+		Eventually(wildcardIssuerEAB, 30*time.Second, 200*time.Millisecond).ShouldNot(BeNil())
+
+		// What cert-manager reports when the CA refuses the credentials.
+		issuer := &cmv1.ClusterIssuer{}
+		Expect(k8sClient.Get(ctx, types.NamespacedName{Name: wildcardClusterIssuer}, issuer)).To(Succeed())
+		issuer.Status.Conditions = []cmv1.IssuerCondition{{
+			Type:    cmv1.IssuerConditionReady,
+			Status:  cmmeta.ConditionFalse,
+			Reason:  "ErrRegisterACMEAccount",
+			Message: "Failed to register ACME account: 400 urn:ietf:params:acme:error:malformed",
+		}}
+		Expect(k8sClient.Status().Update(ctx, issuer)).To(Succeed())
+
+		Eventually(certificatesReadyMessage, 10*time.Second, 200*time.Millisecond).Should(And(
+			ContainSubstring("wildcard Certificate not yet Ready"),
+			ContainSubstring(wildcardClusterIssuer),
+			ContainSubstring("ErrRegisterACMEAccount"),
+			ContainSubstring("Failed to register ACME account: 400 urn:ietf:params:acme:error:malformed")))
+		Expect(certificatesReadyReason()).To(Equal("WaitingForCertificate"))
+
+		// Once the account registers, the message drops the failure.
+		markClusterIssuerReady(wildcardClusterIssuer, true)
+		Eventually(certificatesReadyMessage, 10*time.Second, 200*time.Millisecond).
+			Should(Equal("wildcard Certificate not yet Ready"))
+	})
 })

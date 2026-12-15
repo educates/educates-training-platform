@@ -35,11 +35,12 @@ const singletonName = "cluster"
 //   - operatorNamespace (always included: user-supplied Secrets like
 //     TLS, image-pull and CustomCA live here by default, and the CLI
 //     syncs its local secrets cache here)
-//   - any additional namespaces named by the SecretReference fields
-//     the current EducatesClusterConfig singleton uses for its mode and
-//     certificate provider (configcontroller.ReferencedSecretNamespaces,
-//     the same references its Secret watch maps) and by the
-//     SessionManager singleton's CA override
+//   - any additional namespaces named by the SecretReference and
+//     SecretKeyRef fields the current EducatesClusterConfig singleton
+//     uses for its mode and certificate provider
+//     (configcontroller.ReferencedSecretNamespaces, the same references
+//     its Secret watch maps) and by the SessionManager singleton's CA
+//     override
 //
 // Boot-time only: if the user later edits either singleton to point at a
 // new namespace, the operator needs to restart to pick up watches there.
@@ -73,9 +74,10 @@ func collectFromClient(ctx context.Context, c client.Reader, operatorNamespace s
 
 	// A missing singleton contributes nothing: the first reconcile after
 	// it is created uses APIReader for the actual Secret fetch; only the
-	// watch-driven enqueue depends on the cache scope, and the CLI's
-	// installs reference Secrets in the operator namespace, which is
-	// already in the set.
+	// watch-driven enqueue depends on the cache scope. A Secret the new
+	// singleton references in another namespace is therefore not watched
+	// until the operator restarts; one in the operator namespace, the
+	// default, is already in the set.
 	ecc := &configv1alpha1.EducatesClusterConfig{}
 	if err := c.Get(ctx, types.NamespacedName{Name: singletonName}, ecc); err == nil {
 		for _, ns := range configcontroller.ReferencedSecretNamespaces(ecc) {

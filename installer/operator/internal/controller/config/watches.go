@@ -42,10 +42,11 @@ import (
 // All mappers share a common shape:
 //
 //  1. Operator-owned resources (wildcard tls Secret, derived CA trust
-//     Secret, copied CustomCA Secret, wildcard ClusterIssuer +
-//     Certificate, cert-manager namespace's Deployments) always enqueue
-//     regardless of CR state. We need to detect drift on resources we
-//     created even if the CR is mid-deletion.
+//     Secret, copied CustomCA Secret and ACME external account binding
+//     key, wildcard ClusterIssuer + Certificate, cert-manager namespace's
+//     Deployments) always enqueue regardless of CR state. We need to
+//     detect drift on resources we created even if the CR is
+//     mid-deletion.
 //  2. Otherwise, look up the singleton CR. If it doesn't exist, drop
 //     the event — there's nothing to reconcile against. The CR's
 //     own creation event will wake the reconciler when it appears.
@@ -91,12 +92,12 @@ func (r *EducatesClusterConfigReconciler) mapSecretToSingleton(ctx context.Conte
 	name, ns := obj.GetName(), obj.GetNamespace()
 
 	// Operator-owned: wildcard tls Secret and derived CA trust Secret
-	// (operator ns) and the CustomCA copy (cert-manager ns). Always
-	// enqueue.
+	// (operator ns), and the CustomCA and ACME external account binding
+	// key copies (cert-manager ns). Always enqueue.
 	if ns == r.OperatorNamespace && (name == wildcardTLSSecretName || name == ingressCASecretName) {
 		return singletonRequest
 	}
-	if ns == certManagerNamespace && name == customCASecretName {
+	if ns == certManagerNamespace && (name == customCASecretName || name == acmeEABKeySecret) {
 		return singletonRequest
 	}
 
@@ -105,11 +106,12 @@ func (r *EducatesClusterConfigReconciler) mapSecretToSingleton(ctx context.Conte
 		return nil
 	}
 
-	// Every SecretReference the spec uses feeds something the
-	// reconciler derives or checks (educates-ingress-ca, the
-	// ClusterIssuer's CA copy, educates-wildcard-tls, or the published
-	// Inline wildcard Secret), so a change to any must reconcile. A
-	// SecretReference may name another namespace; compare both.
+	// Every SecretReference and SecretKeyRef the spec uses feeds
+	// something the reconciler derives or checks (educates-ingress-ca,
+	// the ClusterIssuer's CA or external account binding key copy,
+	// educates-wildcard-tls, or the published Inline wildcard Secret),
+	// so a change to any must reconcile. A reference may name another
+	// namespace; compare both.
 	for _, s := range referencedSecrets(cr) {
 		if ns == r.secretRefNamespace(s.ref) && name == s.ref.Name {
 			return singletonRequest

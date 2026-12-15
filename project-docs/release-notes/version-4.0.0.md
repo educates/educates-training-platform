@@ -43,9 +43,9 @@ New Features
   install](failed-helm-releases).
 
 * When using `Managed` mode, it is now possible to issue the wildcard
-  certificate from a custom CA, or from an ACME provider such as Let's Encrypt,
-  using DNS01 challenges through Amazon Route53 or Google Cloud DNS. For more
-  details see [Certificate providers](certificate-providers).
+  certificate from a custom CA, or from an ACME provider such as Let's Encrypt
+  or ZeroSSL, using DNS01 challenges through Amazon Route53 or Google Cloud DNS.
+  For more details see [Certificate providers](certificate-providers).
 
 * When using `Managed` mode, it is now possible to serve a wildcard certificate
   issued outside the cluster with the `StaticCertificate` certificates provider,

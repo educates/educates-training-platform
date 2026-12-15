@@ -213,11 +213,17 @@ type SecretReference struct {
 	Namespace string `json:"namespace,omitempty"`
 }
 
-// SecretKeyRef references a key within a Secret in the operator namespace.
+// SecretKeyRef references a key within a Secret, with an optional
+// namespace that defaults to the operator namespace, as for
+// SecretReference.
 type SecretKeyRef struct {
 	// name of the Secret.
 	// +required
 	Name string `json:"name"`
+
+	// namespace of the Secret. Empty means the operator namespace.
+	// +optional
+	Namespace string `json:"namespace,omitempty"`
 
 	// key within the Secret. Defaults vary by use site.
 	// +optional
@@ -418,6 +424,24 @@ type ACMESolvers struct {
 	HTTP01 *ACMEHTTP01Solver `json:"http01,omitempty"`
 }
 
+// ACMEExternalAccountBinding holds the External Account Binding (EAB)
+// credentials an ACME CA issues to tie the ACME account cert-manager
+// registers to an account you hold with that CA.
+type ACMEExternalAccountBinding struct {
+	// keyID is the EAB key identifier the CA issued.
+	// +kubebuilder:validation:MinLength=1
+	// +required
+	KeyID string `json:"keyID"`
+
+	// keySecretRef references the Secret key holding the EAB HMAC key
+	// the CA issued with keyID, encoded as unpadded base64url. The
+	// default key is "secret". Namespace defaults to the operator
+	// namespace when empty. The operator copies only that key into
+	// cert-manager's namespace and keeps the copy current.
+	// +required
+	KeySecretRef SecretKeyRef `json:"keySecretRef"`
+}
+
 // ACMEConfig configures the cert-manager ACME ClusterIssuer.
 type ACMEConfig struct {
 	// +required
@@ -427,6 +451,13 @@ type ACMEConfig struct {
 	// production. Override for Let's Encrypt staging or another CA.
 	// +optional
 	Server string `json:"server,omitempty"`
+
+	// externalAccountBinding holds the credentials of an ACME CA that
+	// requires External Account Binding, such as ZeroSSL. cert-manager
+	// uses them only when it registers its ACME account, so changing
+	// them does not affect an account already registered.
+	// +optional
+	ExternalAccountBinding *ACMEExternalAccountBinding `json:"externalAccountBinding,omitempty"`
 
 	// +required
 	Solvers ACMESolvers `json:"solvers"`

@@ -348,6 +348,44 @@ spec:
                             properties:
                               email:
                                 type: string
+                              externalAccountBinding:
+                                description: |-
+                                  externalAccountBinding holds the credentials of an ACME CA that
+                                  requires External Account Binding, such as ZeroSSL. cert-manager
+                                  uses them only when it registers its ACME account, so changing
+                                  them does not affect an account already registered.
+                                properties:
+                                  keyID:
+                                    description: keyID is the EAB key identifier the
+                                      CA issued.
+                                    minLength: 1
+                                    type: string
+                                  keySecretRef:
+                                    description: |-
+                                      keySecretRef references the Secret key holding the EAB HMAC key
+                                      the CA issued with keyID, encoded as unpadded base64url. The
+                                      default key is "secret". Namespace defaults to the operator
+                                      namespace when empty. The operator copies only that key into
+                                      cert-manager's namespace and keeps the copy current.
+                                    properties:
+                                      key:
+                                        description: key within the Secret. Defaults
+                                          vary by use site.
+                                        type: string
+                                      name:
+                                        description: name of the Secret.
+                                        type: string
+                                      namespace:
+                                        description: namespace of the Secret. Empty
+                                          means the operator namespace.
+                                        type: string
+                                    required:
+                                    - name
+                                    type: object
+                                required:
+                                - keyID
+                                - keySecretRef
+                                type: object
                               server:
                                 description: |-
                                   server is the ACME directory URL. Defaults to Let's Encrypt
@@ -424,6 +462,10 @@ spec:
                                                 type: string
                                               name:
                                                 description: name of the Secret.
+                                                type: string
+                                              namespace:
+                                                description: namespace of the Secret.
+                                                  Empty means the operator namespace.
                                                 type: string
                                             required:
                                             - name

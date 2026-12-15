@@ -21,7 +21,7 @@ import (
 )
 
 // referencedSecretRole says what a Secret the spec names by
-// SecretReference is used for.
+// SecretReference or SecretKeyRef is used for.
 type referencedSecretRole int
 
 const (
@@ -36,11 +36,15 @@ const (
 	// wildcardCertificateSecretRole is a wildcard certificate Secret
 	// served as it is.
 	wildcardCertificateSecretRole
+
+	// acmeEABKeySecretRole holds the HMAC key of an ACME External
+	// Account Binding.
+	acmeEABKeySecretRole
 )
 
-// referencedSecret is a Secret the spec names by SecretReference, with
-// the spec path that names it, for condition messages and cache-miss
-// logs.
+// referencedSecret is a Secret the spec names by SecretReference or
+// SecretKeyRef, with the spec path that names it, for condition messages
+// and cache-miss logs.
 type referencedSecret struct {
 	ref   configv1alpha1.SecretReference
 	field string
@@ -48,11 +52,12 @@ type referencedSecret struct {
 }
 
 // referencedSecrets lists the Secrets the spec names by SecretReference
-// and the reconciler reads for the spec's mode and certificate provider:
-// the wildcard certificate and CA trust Secrets in Inline mode, the CA
-// key pair and CA trust Secret of a custom CA, the wildcard certificate
-// and CA trust Secret of the StaticCertificate provider, and the CA
-// trust Secret of the None provider. A reference under a provider or
+// or SecretKeyRef and the reconciler reads for the spec's mode and
+// certificate provider: the wildcard certificate and CA trust Secrets in
+// Inline mode, the CA key pair and CA trust Secret of a custom CA, the
+// external account binding key of an ACME issuer, the wildcard
+// certificate and CA trust Secret of the StaticCertificate provider, and
+// the CA trust Secret of the None provider. A reference under a provider or
 // issuer type the spec does not select is left out. It is the one list
 // the Secret watch, the operator's Secret cache scope and the CA trust
 // source all read.
@@ -74,6 +79,10 @@ func referencedSecrets(obj *configv1alpha1.EducatesClusterConfig) []referencedSe
 			add(&ca.CAKeyPairSecretRef, customCAKeyPairField, caKeyPairSecretRole)
 			add(ca.CACertificateSecretRef, customCATrustField, caTrustSecretRole)
 		}
+		if eab := acmeExternalAccountBinding(obj); eab != nil {
+			ref := secretReferenceOf(eab.KeySecretRef)
+			add(&ref, acmeEABKeySecretField, acmeEABKeySecretRole)
+		}
 		if static := staticCertificateConfig(obj); static != nil {
 			add(&static.TLSSecretRef, staticTLSField, wildcardCertificateSecretRole)
 			add(static.CACertificateSecretRef, staticCATrustField, caTrustSecretRole)
@@ -86,9 +95,9 @@ func referencedSecrets(obj *configv1alpha1.EducatesClusterConfig) []referencedSe
 }
 
 // ReferencedSecretNamespaces returns the namespaces the
-// EducatesClusterConfig's SecretReference fields name, for the
-// operator's Secret cache scope. A reference without a namespace means
-// the operator namespace and adds nothing.
+// EducatesClusterConfig's SecretReference and SecretKeyRef fields name,
+// for the operator's Secret cache scope. A reference without a namespace
+// means the operator namespace and adds nothing.
 func ReferencedSecretNamespaces(obj *configv1alpha1.EducatesClusterConfig) []string {
 	var out []string
 	for _, s := range referencedSecrets(obj) {

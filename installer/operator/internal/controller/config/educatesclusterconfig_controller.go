@@ -72,16 +72,23 @@ const (
 // ClusterPolicy resources and wedges the SessionManager finalizer.
 const reasonPlatformCRsPresent = "PlatformCRsPresent"
 
-// inlineSteadyStateResync is the belt-and-suspenders requeue applied to
-// the Inline-mode terminal reconcile outcomes (Ready and validation
-// Degraded). Watch events are the primary trigger for re-evaluating
-// referenced resources, but Inline mode gates on a ClusterIssuer served
-// by a deferred (unstructured) informer registered at runtime by
-// CRDWatcher. That informer's events can be missed, or observed against a
-// momentarily-stale cache, so a delete of the referenced ClusterIssuer
-// could otherwise wedge status at Ready until the next spec change. A
-// periodic requeue re-runs validateInline and lets status self-heal. The
-// interval matches the CRDWatcher PollInterval.
+// validationRetryInterval is how long a reconcile waits to validate again
+// after validation fails, in either mode. Watch events are the primary
+// trigger, but a reference may name a Secret in a namespace the operator's
+// Secret cache does not cover (cmd/secretcache.go), where no event reports
+// that it was created or repaired, and the deferred ClusterIssuer watch
+// described at inlineSteadyStateResync can miss one.
+const validationRetryInterval = 15 * time.Second
+
+// inlineSteadyStateResync is the belt-and-suspenders requeue applied once
+// Inline mode is Ready. Watch events are the primary trigger for
+// re-evaluating referenced resources, but Inline mode gates on a
+// ClusterIssuer served by a deferred (unstructured) informer registered at
+// runtime by CRDWatcher. That informer's events can be missed, or observed
+// against a momentarily-stale cache, so a delete of the referenced
+// ClusterIssuer could otherwise wedge status at Ready until the next spec
+// change. A periodic requeue re-runs validateInline and lets status
+// self-heal. The interval matches the CRDWatcher PollInterval.
 const inlineSteadyStateResync = 15 * time.Second
 
 // EducatesClusterConfigReconciler reconciles a EducatesClusterConfig object.
@@ -110,7 +117,8 @@ type EducatesClusterConfigReconciler struct {
 	// CachedSecretNamespaces is the set of namespaces the operator's
 	// Secret informer covers. Determined at startup from
 	// (operatorNamespace ∪ namespaces referenced by the
-	// EducatesClusterConfig and SessionManager SecretReference fields).
+	// EducatesClusterConfig and SessionManager SecretReference and
+	// SecretKeyRef fields).
 	// The reconciler uses this to detect when a freshly-edited ref points
 	// outside the cached set: Secret watch events don't fire there, so it
 	// logs a message asking the user to restart the operator pod for
@@ -179,9 +187,10 @@ type EducatesClusterConfigReconciler struct {
 
 // Managed-mode operations:
 //   - Namespaces (create/patch for cluster-service installs).
-//   - Secrets (write: copy CustomCA into cert-manager namespace,
-//     derive educates-ingress-ca in the operator namespace, and copy
-//     the image pull Secrets into the namespaces charts install into).
+//   - Secrets (write: copy CustomCA and the ACME external account
+//     binding key into cert-manager namespace, derive
+//     educates-ingress-ca in the operator namespace, and copy the image
+//     pull Secrets into the namespaces charts install into).
 //   - Deployments (watch — cert-manager readiness gate).
 //   - cert-manager ClusterIssuers + Certificates (SSA + watch).
 // Helm-managed resources (cert-manager's own ConfigMaps, Services,
@@ -314,9 +323,7 @@ func (r *EducatesClusterConfigReconciler) Reconcile(ctx context.Context, req ctr
 	if err != nil {
 		if verr, ok := errors.AsType[*validationError](err); ok {
 			r.markValidationFailed(obj, verr)
-			// Requeue so a recreated/repaired referenced resource is
-			// re-detected even if its watch event is missed.
-			return ctrl.Result{RequeueAfter: inlineSteadyStateResync}, r.updateStatusWithTransitionLog(ctx, obj)
+			return ctrl.Result{RequeueAfter: validationRetryInterval}, r.updateStatusWithTransitionLog(ctx, obj)
 		}
 		// API error (lookup failed, transient): surface for retry.
 		return ctrl.Result{}, err

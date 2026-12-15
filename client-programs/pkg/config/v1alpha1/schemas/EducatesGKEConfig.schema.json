@@ -39,10 +39,30 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["email"],
-      "description": "ACME issuer settings for the wildcard certificate. Required unless externalTLSTermination is set. The DNS01 solver and Cloud DNS provider are fixed by this kind; only the account email and directory URL are configurable.",
+      "description": "ACME issuer settings for the wildcard certificate. Required unless externalTLSTermination is set. The DNS01 solver and Cloud DNS provider are fixed by this kind; the account email, the directory URL and the external account binding are configurable.",
       "properties": {
         "email":  { "type": "string", "minLength": 1, "format": "email", "description": "Contact email registered with the ACME server (for example Let's Encrypt)." },
-        "server": { "type": "string", "format": "uri", "description": "ACME directory URL. Empty defaults to Let's Encrypt production; set it to the staging directory while testing." }
+        "server": { "type": "string", "format": "uri", "description": "ACME directory URL. Empty defaults to Let's Encrypt production; set it to the staging directory while testing, or to the directory of another ACME CA." },
+        "externalAccountBinding": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["keyID", "keySecretRef"],
+          "description": "External Account Binding (EAB) credentials of an ACME CA that requires them, such as ZeroSSL. cert-manager uses them only when it registers its ACME account, so changing them does not affect an account already registered.",
+          "properties": {
+            "keyID": { "type": "string", "minLength": 1, "description": "EAB key identifier the CA issued." },
+            "keySecretRef": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["name"],
+              "description": "Secret key holding the EAB HMAC key the CA issued with keyID, encoded as unpadded base64url. You create the Secret in the cluster; the operator copies only that key to cert-manager.",
+              "properties": {
+                "name":      { "type": "string", "minLength": 1, "description": "Name of the Secret." },
+                "namespace": { "type": "string", "description": "Namespace of the Secret. Empty defaults to the operator namespace, educates-installer." },
+                "key":       { "type": "string", "description": "Key within the Secret. Empty defaults to secret." }
+              }
+            }
+          }
+        }
       }
     },
 

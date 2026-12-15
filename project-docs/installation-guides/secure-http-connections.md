@@ -21,7 +21,7 @@ Certificate providers
 
 In Managed mode, the `EducatesClusterConfig` resource always carries a certificates configuration, and how the wildcard certificate comes to exist depends on the provider you select in `ingress.certificates.provider`. The providers are:
 
-* `BundledCertManager` - The operator installs cert-manager, which issues the wildcard certificate through ACME, such as from Let's Encrypt, or from a CA you supply.
+* `BundledCertManager` - The operator installs cert-manager, which issues the wildcard certificate through ACME, such as from Let's Encrypt or ZeroSSL, or from a CA you supply.
 * `StaticCertificate` - The operator serves a wildcard certificate you already have, and installs no cert-manager.
 * `ExternalCertManager` - Reserved for a cert-manager that already runs in your cluster. It is not supported yet.
 * `None` - The operator installs no cert-manager and issues no certificate, and the cluster serves plain HTTP.
@@ -36,6 +36,59 @@ Certificates from Let's Encrypt
 With the `BundledCertManager` provider and an ACME issuer, the operator installs cert-manager and obtains a wildcard certificate from [Let's Encrypt](https://letsencrypt.org/) using a DNS01 challenge against your cloud DNS zone. This is what the `EducatesGKEConfig` (CloudDNS) and `EducatesEKSConfig` (Route53) configuration kinds configure, and renewal is automatic.
 
 Wildcard certificates require the DNS01 challenge, as Let's Encrypt does not issue wildcards through HTTP01. This is why these scenarios need DNS provider credentials, through Workload Identity on GKE or IRSA on EKS.
+
+(certificates-from-another-acme-provider)=
+Certificates from another ACME provider
+---------------------------------------
+
+To issue the wildcard certificate from an ACME provider other than Let's Encrypt, set `acme.server` to the URL of its ACME directory. Some providers, such as [ZeroSSL](https://zerossl.com/), only accept an ACME account registered with external account binding (EAB) credentials, which are a key ID and an HMAC key the provider issues to you.
+
+To supply the credentials, first create a secret holding the HMAC key in the operator namespace:
+
+```
+kubectl create namespace educates-installer
+kubectl -n educates-installer create secret generic acme-eab --from-literal=secret=<hmac-key>
+```
+
+Then give the key ID and the name of the secret in `acme.externalAccountBinding` of the `EducatesGKEConfig` or `EducatesEKSConfig` configuration kind:
+
+```yaml
+acme:
+  email: admin@example.com
+  server: https://acme.zerossl.com/v2/DV90
+  externalAccountBinding:
+    keyID: <key-id>
+    keySecretRef:
+      name: acme-eab
+```
+
+The `keySecretRef` takes an optional `namespace`, which defaults to the operator namespace, and an optional `key`, which defaults to `secret`. If you apply the `EducatesClusterConfig` yourself, or use `EducatesConfig`, set the same fields under `ingress.certificates.bundledCertManager.acme`.
+
+The HMAC key must be encoded as base64url without padding. If your provider issues it as standard base64, replace each `+` with `-` and each `/` with `_`, and remove any `=` at the end.
+
+The operator checks the key before installing anything, and reports each problem on the `CertificatesReady` condition with its own reason:
+
+* `ExternalAccountBindingKeyNotFound` - The secret does not exist.
+* `ExternalAccountBindingKeyIncomplete` - The secret does not hold the key, or its value is empty.
+* `ExternalAccountBindingKeyUnparseable` - The value is not base64url without padding.
+
+The operator keeps checking the key, so the installation continues once you create or correct the secret.
+
+The operator copies only that key into the `cert-manager` namespace, where cert-manager reads it, and keeps the copy current when the secret changes.
+
+Note that the operator selects the namespaces it watches for changes to secrets when it starts. If you keep the secret in a namespace other than the operator namespace, and change it after Educates is installed, you may need to restart the operator so that it notices the change.
+
+If the provider refuses the credentials when you first install Educates, `CertificatesReady` stays `False` with the reason `WaitingForCertificate`, and its message gives the error cert-manager reports. Once you correct the key ID or the secret, cert-manager registers again.
+
+If you change the provider of an existing installation, cert-manager keeps the certificate it already has until it is due for renewal, and `CertificatesReady` stays `True` even when the new provider refuses the credentials. To check that cert-manager registered with the new provider, run:
+
+```
+kubectl describe clusterissuer educates-wildcard-issuer
+```
+
+Note that cert-manager uses the credentials only to register its ACME account, so changing them later does not affect an account that is already registered. Keep the secret in place even so, as the operator reports `ExternalAccountBindingKeyNotFound` when it is gone.
+
+Be aware that each installation registers an ACME account of its own. If you create and delete clusters often, check that your provider lets you use the same credentials again. ZeroSSL does, while the [public CA of Google](https://docs.cloud.google.com/certificate-manager/docs/public-ca-tutorial) accepts a key for one account only, within 7 days of issuing it.
 
 (certificates-from-a-custom-ca)=
 Certificates from a custom CA
@@ -175,6 +228,7 @@ Configuration for each scenario
 | Scenario                          | Configuration                                              |
 |-----------------------------------|------------------------------------------------------------|
 | Managed ACME (Let's Encrypt)      | EducatesGKEConfig / EducatesEKSConfig (BundledCertManager) |
+| Managed ACME (such as ZeroSSL)    | The same, with acme.server and acme.externalAccountBinding |
 | Managed with your own CA          | BundledCertManager + CustomCA (local: secrets add ca)      |
 | Existing cert-manager in cluster  | StaticCertificate with the Secret it issues, or Inline     |
 |                                   | (ExternalCertManager is not supported yet)                 |

@@ -850,3 +850,53 @@ func TestTranslateLocal_DevCLIDefaults_EndToEnd(t *testing.T) {
 		t.Error("secrets-manager leaked into SessionManager overrides instead of routing to its CR")
 	}
 }
+
+// acme.externalAccountBinding of the GKE and EKS kinds reaches the
+// EducatesClusterConfig as written: an unset namespace or key stays unset,
+// so the operator's defaults apply.
+func TestTranslate_ACMEExternalAccountBinding_ReachesTheClusterConfig(t *testing.T) {
+	kinds := map[string]string{
+		"EducatesGKEConfig": "gcp:\n  project: my-gcp-project\n",
+		"EducatesEKSConfig": "aws:\n  accountId: \"123456789012\"\n  region: us-east-1\n  route53HostedZoneId: Z0123456789ABCDEF\n",
+	}
+	cases := []struct {
+		name    string
+		binding string
+		want    interface{}
+	}{
+		{
+			name:    "name only",
+			binding: "  externalAccountBinding: {keyID: example-key-id, keySecretRef: {name: acme-eab}}\n",
+			want: map[string]interface{}{
+				"keyID":        "example-key-id",
+				"keySecretRef": map[string]interface{}{"name": "acme-eab"},
+			},
+		},
+		{
+			name:    "namespace and key",
+			binding: "  externalAccountBinding: {keyID: example-key-id, keySecretRef: {name: acme-eab, namespace: acme-credentials, key: hmac}}\n",
+			want: map[string]interface{}{
+				"keyID":        "example-key-id",
+				"keySecretRef": map[string]interface{}{"name": "acme-eab", "namespace": "acme-credentials", "key": "hmac"},
+			},
+		},
+		{name: "unset"},
+	}
+	for kind, cloud := range kinds {
+		for _, tc := range cases {
+			t.Run(kind+"/"+tc.name, func(t *testing.T) {
+				out, err := translateBytes(t, []byte("apiVersion: cli.educates.dev/v1alpha1\nkind: "+kind+"\n"+cloud+
+					"domain: academy-01.example.com\nacme:\n  email: ops@example.com\n"+tc.binding))
+				if err != nil {
+					t.Fatalf("translate: %v", err)
+				}
+				spec := out.EducatesClusterConfig["spec"].(map[string]interface{})
+				certs := spec["ingress"].(map[string]interface{})["certificates"].(map[string]interface{})
+				acme := certs["bundledCertManager"].(map[string]interface{})["acme"].(map[string]interface{})
+				if got := acme["externalAccountBinding"]; !reflect.DeepEqual(got, tc.want) {
+					t.Errorf("acme.externalAccountBinding = %v, want %v", got, tc.want)
+				}
+			})
+		}
+	}
+}

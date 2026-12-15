@@ -79,6 +79,40 @@ func TestCollectFromECC_ManagedCustomCANS_Added(t *testing.T) {
 	}
 }
 
+func TestCollectFromECC_ManagedACMEExternalAccountBindingNS_Added(t *testing.T) {
+	scheme := testScheme(t)
+	ecc := &configv1alpha1.EducatesClusterConfig{}
+	ecc.Name = singletonName
+	ecc.Spec.Mode = configv1alpha1.ClusterConfigModeManaged
+	ecc.Spec.Ingress = &configv1alpha1.Ingress{
+		Certificates: configv1alpha1.Certificates{
+			Provider: configv1alpha1.CertificatesProviderBundledCertManager,
+			BundledCertManager: &configv1alpha1.BundledCertManagerConfig{
+				IssuerType: configv1alpha1.IssuerTypeACME,
+				ACME: &configv1alpha1.ACMEConfig{
+					ExternalAccountBinding: &configv1alpha1.ACMEExternalAccountBinding{
+						KeyID: "example-key-id",
+						KeySecretRef: configv1alpha1.SecretKeyRef{
+							Name:      "acme-eab",
+							Namespace: "acme-credentials",
+						},
+					},
+				},
+			},
+		},
+	}
+	c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(ecc).Build()
+
+	got, err := collectFromClient(context.Background(), c, "educates-installer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"acme-credentials", "educates-installer"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("Managed ACME external account binding namespace not folded in: got %v, want %v", got, want)
+	}
+}
+
 func TestCollectFromECC_ManagedStaticCertificateNS_Added(t *testing.T) {
 	scheme := testScheme(t)
 	ecc := &configv1alpha1.EducatesClusterConfig{}

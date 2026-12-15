@@ -123,7 +123,7 @@ func (r *EducatesClusterConfigReconciler) reconcileManaged(ctx context.Context, 
 	if err != nil {
 		if verr, ok := errors.AsType[*validationError](err); ok {
 			r.markValidationFailed(obj, verr)
-			return ctrl.Result{}, r.updateStatusWithTransitionLog(ctx, obj)
+			return ctrl.Result{RequeueAfter: validationRetryInterval}, r.updateStatusWithTransitionLog(ctx, obj)
 		}
 		return ctrl.Result{}, err
 	}
@@ -614,7 +614,7 @@ func (r *EducatesClusterConfigReconciler) validateManaged(ctx context.Context, o
 				return err
 			}
 		case configv1alpha1.IssuerTypeACME:
-			if err := r.validateACMEConfig(certs.BundledCertManager.ACME); err != nil {
+			if err := r.validateACMEConfig(ctx, certs.BundledCertManager.ACME); err != nil {
 				return err
 			}
 		default:
@@ -687,7 +687,10 @@ func validateManagedPolicyEnforcement(pe *configv1alpha1.PolicyEnforcement) erro
 // identity-based auth only (IRSA on EKS / Workload Identity on GKE).
 // Cloudflare, AzureDNS, HTTP01, and static-credentials Secrets are
 // reserved in the schema but rejected here as "not yet supported".
-func (r *EducatesClusterConfigReconciler) validateACMEConfig(acme *configv1alpha1.ACMEConfig) error {
+//
+// An External Account Binding must come with an HMAC key cert-manager can
+// register with.
+func (r *EducatesClusterConfigReconciler) validateACMEConfig(ctx context.Context, acme *configv1alpha1.ACMEConfig) error {
 	if acme == nil {
 		return &validationError{
 			Field:  "spec.ingress.certificates.bundledCertManager.acme",
@@ -767,6 +770,11 @@ func (r *EducatesClusterConfigReconciler) validateACMEConfig(acme *configv1alpha
 		return &validationError{
 			Field:  "spec.ingress.certificates.bundledCertManager.acme.solvers.dns01.provider",
 			Reason: fmt.Sprintf("DNS01 provider %q is not yet supported in v1alpha1 (only Route53 and CloudDNS)", dns01.Provider),
+		}
+	}
+	if acme.ExternalAccountBinding != nil {
+		if _, err := r.readACMEEABKey(ctx, acme.ExternalAccountBinding); err != nil {
+			return err
 		}
 	}
 	return nil

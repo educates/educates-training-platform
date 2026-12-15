@@ -97,6 +97,16 @@ spec:
           # Defaults to Let's Encrypt production when omitted. Staging
           # avoids production rate limits while testing.
           server: https://acme-staging-v02.api.letsencrypt.org/directory
+          # External account binding credentials, for a server that
+          # requires them, such as ZeroSSL's
+          # https://acme.zerossl.com/v2/DV90.
+          # externalAccountBinding:
+          #   keyID: <EAB key ID>
+          #   keySecretRef:
+          #     # The EAB HMAC key, as unpadded base64url.
+          #     name: acme-eab
+          #     # namespace: optional; empty means the operator namespace
+          #     # key: optional; empty means "secret"
           solvers:
             dns01:
               provider: CloudDNS

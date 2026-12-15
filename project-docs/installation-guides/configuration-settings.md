@@ -103,6 +103,8 @@ acme:
 
 The fields `gcp.project`, `domain` and `acme.email` are required, except that `acme` is not when `externalTLSTermination` is set. The scenario's other architecture choices are locked, so to deviate from them, use `EducatesConfig`.
 
+If you want to use an ACME provider other than Let's Encrypt, you can set `acme.server`, and `acme.externalAccountBinding` when the provider requires external account binding credentials, as ZeroSSL does. For the secret this needs, see [Certificates from another ACME provider](certificates-from-another-acme-provider).
+
 The settings of `EducatesLocalConfig` that are not about the local cluster are available here too. These are the `lookupService` and `clusterAdmin` component toggles, the `imagePrePuller` block, which turns the image pre-puller on by default (see [pre-pulling workshop images](pre-pulling-workshop-images)), `websiteStyling`, `imageRegistry.pullSecrets`, `imageVersions` and the `operator` block.
 
 Here `imageRegistry.pullSecrets` names `kubernetes.io/dockerconfigjson` secrets you create in the operator namespace, `educates-installer`, before deploying. The command `educates admin platform deploy` checks that each one is there before it installs anything, and `educates admin platform render` names them in a comment above its output.
@@ -130,7 +132,7 @@ acme:
   email: admin@example.com
 ```
 
-The fields `aws.accountId`, `aws.region`, `aws.route53HostedZoneId`, `domain` and `acme.email` are required, except that `acme` is not when `externalTLSTermination` is set. As with the GKE kind, the settings of `EducatesLocalConfig` that are not about the local cluster are available here too, the `imagePrePuller` block among them (see [pre-pulling workshop images](pre-pulling-workshop-images)), and `externalTLSTermination: true` asserts `https` URLs when TLS is terminated at an external load balancer.
+The fields `aws.accountId`, `aws.region`, `aws.route53HostedZoneId`, `domain` and `acme.email` are required, except that `acme` is not when `externalTLSTermination` is set. As with the GKE kind, the settings of `EducatesLocalConfig` that are not about the local cluster are available here too, the `imagePrePuller` block among them (see [pre-pulling workshop images](pre-pulling-workshop-images)), and `externalTLSTermination: true` asserts `https` URLs when TLS is terminated at an external load balancer. The `acme` block takes the same fields as that of the GKE kind.
 
 (defining-configuration-for-ingress)=
 EducatesInlineConfig

@@ -45,7 +45,7 @@
     "pug": "^3.0.3",
     "qrcode": "^1.5.1",
     "requirejs": "^2.3.7",
-    "semver": "^7.5.4",
+    "semver": "^7.8.6",
     "simple-oauth2": "^5.0.0",
     "split.js": "^1.6.5",
     "utf-8-validate": "^6.0.3",

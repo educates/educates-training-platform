@@ -333,7 +333,7 @@ Runtime behaviour settings live in the spec of the `SessionManager` custom resou
 * `storage` - The storage class, and the user and group used to fix up permissions on NFS style storage.
 * `network` - The packet size (MTU) and the blocked CIDR ranges for workshop sessions.
 * `images` - Overrides of the images the session manager runs, by name.
-* `themes` and `defaultTheme` - Workshop themes sourced from secrets. See [adding a theme](overriding-styling-of-the-workshop).
+* `themes` and `defaultTheme` - Workshop themes sourced from secrets. See [workshop themes](workshop-themes).
 * `imagePrePuller` - The image pre-puller, which pulls the training portal and workshop base environment images, and any further images you list, onto every node ahead of time. It is off unless `enabled` is `true`. See [pre-pulling workshop images](pre-pulling-workshop-images).
 * `clusterAdmin` - Binds the session manager's service account to the `cluster-admin` cluster role when `true`, as an escape hatch for workshops whose objects need permissions beyond those of the `educates:session-manager` cluster role and the cluster roles aggregated into it with the `rbac.educates.dev/extends-workshop-permissions` label. It is `false` unless set.
 * `imagePullSecretPropagation.sessionNamespaces` - Whether workshop session namespaces get copies of the cluster configuration's image pull secrets, `true` unless set.

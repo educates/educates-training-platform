@@ -709,7 +709,7 @@ spec:
       name: labs-educates-dev-theme
 ```
 
-For more information on adding themes as part of the Educates global configuration see [Adding a theme](overriding-styling-of-the-workshop).
+For more information on adding themes as part of the Educates global configuration see [Providing a theme](overriding-styling-of-the-workshop).
 
 (allowing-the-portal-in-an-iframe)=
 Allowing the portal in an iframe

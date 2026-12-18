@@ -17,6 +17,7 @@ const FIXTURE = {
   ignoreTerminalLines: [],
   expectTerminalLines: [],
   expectActionResults: [],
+  actionIcons: [],
 };
 
 const NOT_SENT = "not sent: the fixture failed before the probe was due";

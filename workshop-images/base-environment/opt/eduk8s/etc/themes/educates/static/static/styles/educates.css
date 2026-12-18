@@ -719,6 +719,86 @@ div.magic-code-block-upload {
     display: inline;
 }
 
+/* Clickable action header: one row centred on one line, the title, which
+   wraps when narrow, then the copy icon and the action's own icon at the
+   right. The icons are buttons, but for an action whose click does nothing,
+   which keeps a plain icon. */
+
+.clickable-action__header {
+    display: flex;
+    align-items: center;
+    column-gap: 10px;
+}
+
+.clickable-action__title {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+/* The required indicator sits 4px after the title, within the row's gap. */
+
+.clickable-action__required {
+    flex: none;
+    align-self: flex-start;
+    margin-left: -6px;
+}
+
+.clickable-action__copy,
+.clickable-action__run,
+.clickable-action__header > .clickable-action__icon {
+    flex: none;
+    margin-left: auto;
+}
+
+.clickable-action__copy + .clickable-action__run {
+    margin-left: 0;
+}
+
+.clickable-action__copy,
+.clickable-action__run {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 3px;
+    border: 0;
+    border-radius: 3px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.clickable-action__copy:focus-visible,
+.clickable-action__run:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 1px;
+}
+
+.clickable-action__icon {
+    float: none;
+}
+
+.clickable-action__run > .clickable-action__icon {
+    display: inline-block;
+    padding: 0;
+    margin: 0;
+}
+
+.clickable-action__copy-icon {
+    pointer-events: none;
+}
+
+.clickable-action__copy > .clickable-action__copy-icon,
+.clickable-action__run > .clickable-action__icon {
+    transition: transform 0.1s ease-in-out;
+}
+
+.clickable-action__copy:hover > .clickable-action__copy-icon,
+.clickable-action__run:hover > .clickable-action__icon {
+    transform: scale(1.2);
+}
+
 .admonition {
     padding: 10px;
     margin-bottom: 20px;

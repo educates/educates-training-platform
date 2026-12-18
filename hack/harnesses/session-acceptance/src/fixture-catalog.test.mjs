@@ -122,6 +122,18 @@ test("the results a fixture expects of actions are read per page and title", () 
   ]);
 });
 
+test("a fixture checks the icons of actions only on the pages it names", () => {
+  const [plain] = loaded({ "terminal-view": { sample: "lab-terminal-actions" } });
+  assert.deepEqual(plain.actionIcons, []);
+  const [f] = loaded({
+    "dashboard-styling": {
+      actionIcons: { "01-action-icons": { copy: { "Terminal: Execute command in terminal 1": "echo one" } } },
+    },
+  });
+  assert.deepEqual(f.actionIcons, [{ page: "01-action-icons", copy: [{ title: "Terminal: Execute command in terminal 1", command: "echo one" }], run: [], tooltips: [], sections: [] }]);
+  assert.throws(() => loaded({ broken: { actionIcons: [] } }), /fixture broken: actionIcons must map page slugs/);
+});
+
 test("a fixture.json that is missing or not JSON is refused, naming the fixture", () => {
   assert.throws(() => loaded({ "no-meta": null }), /fixture no-meta: can't read fixture\.json/);
   assert.throws(() => loaded({ broken: "{ summary: " }), /fixture broken: fixture\.json is not valid JSON/);

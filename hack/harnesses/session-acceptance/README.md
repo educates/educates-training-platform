@@ -40,6 +40,13 @@ For each fixture workshop, the harness takes these steps in order:
   serves the web site theme, and that the dashboard and the instructions
   follow the theme's tokens, as [the web site theme](#the-web-site-theme)
   describes.
+* When the fixture asks for it, it loads instruction pages again and uses the
+  icons in the banners of their actions, as [the action
+  icons](#the-action-icons) describes.
+* On version 4, it checks that the dashboard's terminals draw with the terminal
+  colours and font size of the web site theme, then takes the dashboard through
+  full screen and back and checks them again, as [the web site
+  theme](#the-web-site-theme) describes.
 * When the fixture asks for it, it sends HTTP probes from this host or from a
   page of the session after an instruction page or at the end of the walk, as
   [the probes](#the-probes) describes, and checks that the terminals showed the
@@ -70,8 +77,9 @@ in the platform's custom resources for them.
 A fixture passes when the portal and the workshop dashboard served the web site
 theme, the dashboard and the instructions followed its tokens, and its walk
 reached the last instruction page with every action clicked and no terminal
-errors. Depending on the fixture, it also has to meet these
-conditions:
+errors. On version 4, the dashboard's terminals also have to draw with the
+theme's terminal colours and font size, before and after full screen. Depending
+on the fixture, it also has to meet these conditions:
 
 * For the SSH fixture, the tunnel connected.
 * For a fixture with probes, every probe's last answer had the status it
@@ -81,6 +89,8 @@ conditions:
   or while the walk waited after it.
 * For a fixture with expected action results, each action it names showed the
   result it expects when the walk left its page.
+* For a fixture with action icons, each icon it names showed and did what [the
+  action icons](#the-action-icons) says.
 * For a fixture with extension packages, each was published, as [the extension
   packages](#the-extension-packages) describes.
 * For a fixture with the copy and paste step, every shortcut behaved as the key
@@ -596,6 +606,20 @@ it is the one the theme gives:
 A 3.x install's style sheets read no token, so the harness checks the tokens
 only on version 4.
 
+The dashboard's style sheet also sets some of the `--educates-terminal-*` custom
+properties, the terminal colours and font size of a theme, and leaves the
+others unset. On version 4, after the walk, the harness reads the xterm.js
+theme and font size of each terminal the dashboard's script holds, and the
+background each terminal it has drawn shows. Each has to have exactly the
+colours and font size the properties set, with no other colour.
+
+It then clicks the dashboard's full screen button, waits for the page to enter
+full screen, clicks it again, waits for the page to leave full screen and reads
+the terminals again. Leaving full screen has to give them the same colours and
+font size. Headless Chrome allows full screen, and the dashboard hides the
+button where the browser does not, which fails the check. A 3.x dashboard takes
+no terminal properties, so the harness checks its terminals no further.
+
 Changing `spec.themes` upgrades the session-manager chart, which the operator
 does in a few seconds while the session manager keeps running. At the end the
 harness takes the theme out of `spec.themes`, which removes the chart's
@@ -694,6 +718,9 @@ Each fixture is a directory under `fixtures/` holding the `Workshop` definition,
   `lab-examiner-actions` expects `"Examiner: Verify test fails"` on
   `01-basic-test` to show `failure`. An action still running shows `pending`,
   and one that never ran, `not run`, and neither passes.
+* `actionIcons` - The icons of the actions on the pages it names, checked after
+  the walk, keyed by the page's slug, as [the action icons](#the-action-icons)
+  describes.
 * `packages` - Directories of the fixture's workshop files, each holding the
   source of an extension package that the harness publishes before it deploys
   the fixture, as [the extension packages](#the-extension-packages) describes.
@@ -870,6 +897,13 @@ A fixture with neither a `sample` nor `files` uses files already published, as
   `<session>-jupyterlab.<domain>`, the hostname form with the ingress name
   after the session's, which is deprecated but which the workshop gateway still
   accepts.
+* `dashboard-styling` - Pages of its own, from no sample, with clickable
+  actions of every kind, such as terminal commands with and without a
+  description, `terminal:input`, an editor action, `workshop:copy`, a section
+  and the original `execute` and `copy` annotations. The terminal and copy
+  actions have to succeed when the walk clicks their banners, and their icons
+  have to show and do what [the action icons](#the-action-icons) says. The
+  fixture needs version 4.0.
 
 Most samples turn the session token off, and each fixture built from one turns
 it on, so its session has a service account token, as most workshops do.
@@ -1309,6 +1343,43 @@ session's hostname. Both have to refuse it with HTTP 401.
 Note that the requests without a login are sent from this host because a browser
 hides the status of a refused upgrade.
 
+The action icons
+----------------
+
+A fixture whose `fixture.json` sets `actionIcons` has the icons in the banners
+of the actions on the pages it names checked after the walk. The harness loads
+each page again in the dashboard's instructions, with the state the
+instructions keep for the browser tab cleared, so that no action shows a
+result. It then uses the icons with the pointer, as a workshop user would.
+`actionIcons` maps each page's slug to these keys, which name each action by
+its title as the page shows it, prefix included:
+
+* `copy` - The title of each action that has the copy icon, and the command the
+  icon copies. No other action on the page may have one.
+* `tooltips` - The title of an action, and the tooltip its icon shows before
+  the action runs.
+* `sections` - The titles of collapsed sections whose chevron is clicked.
+* `run` - The titles of actions whose icon is clicked to run them.
+
+Every icon has to be a button whose label for screen readers is the text of its
+tooltip. A copy icon has to say "Copy to the clipboard" and put its command on
+the clipboard, leaving its action not run. It then has to say "Copied" and show
+a check, and a moment later say "Copy to the clipboard" again.
+
+A section's chevron has to say "Show the section" with `aria-expanded` of
+`false`. Once clicked it has to show the section and say "Hide the section"
+with `aria-expanded` of `true`.
+
+A run icon has to say "Run the action", run its action to success and then say
+"Action executed". It has to say so again once the harness loads the page once
+more and the instructions restore the result.
+
+The harness reads what a copy icon puts on the clipboard as the instructions
+write it, since the clipboard can't be read over plain HTTP. An observer in the
+instructions' frame notes each text they hand `navigator.clipboard.writeText`,
+with whether the browser took it, and each copy event, for when the
+instructions fall back to `document.execCommand`.
+
 The report
 ----------
 
@@ -1318,12 +1389,13 @@ The results directory holds the following:
   domain and protocol came from, CLI, profile, robot credentials source, web
   site theme and mirror, the fixtures not applicable to the install and a
   summary table. For each fixture it shows the workshop image and pull secrets
-  with the mirror, whether the portal and the dashboard served the theme, its
-  walk with where it read the terminal lines, each expected terminal line with
+  with the mirror, whether the portal and the dashboard served the theme,
+  whether the terminals drew with it, its walk with where it read the terminal
+  lines, each expected terminal line with
   the line that matched it, each kubectl check with the first lines of its
   output, the console's probes, process and settings, the tunnel, the copy and
-  paste cases, each websocket of the websocket step, its HTTP probes and any
-  problems.
+  paste cases, each websocket of the websocket step, each action icon checked,
+  its HTTP probes and any problems.
 * `report.json` - The same, as data.
 * A directory per fixture - Its `result.json`, which holds every line the
   terminals showed during the walk, `log.jsonl`, the event log of the session,
@@ -1378,10 +1450,14 @@ which has to name the run's web site theme. They also cover the install's
 version, skipping the fixtures whose `since` names a later one, and reading
 robot credentials from a Secret or from the portal's status.
 
+They also cover the terminal colours and font size the web site theme sets,
+and judging what the terminals showed of them before and after full screen.
+
 They also cover judging the results the walk's actions showed against a
-fixture's expected results, and publishing a fixture's extension packages before
-its workshop files, its further images and its deploy, with a fixture left
-undeployed when any of them fails to publish.
+fixture's expected results, and what the action icons showed and did against
+what a fixture expects of them. They cover publishing a fixture's extension
+packages before its workshop files, its further images and its deploy, with a
+fixture left undeployed when any of them fails to publish.
 
 To run them, with the tests of the modules in [`lib/`](../lib/) that the harness
 shares with the other harnesses, run:

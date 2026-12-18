@@ -259,6 +259,12 @@ New Features
   again. For more details see [Workshop instructions
   layout](workshop-instructions-layout).
 
+* Added a copy icon to the banner of each clickable action executing a command
+  in a terminal, which copies the command without executing it. The icon of a
+  clickable action which responds to a click is now a button, whose tooltip
+  says what a click does and whether the action has run. For more details see
+  [Icons of clickable actions](icons-of-clickable-actions).
+
 * The backend of the Docker Desktop extension now logs its version, socket and
   image repository when it starts, each request to deploy or delete a workshop
   with its outcome, and any other request which fails. When a workshop fails to
@@ -294,6 +300,12 @@ New Features
   on Windows and `Ctrl+Shift+C` and `Ctrl+Shift+V` on Linux, over HTTP as well
   as HTTPS. For more details see [Copying and pasting in
   terminals](copying-and-pasting-in-terminals).
+
+* It is now possible for a theme to set the colours and font size of the
+  terminals of a workshop session, with `--educates-terminal-*` custom
+  properties in its `workshop-dashboard.css`. A theme which sets none keeps
+  terminals white text on black. For more details see [Terminal colours and
+  font size](terminal-colours-and-font-size).
 
 * It is now possible to set annotations on the copies a `SecretCopier` or
   `SecretExporter` makes, with `targetSecret.annotations` in its rules, such as

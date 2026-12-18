@@ -3,6 +3,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import { readActionIconChecks } from "./action-icons.mjs";
 import { readExpectedActionResults } from "./actions.mjs";
 import { versionAtLeast } from "./install.mjs";
 import { readProbeDefinitions } from "./probes.mjs";
@@ -56,6 +57,9 @@ function readFixture(name, dir) {
     // The result each named action has to show when the walk leaves its
     // page.
     expectActionResults: readExpectedActionResults(meta.expectActionResults),
+    // The pages whose actions' copy and run icons are checked after the
+    // walk, and what each check expects.
+    actionIcons: readActionIconChecks(meta.actionIcons),
     // The platform version the fixture needs, such as "4.0".
     since: platformVersion(meta.since),
     // Directories of the fixture's workshop files holding the source of an

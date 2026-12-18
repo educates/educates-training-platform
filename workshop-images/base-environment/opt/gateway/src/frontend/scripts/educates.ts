@@ -12,6 +12,8 @@ import * as amplitude from '@amplitude/analytics-browser'
 
 import { CountdownDisplay, SessionCountdown, format_countdown } from "./countdown"
 
+import { TerminalAppearance, terminal_appearance } from "./terminal-theme"
+
 const FontFaceObserver = require("fontfaceobserver")
 
 const _ = require("lodash")
@@ -66,6 +68,19 @@ const KEYBOARD_PLATFORM = keyboard_platform()
 
 const KEY_CODE_C = 67
 const KEY_CODE_V = 86
+
+// The Theme's stylesheet, which the dashboard and the terminal page link.
+
+const THEME_STYLESHEET = "/static/theme/workshop-dashboard.css"
+
+// The colours and font size the terminal tokens of the Theme's stylesheet
+// give terminals, as the page's root element computes them now.
+
+function theme_terminal_appearance(): TerminalAppearance {
+    let style = getComputedStyle(document.documentElement)
+
+    return terminal_appearance((name) => style.getPropertyValue(name))
+}
 
 function string_to_slug(str: string) {
     str = str.trim()
@@ -632,6 +647,7 @@ class TerminalSession {
     private reconnectStartTime: number
     private reconnectDelay: number
     private shutdown: boolean
+    private default_font_size: number
 
     // Reconnection backoff configuration
     private readonly initialReconnectDelay: number = 250      // Start with 250ms delay
@@ -669,6 +685,13 @@ class TerminalSession {
             cursorBlink: true,
             fontFamily: "SourceCodePro"
         })
+
+        // The terminal takes its colours and font size from the Theme's
+        // terminal tokens, and keeps xterm.js's own for any it doesn't set.
+
+        this.default_font_size = this.terminal.options.fontSize
+
+        this.set_appearance(theme_terminal_appearance())
 
         this.fitter = new FitAddon()
         this.terminal.loadAddon(this.fitter)
@@ -1391,6 +1414,24 @@ class TerminalSession {
     set_theme(value: any) {
         this.terminal.options.theme = value
     }
+
+    // Gives the terminal the colours and font size of an appearance, and
+    // xterm.js's own font size when it has none. A new font size changes how
+    // many rows and columns fit, so an open terminal is fit again and tells
+    // the backend its new size.
+
+    set_appearance(appearance: TerminalAppearance) {
+        this.terminal.options.theme = appearance.theme
+
+        let font_size = appearance.fontSize ?? this.default_font_size
+
+        if (this.terminal.options.fontSize != font_size) {
+            this.terminal.options.fontSize = font_size
+
+            if (this.terminal.element)
+                this.resize_terminal()
+        }
+    }
 }
 
 class Terminals {
@@ -1583,6 +1624,16 @@ class Terminals {
         for (let id in this.sessions) {
             this.sessions[id].set_theme(value)
         }
+    }
+
+    // Gives every terminal the colours and font size the Theme's terminal
+    // tokens set now.
+
+    apply_theme_all_terminals() {
+        let appearance = theme_terminal_appearance()
+
+        for (let id in this.sessions)
+            this.sessions[id].set_appearance(appearance)
     }
 }
 
@@ -1834,7 +1885,9 @@ class Dashboard {
         })
 
         // Add a click action for the expand button to enable making full
-        // screen or exiting full screen.
+        // screen or exiting full screen. A click with Shift held also gives
+        // the terminals a light theme while in full screen, and leaving full
+        // screen gives them back the Theme's colours.
 
         if (document.fullscreenEnabled) {
             $("#fullscreen-button").on("click", (event) => {
@@ -1867,11 +1920,7 @@ class Dashboard {
                 else {
                     $glyph.addClass("fa-expand-arrows-alt")
                     $glyph.removeClass("fa-compress-arrows-alt")
-                    terminals.set_theme_all_terminals({
-                        background: '#000000',
-                        foreground: '#ffffff',
-                        cursor: '#ffffff'
-                    })
+                    terminals.apply_theme_all_terminals()
                 }
 
                 let fullscreen_button = document.getElementById("fullscreen-button")
@@ -2570,6 +2619,12 @@ function initialize_dashboard() {
     console.log("Initializing terminals")
 
     terminals = new Terminals()
+
+    // The Theme's stylesheet has normally loaded before the terminals are
+    // built. One that loads after, or loads again, gives them its terminal
+    // tokens once it has loaded.
+
+    $(`link[href="${THEME_STYLESHEET}"]`).on("load", () => terminals.apply_theme_all_terminals())
 }
 
 $(document).ready(async () => {

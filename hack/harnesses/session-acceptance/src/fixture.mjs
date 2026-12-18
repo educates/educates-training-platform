@@ -11,6 +11,7 @@ import { workshopName } from "./portal.mjs";
 import { fixtureProbes, probeChecks, probeProblems, probeSender, sendFromHost, sendFromSession } from "./probes.mjs";
 import { expectedLineChecks, expectedLineProblems } from "./terminal.mjs";
 import { DASHBOARD_STYLESHEET, PORTAL_STYLESHEET, checkTheme, themeOutcome } from "./theme.mjs";
+import { checkThemeTokens, themeTokenChecksApply, themeTokenProblems } from "./theme-tokens.mjs";
 import { sleep } from "./timing.mjs";
 import { websocketChecks, websocketProblems } from "./websockets.mjs";
 
@@ -206,6 +207,7 @@ export async function runFixture(h, fixture) {
     for (const [where, t] of Object.entries(result.theme)) {
       if (!t.served || !t.applied) result.problems.push(`theme: the ${where} ${themeOutcome(t)}`);
     }
+    if (themeTokenChecksApply(h.cluster.platform)) result.problems.push(...themeTokenProblems((result.themeTokens = await checkThemeTokens(page, log))));
 
     if (result.features.websockets) {
       say("connecting websockets through the session's ingresses, with and without the login");

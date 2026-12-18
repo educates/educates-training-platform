@@ -145,7 +145,7 @@ export async function openDashboard(page, portalUrl, details, cluster, log) {
   return dashboardUrl;
 }
 
-async function settledInstructionsFrame(page) {
+export async function settledInstructionsFrame(page) {
   // An action can make the dashboard replace the instructions iframe, so
   // find it again and wait until its document names its current page.
   for (let i = 0; i < 30; i++) {

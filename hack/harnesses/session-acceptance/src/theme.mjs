@@ -17,14 +17,16 @@ import { V3_NAMESPACE } from "./install.mjs";
 import { patchResource, sessionManagerDeployment } from "./custom-resources.mjs";
 import { removeNamedEntry, setNamedEntry } from "./patches.mjs";
 import { sleep } from "./timing.mjs";
+import { THEME_TOKEN_STYLES } from "./theme-tokens.mjs";
 
 // The CSS custom property the theme's style sheets set to the run's marker,
 // which a page shows it applied the theme by.
 export const THEME_PROPERTY = "--session-acceptance-theme";
 
 // The theme's files, as the session-manager's default theme names them. The
-// portal's and the dashboard's style sheets set THEME_PROPERTY to marker;
-// the other files are empty.
+// portal's and the dashboard's style sheets set THEME_PROPERTY to marker,
+// and the dashboard's and the instructions' set the theme tokens of
+// theme-tokens.mjs; the other files are empty.
 export function themeFiles(marker) {
   const css = `/* session-acceptance website theme, run ${marker} */\n:root { ${THEME_PROPERTY}: "${marker}"; }\n`;
   const files = {};
@@ -35,6 +37,9 @@ export function themeFiles(marker) {
   files["workshop-finished.html"] = "";
   files["training-portal.css"] = css;
   files["workshop-dashboard.css"] = css;
+
+  files["workshop-dashboard.css"] += THEME_TOKEN_STYLES.dashboard;
+  files["workshop-instructions.css"] += THEME_TOKEN_STYLES.instructions;
   return files;
 }
 

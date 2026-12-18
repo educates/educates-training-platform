@@ -329,6 +329,13 @@ New Features
   For more details see [Interpolation of data
   variables](interpolation-of-data-variables).
 
+* It is now possible to restyle the workshop dashboard and the workshop
+  instructions by setting theme tokens, such as `--educates-color-accent`, in
+  the `workshop-dashboard.css` and `workshop-instructions.css` files of a
+  theme. A theme which sets no token, or styles the classes of the pages, looks
+  as before. For more details see [Styling with theme
+  tokens](workshop-theme-tokens).
+
 Features Changed
 ----------------
 
@@ -412,7 +419,8 @@ Features Changed
   pop-up dialog. A `workshop-instructions.css` file which styled it through the
   Bootstrap modal classes needs updating, as the panel keeps only the
   `table-of-contents` element ID and the `modules`, `page` and `toc-step`
-  classes, and takes its highlight from `--bs-primary-rgb`.
+  classes, and takes its highlight from the `--educates-color-accent` theme
+  token, or else from `--bs-primary-rgb`.
 
 * The body of the `editor:replace-matching-text` clickable action now shows the
   `match` and `replacement` values as two blocks of preformatted text in place

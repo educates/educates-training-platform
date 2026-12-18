@@ -1,0 +1,105 @@
+Themes style the dashboard and instructions through Educates' design tokens
+===========================================================================
+
+The workshop dashboard and the workshop instructions take their colours,
+fonts and corner radii from CSS custom properties which Educates defines, and
+a theme styles them by setting those properties in its
+``workshop-dashboard.css`` and ``workshop-instructions.css``. The tokens come
+in two layers. Role tokens name what a colour is for, after the names
+Educates Sites gives its own tokens, under an ``--educates-`` prefix:
+``--educates-color-background``, ``--educates-color-surface``,
+``--educates-color-ink``, ``--educates-color-ink-muted``,
+``--educates-color-line``, ``--educates-color-accent``,
+``--educates-color-accent-strong``, ``--educates-color-on-accent``,
+``--educates-color-accent-soft``, ``--educates-color-header`` and
+``--educates-color-on-header``, with ``--educates-font-sans``,
+``--educates-font-heading``, ``--educates-radius-card`` and
+``--educates-radius-control``. Educates maps them onto Bootstrap's own
+variables. Component tokens cover what no role fits, each defaulting to a role
+token: the header, body and state colours of a clickable action, code blocks
+and the terminal, whose ``--educates-terminal-*`` tokens give its background,
+foreground, cursor, cursor accent, selection background, its sixteen colours
+by name from ``--educates-terminal-black`` to
+``--educates-terminal-bright-white``, and its font size. Educates' own
+stylesheets read the tokens in place of fixed colours, and their light values
+are the colours Educates used before.
+
+A theme declares the colour modes it supports with ``--educates-color-modes``
+on ``:root`` in its ``workshop-dashboard.css``. A value of ``light dark`` lets
+the workshop user choose light, dark or the system's mode from the dashboard,
+``dark`` is always dark, and no declaration, or ``light``, is light only, as
+every theme was before. A theme gives its dark values under
+``[data-bs-theme="dark"]``, the attribute Bootstrap 5.3's colour modes read,
+which the dashboard sets on itself and on the instructions. The default theme
+which the session-manager chart renders declares ``light dark``.
+
+Until now a theme could style the dashboard and instructions only by
+overriding Educates' own selectors, a contract nobody documented, which
+changed between releases and needed ``!important`` against Bootstrap's
+utility classes, and it could not reach the terminal at all. Fixed colours
+could not follow a dark mode either. Tokens give theme authors a contract
+which names what each value is for, which the generator of Educates Sites can
+write from a brand, and which survives changes to the markup.
+
+Once themes set the tokens, renaming or removing one breaks every theme which
+sets it. The names are an interface kept stable, and a token which has to go
+is deprecated first.
+
+Considered options
+------------------
+
+The names Educates Sites uses, without a prefix, such as
+``--color-background``, were what Educates Sites asked for. A theme, or the
+CSS a workshop adds to its own instructions, which defined a ``--color-*``
+property for its own use would then change Educates' colours without meaning
+to. The prefix keeps Educates' tokens apart, and the generator of Educates
+Sites maps its names onto them.
+
+Dark rules beside the light ones, under ``[data-bs-theme="dark"]`` and
+Educates' own selectors, would have been quicker to add. Themes would then
+have to match Educates' selectors once for each mode, which is the
+undocumented contract the tokens replace.
+
+Only component tokens, one for each element, would have left a brand to fill
+in a value for every element. The role layer lets a theme set a dozen values
+and have every element follow.
+
+Every portal offering dark mode, with a theme opting out, would have shown
+existing themes, written for light pages, mixing their light colours with
+Educates' dark ones until their authors updated them. Opting in leaves them as
+they were.
+
+A ``TrainingPortal`` setting turning dark mode on would have needed a new
+field, passed by the session manager to every workshop session, and would
+have kept the declaration apart from the theme which has to provide the dark
+values.
+
+Consequences
+------------
+
+A portal without a theme looks as before in light mode, apart from its
+terminal. The default theme gives the terminal dark text on white in light
+mode, and dark navy pages and terminal in dark mode, in place of the light
+text on black the terminal always had.
+
+Full screen no longer changes the terminal's colours. The light terminal
+which a shift-click on the full screen button gave is gone, and a workshop
+user who wants a light terminal chooses light mode instead. Colours which a
+program in the terminal sets survive leaving full screen, which they did not
+before.
+
+Themes which style Educates' selectors keep working, since the classes stay,
+and they stay light only until they declare their modes. A theme's script
+which sets the terminal's colours through the dashboard's undocumented
+``terminals.set_theme_all_terminals()`` keeps working, until the workshop user
+changes mode and the tokens apply again.
+
+The workshop user's choice of mode is kept in a cookie on the ingress domain,
+so it follows them across the workshop sessions of one install in one
+browser. The editor, the console, slides, custom dashboard tabs and the
+training portal's own pages do not follow it. The training portal uses
+Bootstrap 5.0.2, which has no colour modes, so its tokens wait for its move to
+Bootstrap 5.3.
+
+The user docs describe the tokens and ``--educates-color-modes`` as the theme
+contract.

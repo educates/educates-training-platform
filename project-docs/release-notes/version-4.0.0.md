@@ -301,6 +301,12 @@ New Features
   as HTTPS. For more details see [Copying and pasting in
   terminals](copying-and-pasting-in-terminals).
 
+* It is now possible for a theme to set the colours and font size of the
+  terminals of a workshop session, with `--educates-terminal-*` custom
+  properties in its `workshop-dashboard.css`. A theme which sets none keeps
+  terminals white text on black. For more details see [Terminal colours and
+  font size](terminal-colours-and-font-size).
+
 * It is now possible to set annotations on the copies a `SecretCopier` or
   `SecretExporter` makes, with `targetSecret.annotations` in its rules, such as
   to mark the copies for Argo CD or a backup tool. For more details see [Adding

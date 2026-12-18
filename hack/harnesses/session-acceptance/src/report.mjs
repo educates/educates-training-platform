@@ -8,6 +8,7 @@ import { CASES, SHORTCUTS, copyPasteCaseCell, describeExpected, describeObserved
 import { themeOutcome } from "./theme.mjs";
 import { describeProbeExpected, probeAnswerParts } from "./probes.mjs";
 import { describeExpectedLine, describeTerminalSources } from "./terminal.mjs";
+import { describeTerminalTheme } from "./terminal-theme.mjs";
 import { describeWebsocketExpected, describeWebsocketObserved } from "./websockets.mjs";
 
 function kubectlCell(check) {
@@ -161,6 +162,7 @@ function fixtureSection(r) {
   if (r.theme) {
     for (const where of ["portal", "dashboard"]) out.push(`- Website theme: the ${where} ${themeOutcome(r.theme[where])}`);
   }
+  if (r.terminalTheme) out.push(`- Terminal theme: ${describeTerminalTheme(r.terminalTheme)}`);
   if (r.walk) {
     out.push(
       `- Walk: ${r.walk.completed ? "reached the last page" : "did not finish"}, ${r.walk.pages} pages, ` +

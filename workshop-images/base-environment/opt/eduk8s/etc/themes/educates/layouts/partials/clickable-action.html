@@ -11,6 +11,11 @@
 */ -}}
 {{- $body := .body -}}
 {{- $sections := .sections -}}
+{{- /*
+    An action that runs a command in a terminal and shows it sets "copy", to
+    have a copy icon in its header, which copies the command.
+*/ -}}
+{{- $copy := .copy -}}
 {{- $args := default dict .args -}}
 {{- if isset $args "cooldown" -}}
     {{- if or (eq (printf "%v" $args.cooldown) "+Inf") (eq (printf "%v" $args.cooldown) "-Inf") -}}
@@ -19,11 +24,14 @@
 {{- end -}}
 <div class="clickable-action" id="clickable-action-{{ $action }}" onclick="educates.trigger_clickable_action(event)" data-handler="{{ $name }}"{{ if $args.autostart }} data-action-autostart="true"{{ end }}{{ if $args.required }} data-action-required="true"{{ end }}{{ if $args.hidden }} hidden{{ end }}>
     <div class="clickable-action__header">
-        <span class="clickable-action__icon fas {{ $glyph }}" aria-hidden="true"></span>
         <span class="clickable-action__title">{{ $prefix }}: {{ $title }}</span>
         {{- if $args.required }}
         <span class="clickable-action__required fas fa-asterisk" aria-hidden="true" title="Required"></span>
         {{- end }}
+        {{- if $copy }}
+        <button type="button" class="clickable-action__copy"><span class="clickable-action__copy-icon far fa-copy" aria-hidden="true"></span></button>
+        {{- end }}
+        <span class="clickable-action__icon fas {{ $glyph }}" aria-hidden="true"></span>
     </div>
     {{- if $sections }}
     <div class="clickable-action__body clickable-action__body--sections">

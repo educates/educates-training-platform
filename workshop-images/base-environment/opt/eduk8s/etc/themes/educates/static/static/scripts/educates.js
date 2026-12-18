@@ -2422,6 +2422,183 @@ const educates = (function () {
     const ACTION_TIMEOUT_MS = 30000;
     const ACTION_CASCADE_MS = 750;
 
+    // The icon in an action's header is a button which does what a click on
+    // the action does, and a terminal command action showing its command
+    // also has a copy icon, which copies the command. Each says what a click
+    // on it does, as its tooltip and as its label for screen readers: a run
+    // icon follows the result the action records, a section's chevron whether
+    // the section shows, and a copy icon says it copied for a moment after a
+    // copy. All the words the icons show are here.
+
+    const ICON_BUTTON_TEXT = {
+        run: {
+            idle: 'Run the action',
+            pending: 'Running the action',
+            success: 'Action executed',
+            failure: 'Action failed',
+        },
+        section: {
+            hidden: 'Show the section',
+            visible: 'Hide the section',
+        },
+        copy: {
+            idle: 'Copy to the clipboard',
+            copied: 'Copied',
+        },
+    };
+
+    // The kind of button the icon of each kind of action is, a run icon for
+    // any not listed. One listed as null keeps a plain icon, as does an
+    // action whose click does nothing, such as one taking its input from a
+    // form.
+
+    const ICON_BUTTON_KINDS = {
+        'workshop:copy': 'copy',
+        'files:copy-file': 'copy',
+        'section:begin': 'section',
+        'section:end': null,
+    };
+
+    const COPIED_FEEDBACK_MS = 1500;
+
+    const copied_feedback_timers = new WeakMap();
+
+    function icon_button_kind(element) {
+        if (element.dataset.clickDisabled === 'true') {
+            return null;
+        }
+
+        const kind = ICON_BUTTON_KINDS[element.dataset.handler];
+
+        return kind === undefined ? 'run' : kind;
+    }
+
+    function icon_button_text(element, kind) {
+        const text = ICON_BUTTON_TEXT[kind];
+
+        if (kind === 'run') {
+            return text[element.dataset.actionResult] || text.idle;
+        }
+
+        if (kind === 'section') {
+            return element.dataset.contentState === 'visible' ? text.visible : text.hidden;
+        }
+
+        return text.idle;
+    }
+
+    // Give an icon button its label and a tooltip saying the same, with the
+    // delay the buttons of the workshop dashboard use.
+
+    function add_icon_button_tooltip(button, text) {
+        button.setAttribute('aria-label', text);
+
+        if (typeof bootstrap !== 'undefined') {
+            new bootstrap.Tooltip(button, {
+                trigger: 'hover',
+                placement: 'top',
+                delay: { show: 500, hide: 0 },
+                title: text
+            });
+        }
+    }
+
+    function set_icon_button_text(button, text) {
+        if (button.getAttribute('aria-label') === text) {
+            return;
+        }
+
+        button.setAttribute('aria-label', text);
+
+        const tooltip = typeof bootstrap !== 'undefined' ? bootstrap.Tooltip.getInstance(button) : null;
+
+        if (tooltip) {
+            tooltip.setContent({ '.tooltip-inner': text });
+        }
+    }
+
+    // Copy the command a terminal command action runs, and show a check and
+    // say "Copied" for a moment.
+
+    function copy_action_command(element, button) {
+        const action_config = clickable_actions[element.id];
+        const command = action_config ? action_config.args.command : undefined;
+
+        if (command === undefined || command === null) {
+            return;
+        }
+
+        set_paste_buffer_to_text(String(command));
+
+        const glyph_element = button.querySelector('.clickable-action__copy-icon');
+
+        if (glyph_element) {
+            glyph_element.classList.remove('far', 'fa-copy');
+            glyph_element.classList.add('fas', 'fa-check');
+        }
+
+        set_icon_button_text(button, ICON_BUTTON_TEXT.copy.copied);
+
+        clearTimeout(copied_feedback_timers.get(button));
+
+        copied_feedback_timers.set(button, setTimeout(() => {
+            if (glyph_element) {
+                glyph_element.classList.remove('fas', 'fa-check');
+                glyph_element.classList.add('far', 'fa-copy');
+            }
+
+            set_icon_button_text(button, ICON_BUTTON_TEXT.copy.idle);
+        }, COPIED_FEEDBACK_MS));
+    }
+
+    // Turn the icon of a registered action into its button, keeping the icon
+    // and its classes inside it, and wire up the action's copy icon. A click
+    // on the icon's button reaches the action as a click anywhere on it does,
+    // while a click on the copy icon goes no further.
+
+    function setup_icon_buttons(element) {
+        const kind = icon_button_kind(element);
+        const glyph_element = element.querySelector('.clickable-action__header > .clickable-action__icon');
+
+        if (kind && glyph_element) {
+            const button = document.createElement('button');
+
+            button.type = 'button';
+            button.className = 'clickable-action__run';
+
+            glyph_element.replaceWith(button);
+            button.append(glyph_element);
+
+            add_icon_button_tooltip(button, icon_button_text(element, kind));
+
+            const update = () => {
+                set_icon_button_text(button, icon_button_text(element, kind));
+
+                if (kind === 'section') {
+                    button.setAttribute('aria-expanded', element.dataset.contentState === 'visible' ? 'true' : 'false');
+                }
+            };
+
+            update();
+
+            new MutationObserver(update).observe(element, {
+                attributes: true,
+                attributeFilter: ['data-action-result', 'data-content-state']
+            });
+        }
+
+        const copy_button = element.querySelector('.clickable-action__header > .clickable-action__copy');
+
+        if (copy_button) {
+            add_icon_button_tooltip(copy_button, ICON_BUTTON_TEXT.copy.idle);
+
+            copy_button.addEventListener('click', (event) => {
+                event.stopPropagation();
+                copy_action_command(element, copy_button);
+            });
+        }
+    }
+
     function register_clickable_action(action, args) {
         const element = document.getElementById(action);
         const handler = element.dataset.handler;
@@ -2484,6 +2661,11 @@ const educates = (function () {
                 hovered_clickable_action = null;
             }
         });
+
+        // The setup callback has said by now whether a click on the action
+        // does anything, which decides whether its icon is a button.
+
+        setup_icon_buttons(element);
     }
 
     // Execute an action with promise-based handling and timeout support.

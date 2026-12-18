@@ -43,6 +43,9 @@ For each fixture workshop, the harness takes these steps in order:
 * When the fixture asks for it, it loads instruction pages again and uses the
   icons in the banners of their actions, as [the action
   icons](#the-action-icons) describes.
+* When the fixture asks for it, it loads instruction pages again and scrolls
+  them past their heading, reading the titles in the bar of the instructions,
+  as [the bar titles](#the-bar-titles) describes.
 * On version 4, it checks that the dashboard's terminals draw with the terminal
   colours and font size of the web site theme, then takes the dashboard through
   full screen and back and checks them again, as [the web site
@@ -91,6 +94,8 @@ on the fixture, it also has to meet these conditions:
   result it expects when the walk left its page.
 * For a fixture with action icons, each icon it names showed and did what [the
   action icons](#the-action-icons) says.
+* For a fixture with bar titles, the bar of each page it names showed the
+  titles it names when [the bar titles](#the-bar-titles) says.
 * For a fixture with extension packages, each was published, as [the extension
   packages](#the-extension-packages) describes.
 * For a fixture with the copy and paste step, every shortcut behaved as the key
@@ -721,6 +726,9 @@ Each fixture is a directory under `fixtures/` holding the `Workshop` definition,
 * `actionIcons` - The icons of the actions on the pages it names, checked after
   the walk, keyed by the page's slug, as [the action icons](#the-action-icons)
   describes.
+* `headerTitles` - The titles the bar of the instructions shows on the pages it
+  names, checked after the walk, keyed by the page's slug, as [the bar
+  titles](#the-bar-titles) describes.
 * `packages` - Directories of the fixture's workshop files, each holding the
   source of an extension package that the harness publishes before it deploys
   the fixture, as [the extension packages](#the-extension-packages) describes.
@@ -902,8 +910,10 @@ A fixture with neither a `sample` nor `files` uses files already published, as
   description, `terminal:input`, an editor action, `workshop:copy`, a section
   and the original `execute` and `copy` annotations. The terminal and copy
   actions have to succeed when the walk clicks their banners, and their icons
-  have to show and do what [the action icons](#the-action-icons) says. The
-  fixture needs version 4.0.
+  have to show and do what [the action icons](#the-action-icons) says. A
+  pathway lists its pages and gives its long page a title of its own, which
+  the bar has to show once the page scrolls past its heading, as [the bar
+  titles](#the-bar-titles) says. The fixture needs version 4.0.
 
 Most samples turn the session token off, and each fixture built from one turns
 it on, so its session has a service account token, as most workshops do.
@@ -1380,6 +1390,30 @@ instructions' frame notes each text they hand `navigator.clipboard.writeText`,
 with whether the browser took it, and each copy event, for when the
 instructions fall back to `document.execCommand`.
 
+The bar titles
+--------------
+
+A fixture whose `fixture.json` sets `headerTitles` has the titles in the bar of
+the instructions checked on the pages it names after the walk. The harness
+loads each page again in the dashboard's instructions, with the state the
+instructions keep for the browser tab cleared, so that the page opens at its
+top. `headerTitles` maps each page's slug to these keys:
+
+* `workshop` - The title of the workshop, which the bar has to show right of
+  the home button, in the colour of the home icon.
+* `page` - The title of the page, which has to be the name the table of
+  contents gives the page.
+
+The harness reads the bar with the page at its top, then scrolls the
+instructions so that only the last few pixels of the page's heading show,
+then so that none of it shows, and back again. The bar has to show the title
+of the page only while none of the heading shows. Resting the pointer on the
+titles, their tooltip has to give both titles in full.
+
+The page has to be long enough to scroll its heading out of sight. The report
+says how many lines the heading took, since a heading that wraps has to be
+wholly out of sight too.
+
 The report
 ----------
 
@@ -1395,7 +1429,7 @@ The results directory holds the following:
   the line that matched it, each kubectl check with the first lines of its
   output, the console's probes, process and settings, the tunnel, the copy and
   paste cases, each websocket of the websocket step, each action icon checked,
-  its HTTP probes and any problems.
+  the titles in the bar of each page checked, its HTTP probes and any problems.
 * `report.json` - The same, as data.
 * A directory per fixture - Its `result.json`, which holds every line the
   terminals showed during the walk, `log.jsonl`, the event log of the session,
@@ -1454,8 +1488,9 @@ They also cover the terminal colours and font size the web site theme sets,
 and judging what the terminals showed of them before and after full screen.
 
 They also cover judging the results the walk's actions showed against a
-fixture's expected results, and what the action icons showed and did against
-what a fixture expects of them. They cover publishing a fixture's extension
+fixture's expected results, what the action icons showed and did against what
+a fixture expects of them, and what the bar of the instructions showed against
+the titles a fixture expects. They cover publishing a fixture's extension
 packages before its workshop files, its further images and its deploy, with a
 fixture left undeployed when any of them fails to publish.
 

@@ -1,3 +1,90 @@
+/* Theme tokens. A theme styles the instructions by setting these custom
+   properties on :root in its workshop-instructions.css.
+
+   The role tokens name what a value is for: --educates-color-background,
+   -surface, -ink, -ink-muted, -line, -accent, -accent-strong, -on-accent,
+   -accent-soft, -header and -on-header, --educates-font-sans and -heading,
+   and --educates-radius-card and -control. Educates sets none of them. Each
+   rule reading one falls back to Educates' own value for its element, so a
+   page without a theme keeps Educates' colours, and a theme setting a role
+   token changes every element reading it.
+
+   The component tokens name one element each. Each defaults to a role token,
+   and to the element's own colour where the theme sets that role token
+   neither. A theme sets a component token to change that element alone.
+
+   Bootstrap's own variables are mapped from the role tokens, with Bootstrap's
+   values where the theme sets none. Bootstrap's triplets, such as
+   --bs-primary-rgb, can't be computed from a token, so Educates' rules read
+   --bs-primary instead, which takes the accent role token, and else the
+   colour of --bs-primary-rgb, so that a theme setting that triplet still
+   colours them. */
+
+:root {
+    --bs-body-bg: var(--educates-color-background, #fff);
+    --bs-body-color: var(--educates-color-ink, #212529);
+    --bs-secondary-color: var(--educates-color-ink-muted, rgba(33, 37, 41, 0.75));
+    --bs-tertiary-bg: var(--educates-color-surface, #f8f9fa);
+    --bs-border-color: var(--educates-color-line, #dee2e6);
+    --bs-primary: var(--educates-color-accent, rgb(var(--bs-primary-rgb)));
+    --bs-primary-bg-subtle: var(--educates-color-accent-soft, #cfe2ff);
+    --bs-link-color: var(--educates-color-accent-strong, #0d6efd);
+    --bs-link-hover-color: var(--educates-color-accent-strong, #0a58ca);
+    --bs-font-sans-serif: var(--educates-font-sans, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", "Noto Sans", "Liberation Sans", Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji");
+    --bs-border-radius: var(--educates-radius-control, 0.375rem);
+    --bs-border-radius-sm: var(--educates-radius-control, 0.25rem);
+    --bs-border-radius-lg: var(--educates-radius-card, 0.5rem);
+
+    --educates-page-background: var(--educates-color-surface, #fafafa);
+    --educates-code-ink: var(--educates-color-ink, #555);
+    --educates-code-background: var(--educates-color-background, lightyellow);
+    --educates-code-block-ink: var(--educates-color-ink, #657b83);
+    --educates-code-block-background: var(--educates-color-background, lightyellow);
+    --educates-action-header-ink: var(--educates-color-ink);
+    --educates-action-header-background: var(--educates-color-accent-soft, lightskyblue);
+    --educates-action-success-background: yellowgreen;
+    --educates-action-running-background: orange;
+    --educates-action-failure-background: orangered;
+    --educates-action-body-ink: var(--educates-code-block-ink);
+    --educates-action-body-background: var(--educates-code-block-background);
+    --educates-admonition-note-ink: var(--educates-color-ink, #2e6b89);
+    --educates-admonition-note-background: var(--educates-color-accent-soft, #e2f0f7);
+    --educates-admonition-note-line: var(--educates-color-accent-soft, #bce8f1);
+    --educates-admonition-warning-ink: #7a6032;
+    --educates-admonition-warning-background: #fffae5;
+    --educates-admonition-warning-line: #fbeed5;
+    --educates-admonition-danger-ink: #7f3130;
+    --educates-admonition-danger-background: #fde3e3;
+    --educates-admonition-danger-line: #eed3d7;
+}
+
+/* Links take the accent-strong role token, and else Bootstrap's link colour,
+   from its triplet, which also gives their hover colour. */
+
+a {
+    color: var(--educates-color-accent-strong, rgba(var(--bs-link-color-rgb), var(--bs-link-opacity, 1)));
+}
+
+h1, h2, h3, h4, h5, h6,
+.h1, .h2, .h3, .h4, .h5, .h6 {
+    font-family: var(--educates-font-heading, var(--bs-body-font-family));
+}
+
+.btn-primary {
+    --bs-btn-color: var(--educates-color-on-accent, #fff);
+    --bs-btn-bg: var(--educates-color-accent, #0d6efd);
+    --bs-btn-border-color: var(--educates-color-accent, #0d6efd);
+    --bs-btn-hover-color: var(--educates-color-on-accent, #fff);
+    --bs-btn-hover-bg: color-mix(in srgb, var(--educates-color-accent, #0d6efd) 85%, black);
+    --bs-btn-hover-border-color: color-mix(in srgb, var(--educates-color-accent, #0d6efd) 80%, black);
+    --bs-btn-active-color: var(--educates-color-on-accent, #fff);
+    --bs-btn-active-bg: color-mix(in srgb, var(--educates-color-accent, #0d6efd) 80%, black);
+    --bs-btn-active-border-color: color-mix(in srgb, var(--educates-color-accent, #0d6efd) 75%, black);
+    --bs-btn-disabled-color: var(--educates-color-on-accent, #fff);
+    --bs-btn-disabled-bg: var(--educates-color-accent, #0d6efd);
+    --bs-btn-disabled-border-color: var(--educates-color-accent, #0d6efd);
+}
+
 html {
     height: 100%;
     overflow-x: hidden;
@@ -16,8 +103,18 @@ body {
 }
 
 .header {
-    color: #CCC;
-    background: #2C323D;
+    color: var(--educates-color-on-header, #ccc);
+}
+
+/* The bar takes the header role token, and else the accent. It keeps
+   Bootstrap's bg-primary class, for themes selecting it, so its colour
+   overrides that class's, and a theme's rule on the bar with !important,
+   which comes later, still wins. Its icons are Font Awesome's inverse
+   ones. */
+
+.page-navbar {
+    --fa-inverse: var(--educates-color-on-header, #fff);
+    background-color: var(--educates-color-header, var(--bs-primary)) !important;
 }
 
 .header .container-fluid {
@@ -26,11 +123,11 @@ body {
 }
 
 .header a {
-    color: #DDD;
+    color: var(--educates-color-on-header, #ddd);
 }
 
 .header a:hover {
-    color: #FFF;
+    color: var(--educates-color-on-header, #fff);
     text-decoration: none;
 }
 
@@ -54,12 +151,12 @@ button#header-goto-home {
     align-items: center;
     justify-content: center;
     align-self: center;
-    color: rgba(255, 255, 255, 0.85);
+    color: color-mix(in srgb, var(--educates-color-on-header, #fff) 85%, transparent);
     font-size: 0.7em;
     font-weight: 600;
     letter-spacing: 0.05em;
     white-space: nowrap;
-    border: 1px solid rgba(255, 255, 255, 0.5);
+    border: 1px solid color-mix(in srgb, var(--educates-color-on-header, #fff) 50%, transparent);
     border-radius: 0.75rem;
     padding: 0.25em 0.6em;
     line-height: 1;
@@ -91,12 +188,12 @@ button#header-goto-home {
 .header-progress-track {
     width: 100%;
     height: 3px;
-    background-color: rgba(255, 255, 255, 0.25);
+    background-color: color-mix(in srgb, var(--educates-color-on-header, #fff) 25%, transparent);
 }
 
 .header-progress-bar {
     height: 100%;
-    background-color: rgba(255, 255, 255, 0.8);
+    background-color: color-mix(in srgb, var(--educates-color-on-header, #fff) 80%, transparent);
     transition: width 0.3s ease;
 }
 
@@ -163,8 +260,9 @@ button#header-next-page {
 }
 
 /* Colors in the table of contents, and the bottom bar, are derived from the
-   Bootstrap theme variables, so a custom theme which changes the Bootstrap
-   primary color (--bs-primary-rgb) or body colors also restyles them. */
+   Bootstrap theme variables, which the role tokens set, so a custom theme
+   which changes the role tokens, the Bootstrap primary color
+   (--bs-primary-rgb) or body colors also restyles them. */
 
 .menu a {
     display: block;
@@ -179,7 +277,7 @@ button#header-next-page {
 
 .menu .page.active a {
     font-weight: 500;
-    color: color-mix(in srgb, rgb(var(--bs-primary-rgb)) 80%, var(--bs-emphasis-color));
+    color: color-mix(in srgb, var(--bs-primary) 80%, var(--bs-emphasis-color));
 }
 
 .main-content {
@@ -198,9 +296,10 @@ button#header-next-page {
 .page-content {
     padding: 15px;
     margin: 4px 0px;
-    color: #555;
-    background-color: #FAFAFA;
-    border: 1px solid #E9E9E9;
+    color: var(--educates-color-ink, #555);
+    background-color: var(--educates-page-background);
+    border: 1px solid var(--educates-color-line, #e9e9e9);
+    border-radius: var(--educates-radius-card, 0);
     -webkit-box-shadow: 0 1px 50px rgba(0, 0, 0, 0.1);
     box-shadow: 0 1px 50px rgba(0, 0, 0, 0.1);
 }
@@ -211,7 +310,7 @@ button#header-next-page {
 
 .page-content .title .title-step {
     display: inline-block;
-    background-color: rgba(var(--bs-primary-rgb), 0.15);
+    background-color: color-mix(in srgb, var(--bs-primary) 15%, transparent);
     padding: 0.1rem 0.35rem;
     border-radius: 0.375rem;
     margin-right: 0.75rem;
@@ -250,7 +349,7 @@ button#header-next-page {
 }
 
 .modules .page.active {
-    background-color: rgba(var(--bs-primary-rgb), 0.1);
+    background-color: color-mix(in srgb, var(--bs-primary) 10%, transparent);
 }
 
 .modules .page:not(.active):has(> a:not(.toc-link-unvisited)):hover {
@@ -273,9 +372,9 @@ button#header-next-page {
 }
 
 .modules .page.active .toc-step {
-    border-color: rgb(var(--bs-primary-rgb));
-    background-color: rgb(var(--bs-primary-rgb));
-    color: #ffffff;
+    border-color: var(--bs-primary);
+    background-color: var(--bs-primary);
+    color: var(--educates-color-on-accent, #fff);
 }
 
 /* Unvisited TOC links are dimmed and clicks are blocked by JS.
@@ -292,8 +391,8 @@ button#header-next-page {
 
 .modules .page .toc-step-shift {
     cursor: pointer;
-    border-color: rgba(var(--bs-primary-rgb), 0.4);
-    background-color: rgba(var(--bs-primary-rgb), 0.2);
+    border-color: color-mix(in srgb, var(--bs-primary) 40%, transparent);
+    background-color: color-mix(in srgb, var(--bs-primary) 20%, transparent);
 }
 
 .page-content h1,
@@ -302,7 +401,7 @@ button#header-next-page {
 .page-content h4,
 .page-content h5,
 .page-content h6 {
-    color: #222;
+    color: var(--educates-color-ink, #222);
 }
 
 .page-content p,
@@ -321,27 +420,27 @@ button#header-next-page {
     max-width: 100%;
     padding: 15px;
     margin: 15px 5px;
-    background: #fff;
-    border: 1px solid #D6D6D6;
-    border-radius: 4px;
+    background: var(--educates-color-background, #fff);
+    border: 1px solid var(--educates-color-line, #d6d6d6);
+    border-radius: var(--educates-radius-card, 4px);
     -webkit-box-sizing: border-box;
     -moz-box-sizing: border-box;
     box-sizing: border-box;
 }
 
 .page-content blockquote {
-    border-left: .25em solid #dfe2e5;
-    color: #6a737d;
+    border-left: .25em solid var(--educates-color-line, #dfe2e5);
+    color: var(--educates-color-ink-muted, #6a737d);
     padding: 0 0.5em;
 }
 
 .page-content code {
-    color: #555;
-    background-color: lightyellow;
+    color: var(--educates-code-ink);
+    background-color: var(--educates-code-background);
 }
 
 .page-content pre {
-    background: lightyellow;
+    background: var(--educates-code-block-background);
     border: 0;
     padding: 6px;
     white-space: pre-wrap;
@@ -349,22 +448,23 @@ button#header-next-page {
 }
 
 .page-content pre code {
-    color: #657B83;
+    color: var(--educates-code-block-ink);
+    background-color: var(--educates-code-block-background);
 }
 
 .page-content .page-meta {
     margin-top: 25px;
     font-size: 85%;
-    color: #999;
+    color: var(--educates-color-ink-muted, #999);
 }
 
 .page-content .page-meta a {
-    color: #999;
-    border-bottom: 1px dotted #999;
+    color: var(--educates-color-ink-muted, #999);
+    border-bottom: 1px dotted var(--educates-color-ink-muted, #999);
 }
 
 .page-content .page-meta a:hover {
-    color: #428BCA;
+    color: var(--educates-color-accent-strong, #428bca);
     text-decoration: none;
 }
 
@@ -379,17 +479,17 @@ button#header-next-page {
 }
 
 div.magic-code-block-upload {
-    color: #555;
-    background-color: lightyellow;
+    color: var(--educates-color-ink, #555);
+    background-color: var(--educates-code-block-background);
     padding-left: 8px;
     padding-right: 8px;
     padding-top: 12px;
     padding-bottom: 0px;
     border-top: 0px;
     border-style: solid;
-    border-right-color: #eee;
-    border-left-color: #eee;
-    border-bottom-color: #eee;
+    border-right-color: var(--educates-color-line, #eee);
+    border-left-color: var(--educates-color-line, #eee);
+    border-bottom-color: var(--educates-color-line, #eee);
     margin-bottom: 1em;
 }
 
@@ -398,7 +498,8 @@ div.magic-code-block-upload {
 }
 
 .clickable-action__header {
-    background-color: lightskyblue;
+    color: var(--educates-action-header-ink);
+    background-color: var(--educates-action-header-background);
     padding: 2px 4px;
     font-size: 0.8em;
     user-select: none;
@@ -414,15 +515,23 @@ div.magic-code-block-upload {
 }
 
 .clickable-action__body {
-    color: #555;
-    background-color: lightyellow;
+    color: var(--educates-color-ink, #555);
+    background-color: var(--educates-action-body-background);
     padding: 8px;
     border: 0;
     border-style: solid;
-    border-right-color: #eee;
-    border-left-color: #eee;
-    border-bottom-color: #eee;
+    border-right-color: var(--educates-color-line, #eee);
+    border-left-color: var(--educates-color-line, #eee);
+    border-bottom-color: var(--educates-color-line, #eee);
     margin-bottom: 1em;
+}
+
+/* The body of an action is a code block, and its own tokens stand in for
+   the code block's, so that the code block rules give it its colours. */
+
+.clickable-action__body {
+    --educates-code-block-ink: var(--educates-action-body-ink);
+    --educates-code-block-background: var(--educates-action-body-background);
 }
 
 /* Action body made of labelled sections, each with preformatted text */
@@ -459,13 +568,13 @@ div.magic-code-block-upload {
 }
 
 .clickable-action__form {
-    background-color: lightyellow;
+    background-color: var(--educates-action-body-background);
     padding: 8px;
     border: 0;
     border-style: solid;
-    border-right-color: #eee;
-    border-left-color: #eee;
-    border-bottom-color: #eee;
+    border-right-color: var(--educates-color-line, #eee);
+    border-left-color: var(--educates-color-line, #eee);
+    border-bottom-color: var(--educates-color-line, #eee);
     margin-bottom: 1em;
 }
 
@@ -481,15 +590,15 @@ div.magic-code-block-upload {
 }
 
 .clickable-action[data-action-result='success'] .clickable-action__header {
-    background-color: yellowgreen;
+    background-color: var(--educates-action-success-background);
 }
 
 .clickable-action[data-action-result='pending'] .clickable-action__header {
-    background-color: orange;
+    background-color: var(--educates-action-running-background);
 }
 
 .clickable-action[data-action-result='failure'] .clickable-action__header {
-    background-color: orangered;
+    background-color: var(--educates-action-failure-background);
 }
 
 /* Required action indicator */
@@ -499,12 +608,12 @@ div.magic-code-block-upload {
 }
 
 .clickable-action[data-action-required='true'] .clickable-action__header {
-    border-left: 2px solid #dc3545;
+    border-left: 2px solid var(--bs-danger);
     padding-left: 4px;
 }
 
 .clickable-action__required {
-    color: #dc3545;
+    color: var(--bs-danger);
     font-size: 0.55em;
     margin-left: 4px;
     vertical-align: super;
@@ -514,29 +623,31 @@ div.magic-code-block-upload {
     display: none;
 }
 
-/* Pulse animation for the next clickable action needing attention */
+/* Pulse animation for the next clickable action needing attention, in the
+   accent, and for a failed action waiting to be run again, in the colour of
+   a running action. */
 
 @keyframes action-pulse {
     0% {
-        box-shadow: 0 0 0 0 rgba(30, 144, 255, 0.6);
+        box-shadow: 0 0 0 0 color-mix(in srgb, var(--educates-color-accent, rgb(30, 144, 255)) 60%, transparent);
     }
     70% {
-        box-shadow: 0 0 0 8px rgba(30, 144, 255, 0);
+        box-shadow: 0 0 0 8px transparent;
     }
     100% {
-        box-shadow: 0 0 0 0 rgba(30, 144, 255, 0);
+        box-shadow: 0 0 0 0 transparent;
     }
 }
 
 @keyframes action-pulse-failure {
     0% {
-        box-shadow: 0 0 0 0 rgba(255, 165, 0, 0.6);
+        box-shadow: 0 0 0 0 color-mix(in srgb, var(--educates-action-running-background) 60%, transparent);
     }
     70% {
-        box-shadow: 0 0 0 8px rgba(255, 165, 0, 0);
+        box-shadow: 0 0 0 8px transparent;
     }
     100% {
-        box-shadow: 0 0 0 0 rgba(255, 165, 0, 0);
+        box-shadow: 0 0 0 0 transparent;
     }
 }
 
@@ -571,7 +682,7 @@ div.magic-code-block-upload {
     top: -1.7em;
     right: 7px;
     font-size: 0.6em;
-    color: #1a5276;
+    color: var(--educates-color-accent-strong, #1a5276);
     pointer-events: none;
     user-select: none;
     white-space: nowrap;
@@ -612,26 +723,26 @@ div.magic-code-block-upload {
     padding: 10px;
     margin-bottom: 20px;
     border: 1px solid transparent;
-    border-radius: 0px;
+    border-radius: var(--educates-radius-card, 0px);
     text-align: left;
 }
 
 .admonition.note {
-    color: #2e6b89;
-    background-color: #e2f0f7;
-    border-color: #bce8f1;
+    color: var(--educates-admonition-note-ink);
+    background-color: var(--educates-admonition-note-background);
+    border-color: var(--educates-admonition-note-line);
 }
 
 .admonition.warning {
-    color: #7a6032;
-    background-color: #fffae5;
-    border-color: #fbeed5;
+    color: var(--educates-admonition-warning-ink);
+    background-color: var(--educates-admonition-warning-background);
+    border-color: var(--educates-admonition-warning-line);
 }
 
 .admonition.danger {
-    color: #7f3130;
-    background-color: #fde3e3;
-    border-color: #eed3d7;
+    color: var(--educates-admonition-danger-ink);
+    background-color: var(--educates-admonition-danger-background);
+    border-color: var(--educates-admonition-danger-line);
 }
 
 .admonition-title {
@@ -684,8 +795,8 @@ form.jsonform-hasrequired div.form-group {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    border-color: #adb5bd;
-    color: #555;
+    border-color: var(--educates-color-line, #adb5bd);
+    color: var(--educates-color-ink-muted, #555);
 }
 
 .bottom-bar-toc:hover,
@@ -711,7 +822,7 @@ form.jsonform-hasrequired div.form-group {
     background: var(--bs-body-bg);
     border: 1px solid var(--bs-border-color);
     border-bottom: 0;
-    border-radius: 12px 12px 0 0;
+    border-radius: var(--educates-radius-card, 12px) var(--educates-radius-card, 12px) 0 0;
     box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.12);
     transform: translateY(100%);
     visibility: hidden;
@@ -829,7 +940,7 @@ form.jsonform-hasrequired div.form-group {
 
 .step-ring-fill {
     fill: none;
-    stroke: rgb(var(--bs-primary-rgb));
+    stroke: var(--bs-primary);
     stroke-width: 3;
     stroke-linecap: round;
     transition: stroke-dashoffset 0.3s ease;
@@ -842,7 +953,7 @@ form.jsonform-hasrequired div.form-group {
     transform: translate(-50%, -50%);
     font-size: 0.6em;
     font-weight: 600;
-    color: #555;
+    color: var(--educates-color-ink-muted, #555);
     white-space: nowrap;
 }
 
@@ -900,7 +1011,7 @@ form.jsonform-hasrequired div.form-group {
 
 .bottom-bar-scroll-hint {
     font-size: 0.7em;
-    color: #999;
+    color: var(--educates-color-ink-muted, #999);
     margin-right: 4px;
     transition: opacity 0.3s ease;
 }

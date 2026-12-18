@@ -703,6 +703,56 @@ const educates = (function () {
         });
     }
 
+    // The bar shows the workshop's title, and the page's title once the
+    // page's heading has scrolled up out of sight, taking the page's title
+    // away as soon as any of the heading shows again. The page scrolls in
+    // .main-content, below the bar, so the heading is out of sight once it
+    // is wholly above the top of that scroll area. A page without a heading
+    // shows its title from the start. A tooltip on the titles gives both in
+    // full, since the bar cuts them when it is narrow.
+
+    function activate_header_titles() {
+        const titles = document.querySelector('.page-navbar .header-titles');
+
+        if (!titles) return;
+
+        const page_title = titles.querySelector('.header-page-title');
+
+        const names = Array.from(titles.querySelectorAll('.header-workshop-title, .header-page-title'))
+            .map(element => element.textContent.trim())
+            .filter(name => name);
+
+        if (names.length && typeof bootstrap !== 'undefined') {
+            new bootstrap.Tooltip(titles, {
+                trigger: 'hover',
+                placement: 'bottom',
+                delay: { show: 500, hide: 0 },
+                title: names.join(' \u203a ')
+            });
+        }
+
+        if (!page_title) return;
+
+        const main_content = document.querySelector('.main-content');
+        const heading = document.querySelector('section.page-content > h1.title');
+
+        if (!main_content || !heading) {
+            page_title.hidden = false;
+            return;
+        }
+
+        const observer = new IntersectionObserver(function (entries) {
+            entries.forEach(function (entry) {
+                const out_of_sight = !entry.isIntersecting && entry.rootBounds !== null &&
+                    entry.boundingClientRect.bottom <= entry.rootBounds.top;
+
+                page_title.hidden = !out_of_sight;
+            });
+        }, { root: main_content });
+
+        observer.observe(heading);
+    }
+
     // The table of contents is a sheet which slides up from behind the
     // bottom bar. Any element with a data-toc-toggle attribute opens and
     // closes it. It is also closed by the sheet handle, the Escape key, or
@@ -1651,6 +1701,10 @@ const educates = (function () {
         // Wire up opening and closing of the table of contents sheet.
 
         activate_toc_sheet();
+
+        // Show the titles in the bar.
+
+        activate_header_titles();
 
         // Auto-trigger clickable actions with autostart attribute. Note that
         // any which are contained within the body of a section are excluded

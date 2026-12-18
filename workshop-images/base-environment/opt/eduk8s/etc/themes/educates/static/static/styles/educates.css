@@ -185,6 +185,73 @@ button#header-goto-home {
     align-items: center;
 }
 
+/* The titles in the bar, right of the home button: the workshop's title, and
+   the page's title, which fades in once the page's heading has scrolled out
+   of sight. They take the header's text colour. As the bar narrows, the
+   page's title is cut first, and the workshop's title only once the page's
+   is gone. The page's title goes when the bar is narrower than 420 pixels. */
+
+.header-titles {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    min-width: 0;
+    margin: 0 0.75rem 0 0.15rem;
+    overflow: hidden;
+    white-space: nowrap;
+    color: var(--educates-color-on-header, #fff);
+    font-size: 0.95rem;
+    font-weight: 600;
+}
+
+.header-workshop-title {
+    flex: 0 0 auto;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.header-page-title {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: color-mix(in srgb, var(--educates-color-on-header, #fff) 85%, transparent);
+    font-weight: 400;
+    animation: header-page-title-in 0.2s ease-out;
+}
+
+.header-title-separator {
+    margin: 0 0.6em;
+    font-size: 0.6em;
+    vertical-align: 0.15em;
+    opacity: 0.7;
+}
+
+@keyframes header-page-title-in {
+    from {
+        opacity: 0;
+        transform: translateY(0.35em);
+    }
+
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+@media (max-width: 419.98px) {
+    .header-page-title {
+        display: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .header-page-title {
+        animation: none;
+    }
+}
+
 .header-progress-track {
     width: 100%;
     height: 3px;

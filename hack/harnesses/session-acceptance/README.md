@@ -38,6 +38,9 @@ For each fixture workshop, the harness takes these steps in order:
   reports each that looks like an error. It records the result each action
   shows when the walk leaves its page, and checks that the workshop dashboard
   serves the web site theme.
+* When the fixture asks for it, it loads instruction pages again and uses the
+  icons in the banners of their actions, as [the action
+  icons](#the-action-icons) describes.
 * When the fixture asks for it, it sends HTTP probes from this host or from a
   page of the session after an instruction page or at the end of the walk, as
   [the probes](#the-probes) describes, and checks that the terminals showed the
@@ -78,6 +81,8 @@ conditions:
   or while the walk waited after it.
 * For a fixture with expected action results, each action it names showed the
   result it expects when the walk left its page.
+* For a fixture with action icons, each icon it names showed and did what [the
+  action icons](#the-action-icons) says.
 * For a fixture with extension packages, each was published, as [the extension
   packages](#the-extension-packages) describes.
 * For a fixture with the copy and paste step, every shortcut behaved as the key
@@ -670,6 +675,9 @@ Each fixture is a directory under `fixtures/` holding the `Workshop` definition,
   `lab-examiner-actions` expects `"Examiner: Verify test fails"` on
   `01-basic-test` to show `failure`. An action still running shows `pending`,
   and one that never ran, `not run`, and neither passes.
+* `actionIcons` - The icons of the actions on the pages it names, checked after
+  the walk, keyed by the page's slug, as [the action icons](#the-action-icons)
+  describes.
 * `packages` - Directories of the fixture's workshop files, each holding the
   source of an extension package that the harness publishes before it deploys
   the fixture, as [the extension packages](#the-extension-packages) describes.
@@ -846,6 +854,13 @@ A fixture with neither a `sample` nor `files` uses files already published, as
   `<session>-jupyterlab.<domain>`, the hostname form with the ingress name
   after the session's, which is deprecated but which the workshop gateway still
   accepts.
+* `dashboard-styling` - Pages of its own, from no sample, with clickable
+  actions of every kind, such as terminal commands with and without a
+  description, `terminal:input`, an editor action, `workshop:copy`, a section
+  and the original `execute` and `copy` annotations. The terminal and copy
+  actions have to succeed when the walk clicks their banners, and their icons
+  have to show and do what [the action icons](#the-action-icons) says. The
+  fixture needs version 4.0.
 
 Most samples turn the session token off, and each fixture built from one turns
 it on, so its session has a service account token, as most workshops do.
@@ -1285,6 +1300,43 @@ session's hostname. Both have to refuse it with HTTP 401.
 Note that the requests without a login are sent from this host because a browser
 hides the status of a refused upgrade.
 
+The action icons
+----------------
+
+A fixture whose `fixture.json` sets `actionIcons` has the icons in the banners
+of the actions on the pages it names checked after the walk. The harness loads
+each page again in the dashboard's instructions, with the state the
+instructions keep for the browser tab cleared, so that no action shows a
+result. It then uses the icons with the pointer, as a workshop user would.
+`actionIcons` maps each page's slug to these keys, which name each action by
+its title as the page shows it, prefix included:
+
+* `copy` - The title of each action that has the copy icon, and the command the
+  icon copies. No other action on the page may have one.
+* `tooltips` - The title of an action, and the tooltip its icon shows before
+  the action runs.
+* `sections` - The titles of collapsed sections whose chevron is clicked.
+* `run` - The titles of actions whose icon is clicked to run them.
+
+Every icon has to be a button whose label for screen readers is the text of its
+tooltip. A copy icon has to say "Copy to the clipboard" and put its command on
+the clipboard, leaving its action not run. It then has to say "Copied" and show
+a check, and a moment later say "Copy to the clipboard" again.
+
+A section's chevron has to say "Show the section" with `aria-expanded` of
+`false`. Once clicked it has to show the section and say "Hide the section"
+with `aria-expanded` of `true`.
+
+A run icon has to say "Run the action", run its action to success and then say
+"Action executed". It has to say so again once the harness loads the page once
+more and the instructions restore the result.
+
+The harness reads what a copy icon puts on the clipboard as the instructions
+write it, since the clipboard can't be read over plain HTTP. An observer in the
+instructions' frame notes each text they hand `navigator.clipboard.writeText`,
+with whether the browser took it, and each copy event, for when the
+instructions fall back to `document.execCommand`.
+
 The report
 ----------
 
@@ -1298,8 +1350,8 @@ The results directory holds the following:
   walk with where it read the terminal lines, each expected terminal line with
   the line that matched it, each kubectl check with the first lines of its
   output, the console's probes, process and settings, the tunnel, the copy and
-  paste cases, each websocket of the websocket step, its HTTP probes and any
-  problems.
+  paste cases, each websocket of the websocket step, each action icon checked,
+  its HTTP probes and any problems.
 * `report.json` - The same, as data.
 * A directory per fixture - Its `result.json`, which holds every line the
   terminals showed during the walk, `log.jsonl`, the event log of the session,
@@ -1355,9 +1407,10 @@ version, skipping the fixtures whose `since` names a later one, and reading
 robot credentials from a Secret or from the portal's status.
 
 They also cover judging the results the walk's actions showed against a
-fixture's expected results, and publishing a fixture's extension packages before
-its workshop files, its further images and its deploy, with a fixture left
-undeployed when any of them fails to publish.
+fixture's expected results, and what the action icons showed and did against
+what a fixture expects of them. They cover publishing a fixture's extension
+packages before its workshop files, its further images and its deploy, with a
+fixture left undeployed when any of them fails to publish.
 
 To run them, with the tests of the modules in [`lib/`](../lib/) that the harness
 shares with the other harnesses, run:

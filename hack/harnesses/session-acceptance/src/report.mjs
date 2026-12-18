@@ -1,6 +1,7 @@
 // The run's report: a table to read at a glance and, per fixture, what was
 // observed, current behaviour included.
 
+import { actionIconLines } from "./action-icons.mjs";
 import { describeActionResult } from "./actions.mjs";
 import { SKIPPED_HANDLERS } from "./browser.mjs";
 import { CASES, SHORTCUTS, copyPasteCaseCell, describeExpected, describeObserved } from "./copypaste.mjs";
@@ -171,6 +172,7 @@ function fixtureSection(r) {
   for (const a of r.expectedActionResults ?? []) {
     out.push(`- Expected ${a.expected}: ${describeActionResult(a)}, ${a.matches ? "as expected" : "NOT as expected"}`);
   }
+  if (r.actionIcons) out.push(...actionIconLines(r.actionIcons));
   if (r.kubectl) {
     out.push(`- Context namespace in the workshop container: ${r.kubectl.contextNamespace}`);
     for (const id of ["getOwnNamespace", "listNamespaces", "listPods"]) {

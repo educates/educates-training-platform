@@ -3,6 +3,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import { actionIconProblems, checkActionIcons } from "./action-icons.mjs";
 import { actionResultProblems, matchActionResults } from "./actions.mjs";
 import { PortalClient, holdConsole, newFixtureLog, openDashboard, screenshot, walkInstructions } from "./browser.mjs";
 import { consoleLog, kubectlChecks, tunnelCheck, waitForSessionPod } from "./checks.mjs";
@@ -40,6 +41,7 @@ export async function runFixture(h, fixture) {
       terminalCopyPaste: fixture.terminalCopyPaste,
       websockets: fixture.websockets,
       probes: fixture.probes.length > 0,
+      actionIcons: fixture.actionIcons.length > 0,
       mirror: !!h.mirror,
     },
     problems: [],
@@ -189,6 +191,11 @@ export async function runFixture(h, fixture) {
       result.expectedActionResults = matchActionResults(fixture.expectActionResults, result.walk.actions);
       log("expected-action-results", { results: result.expectedActionResults });
       result.problems.push(...actionResultProblems(result.expectedActionResults));
+    }
+    if (result.features.actionIcons) {
+      say("checking the icons of the actions on the pages the fixture names");
+      result.actionIcons = await checkActionIcons(page, fixture.actionIcons, log);
+      result.problems.push(...actionIconProblems(result.actionIcons));
     }
 
     if (result.features.probes) {

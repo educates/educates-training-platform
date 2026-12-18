@@ -1,0 +1,28 @@
+apiVersion: training.educates.dev/v1beta1
+kind: Workshop
+metadata:
+  name: dashboard-styling
+spec:
+  title: Dashboard Styling Test
+  description: Clickable actions of every kind, with the copy, run and section icons in their headers.
+  duration: 15m
+  difficulty: beginner
+  publish:
+    image: "$(image_repository)/session-acceptance-dashboard-styling-files:$(workshop_version)"
+  workshop:
+    files:
+    - image:
+        url: "$(image_repository)/session-acceptance-dashboard-styling-files:$(workshop_version)"
+      includePaths:
+      - /workshop/**
+  session:
+    namespaces:
+      security:
+        token:
+          enabled: true
+    applications:
+      terminal:
+        enabled: true
+        layout: split
+      editor:
+        enabled: true

@@ -8,6 +8,7 @@ import { actionResultProblems, matchActionResults } from "./actions.mjs";
 import { PortalClient, holdConsole, newFixtureLog, openDashboard, screenshot, walkInstructions } from "./browser.mjs";
 import { consoleLog, kubectlChecks, tunnelCheck, waitForSessionPod } from "./checks.mjs";
 import { copyPasteProblems, runCopyPaste } from "./copypaste.mjs";
+import { checkHeaderTitles, headerTitleProblems } from "./header-titles.mjs";
 import { workshopName } from "./portal.mjs";
 import { fixtureProbes, probeChecks, probeProblems, probeSender, sendFromHost, sendFromSession } from "./probes.mjs";
 import { expectedLineChecks, expectedLineProblems } from "./terminal.mjs";
@@ -44,6 +45,7 @@ export async function runFixture(h, fixture) {
       websockets: fixture.websockets,
       probes: fixture.probes.length > 0,
       actionIcons: fixture.actionIcons.length > 0,
+      headerTitles: fixture.headerTitles.length > 0,
       mirror: !!h.mirror,
     },
     problems: [],
@@ -198,6 +200,11 @@ export async function runFixture(h, fixture) {
       say("checking the icons of the actions on the pages the fixture names");
       result.actionIcons = await checkActionIcons(page, fixture.actionIcons, log);
       result.problems.push(...actionIconProblems(result.actionIcons));
+    }
+    if (result.features.headerTitles) {
+      say("checking the titles in the instructions' bar on the pages the fixture names");
+      result.headerTitles = await checkHeaderTitles(page, fixture.headerTitles, log);
+      result.problems.push(...headerTitleProblems(result.headerTitles));
     }
 
     if (result.features.probes) {

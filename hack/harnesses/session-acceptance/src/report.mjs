@@ -5,6 +5,7 @@ import { actionIconLines } from "./action-icons.mjs";
 import { describeActionResult } from "./actions.mjs";
 import { SKIPPED_HANDLERS } from "./browser.mjs";
 import { CASES, SHORTCUTS, copyPasteCaseCell, describeExpected, describeObserved } from "./copypaste.mjs";
+import { headerTitleLines } from "./header-titles.mjs";
 import { themeOutcome } from "./theme.mjs";
 import { describeProbeExpected, probeAnswerParts } from "./probes.mjs";
 import { describeExpectedLine, describeTerminalSources } from "./terminal.mjs";
@@ -175,6 +176,7 @@ function fixtureSection(r) {
     out.push(`- Expected ${a.expected}: ${describeActionResult(a)}, ${a.matches ? "as expected" : "NOT as expected"}`);
   }
   if (r.actionIcons) out.push(...actionIconLines(r.actionIcons));
+  if (r.headerTitles) out.push(...headerTitleLines(r.headerTitles));
   if (r.kubectl) {
     out.push(`- Context namespace in the workshop container: ${r.kubectl.contextNamespace}`);
     for (const id of ["getOwnNamespace", "listNamespaces", "listPods"]) {

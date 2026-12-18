@@ -134,6 +134,18 @@ test("a fixture checks the icons of actions only on the pages it names", () => {
   assert.throws(() => loaded({ broken: { actionIcons: [] } }), /fixture broken: actionIcons must map page slugs/);
 });
 
+test("a fixture checks the titles in the instructions' bar only on the pages it names", () => {
+  const [plain] = loaded({ "terminal-view": { sample: "lab-terminal-actions" } });
+  assert.deepEqual(plain.headerTitles, []);
+  const [f] = loaded({
+    "dashboard-styling": {
+      headerTitles: { "03-long-page": { workshop: "Dashboard Styling Test", page: "Reading a Long Page" } },
+    },
+  });
+  assert.deepEqual(f.headerTitles, [{ page: "03-long-page", expected: { workshop: "Dashboard Styling Test", page: "Reading a Long Page" } }]);
+  assert.throws(() => loaded({ broken: { headerTitles: [] } }), /fixture broken: headerTitles must map page slugs/);
+});
+
 test("a fixture.json that is missing or not JSON is refused, naming the fixture", () => {
   assert.throws(() => loaded({ "no-meta": null }), /fixture no-meta: can't read fixture\.json/);
   assert.throws(() => loaded({ broken: "{ summary: " }), /fixture broken: fixture\.json is not valid JSON/);

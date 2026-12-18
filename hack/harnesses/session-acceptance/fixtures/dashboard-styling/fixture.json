@@ -1,5 +1,5 @@
 {
-  "summary": "clickable actions of every kind on pages of its own, checking which have the copy icon, what it copies, and that the copy, run and section icons do what their tooltips say",
+  "summary": "clickable actions of every kind on pages of its own, checking which have the copy icon, what it copies, and that the copy, run and section icons do what their tooltips say, and a long page, checking the workshop's and page's titles in the instructions' bar",
   "since": "4.0",
   "expectActionResults": {
     "01-action-icons": {
@@ -43,6 +43,12 @@
       "tooltips": {
         "Workshop: Copy text to paste buffer": "Copy to the clipboard"
       }
+    }
+  },
+  "headerTitles": {
+    "03-long-page": {
+      "workshop": "Dashboard Styling Test",
+      "page": "Reading Deep into a Long Page, Well Past the Heading at Its Top"
     }
   }
 }

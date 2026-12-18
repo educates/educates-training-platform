@@ -1,0 +1,13 @@
+pathways:
+  default: dashboard-styling
+
+  paths:
+    dashboard-styling:
+      steps:
+      - 01-action-icons
+      - 02-legacy-fences
+      - 03-long-page
+
+  modules:
+    03-long-page:
+      title: Reading Deep into a Long Page, Well Past the Heading at Its Top

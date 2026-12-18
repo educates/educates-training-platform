@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { readActionIconChecks } from "./action-icons.mjs";
 import { readExpectedActionResults } from "./actions.mjs";
+import { readHeaderTitleChecks } from "./header-titles.mjs";
 import { versionAtLeast } from "./install.mjs";
 import { readProbeDefinitions } from "./probes.mjs";
 import { readExpectedLines } from "./terminal.mjs";
@@ -60,6 +61,9 @@ function readFixture(name, dir) {
     // The pages whose actions' copy and run icons are checked after the
     // walk, and what each check expects.
     actionIcons: readActionIconChecks(meta.actionIcons),
+    // The pages whose titles in the bar of the instructions are checked
+    // after the walk, and the titles each shows.
+    headerTitles: readHeaderTitleChecks(meta.headerTitles),
     // The platform version the fixture needs, such as "4.0".
     since: platformVersion(meta.since),
     // Directories of the fixture's workshop files holding the source of an

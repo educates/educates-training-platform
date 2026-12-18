@@ -259,6 +259,12 @@ New Features
   again. For more details see [Workshop instructions
   layout](workshop-instructions-layout).
 
+* Added a copy icon to the banner of each clickable action executing a command
+  in a terminal, which copies the command without executing it. The icon of a
+  clickable action which responds to a click is now a button, whose tooltip
+  says what a click does and whether the action has run. For more details see
+  [Icons of clickable actions](icons-of-clickable-actions).
+
 * The backend of the Docker Desktop extension now logs its version, socket and
   image repository when it starts, each request to deploy or delete a workshop
   with its outcome, and any other request which fails. When a workshop fails to

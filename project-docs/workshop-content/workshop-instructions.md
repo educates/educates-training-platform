@@ -217,6 +217,24 @@ A benefit of using these over the original mechanism is that by using the approp
 
 By using the different forms above when appropriate, the code block when displayed can be annotated with a different message indicating what will happen.
 
+(icons-of-clickable-actions)=
+Icons of clickable actions
+--------------------------
+
+Each clickable action shows an icon at the right of its banner, which is a button doing what a click on the action does. Its tooltip says what that is and follows the state of the action, including a result restored when the page is loaded again.
+
+For an action which runs something, the tooltip says "Run the action", then "Running the action" while it runs, and "Action executed" or "Action failed" once it completes, as the icon turns to a check or a cross. For ``workshop:copy``, ``workshop:copy-and-edit`` and ``files:copy-file``, which copy to the paste buffer, it says "Copy to the clipboard". For ``section:begin``, it says "Show the section" while the section is collapsed and "Hide the section" while it is expanded.
+
+An action executing a command in a terminal also has a copy icon, left of its own icon. This holds for ``terminal:execute`` and ``terminal:execute-all``, and for the original ``execute``, ``execute-1``, ``execute-2``, ``execute-3`` and ``execute-all`` annotations. Clicking on the copy icon copies the command to the paste buffer without executing it, and for a moment its tooltip says "Copied" and the icon shows a check.
+
+An action which sets ``description`` has no copy icon, since the description hides the command. No other action has one, including ``terminal:input``, ``editor:execute-command`` and the editor actions which insert text into a file.
+
+The icons can be reached with the ``Tab`` key and used with the ``Enter`` or ``Space`` key, and screen readers announce each by the text of its tooltip. The end of a section, and an action which takes its input from a form, such as ``examiner:execute-test`` with ``inputs`` or ``files:upload-file``, keep a plain icon, since a click on them does nothing.
+
+A click anywhere else on the action still triggers it, and holding down shift while clicking on the action copies the text the action shows to the paste buffer.
+
+A ``workshop-instructions.css`` file of a theme can style the buttons through the ``clickable-action__copy`` and ``clickable-action__run`` classes, while the icon of the action keeps its ``clickable-action__icon`` class inside the button.
+
 (clickable-actions-for-the-dashboard)=
 Clickable actions for the dashboard
 -----------------------------------
@@ -1118,6 +1136,8 @@ The ``title`` should be set to the text you want included in the banner for the 
 
 A clickable action will only be shown for the beginning of the section and that for the end will always be hidden. Clicking on the action for the beginning will expand the section. The section can be collapsed again by clicking on the action.
 
+The chevron at the right of the banner points down while the section is collapsed and up while it is expanded. It is a button which expands or collapses the section as a click on the action does, and its tooltip says which it will do.
+
 If desired, it is possible to create nested sections but you should name the action blocks for the beginning and end so they can be correctly matched.
 
 ~~~
@@ -1373,6 +1393,8 @@ description: Description
 The banner of the action block in this case would be displayed as "Prefix: Title", with the body showing "Description".
 
 Note that the description will always be displayed as pre-formatted text style within the rendered page.
+
+Note that setting ``description`` on ``terminal:execute`` or ``terminal:execute-all`` also removes the copy icon of the action. This is because the command is no longer shown.
 
 Escaping of code block content
 ------------------------------

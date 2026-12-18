@@ -86,7 +86,7 @@ Each role token below says what follows it, and the value each of those elements
 * ``--educates-color-on-accent`` - The text on the accent, as on the primary buttons, the selected tab and the step of the current page, ``#fff``.
 * ``--educates-color-accent-soft`` - A pale shade of the accent, which sets ``--bs-primary-bg-subtle``, ``#cfe2ff``. It is also the background of the header of clickable actions, ``lightskyblue``, and of notes, ``#e2f0f7``, through their component tokens.
 * ``--educates-color-header`` - The bar of the instructions, the backdrops of the dashboard's dialogs and the cover shown while a workshop session starts. Without it they take the accent, which is ``#0d6efd`` for the bar and ``#007bff`` for the backdrops and the cover.
-* ``--educates-color-on-header`` - The icons and text on the header, ``#fff``, and the spinner of the cover.
+* ``--educates-color-on-header`` - The icons and text on the header, ``#fff``, such as the titles in the bar of the instructions, and the spinner of the cover.
 * ``--educates-font-sans`` - The font of the pages, which sets ``--bs-font-sans-serif``, Bootstrap's system font stack.
 * ``--educates-font-heading`` - The font of headings. Without it, headings take the font of the pages.
 * ``--educates-radius-card`` - The corners of cards, which sets ``--bs-border-radius-lg``, ``0.5rem``, as in the dialogs. It is also the corners of the instructions' page and of admonitions, ``0``, of images, ``4px``, and of the top of the table of contents, ``12px``.
@@ -184,11 +184,28 @@ The terminal page the workshop user opens with Open Terminal in the menu of the 
 
 Note that the font of the terminals is that of Educates, and a theme cannot change it.
 
+(styling-the-classes-of-the-pages)=
 Styling the classes of the pages
 --------------------------------
 
 A theme can style the pages by their classes and element IDs as well. Its files are loaded after the pages' own styles, so a rule as specific as the one it overrides wins over the colour the tokens give. For example, a rule on ``.clickable-action__header`` sets the header of every clickable action which has not run.
 
 The bar of the instructions keeps Bootstrap's ``bg-primary`` class, and its colour from the tokens is set with ``!important`` to override that class. A theme's rule on the bar with ``!important``, such as one for ``.header.page-navbar.bg-primary``, still wins over it.
+
+The bar of the instructions shows the title of the workshop and, once the heading of the page has scrolled out of sight, the title of the page, as [Titles in the bar of the instructions](titles-in-the-bar-of-the-instructions) describes. Each has a class of its own, so that a theme whose header carries its own branding can hide either:
+
+* ``header-titles`` - Both titles.
+* ``header-workshop-title`` - The title of the workshop.
+* ``header-page-title`` - The title of the page, with the separator before it.
+* ``header-title-separator`` - The separator between the titles, inside ``header-page-title``.
+
+For example, to show only the title of the page, hide the title of the workshop and the separator.
+
+```css
+.header-workshop-title,
+.header-title-separator {
+  display: none;
+}
+```
 
 Note that the classes and element IDs of the pages are not part of the theme contract, and can change between releases. A theme which does what it needs through the tokens needs no change when the markup of the pages changes.

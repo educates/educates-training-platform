@@ -8,6 +8,20 @@ If using images in pages, and using single files with ``.md`` extension, the ima
 
 If the instructions of a workshop were written for the classic renderer, which Educates no longer supports, they need to be converted as described in [converting a classic workshop to Hugo](converting-a-classic-workshop).
 
+(titles-in-the-bar-of-the-instructions)=
+Titles in the bar of the instructions
+-------------------------------------
+
+The bar at the top of the workshop instructions shows the title of the workshop right of the home button. This is the ``title`` of the workshop definition, or the ``title`` of the selected pathway when it gives one, the same title the table of contents shows.
+
+When the workshop user scrolls down a page until its heading is out of sight under the bar, the title of the page fades in after the title of the workshop. As soon as any of the heading shows again, the title of the page leaves the bar.
+
+The title of the page is the name the table of contents gives it. This is the ``title`` of the entry for the page under ``pathways.modules`` in ``workshop/config.yaml``, or else the ``title`` in the front matter of the page. A page with neither has no heading, so the bar shows its path, as the table of contents does, from the start.
+
+When the instructions are narrow, the title of the page is cut short first, and is not shown when the bar is narrower than 420 pixels. The title of the workshop is then cut short. Resting the pointer on the titles shows both in full.
+
+A theme can hide either title, as [Styling the classes of the pages](styling-the-classes-of-the-pages) describes.
+
 Annotation of executable commands
 ---------------------------------
 

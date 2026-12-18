@@ -254,6 +254,12 @@ New Features
   images. Its progress is reported on the `ImagesPrePulled` condition. For more
   details see [Pre-pulling workshop images](pre-pulling-workshop-images).
 
+* Added the title of the workshop to the bar at the top of the workshop
+  instructions, right of the home button. Once the heading of a page scrolls
+  out of sight, the bar also shows the title of the page. For more details see
+  [Titles in the bar of the
+  instructions](titles-in-the-bar-of-the-instructions).
+
 * Added a button at the start of the workshop dashboard tabs for collapsing the
   panel holding the workshop instructions out of the way, and for expanding it
   again. For more details see [Workshop instructions

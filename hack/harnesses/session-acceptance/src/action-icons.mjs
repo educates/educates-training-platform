@@ -2,7 +2,7 @@
 // actions have the copy icon, what it puts on the clipboard, the tooltips the
 // icons show, and that an action's own icon runs it.
 
-import { settledInstructionsFrame } from "./browser.mjs";
+import { loadInstructionPage } from "./browser.mjs";
 import { sleep } from "./timing.mjs";
 import { isPlainObject } from "./validation.mjs";
 
@@ -191,7 +191,7 @@ export async function checkActionIcons(page, checks, log) {
   for (const check of checks) {
     const result = { page: check.page, copyIcons: { expected: check.copy.map((c) => c.title), observed: [] }, copies: [], tooltips: [], runs: [], sections: [] };
     try {
-      let frame = await loadPage(page, check.page, { fresh: true });
+      let frame = await loadInstructionPage(page, check.page, { fresh: true });
       await installCopyObserver(frame);
       result.copyIcons.observed = await frame.$$eval(".clickable-action", (els) =>
         els.filter((el) => el.querySelector(".clickable-action__header > .clickable-action__copy")).map((el) => el.querySelector(".clickable-action__title").textContent.trim()),
@@ -201,7 +201,7 @@ export async function checkActionIcons(page, checks, log) {
       for (const title of check.sections) result.sections.push({ title, observed: await observe(frame, title, showSection) });
       for (const title of check.run) result.runs.push({ title, observed: await observe(frame, title, runWithIcon) });
       if (result.runs.length) {
-        frame = await loadPage(page, check.page, { fresh: false });
+        frame = await loadInstructionPage(page, check.page, { fresh: false });
         for (const r of result.runs) {
           if (r.observed.error) continue;
           const restored = await observe(frame, r.title, hoverIcon);
@@ -215,30 +215,6 @@ export async function checkActionIcons(page, checks, log) {
     results.push(result);
   }
   return results;
-}
-
-// loadPage loads the instruction page slug into the dashboard's
-// instructions, clearing first, when fresh, the state the instructions keep
-// in the browser tab's session storage, and returns its frame once its
-// scripts have run.
-async function loadPage(page, slug, { fresh }) {
-  const { frame } = await settledInstructionsFrame(page);
-  if (!frame) throw new Error("the dashboard shows no instructions");
-  await frame.evaluate((clear) => {
-    if (clear) sessionStorage.clear();
-    window.sessionAcceptanceLeaving = true;
-  }, fresh);
-  await page.evaluate((s) => {
-    document.querySelector("#workshop-iframe").src = `/workshop/content/${s}/`;
-  }, slug);
-  for (let i = 0; i < 60; i++) {
-    await sleep(1000);
-    const { frame: loaded, slug: shown } = await settledInstructionsFrame(page);
-    if (!loaded || shown !== slug) continue;
-    const ready = await loaded.evaluate(() => !window.sessionAcceptanceLeaving && document.readyState === "complete").catch(() => false);
-    if (ready) return loaded;
-  }
-  throw new Error(`the instructions did not load ${slug}`);
 }
 
 // observe finds the action of a title on the page and observes it with

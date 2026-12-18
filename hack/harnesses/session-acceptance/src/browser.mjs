@@ -161,6 +161,30 @@ export async function settledInstructionsFrame(page) {
   return { frame: null, slug: null };
 }
 
+// loadInstructionPage loads the instruction page slug into the dashboard's
+// instructions, clearing first, when fresh, the state the instructions keep
+// in the browser tab's session storage, and returns its frame once its
+// scripts have run.
+export async function loadInstructionPage(page, slug, { fresh }) {
+  const { frame } = await settledInstructionsFrame(page);
+  if (!frame) throw new Error("the dashboard shows no instructions");
+  await frame.evaluate((clear) => {
+    if (clear) sessionStorage.clear();
+    window.sessionAcceptanceLeaving = true;
+  }, fresh);
+  await page.evaluate((s) => {
+    document.querySelector("#workshop-iframe").src = `/workshop/content/${s}/`;
+  }, slug);
+  for (let i = 0; i < 60; i++) {
+    await sleep(1000);
+    const { frame: loaded, slug: shown } = await settledInstructionsFrame(page);
+    if (!loaded || shown !== slug) continue;
+    const ready = await loaded.evaluate(() => !window.sessionAcceptanceLeaving && document.readyState === "complete").catch(() => false);
+    if (ready) return loaded;
+  }
+  throw new Error(`the instructions did not load ${slug}`);
+}
+
 // terminalLines returns the lines each terminal shows, and where it read
 // them. It reads the whole lines of each terminal's active buffer,
 // scrollback included, from the xterm terminals the dashboard's script

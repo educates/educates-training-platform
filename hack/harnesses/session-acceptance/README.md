@@ -37,7 +37,9 @@ For each fixture workshop, the harness takes these steps in order:
   terminals show, as [the terminal lines](#the-terminal-lines) describes, and
   reports each that looks like an error. It records the result each action
   shows when the walk leaves its page, and checks that the workshop dashboard
-  serves the web site theme.
+  serves the web site theme, and that the dashboard and the instructions
+  follow the theme's tokens, as [the web site theme](#the-web-site-theme)
+  describes.
 * When the fixture asks for it, it sends HTTP probes from this host or from a
   page of the session after an instruction page or at the end of the walk, as
   [the probes](#the-probes) describes, and checks that the terminals showed the
@@ -66,8 +68,9 @@ It then removes the web site theme and the mirror, and puts back what it changed
 in the platform's custom resources for them.
 
 A fixture passes when the portal and the workshop dashboard served the web site
-theme, and its walk reached the last instruction page with every action clicked
-and no terminal errors. Depending on the fixture, it also has to meet these
+theme, the dashboard and the instructions followed its tokens, and its walk
+reached the last instruction page with every action clicked and no terminal
+errors. Depending on the fixture, it also has to meet these
 conditions:
 
 * For the SSH fixture, the tunnel connected.
@@ -571,6 +574,27 @@ copy an earlier run left can't pass. For each fixture the harness fetches
 `/static/theme/workshop-dashboard.css` in the dashboard's page. It checks that
 each holds the marker and that the page applied it, by the property's value on
 its root element.
+
+The theme also sets the tokens through which a theme styles the dashboard and
+the instructions, and styles Educates' own classes, as a theme written for
+those classes does. After the walk, the harness reads the computed colour of an
+element in the dashboard and in its instructions' frame for each, and checks
+it is the one the theme gives:
+
+* The role token `--educates-color-accent`, set in both style sheets, colours
+  the confirm button of the dialog for terminating the session and the step of
+  the current page in the table of contents.
+* The component token `--educates-page-background`, set in
+  `workshop-instructions.css`, colours the instructions' page. The steps of the
+  other pages in the table of contents, which take the surface role token the
+  page's token defaults to, keep their own colour.
+* A rule on `div#terminate-session-dialog` in `workshop-dashboard.css`, and one
+  on `.header.page-navbar.bg-primary` with `!important` in
+  `workshop-instructions.css`, colour the dialog's backdrop and the
+  instructions' bar, which would otherwise take the accent.
+
+A 3.x install's style sheets read no token, so the harness checks the tokens
+only on version 4.
 
 Changing `spec.themes` upgrades the session-manager chart, which the operator
 does in a few seconds while the session manager keeps running. At the end the

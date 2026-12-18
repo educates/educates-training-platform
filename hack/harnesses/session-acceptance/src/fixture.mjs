@@ -10,6 +10,7 @@ import { copyPasteProblems, runCopyPaste } from "./copypaste.mjs";
 import { workshopName } from "./portal.mjs";
 import { fixtureProbes, probeChecks, probeProblems, probeSender, sendFromHost, sendFromSession } from "./probes.mjs";
 import { expectedLineChecks, expectedLineProblems } from "./terminal.mjs";
+import { terminalThemeStep } from "./terminal-theme.mjs";
 import { DASHBOARD_STYLESHEET, PORTAL_STYLESHEET, checkTheme, themeOutcome } from "./theme.mjs";
 import { sleep } from "./timing.mjs";
 import { websocketChecks, websocketProblems } from "./websockets.mjs";
@@ -198,6 +199,8 @@ export async function runFixture(h, fixture) {
       const passed = result.probes.filter((p) => p.passed).length;
       say(`${passed} of ${result.probes.length} probes answered as expected`);
     }
+
+    await terminalThemeStep({ platform: h.cluster.platform, page, result, log });
 
     // The walk leaves the page on the dashboard, served from the session's
     // environment, whose namespace holds its copy of the theme.

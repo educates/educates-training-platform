@@ -25,7 +25,10 @@ export interface ColorModeState {
     icon: string
 }
 
-const CHOICE_ICONS: { [choice in ColorModeChoice]: string } = {
+// The Font Awesome icon of each choice, which the menu's button shows for the
+// choice in force and the menu shows by each item.
+
+export const COLOR_MODE_ICONS: { readonly [choice in ColorModeChoice]: string } = {
     light: "fa-sun",
     dark: "fa-moon",
     system: "fa-circle-half-stroke",
@@ -61,7 +64,7 @@ export function resolve_color_mode(declared: string, stored: string | undefined,
     let modes = declared_color_modes(declared)
 
     if (modes.length == 1)
-        return { mode: modes[0], choice: modes[0], menu: false, icon: CHOICE_ICONS[modes[0]] }
+        return { mode: modes[0], choice: modes[0], menu: false, icon: COLOR_MODE_ICONS[modes[0]] }
 
     let choice: ColorModeChoice = color_mode_choice(stored) ?? "system"
 
@@ -71,7 +74,7 @@ export function resolve_color_mode(declared: string, stored: string | undefined,
         mode: mode,
         choice: choice,
         menu: true,
-        icon: CHOICE_ICONS[choice],
+        icon: COLOR_MODE_ICONS[choice],
     }
 }
 

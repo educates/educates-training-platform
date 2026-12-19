@@ -14,7 +14,7 @@ import { CountdownDisplay, SessionCountdown, format_countdown } from "./countdow
 
 import { TerminalAppearance, terminal_appearance } from "./terminal-theme"
 
-import { ColorModeChoice, color_mode_choice, color_mode_cookie, color_mode_from_cookies } from "./color-mode"
+import { COLOR_MODE_ICONS, ColorModeChoice, color_mode_choice, color_mode_cookie, color_mode_from_cookies } from "./color-mode"
 
 import { SYSTEM_PREFERS_DARK, page_color_mode, set_color_mode } from "./color-mode-page"
 
@@ -2119,6 +2119,15 @@ class Dashboard {
     private setup_color_modes() {
         this.color_mode_choice = color_mode_from_cookies(document.cookie)
 
+        // Each item of the menu shows the icon of its choice.
+
+        $("#color-mode-menu [data-color-mode]").each((index: number, item: HTMLElement) => {
+            let choice = color_mode_choice($(item).data("color-mode"))
+
+            if (choice)
+                $(item).find(".color-mode-icon").addClass(COLOR_MODE_ICONS[choice])
+        })
+
         $("#color-mode-menu [data-color-mode]").on("click", (event) => {
             let choice = color_mode_choice($(event.currentTarget).data("color-mode"))
 
@@ -2189,7 +2198,7 @@ class Dashboard {
         $("#color-mode-menu").toggleClass("d-none", !state.menu)
 
         $("#color-mode-button>.fa")
-            .removeClass("fa-sun fa-moon fa-circle-half-stroke")
+            .removeClass(Object.values(COLOR_MODE_ICONS).join(" "))
             .addClass(state.icon)
 
         $("#color-mode-menu [data-color-mode]").each((index: number, item: HTMLElement) => {

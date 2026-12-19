@@ -7,6 +7,7 @@ import { colorModeLines, colorModeProblems, colorModeStyles, luminance, readColo
 function menu(choice, icon) {
   return {
     shown: true,
+    open: false,
     between: true,
     tooltip: "Light or dark mode",
     label: "Light or dark mode",
@@ -336,4 +337,17 @@ test("the website theme declares light and dark modes in both style sheets, and 
   for (const css of [styles.dashboard, styles.instructions]) assert.match(css, /^:root \{ --educates-color-modes: light dark; \}$/m);
   assert.match(styles.dashboard, /\[data-bs-theme="dark"\] \{\n  --educates-terminal-background: #002b36;\n/);
   assert.match(styles.instructions, /\[data-bs-theme="dark"\] \{ --educates-page-background: #1d1430; \}/);
+});
+
+test("a menu left open once an item is chosen is a problem, as is a menu open before any choice", () => {
+  const check = asExpected();
+  check.start.menu.open = true;
+  check.dark.menu.open = true;
+  check.light.menu.open = true;
+
+  assert.deepEqual(colorModeProblems(check), [
+    "colour modes: the menu is open at the start, before anything was chosen",
+    "colour modes: the menu stays open once Dark was chosen",
+    "colour modes: the menu stays open once Light was chosen",
+  ]);
 });

@@ -96,6 +96,7 @@ export function colorModeProblems(check) {
 // menuProblems says how the menu differs from one showing choice, when.
 function menuProblems(menu, choice, when) {
   const problems = [];
+  if (menu.open) problems.push(`the menu is open ${when}, before anything was chosen`);
   if (!menu.between) problems.push("the menu is not between the refresh and full screen buttons");
   if (menu.tooltip !== TOOLTIP) problems.push(`the menu's button shows the tooltip ${JSON.stringify(menu.tooltip)}, not ${JSON.stringify(TOOLTIP)}`);
   if (menu.label !== TOOLTIP) problems.push(`the menu's button has the label ${JSON.stringify(menu.label)}, not ${JSON.stringify(TOOLTIP)}`);
@@ -113,12 +114,19 @@ function choiceProblems(menu, choice, when) {
   return problems;
 }
 
+// chosenProblems says how the menu, once choice was chosen from it, differs
+// from a closed menu showing that choice.
+function chosenProblems(menu, choice) {
+  const when = `once ${ITEMS.find((i) => i.toLowerCase() === choice)} was chosen`;
+  return [...(menu.open ? [`the menu stays open ${when}`] : []), ...choiceProblems(menu, choice, when)];
+}
+
 // darkProblems says what, once Dark was chosen, was not dark, and how the
 // cookie storing the choice was not as the protocol needs.
 function darkProblems(check) {
   const dark = check.dark;
   const when = "once Dark was chosen";
-  const problems = [...choiceProblems(dark.menu, "dark", when), ...modeProblems(dark, "dark", when), ...cookieProblems(check)];
+  const problems = [...chosenProblems(dark.menu, "dark"), ...modeProblems(dark, "dark", when), ...cookieProblems(check)];
   for (const c of dark.colours) problems.push(...colourProblems(c));
   if (dark.accent !== check.start.accent) {
     problems.push(`the accent the website theme sets on :root alone is ${dark.accent} in dark mode, not its light value, ${check.start.accent}`);
@@ -159,7 +167,7 @@ function systemProblems(system) {
   const toDark = "in System once the system came to prefer dark";
   const toLight = "in System once the system came back to prefer light";
   return [
-    ...choiceProblems(system.menu, "system", "once System was chosen"),
+    ...chosenProblems(system.menu, "system"),
     ...modeProblems(system.dark, "dark", toDark),
     ...darkTerminalProblems(system.dark.terminals, toDark),
     ...modeProblems(system.light, "light", toLight),
@@ -170,7 +178,7 @@ function systemProblems(system) {
 // lightProblems says what, once Light was chosen, was not light.
 function lightProblems(light) {
   const when = "once Light was chosen";
-  return [...choiceProblems(light.menu, "light", when), ...modeProblems(light, "light", when), ...lightTerminalProblems(light.terminals, when)];
+  return [...chosenProblems(light.menu, "light"), ...modeProblems(light, "light", when), ...lightTerminalProblems(light.terminals, when)];
 }
 
 // darkTerminalProblems says how each terminal of a page, in dark mode, lacks
@@ -313,10 +321,10 @@ const DARK_ELEMENTS = [
   { page: "instructions", element: "clickable action's body", selector: ".clickable-action__body", text: true },
 ];
 
-// readMenu reads the dashboard's colour mode menu: whether it shows, whether
-// its button sits between the refresh and full screen buttons of the bar,
-// the tooltip Bootstrap gives the button, its label and icon, and each item
-// with whether it is checked, for screen readers and by the check it shows.
+// readMenu reads the dashboard's colour mode menu: whether it shows and
+// whether it is open, whether its button sits between the refresh and full
+// screen buttons of the bar, the button's label and icon, and each item with
+// whether it is checked, for screen readers and by the check it shows.
 function readMenu(page) {
   return page.evaluate((icons) => {
     const menu = document.getElementById("color-mode-menu");
@@ -326,8 +334,8 @@ function readMenu(page) {
     const at = bar.indexOf("color-mode-button");
     return {
       shown: true,
+      open: button.getAttribute("aria-expanded") === "true" || !!menu.querySelector(".dropdown-menu.show"),
       between: bar[at - 1] === "refresh-button" && bar[at + 1] === "fullscreen-button",
-      tooltip: button.getAttribute("data-bs-original-title"),
       label: button.getAttribute("aria-label"),
       icon: [...(button.querySelector(".fa")?.classList ?? [])].find((c) => icons.includes(c)) ?? null,
       items: [...menu.querySelectorAll("[data-color-mode]")].map((item) => ({
@@ -338,6 +346,19 @@ function readMenu(page) {
       })),
     };
   }, Object.values(ICONS));
+}
+
+// readTooltip rests the pointer on the menu's button, and returns the text
+// of the tooltip shown once Bootstrap's delay has passed and the tooltip of
+// any button the pointer rested on before has faded, or null for none. It
+// then moves the pointer onto the terminals, away from the bar.
+async function readTooltip(page) {
+  await page.hover("#color-mode-button");
+  await sleep(1000);
+  const tooltip = await page.evaluate(() => [...document.querySelectorAll(".tooltip.show .tooltip-inner")].map((t) => t.textContent).pop() ?? null);
+  await page.mouse.move(1000, 600);
+  await sleep(400);
+  return tooltip;
 }
 
 // readModes reads the mode of the dashboard and of the instructions in its
@@ -387,6 +408,8 @@ async function choose(page, mode) {
   await page.click("#color-mode-button");
   const item = `#color-mode-menu .dropdown-menu.show [data-color-mode="${mode}"]`;
   await page.waitForSelector(item, { visible: true, timeout: 5000 });
+  await page.hover(item);
+  await sleep(200);
   await page.click(item);
   await sleep(1000);
 }
@@ -496,6 +519,7 @@ export async function checkColorModes({ page, slug, portal, environment, newPage
     await sleep(1000);
     check.start = { menu: await readMenu(page), ...(await readModes(page)) };
     if (!check.start.menu.shown) return check;
+    check.start.menu.tooltip = await readTooltip(page);
 
     await choose(page, "dark");
     check.dark = {

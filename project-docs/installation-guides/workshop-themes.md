@@ -196,7 +196,7 @@ Note that the font of the terminals is that of Educates, and a theme cannot chan
 Light and dark modes
 --------------------
 
-A theme can offer the workshop user a dark mode as well as a light one. To do so, declare the modes the theme supports with ``--educates-color-modes`` on ``:root`` in both ``workshop-dashboard.css`` and ``workshop-instructions.css``.
+A theme can offer the workshop user a dark mode as well as a light one. To do so, declare the modes the theme supports with ``--educates-color-modes`` on ``:root`` in both ``workshop-dashboard.css`` and ``workshop-instructions.css``. To offer the modes on the pages of the training portal too, declare them in ``training-portal.css`` as well.
 
 ```css
 :root {
@@ -204,9 +204,9 @@ A theme can offer the workshop user a dark mode as well as a light one. To do so
 }
 ```
 
-A value of ``light dark`` lets the workshop user choose Light, Dark or System from a menu in the bar of the workshop dashboard, as [Choosing light or dark mode](choosing-light-or-dark-mode) describes. A value of ``dark`` makes the pages always dark, with no menu. A theme which declares nothing, or ``light``, is light only, with no menu.
+A value of ``light dark`` lets the workshop user choose Light, Dark or System from a menu in the bar of the workshop dashboard, as [Choosing light or dark mode](choosing-light-or-dark-mode) describes, and from the same menu in the bar of the training portal's pages when ``training-portal.css`` declares it. A value of ``dark`` makes the pages always dark, with no menu. A theme which declares nothing, or ``light``, is light only, with no menu.
 
-Note that the declaration has to be in both files. This is because the instructions and the terminal page, when the workshop user opens one in a window of its own, each read it from the one file they load, ``workshop-instructions.css`` or ``workshop-dashboard.css``.
+Note that the declaration has to be in each file. This is because the instructions and the terminal page, when the workshop user opens one in a window of its own, each read it from the one file they load, ``workshop-instructions.css`` or ``workshop-dashboard.css``, as the training portal's pages read it from ``training-portal.css``.
 
 A page in dark mode has its ``data-bs-theme`` attribute set to ``dark``, which Bootstrap's own components follow. A theme gives its dark value for a token under ``[data-bs-theme="dark"]``, beside its light value on ``:root``.
 
@@ -229,7 +229,7 @@ Educates gives its role tokens dark values of its own, and dark values too for t
 
 Be aware that a token which a theme sets on ``:root`` alone keeps that value in dark mode too. This is because the theme's rule on ``:root`` comes after Educates' dark values and is as specific as they are. A theme which offers dark mode therefore gives a dark value for each token it sets.
 
-The role tokens take these values in dark mode:
+The role tokens take these values in dark mode, on the training portal's pages as on the workshop dashboard and the workshop instructions:
 
 * ``--educates-color-background`` - ``#0d1117``.
 * ``--educates-color-surface`` - ``#161b22``.
@@ -287,13 +287,17 @@ The workshop dashboard sets the mode on itself, and on the instructions in its f
 
 The terminals take the colours of the theme again each time the mode changes, which replaces any colours a program in a terminal set.
 
+Each page of the training portal sets its mode before it is first shown too, from the same choice, so a mode the workshop user chooses in the training portal holds in the workshop dashboard, and one chosen in the dashboard holds back in the training portal. The catalogue, its notices, the login and registration pages, the page shown once a workshop session has finished and the cover shown while a workshop session starts all follow the mode. The pages of the training portal's admin site stay light.
+
+Note that the training portal shares the choice with the workshop sessions only when its host name is under the ingress domain of the install, as it is unless ``portal.ingress.hostname`` gives it a domain of its own. This is because the choice is kept in a cookie on the ingress domain.
+
 Note that the instructions rendered outside a workshop session, such as by ``educates workshop render``, are always light.
 
 (educates-default-theme)=
 Educates' default theme
 -----------------------
 
-Educates' default theme offers light, dark and system modes, so a training portal using it shows the workshop user the menu of modes in the bar of the workshop dashboard. Its pages keep Educates' own values for the theme tokens in each mode.
+Educates' default theme offers light, dark and system modes, so a training portal using it shows the workshop user the menu of modes in the bar of its own pages and of the workshop dashboard. Its pages keep Educates' own values for the theme tokens in each mode.
 
 Its terminals are dark text on white in light mode. In dark mode they take the dark navy of Educates' dark pages, the dark values of the terminal tokens which [Light and dark modes](workshop-theme-color-modes) lists, so that a terminal matches the page around it.
 
@@ -329,7 +333,7 @@ The terminal tokens of Educates' default theme take these values in light mode. 
 
 Note that a theme of your own does not start from Educates' default theme. It is light only, with terminals white text on black, until it declares its modes and sets the terminal tokens.
 
-If you install the runtime chart without the operator, as [Installing the runtime chart without the operator](helm-based-installation-runtime-chart) describes, you can add CSS to Educates' default theme with the ``session-manager.websiteStyling.inline`` values of the chart. The ``style`` values of ``workshopDashboard`` and ``workshopInstructions`` follow Educates' defaults in the ``workshop-dashboard.css`` and ``workshop-instructions.css`` files of the theme, so the CSS adds to the defaults rather than replacing them.
+If you install the runtime chart without the operator, as [Installing the runtime chart without the operator](helm-based-installation-runtime-chart) describes, you can add CSS to Educates' default theme with the ``session-manager.websiteStyling.inline`` values of the chart. The ``style`` values of ``workshopDashboard``, ``workshopInstructions`` and ``trainingPortal`` follow Educates' defaults in the ``workshop-dashboard.css``, ``workshop-instructions.css`` and ``training-portal.css`` files of the theme, so the CSS adds to the defaults rather than replacing them.
 
 ```yaml
 session-manager:
@@ -348,7 +352,7 @@ session-manager:
           }
 ```
 
-This will give the workshop dashboard and the workshop instructions a brown accent, and the terminals a font size of 14 pixels, while they keep the modes and the terminal colours of Educates' default theme. The ``style`` value of ``trainingPortal`` is the whole of the ``training-portal.css`` file, as Educates' default theme has no CSS of its own for the training portal.
+This will give the workshop dashboard and the workshop instructions a brown accent, and the terminals a font size of 14 pixels, while they keep the modes and the terminal colours of Educates' default theme. To give the training portal's pages the same accent, set it in the ``style`` value of ``trainingPortal`` too.
 
 Be aware that a token which the CSS sets on ``:root`` alone keeps that value in dark mode too, as it does for any theme. To change a colour of the terminals in both modes, set it on ``:root`` and give its dark value under ``[data-bs-theme="dark"]``.
 

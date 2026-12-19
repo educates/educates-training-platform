@@ -41,7 +41,8 @@ and its alerts, login, registration, the finished page and the cover the
 session page shows while a session starts. A theme sets them in its
 ``training-portal.css``, which every portal page loads after Educates' portal
 stylesheet. That stylesheet declares the role tokens with the dashboard's
-light values and maps them onto Bootstrap's variables as the dashboard does,
+light and dark values and maps them onto Bootstrap's variables as the
+dashboard does,
 so that one palette styles the portal and its workshops. The portal uses
 Bootstrap 5.3.2, the dashboard's version, whose components read those
 variables. Its bar at the top of the pages and its cover take the header
@@ -70,6 +71,16 @@ Educates' dark one, so a theme which opts in gives a dark value under
 ``[data-bs-theme="dark"]`` for each token it sets, the terminal's included.
 The default theme which the session-manager chart renders declares ``light
 dark``, and sets the terminal tokens in both modes.
+
+A theme declares the portal's modes in its ``training-portal.css`` the same
+way. The portal's navbar then shows the dashboard's menu, and each portal page
+sets its mode before its first paint from the same cookie on the ingress
+domain, so that a choice made in the portal holds in the dashboard and back.
+The portal builds its image from ``training-portal/`` alone, with no
+JavaScript build, so the gateway's build bundles the colour mode code for it
+from the dashboard's own sources, and the portal commits the bundle beside its
+vendored Bootstrap, which ``make test-workshop-gateway`` checks against a
+fresh build. The default theme declares ``light dark`` for the portal too.
 
 Until now a theme could style the dashboard and instructions only by
 overriding Educates' own selectors, a contract nobody documented, which

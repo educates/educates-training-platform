@@ -314,6 +314,14 @@ This will install the dependencies of the workshop gateway from its lock file, i
 
 The tests are in the `test` directory of the workshop gateway, outside of `src`, so that they are not compiled into the `build` directory the workshop gateway runs from. They test code of the workshop dashboard which does not need a browser, such as the countdown of the time remaining in a workshop session in `src/frontend/scripts/countdown.ts`, which is given the clock, the requests to the training portal and the page as functions that a test can stand in for.
 
+The build of the workshop gateway also bundles the colour mode code of the training portal's pages, from the colour mode sources the workshop dashboard uses, into `build/training-portal/educates-color-mode.js`. The training portal builds its image from `training-portal` alone, so it commits a copy of the bundle as `training-portal/src/project/static/scripts/educates-color-mode.js`. After the tests, `make test-workshop-gateway` builds the workshop gateway and fails if the committed copy differs from the fresh bundle.
+
+If you change the colour mode sources, you can update the committed copy by running:
+
+```
+make update-training-portal-color-mode
+```
+
 Cleaning up available storage space
 -----------------------------------
 

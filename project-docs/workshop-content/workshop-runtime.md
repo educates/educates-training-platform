@@ -135,7 +135,7 @@ When the theme of the training portal offers a dark mode, as Educates' default t
 
 System, the choice until the workshop user makes another, follows the light or dark preference of the operating system, and switches when it does. The bar, the dialogs, the instructions and the terminals of the dashboard all follow the mode, as do the instructions and the terminal page opened in a window of their own from the dashboard's menu.
 
-The choice is kept in a cookie on the ingress domain of the Educates install, so it holds in every workshop session of that install which the workshop user opens in the same browser. Note that when a training portal on another site embeds the dashboard, a browser which blocks the cookies of an embedded site keeps the choice only while the dashboard stays open.
+The choice is kept in a cookie on the ingress domain of the Educates install, so it holds in every workshop session of that install which the workshop user opens in the same browser. When the theme offers the modes on the pages of the training portal too, as Educates' default theme does, the bar of those pages has the same menu, and a choice made there holds in the workshop dashboard, and back. Note that when a training portal on another site embeds the dashboard, a browser which blocks the cookies of an embedded site keeps the choice only while the dashboard stays open.
 
 Going in and out of full screen leaves the colours of the terminals as they are. To show a light terminal in full screen, such as on a projector, choose Light before going to full screen, with a theme which gives the terminals light colours in light mode, as Educates' default theme does.
 

@@ -607,6 +607,11 @@ it is the one the theme gives:
   on `.header.page-navbar.bg-primary` with `!important` in
   `workshop-instructions.css`, colour the dialog's backdrop and the
   instructions' bar, which would otherwise take the accent.
+* Rules on classes of the theme's own, in both style sheets, colour an element
+  with the role tokens `--educates-color-ink` and `--educates-color-line`,
+  which the theme leaves unset. The harness adds an element with each class to
+  the dashboard and to the instructions, and checks it shows the value Educates
+  gives the token, `#212529` or `#dee2e6`.
 
 A 3.x install's style sheets read no token, so the harness checks the tokens
 only on version 4.

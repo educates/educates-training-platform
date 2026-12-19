@@ -4,6 +4,7 @@
 
 import { loadInstructionPage } from "./browser.mjs";
 import { sleep } from "./timing.mjs";
+import { hoverTooltip, waitForTooltip } from "./tooltips.mjs";
 import { isPlainObject } from "./validation.mjs";
 
 const PAGE_KEYS = ["copy", "run", "tooltips", "sections"];
@@ -314,29 +315,6 @@ async function runWithIcon(action) {
 
 function attribute(handle, name) {
   return handle.evaluate((el, n) => el.getAttribute(n), name);
-}
-
-// hoverTooltip rests the pointer on a button and returns the tooltip it
-// shows, which Bootstrap shows half a second after the pointer enters.
-async function hoverTooltip(button) {
-  await button.hover();
-  return waitForTooltip(button, (t) => t !== null, 3000);
-}
-
-// waitForTooltip returns the text of the tooltip a button shows once done
-// says it is the one awaited, or whatever it shows once timeoutMs passes,
-// null for none.
-async function waitForTooltip(button, done, timeoutMs) {
-  const deadline = Date.now() + timeoutMs;
-  for (;;) {
-    const shown = await button.evaluate((b) => {
-      const id = b.getAttribute("aria-describedby");
-      const tip = id ? document.getElementById(id) : null;
-      return tip && tip.classList.contains("show") ? (tip.querySelector(".tooltip-inner")?.textContent ?? null) : null;
-    });
-    if (done(shown) || Date.now() > deadline) return shown;
-    await sleep(100);
-  }
 }
 
 // leave moves the pointer off an action's icons, onto its title, and waits

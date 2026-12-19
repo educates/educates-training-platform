@@ -4,6 +4,7 @@
 
 import { loadInstructionPage } from "./browser.mjs";
 import { sleep } from "./timing.mjs";
+import { hoverTooltip } from "./tooltips.mjs";
 import { isPlainObject } from "./validation.mjs";
 
 const PAGE_KEYS = ["workshop", "page"];
@@ -125,7 +126,7 @@ export async function checkHeaderTitles(page, checks, log) {
       observed.headingOutOfSight = await pageTitleAfter(frame, true);
       await scrollHeadingTo(frame, LAST_OF_HEADING_PX);
       observed.headingBackInView = await pageTitleAfter(frame, false);
-      observed.tooltip = await hoverTooltip(frame, TITLES);
+      observed.tooltip = await titlesTooltip(frame);
       await page.mouse.move(0, 0);
       result.observed = observed;
     } catch (e) {
@@ -214,21 +215,9 @@ function readPageTitle(frame) {
   );
 }
 
-// hoverTooltip rests the pointer on the titles and returns the text of the
-// tooltip they show, which Bootstrap shows half a second after the pointer
-// enters, or null for none.
-async function hoverTooltip(frame, selector) {
-  const el = await frame.$(selector);
-  if (!el) return null;
-  await el.hover();
-  const deadline = Date.now() + 3000;
-  for (;;) {
-    const shown = await el.evaluate((t) => {
-      const id = t.getAttribute("aria-describedby");
-      const tip = id ? document.getElementById(id) : null;
-      return tip && tip.classList.contains("show") ? (tip.querySelector(".tooltip-inner")?.textContent ?? null) : null;
-    });
-    if (shown !== null || Date.now() > deadline) return shown;
-    await sleep(100);
-  }
+// titlesTooltip rests the pointer on the titles and returns the text of the
+// tooltip they show, or null for none.
+async function titlesTooltip(frame) {
+  const el = await frame.$(TITLES);
+  return el ? hoverTooltip(el) : null;
 }

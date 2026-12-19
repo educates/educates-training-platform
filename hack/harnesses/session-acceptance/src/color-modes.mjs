@@ -377,8 +377,13 @@ function readColours(page) {
 }
 
 // choose opens the menu and chooses mode, as the workshop user does, and
-// waits for the instructions and the terminals to follow.
+// waits for the instructions and the terminals to follow. The pointer moves
+// onto the menu's button first, and waits there for the tooltip of a button
+// it rested on before, such as the full screen button's, which can show over
+// the menu's button, to fade.
 async function choose(page, mode) {
+  await page.hover("#color-mode-button");
+  await sleep(400);
   await page.click("#color-mode-button");
   const item = `#color-mode-menu .dropdown-menu.show [data-color-mode="${mode}"]`;
   await page.waitForSelector(item, { visible: true, timeout: 5000 });

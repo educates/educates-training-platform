@@ -596,6 +596,15 @@ button#header-next-page {
     background-color: var(--educates-code-block-background);
 }
 
+/* A code block Hugo highlights, one whose fence names its language, takes
+   the colours its highlighting style sets on the block, so that its text
+   reads on the style's own background. */
+
+.page-content .highlight pre code {
+    color: inherit;
+    background-color: transparent;
+}
+
 .page-content .page-meta {
     margin-top: 25px;
     font-size: 85%;

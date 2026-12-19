@@ -60,10 +60,10 @@ A theme sets the theme tokens on ``:root`` in its ``workshop-dashboard.css`` fil
 
 ```css
 :root {
-  --educates-color-accent: #7b33ea;
-  --educates-color-header: #12012a;
+  --educates-color-accent: #a0522d;
+  --educates-color-header: #2f4f4f;
   --educates-color-on-header: #ffffff;
-  --educates-font-sans: "Figtree", system-ui, sans-serif;
+  --educates-font-sans: "Noto Sans", system-ui, sans-serif;
 }
 ```
 
@@ -80,13 +80,13 @@ Each role token below gives its value in Educates in light mode and says what fo
 
 * ``--educates-color-background`` - The background of the pages and of images in the instructions, ``#fff``, which sets ``--bs-body-bg``. Code and code blocks take it mixed with yellow, through their component tokens.
 * ``--educates-color-surface`` - The background of panels, ``#f8f9fa``, which sets ``--bs-tertiary-bg``. The steps of the table of contents follow it, and the instructions' page through its component token.
-* ``--educates-color-ink`` - The text, ``#212529``, which sets ``--bs-body-color``. It is also the text of the instructions' page and its headings, and of code, code blocks, clickable actions and notes, through their component tokens.
-* ``--educates-color-ink-muted`` - Secondary text, ``rgba(33, 37, 41, 0.75)``, which sets ``--bs-secondary-color``. The table of contents and blockquotes follow it, as do the step count and the table of contents button in the bottom bar of the instructions.
+* ``--educates-color-ink`` - The text, ``#212529``, which sets ``--bs-body-color``. It is also the text of the instructions' page and its headings, and of inline code and the headers of clickable actions, through their component tokens.
+* ``--educates-color-ink-muted`` - Secondary text, ``rgba(33, 37, 41, 0.75)``, which sets ``--bs-secondary-color``. The table of contents and blockquotes follow it, as do the step count and the table of contents button in the bottom bar of the instructions. It is also the text of code blocks and of the bodies of clickable actions in light mode, through their component tokens.
 * ``--educates-color-line`` - Borders, ``#dee2e6``, which sets ``--bs-border-color``. The borders of the instructions' page, images, blockquotes, the terminals and the table of contents button follow it.
-* ``--educates-color-accent`` - The brand colour, which sets ``--bs-primary``. Its value is the colour of ``--bs-primary-rgb``, ``#0d6efd``. The primary buttons, the selected tab of the dashboard and the selected item of a dropdown menu follow it, as do the current page, the step ring and the pulse around the next clickable action in the instructions.
+* ``--educates-color-accent`` - The brand colour, which sets ``--bs-primary``, and whose value is the colour of ``--bs-primary-rgb``, ``#0d6efd``. The primary buttons, the selected tab of the dashboard and the selected item of a dropdown menu follow it, as do the current page, the step ring and the pulse around the next clickable action in the instructions. The headers of clickable actions and the borders and text of notes take it mixed with the background or the text, through their component tokens.
 * ``--educates-color-accent-strong`` - Links and other text in the brand colour, such as the hint shown on the first clickable action. It sets ``--bs-link-color`` to its value and ``--bs-link-hover-color`` to its value mixed with 20 percent of black. Its value is the colour of ``--bs-link-color-rgb``, ``#0d6efd``.
 * ``--educates-color-on-accent`` - The text on the accent, ``#fff``, as on the primary buttons, the selected tab and the step of the current page.
-* ``--educates-color-accent-soft`` - A pale shade of the accent, ``#cfe2ff``, which sets ``--bs-primary-bg-subtle``. It is also the background of the header of clickable actions, and the background and border of notes, through their component tokens.
+* ``--educates-color-accent-soft`` - A pale shade of the accent, which sets ``--bs-primary-bg-subtle``. Its value is the accent mixed with 80 percent of the background, ``#cfe2ff``, so a theme which sets only the accent changes it too. It is also the background of notes, through their component token.
 * ``--educates-color-header`` - The bar of the instructions, the backdrops of the dashboard's dialogs and the cover shown while a workshop session starts. Its value is the accent.
 * ``--educates-color-on-header`` - The icons and text on the header, ``#fff``, such as the titles in the bar of the instructions, and the spinner of the cover.
 * ``--educates-font-sans`` - The font of the pages, Bootstrap's system font stack, which sets ``--bs-font-sans-serif``.
@@ -103,23 +103,23 @@ The accent and the strong accent take their values from the triplets ``--bs-prim
 Component tokens
 ----------------
 
-Each component token below defaults to a role token, or has a colour of its own where no role token fits the element.
+Each component token below defaults to a role token, or to a mix of role tokens, or has a colour of its own where no role token fits the element.
 
 * ``--educates-page-background`` - The background of the instructions' page. Defaults to ``--educates-color-surface``.
 * ``--educates-code-ink`` - The text of inline code. Defaults to ``--educates-color-ink``.
 * ``--educates-code-background`` - The background of inline code. Defaults to ``--educates-color-background`` mixed with 12 percent of yellow, which is ``lightyellow`` on a white background.
-* ``--educates-code-block-ink`` - The text of code blocks. Defaults to ``--educates-color-ink``.
+* ``--educates-code-block-ink`` - The text of code blocks. Defaults to ``--educates-color-ink-muted``.
 * ``--educates-code-block-background`` - The background of code blocks. Defaults to ``--educates-color-background`` mixed with 12 percent of yellow, which is ``lightyellow`` on a white background.
 * ``--educates-action-header-ink`` - The text in the header of a clickable action. Defaults to ``--educates-color-ink``.
-* ``--educates-action-header-background`` - The header of a clickable action which has not run. Defaults to ``--educates-color-accent-soft``.
+* ``--educates-action-header-background`` - The header of a clickable action which has not run. Defaults to ``--educates-color-accent`` mixed with 60 percent of ``--educates-color-background``, ``#9ec5fe``.
 * ``--educates-action-success-background`` - The header of a clickable action which succeeded, ``yellowgreen``.
 * ``--educates-action-running-background`` - The header of a clickable action which is running, ``orange``. It is also the colour of the pulse around a failed clickable action waiting to be run again.
 * ``--educates-action-failure-background`` - The header of a clickable action which failed, ``orangered``.
 * ``--educates-action-body-ink`` - The text of the body of a clickable action. Defaults to ``--educates-code-block-ink``.
 * ``--educates-action-body-background`` - The background of the body of a clickable action, and of its form. Defaults to ``--educates-code-block-background``.
-* ``--educates-admonition-note-ink`` - The text of a note. Defaults to ``--educates-color-ink``.
+* ``--educates-admonition-note-ink`` - The text of a note. Defaults to ``--educates-color-accent`` mixed with 40 percent of ``--educates-color-ink``, ``#1551a8``.
 * ``--educates-admonition-note-background`` - The background of a note. Defaults to ``--educates-color-accent-soft``.
-* ``--educates-admonition-note-line`` - The border of a note. Defaults to ``--educates-color-accent-soft``.
+* ``--educates-admonition-note-line`` - The border of a note. Defaults to ``--educates-color-accent`` mixed with 60 percent of ``--educates-color-background``, ``#9ec5fe``.
 * ``--educates-admonition-warning-ink`` - The text of a warning, ``#7a6032``.
 * ``--educates-admonition-warning-background`` - The background of a warning, ``#fffae5``.
 * ``--educates-admonition-warning-line`` - The border of a warning, ``#fbeed5``.
@@ -209,15 +209,15 @@ A page in dark mode has its ``data-bs-theme`` attribute set to ``dark``, which B
 ```css
 :root {
   --educates-color-modes: light dark;
-  --educates-color-accent: #7b33ea;
+  --educates-color-accent: #a0522d;
   --educates-terminal-background: #fdf6e3;
   --educates-terminal-foreground: #073642;
 }
 
 [data-bs-theme="dark"] {
-  --educates-color-accent: #a477f2;
-  --educates-terminal-background: #1b1530;
-  --educates-terminal-foreground: #e6e1f5;
+  --educates-color-accent: #d2875f;
+  --educates-terminal-background: #1c2626;
+  --educates-terminal-foreground: #e0eeee;
 }
 ```
 
@@ -235,15 +235,16 @@ The role tokens take these values in dark mode:
 * ``--educates-color-accent`` - The colour of ``--bs-primary-rgb``, as in light mode.
 * ``--educates-color-accent-strong`` - The colour of ``--bs-link-color-rgb``, which Bootstrap sets to ``#6ea8fe`` in dark mode. Links take it mixed with 20 percent of white on hover.
 * ``--educates-color-on-accent`` - ``#fff``.
-* ``--educates-color-accent-soft`` - The accent mixed with 80 percent of the background.
+* ``--educates-color-accent-soft`` - The accent mixed with 80 percent of the background, as in light mode.
 * ``--educates-color-header`` - The accent mixed with 65 percent of the background.
 * ``--educates-color-on-header`` - ``#fff``.
 
-The soft accent and the header mix the accent into the background, so a theme which sets only the accent, or its triplet, colours them in dark mode too.
+The soft accent and the header mix the accent into the background, so a theme which sets only the accent, or its triplet, colours them in dark mode too. The component tokens which mix the accent into the background or the text do so in dark mode as well.
 
-The component tokens which have a colour of their own take these values in dark mode, and the others follow their role tokens:
+The component tokens which have a colour of their own, and the text of code blocks, take these values in dark mode, and the others follow their role tokens:
 
 * ``--educates-code-background`` and ``--educates-code-block-background`` - ``--educates-color-background`` mixed with 14 percent of amber, ``#d29922``.
+* ``--educates-code-block-ink`` - ``--educates-color-ink``, since the muted text reads too dimly on the dark code blocks.
 * ``--educates-action-success-background`` - ``#3d5a1a``.
 * ``--educates-action-running-background`` - ``#7a4a00``.
 * ``--educates-action-failure-background`` - ``#7f1d1d``.
@@ -268,7 +269,7 @@ The terminal tokens take these values in dark mode, in place of the defaults of 
 | --educates-terminal-magenta              | #bc8cff                 |
 | --educates-terminal-cyan                 | #39c5cf                 |
 | --educates-terminal-white                | #b1bac4                 |
-| --educates-terminal-bright-black         | #6e7681                 |
+| --educates-terminal-bright-black         | #7d8590                 |
 | --educates-terminal-bright-red           | #ffa198                 |
 | --educates-terminal-bright-green         | #56d364                 |
 | --educates-terminal-bright-yellow        | #e3b341                 |
@@ -292,6 +293,8 @@ Educates' default theme offers light, dark and system modes, so a training porta
 
 Its terminals are dark text on white in light mode. In dark mode they take the dark navy of Educates' dark pages, the dark values of the terminal tokens which [Light and dark modes](workshop-theme-color-modes) lists, so that a terminal matches the page around it.
 
+Each of the sixteen colours of its terminals has a contrast of at least 4.5 to 1 against the background of the terminal, in both modes, except for black in dark mode. Black stays dark, since programs draw it as text on the other colours, such as ``ls`` does for some directories.
+
 The terminal tokens of Educates' default theme take these values in light mode. The font size keeps its default.
 
 ```text
@@ -314,10 +317,10 @@ The terminal tokens of Educates' default theme take these values in light mode. 
 | --educates-terminal-bright-red           | #a40e26                 |
 | --educates-terminal-bright-green         | #1a7f37                 |
 | --educates-terminal-bright-yellow        | #633c01                 |
-| --educates-terminal-bright-blue          | #218bff                 |
-| --educates-terminal-bright-magenta       | #a475f9                 |
-| --educates-terminal-bright-cyan          | #3192aa                 |
-| --educates-terminal-bright-white         | #818b98                 |
+| --educates-terminal-bright-blue          | #0550ae                 |
+| --educates-terminal-bright-magenta       | #6639ba                 |
+| --educates-terminal-bright-cyan          | #1d7f99                 |
+| --educates-terminal-bright-white         | #6e7781                 |
 ```
 
 Note that a theme of your own does not start from Educates' default theme. It is light only, with terminals white text on black, until it declares its modes and sets the terminal tokens.
@@ -331,17 +334,17 @@ session-manager:
       workshopDashboard:
         style: |
           :root {
-            --educates-color-accent: #7b33ea;
+            --educates-color-accent: #a0522d;
             --educates-terminal-font-size: 14px;
           }
       workshopInstructions:
         style: |
           :root {
-            --educates-color-accent: #7b33ea;
+            --educates-color-accent: #a0522d;
           }
 ```
 
-This will give the workshop dashboard and the workshop instructions a purple accent, and the terminals a font size of 14 pixels, while they keep the modes and the terminal colours of Educates' default theme. The ``style`` value of ``trainingPortal`` is the whole of the ``training-portal.css`` file, as Educates gives the training portal's pages no defaults.
+This will give the workshop dashboard and the workshop instructions a brown accent, and the terminals a font size of 14 pixels, while they keep the modes and the terminal colours of Educates' default theme. The ``style`` value of ``trainingPortal`` is the whole of the ``training-portal.css`` file, as Educates gives the training portal's pages no defaults.
 
 Be aware that a token which the CSS sets on ``:root`` alone keeps that value in dark mode too, as it does for any theme. To change a colour of the terminals in both modes, set it on ``:root`` and give its dark value under ``[data-bs-theme="dark"]``.
 
@@ -352,6 +355,8 @@ Styling the classes of the pages
 --------------------------------
 
 A theme can style the pages by their classes and element IDs as well. Its files are loaded after the pages' own styles, so a rule as specific as the one it overrides wins over the colour the tokens give. For example, a rule on ``.clickable-action__header`` sets the header of every clickable action which has not run.
+
+The icons in the header of a clickable action are buttons with classes of their own, ``clickable-action__copy`` for the copy icon and ``clickable-action__run`` for the icon which runs the action, as [Icons of clickable actions](icons-of-clickable-actions) describes. The icon inside ``clickable-action__run`` keeps its ``clickable-action__icon`` class, so a rule on that class still applies to it.
 
 The bar of the instructions keeps Bootstrap's ``bg-primary`` class, and its colour from the tokens is set with ``!important`` to override that class. A theme's rule on the bar with ``!important``, such as one for ``.header.page-navbar.bg-primary``, still wins over it.
 

@@ -258,16 +258,26 @@ function possessive(page) {
   return page === "instructions" ? "the instructions'" : `the ${page}'s`;
 }
 
-// luminance returns the relative luminance of an opaque rgb() or rgba()
-// colour as getComputedStyle gives it, or NaN for a transparent one or
-// another form.
+// luminance returns the relative luminance of an opaque colour as
+// getComputedStyle gives it, rgb() or rgba() with channels from 0 to 255, or
+// color(srgb ...) with channels from 0 to 1, as for a color-mix() colour. It
+// returns NaN for a transparent colour or another form.
 export function luminance(colour) {
-  const m = /^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*(?:,\s*([\d.]+)\s*)?\)$/.exec(colour ?? "");
-  if (!m || (m[4] !== undefined && Number(m[4]) === 0)) return NaN;
-  const [r, g, b] = [m[1], m[2], m[3]].map((v) => {
-    const c = Number(v) / 255;
-    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  });
+  const value = colour ?? "";
+  let channels = null;
+  let alpha;
+  const rgb = /^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*(?:,\s*([\d.]+)\s*)?\)$/.exec(value);
+  if (rgb) {
+    channels = [rgb[1], rgb[2], rgb[3]].map((v) => Number(v) / 255);
+    alpha = rgb[4];
+  }
+  const srgb = /^color\(srgb\s+([\d.e-]+)\s+([\d.e-]+)\s+([\d.e-]+)\s*(?:\/\s*([\d.]+)\s*)?\)$/.exec(value);
+  if (srgb) {
+    channels = [srgb[1], srgb[2], srgb[3]].map(Number);
+    alpha = srgb[4];
+  }
+  if (!channels || (alpha !== undefined && Number(alpha) === 0)) return NaN;
+  const [r, g, b] = channels.map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 

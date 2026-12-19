@@ -507,6 +507,12 @@ their `.css` and `.js` files, which would otherwise return 404.
   workshopStarted.html                     -> workshop-started.html
   workshopFinished.html                    -> workshop-finished.html
   trainingPortal.{html,script,style}       -> training-portal.{html,js,css}
+
+A style sheet with Educates' defaults in `files/default-website-theme/`, the
+workshop dashboard's and the workshop instructions', starts with them, and
+the `style` value follows, so that inline CSS adds to the defaults rather
+than replacing them. The training portal has no defaults, so its style sheet
+is the `style` value alone.
 */}}
 {{- define "session-manager.inlineThemeStringData" -}}
 {{- $inline := default dict (default dict .Values.websiteStyling).inline -}}
@@ -522,7 +528,8 @@ their `.css` and `.js` files, which would otherwise return 404.
   {{- $block := default dict (index $inline $key) -}}
   {{- $_ := set $entries (printf "%s.html" $prefix) (default "" $block.html) -}}
   {{- $_ := set $entries (printf "%s.js" $prefix) (default "" $block.script) -}}
-  {{- $_ := set $entries (printf "%s.css" $prefix) (default "" $block.style) -}}
+  {{- $defaults := $.Files.Get (printf "files/default-website-theme/%s.css" $prefix) -}}
+  {{- $_ := set $entries (printf "%s.css" $prefix) (list $defaults (default "" $block.style) | compact | join "\n") -}}
 {{- end -}}
 {{- $started := default dict $inline.workshopStarted -}}
 {{- $_ := set $entries "workshop-started.html" (default "" $started.html) -}}

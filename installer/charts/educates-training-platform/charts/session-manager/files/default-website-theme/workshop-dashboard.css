@@ -1,0 +1,57 @@
+/* Educates' default theme for the workshop dashboard and its terminals.
+   It offers light, dark and system modes. Its terminals are dark text on
+   white in light mode, and in dark mode the dark navy of Educates' own dark
+   pages, so that a terminal matches the page around it. */
+
+:root {
+  --educates-color-modes: light dark;
+
+  --educates-terminal-background: #ffffff;
+  --educates-terminal-foreground: #1f2328;
+  --educates-terminal-cursor: #0969da;
+  --educates-terminal-cursor-accent: #ffffff;
+  --educates-terminal-selection-background: rgba(9, 105, 218, 0.2);
+  --educates-terminal-black: #1f2328;
+  --educates-terminal-red: #cf222e;
+  --educates-terminal-green: #116329;
+  --educates-terminal-yellow: #4d2d00;
+  --educates-terminal-blue: #0969da;
+  --educates-terminal-magenta: #8250df;
+  --educates-terminal-cyan: #1b7c83;
+  --educates-terminal-white: #59636e;
+  --educates-terminal-bright-black: #393f46;
+  --educates-terminal-bright-red: #a40e26;
+  --educates-terminal-bright-green: #1a7f37;
+  --educates-terminal-bright-yellow: #633c01;
+  --educates-terminal-bright-blue: #218bff;
+  --educates-terminal-bright-magenta: #a475f9;
+  --educates-terminal-bright-cyan: #3192aa;
+  --educates-terminal-bright-white: #818b98;
+}
+
+/* The terminal tokens set on :root above would hold in dark mode too, so
+   the dark palette is given again here. */
+
+[data-bs-theme="dark"] {
+  --educates-terminal-background: #0d1117;
+  --educates-terminal-foreground: #e6edf3;
+  --educates-terminal-cursor: #58a6ff;
+  --educates-terminal-cursor-accent: #0d1117;
+  --educates-terminal-selection-background: rgba(56, 139, 253, 0.4);
+  --educates-terminal-black: #484f58;
+  --educates-terminal-red: #ff7b72;
+  --educates-terminal-green: #3fb950;
+  --educates-terminal-yellow: #d29922;
+  --educates-terminal-blue: #58a6ff;
+  --educates-terminal-magenta: #bc8cff;
+  --educates-terminal-cyan: #39c5cf;
+  --educates-terminal-white: #b1bac4;
+  --educates-terminal-bright-black: #6e7681;
+  --educates-terminal-bright-red: #ffa198;
+  --educates-terminal-bright-green: #56d364;
+  --educates-terminal-bright-yellow: #e3b341;
+  --educates-terminal-bright-blue: #79c0ff;
+  --educates-terminal-bright-magenta: #d2a8ff;
+  --educates-terminal-bright-cyan: #56d4dd;
+  --educates-terminal-bright-white: #ffffff;
+}

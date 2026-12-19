@@ -127,6 +127,8 @@ Each component token below defaults to a role token, or to a mix of role tokens,
 * ``--educates-admonition-danger-background`` - The background of a danger admonition, ``#fde3e3``.
 * ``--educates-admonition-danger-line`` - The border of a danger admonition, ``#eed3d7``.
 
+Note that a code block whose fence names its language, such as ``yaml``, is highlighted for that language, and takes the colours of the highlighting style in place of the code block tokens.
+
 The terminals have component tokens of their own, ``--educates-terminal-*``, which keep the defaults of the terminal where a theme leaves them unset, as [Terminal colours and font size](terminal-colours-and-font-size) describes.
 
 The names of the tokens are kept stable from one release to the next, and a token which has to go is deprecated first.

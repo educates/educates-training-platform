@@ -448,10 +448,11 @@ Features Changed
 
 * The workshop instructions now take the light colours of Bootstrap, which the
   theme tokens default to. Their text and code are darker, and the headers of
-  clickable actions and the notes take the blues of Bootstrap. Their page and
-  admonitions have rounded corners. A theme can set a theme token to give an
-  element another colour. For more details see [Styling with theme
-  tokens](workshop-theme-tokens).
+  clickable actions and the notes take the blues of Bootstrap. Code
+  highlighted for its language takes the text colour of its highlighting
+  style. Their page and admonitions have rounded corners. A theme can set a
+  theme token to give an element another colour. For more details see [Styling
+  with theme tokens](workshop-theme-tokens).
 
 * When the workshop user goes in or out of full screen in the workshop
   dashboard, the colours of the terminals now stay as they are, so colours

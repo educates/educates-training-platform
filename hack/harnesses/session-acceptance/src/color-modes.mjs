@@ -36,7 +36,7 @@ const THEME_DARK_PAGE_SEEN = "rgb(85, 107, 47)";
 
 // The colours each element read in dark mode has to have exactly, beyond
 // being dark, with what gives them.
-const EXACT_DARK_COLOURS = [
+const EXACT_DARK_COLORS = [
   { page: "dashboard", element: "page", background: EDUCATES_DARK_BACKGROUND, what: "Educates' dark background, rgb(13, 17, 23), which the website theme leaves unset" },
   { page: "instructions", element: "page", background: THEME_DARK_PAGE_SEEN, what: `the website theme's dark --educates-page-background, ${THEME_DARK_PAGE_SEEN}` },
 ];
@@ -115,7 +115,7 @@ function darkProblems(check) {
   const when = "once Dark was chosen";
   const problems = [...chosenProblems(dark.menu, "dark"), ...modeProblems(dark, "dark", when), ...cookieProblems(check)];
   if (dark.tooltipOverMenu) problems.push(`the menu's button shows its tooltip ${JSON.stringify(dark.tooltipOverMenu)} over the open menu`);
-  for (const c of dark.colours) problems.push(...colourProblems(c));
+  for (const c of dark.colors) problems.push(...colorProblems(c));
   if (dark.accent !== check.start.accent) {
     problems.push(`the accent the website theme sets on :root alone is ${dark.accent} in dark mode, not its light value, ${check.start.accent}`);
   }
@@ -214,10 +214,10 @@ function cookieProblems({ dark: { cookie }, domain, protocol }) {
   return problems;
 }
 
-// colourProblems says how an element read in dark mode is not dark: a light
+// colorProblems says how an element read in dark mode is not dark: a light
 // background, a dark text colour, or a colour other than the one it has to
 // have.
-function colourProblems(c) {
+function colorProblems(c) {
   if (c.missing) return [`the ${c.page} ${shows(c.page)} no ${c.element} (${c.selector}) to read in dark mode`];
   const name = `${possessive(c.page)} ${c.element}`;
   const problems = [];
@@ -228,7 +228,7 @@ function colourProblems(c) {
     if (c.text === null) problems.push(`${name} has no text colour in dark mode`);
     else if (!(luminance(c.text) > LIGHT_TEXT)) problems.push(`${name} has the text colour ${c.text} in dark mode, not a light one`);
   }
-  const exact = EXACT_DARK_COLOURS.find((e) => e.page === c.page && e.element === c.element);
+  const exact = EXACT_DARK_COLORS.find((e) => e.page === c.page && e.element === c.element);
   if (exact && c.background !== exact.background) problems.push(`${name} has the background ${c.background} in dark mode, not ${exact.what}`);
   return problems;
 }
@@ -364,10 +364,10 @@ function readModes(page) {
   });
 }
 
-// readColours reads the background, and the text colour where asked, of
+// readColors reads the background, and the text colour where asked, of
 // each element of DARK_ELEMENTS, in the dashboard or in the instructions in
 // its frame.
-function readColours(page) {
+function readColors(page) {
   return page.evaluate((elements) => {
     let frame = null;
     try {
@@ -517,7 +517,7 @@ export async function checkColorModes({ page, slug, portal, environment, newPage
       tooltipOverMenu,
       ...(await readModes(page)),
       cookie: await readCookie(page),
-      colours: await readColours(page),
+      colors: await readColors(page),
       terminals: await readTerminals(page),
     };
 

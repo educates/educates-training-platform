@@ -84,7 +84,7 @@ function asExpected() {
       ...modes("dark"),
       accent: "rgb(160, 82, 45)",
       cookie: { value: "dark", domain: ".dss05.educates.test", sameSite: "None", secure: true },
-      colours: [
+      colors: [
         { page: "dashboard", element: "page", background: "rgb(13, 17, 23)", text: "rgb(230, 237, 243)" },
         { page: "dashboard", element: "dialog", background: "rgb(13, 17, 23)", text: "rgb(230, 237, 243)" },
         { page: "instructions", element: "page", background: "rgb(85, 107, 47)", text: "rgb(230, 237, 243)" },
@@ -191,11 +191,11 @@ test("over http the choice's cookie is SameSite=Lax", () => {
 
 test("in dark mode, an element light where the website theme sets no colour, or the theme's own dark value lost, is a problem", () => {
   const check = asExpected();
-  check.dark.colours[0].background = "rgb(255, 255, 255)";
-  check.dark.colours[0].text = "rgb(33, 37, 41)";
-  check.dark.colours[2].background = "rgb(22, 27, 34)";
-  check.dark.colours[3].background = "rgb(154, 205, 50)";
-  check.dark.colours[3].text = null;
+  check.dark.colors[0].background = "rgb(255, 255, 255)";
+  check.dark.colors[0].text = "rgb(33, 37, 41)";
+  check.dark.colors[2].background = "rgb(22, 27, 34)";
+  check.dark.colors[3].background = "rgb(154, 205, 50)";
+  check.dark.colors[3].text = null;
   check.dark.accent = "rgb(13, 110, 253)";
 
   assert.deepEqual(colorModeProblems(check), [
@@ -302,7 +302,7 @@ test("a check that failed part way reports why, and what it checked before", () 
 
 test("an element missing from the page it is read on is a problem, not a colour", () => {
   const check = asExpected();
-  check.dark.colours[3] = { page: "instructions", element: "clickable action's header", selector: ".clickable-action__header", missing: true };
+  check.dark.colors[3] = { page: "instructions", element: "clickable action's header", selector: ".clickable-action__header", missing: true };
 
   assert.deepEqual(colorModeProblems(check), ["colour modes: the instructions show no clickable action's header (.clickable-action__header) to read in dark mode"]);
 });

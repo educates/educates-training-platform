@@ -30,7 +30,7 @@ function asExpected() {
     page: "03-long-page",
     expected: { workshop: "Dashboard Styling Test", page: "Reading a Long Page" },
     observed: {
-      workshop: { text: "Dashboard Styling Test", shown: true, rightOfHome: true, colour: "rgb(255, 255, 255)", headerColour: "rgb(255, 255, 255)" },
+      workshop: { text: "Dashboard Styling Test", shown: true, rightOfHome: true, color: "rgb(255, 255, 255)", headerColor: "rgb(255, 255, 255)" },
       headingLines: 2,
       headingInView: { shown: false },
       headingPartlyInView: { shown: false },
@@ -47,7 +47,7 @@ test("a bar that shows the workshop's title, and the page's only once the headin
 
 test("a workshop's title missing, other than expected, away from the home button or not in the header's text colour is a problem for each", () => {
   const page = asExpected();
-  page.observed.workshop = { text: "Workshop", shown: false, rightOfHome: false, colour: "rgb(204, 204, 204)", headerColour: "rgb(255, 255, 255)" };
+  page.observed.workshop = { text: "Workshop", shown: false, rightOfHome: false, color: "rgb(204, 204, 204)", headerColor: "rgb(255, 255, 255)" };
   assert.deepEqual(headerTitleProblems([page]), [
     "bar titles: the workshop's title on 03-long-page does not show",
     `bar titles: the workshop's title on 03-long-page is "Workshop", not "Dashboard Styling Test"`,

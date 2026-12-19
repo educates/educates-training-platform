@@ -53,7 +53,7 @@ function pageProblems(r) {
     ...(o.workshop.shown ? [] : [`${workshop} does not show`]),
     ...(o.workshop.text === expected.workshop ? [] : [`${workshop} is ${JSON.stringify(o.workshop.text)}, not ${JSON.stringify(expected.workshop)}`]),
     ...(o.workshop.rightOfHome ? [] : [`${workshop} is not right of the home button`]),
-    ...(o.workshop.colour === o.workshop.headerColour ? [] : [`${workshop} is ${o.workshop.colour}, not the header's text colour, ${o.workshop.headerColour}, which the home icon has`]),
+    ...(o.workshop.color === o.workshop.headerColor ? [] : [`${workshop} is ${o.workshop.color}, not the header's text colour, ${o.workshop.headerColor}, which the home icon has`]),
     ...(o.headingInView.shown ? [`${page} showed while the heading was in view`] : []),
     ...(o.headingPartlyInView.shown ? [`${page} showed while the last of the heading was in view`] : []),
     ...(out.shown ? [] : [`${page} did not show once the heading was out of sight`]),
@@ -146,16 +146,16 @@ function readWorkshopTitle({ title }) {
   const el = document.querySelector(title);
   const home = document.querySelector("#header-goto-home");
   const icon = home && home.querySelector(".fa-home");
-  const headerColour = icon ? getComputedStyle(icon).color : null;
-  if (!el) return { text: null, shown: false, rightOfHome: false, colour: null, headerColour };
+  const headerColor = icon ? getComputedStyle(icon).color : null;
+  if (!el) return { text: null, shown: false, rightOfHome: false, color: null, headerColor };
   const t = el.getBoundingClientRect();
   const h = home ? home.getBoundingClientRect() : null;
   return {
     text: el.textContent.trim(),
     shown: el.checkVisibility() && t.width > 0,
     rightOfHome: !!h && t.left >= h.right - 0.5 && t.top < h.bottom && t.bottom > h.top,
-    colour: getComputedStyle(el).color,
-    headerColour,
+    color: getComputedStyle(el).color,
+    headerColor,
   };
 }
 

@@ -61,7 +61,10 @@ export function preferLightScheme(page) {
 }
 
 // Requests to the portal's REST API run in a page on the portal's own
-// origin, so the browser's name mapping and certificate handling apply.
+// origin, so the browser's name mapping and certificate handling apply. They
+// send the robot's token and no cookies: the portal takes the user a cookie
+// logs in, such as a session's user once the browser has activated the
+// session, in place of the token's.
 export class PortalClient {
   constructor(page, portalUrl, credentials) {
     this.page = page;
@@ -99,7 +102,7 @@ export class PortalClient {
   async call(url) {
     return this.page.evaluate(
       async (u, token) => {
-        const r = await fetch(u, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
+        const r = await fetch(u, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store", credentials: "omit" });
         return { status: r.status, body: await r.text() };
       },
       url,

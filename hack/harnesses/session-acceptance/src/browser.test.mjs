@@ -4,6 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
+import { PortalClient } from "./browser.mjs";
 import { VERSION_3, VERSION_4 } from "./platforms.mjs";
 
 const BROWSER = new URL("./browser.mjs", import.meta.url).href;
@@ -135,4 +136,36 @@ test("a 3.x action whose form follows its title is submitted through the form", 
   });
   assert.equal(V3_ACTIONS.describe(title).form, true);
   assert.equal(V3_ACTIONS.target(title, true), submit);
+});
+
+// fetchingPage runs what a page evaluates with fetch replaced, noting each
+// request's URL and options.
+function fetchingPage(seen) {
+  return {
+    async evaluate(fn, ...args) {
+      const saved = globalThis.fetch;
+      globalThis.fetch = async (url, options) => {
+        seen.push({ url, options });
+        return { status: 200, text: async () => "{}" };
+      };
+      try {
+        return await fn(...args);
+      } finally {
+        globalThis.fetch = saved;
+      }
+    },
+  };
+}
+
+test("the portal's robot client sends its token and no cookies, so that a portal login in the same browser doesn't act in its place", async () => {
+  const seen = [];
+  const client = new PortalClient(fetchingPage(seen), "https://portal.example.test", {});
+  client.token = "robot-token";
+
+  await client.call("/workshops/session/session-1/terminate/");
+
+  assert.equal(seen.length, 1);
+  assert.equal(seen[0].url, "/workshops/session/session-1/terminate/");
+  assert.equal(seen[0].options.headers.Authorization, "Bearer robot-token");
+  assert.equal(seen[0].options.credentials, "omit");
 });

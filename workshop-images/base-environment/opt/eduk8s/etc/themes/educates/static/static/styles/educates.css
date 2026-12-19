@@ -872,7 +872,8 @@ div.magic-code-block-upload {
 }
 
 /* The icons of a clickable action's header are buttons, but for an action
-   whose click does nothing, which keeps a plain icon. */
+   whose click does nothing, which keeps a plain icon. Their corners are half
+   the radius of a control. */
 
 .clickable-action__title {
     min-width: 0;
@@ -905,7 +906,7 @@ div.magic-code-block-upload {
     justify-content: center;
     padding: 3px;
     border: 0;
-    border-radius: 3px;
+    border-radius: calc(var(--educates-radius-control) / 2);
     background: transparent;
     color: inherit;
     font: inherit;

@@ -48,6 +48,8 @@ spec:
 
 To use the theme as the default of the install, set ``defaultTheme``, or ``websiteStyling.defaultTheme`` in a configuration of the CLI, to the name of its entry. A training portal can select a theme of its own with ``portal.theme.name``, as [Selecting the user interface theme](selecting-the-user-interface-theme) describes.
 
+If the training portal selects no theme, and the install names no default theme, the training portal uses Educates' default theme, as [Educates' default theme](educates-default-theme) describes.
+
 Note that every item of the secret is made available to the training portal and the workshop dashboard. You can therefore add further files to the secret, such as images, and refer to them from the HTML, JavaScript or CSS of the theme.
 
 (workshop-theme-tokens)=
@@ -281,6 +283,69 @@ The workshop dashboard sets the mode on itself, and on the instructions in its f
 The terminals take the colours of the theme again each time the mode changes, which replaces any colours a program in a terminal set.
 
 Note that the instructions rendered outside a workshop session, such as by ``educates workshop render``, are always light.
+
+(educates-default-theme)=
+Educates' default theme
+-----------------------
+
+Educates' default theme offers light, dark and system modes, so a training portal using it shows the workshop user the menu of modes in the bar of the workshop dashboard. Its pages keep Educates' own values for the theme tokens in each mode.
+
+Its terminals are dark text on white in light mode. In dark mode they take the dark navy of Educates' dark pages, the dark values of the terminal tokens which [Light and dark modes](workshop-theme-color-modes) lists, so that a terminal matches the page around it.
+
+The terminal tokens of Educates' default theme take these values in light mode. The font size keeps its default.
+
+```text
+| Custom property                          | Light value             |
+|------------------------------------------|-------------------------|
+| --educates-terminal-background           | #ffffff                 |
+| --educates-terminal-foreground           | #1f2328                 |
+| --educates-terminal-cursor               | #0969da                 |
+| --educates-terminal-cursor-accent        | #ffffff                 |
+| --educates-terminal-selection-background | rgba(9, 105, 218, 0.2)  |
+| --educates-terminal-black                | #1f2328                 |
+| --educates-terminal-red                  | #cf222e                 |
+| --educates-terminal-green                | #116329                 |
+| --educates-terminal-yellow               | #4d2d00                 |
+| --educates-terminal-blue                 | #0969da                 |
+| --educates-terminal-magenta              | #8250df                 |
+| --educates-terminal-cyan                 | #1b7c83                 |
+| --educates-terminal-white                | #59636e                 |
+| --educates-terminal-bright-black         | #393f46                 |
+| --educates-terminal-bright-red           | #a40e26                 |
+| --educates-terminal-bright-green         | #1a7f37                 |
+| --educates-terminal-bright-yellow        | #633c01                 |
+| --educates-terminal-bright-blue          | #218bff                 |
+| --educates-terminal-bright-magenta       | #a475f9                 |
+| --educates-terminal-bright-cyan          | #3192aa                 |
+| --educates-terminal-bright-white         | #818b98                 |
+```
+
+Note that a theme of your own does not start from Educates' default theme. It is light only, with terminals white text on black, until it declares its modes and sets the terminal tokens.
+
+If you install the runtime chart without the operator, as [Installing the runtime chart without the operator](helm-based-installation-runtime-chart) describes, you can add CSS to Educates' default theme with the ``session-manager.websiteStyling.inline`` values of the chart. The ``style`` values of ``workshopDashboard`` and ``workshopInstructions`` follow Educates' defaults in the ``workshop-dashboard.css`` and ``workshop-instructions.css`` files of the theme, so the CSS adds to the defaults rather than replacing them.
+
+```yaml
+session-manager:
+  websiteStyling:
+    inline:
+      workshopDashboard:
+        style: |
+          :root {
+            --educates-color-accent: #7b33ea;
+            --educates-terminal-font-size: 14px;
+          }
+      workshopInstructions:
+        style: |
+          :root {
+            --educates-color-accent: #7b33ea;
+          }
+```
+
+This will give the workshop dashboard and the workshop instructions a purple accent, and the terminals a font size of 14 pixels, while they keep the modes and the terminal colours of Educates' default theme. The ``style`` value of ``trainingPortal`` is the whole of the ``training-portal.css`` file, as Educates gives the training portal's pages no defaults.
+
+Be aware that a token which the CSS sets on ``:root`` alone keeps that value in dark mode too, as it does for any theme. To change a colour of the terminals in both modes, set it on ``:root`` and give its dark value under ``[data-bs-theme="dark"]``.
+
+Note that the operator sets no inline styling, so an install which the operator deploys, such as with the ``educates`` CLI, uses Educates' default theme as it is. This is because the ``SessionManager`` custom resource has no field for it. To style such an install, provide a theme of your own and make it the default of the install, as [Providing a theme](overriding-styling-of-the-workshop) describes.
 
 (styling-the-classes-of-the-pages)=
 Styling the classes of the pages

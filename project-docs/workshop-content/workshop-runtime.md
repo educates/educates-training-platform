@@ -131,13 +131,13 @@ The shortcuts work whether the workshop session is served over HTTPS or plain HT
 Choosing light or dark mode
 ---------------------------
 
-When the theme of the training portal offers a dark mode, the bar of the workshop dashboard has a menu between the refresh and full screen buttons, from which the workshop user chooses Light, Dark or System. Its button shows a sun, a moon or a half filled circle for the choice in force, and the menu shows a check by it. A theme offers the modes as [Light and dark modes](workshop-theme-color-modes) describes.
+When the theme of the training portal offers a dark mode, as Educates' default theme does, the bar of the workshop dashboard has a menu between the refresh and full screen buttons, from which the workshop user chooses Light, Dark or System. Its button shows a sun, a moon or a half filled circle for the choice in force, and the menu shows a check by it. A theme offers the modes as [Light and dark modes](workshop-theme-color-modes) describes.
 
 System, the choice until the workshop user makes another, follows the light or dark preference of the operating system, and switches when it does. The bar, the dialogs, the instructions and the terminals of the dashboard all follow the mode, as do the instructions and the terminal page opened in a window of their own from the dashboard's menu.
 
 The choice is kept in a cookie on the ingress domain of the Educates install, so it holds in every workshop session of that install which the workshop user opens in the same browser. Note that when a training portal on another site embeds the dashboard, a browser which blocks the cookies of an embedded site keeps the choice only while the dashboard stays open.
 
-Going in and out of full screen leaves the colours of the terminals as they are. To show a light terminal in full screen, such as on a projector, choose Light before going to full screen, with a theme which gives the terminals light colours in light mode.
+Going in and out of full screen leaves the colours of the terminals as they are. To show a light terminal in full screen, such as on a projector, choose Light before going to full screen, with a theme which gives the terminals light colours in light mode, as Educates' default theme does.
 
 Terminal user shell environment
 -------------------------------

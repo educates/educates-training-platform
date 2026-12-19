@@ -1456,9 +1456,9 @@ The harness then takes these steps in order:
   button's tooltip must not show over the menu. Once Dark is chosen, the menu
   has to close, the dashboard and the instructions have to be dark, the button
   has to show the moon and the check has to be by Dark, as it has to be by
-  each mode chosen later. The choice has to be stored in the cookie `educates-color-mode`
-  on the ingress domain, `SameSite=None` and `Secure` over HTTPS and
-  `SameSite=Lax` over plain HTTP.
+  each mode chosen later. The choice has to be stored in the cookie
+  `educates-color-mode` on the ingress domain, `SameSite=None` and `Secure`
+  over HTTPS and `SameSite=Lax` over plain HTTP.
 * In dark mode, the dashboard's page, a dialog and the menu, and the
   instructions' page and a clickable action's header and body, have to have a
   dark background, and those with text a light text colour. The dashboard's page

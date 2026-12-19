@@ -112,6 +112,25 @@ function dashboard_id(name: string): string {
     return id
 }
 
+// A button opening a dropdown menu has its tooltip on a span laid over it,
+// since Bootstrap keeps one component on an element and the button holds the
+// dropdown. The tooltip hides while the menu is open, so that it doesn't cover
+// the menu's items. Bootstrap raises its events as native events only, since
+// jQuery is not global here, so a jQuery handler never sees them.
+
+function hide_tooltip_while_menu_open(button_id: string, tooltip_id: string) {
+    let tooltip = () => bootstrap.Tooltip.getInstance(document.getElementById(tooltip_id))
+
+    let button = document.getElementById(button_id)
+
+    button?.addEventListener("show.bs.dropdown", () => {
+        tooltip()?.hide()
+        tooltip()?.disable()
+    })
+
+    button?.addEventListener("hidden.bs.dropdown", () => tooltip()?.enable())
+}
+
 function update_refresh_button_tooltip() {
     // Keep the recycle button tooltip in sync with what it will currently do.
     // When a terminal has dropped, the button reconnects rather than reloads.
@@ -2011,7 +2030,7 @@ class Dashboard {
             "#refresh-button",
             "#color-mode-tooltip",
             "#fullscreen-button",
-            "#actions-dropdown",
+            "#actions-tooltip",
         ]
 
         tooltip_buttons.forEach((selector) => {
@@ -2019,6 +2038,9 @@ class Dashboard {
             if (element)
                 new bootstrap.Tooltip(element, { trigger: "hover", delay: { show: 500, hide: 0 } })
         })
+
+        hide_tooltip_while_menu_open("color-mode-button", "color-mode-tooltip")
+        hide_tooltip_while_menu_open("actions-dropdown", "actions-tooltip")
 
         // Initiate countdown timer if enabled for workshop session. Also
         // add a click action to the button so the workshop session can be
@@ -2156,22 +2178,6 @@ class Dashboard {
         window.matchMedia(SYSTEM_PREFERS_DARK).addEventListener("change", () => this.update_color_mode())
 
         $("#workshop-iframe").on("load", () => this.update_color_mode())
-
-        // The button's tooltip hides while the menu is open, so that it
-        // doesn't cover the menu's items. Bootstrap raises its events as
-        // native events only, since jQuery is not global here, so a jQuery
-        // handler never sees them.
-
-        let tooltip = () => bootstrap.Tooltip.getInstance(document.getElementById("color-mode-tooltip"))
-
-        let button = document.getElementById("color-mode-button")
-
-        button?.addEventListener("show.bs.dropdown", () => {
-            tooltip()?.hide()
-            tooltip()?.disable()
-        })
-
-        button?.addEventListener("hidden.bs.dropdown", () => tooltip()?.enable())
 
         this.update_color_mode()
     }

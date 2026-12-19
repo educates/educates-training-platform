@@ -54,7 +54,7 @@ div#workarea-content
                         //- The button's tooltip is on a span laid over it, since
                         //- Bootstrap keeps one component on an element and the
                         //- button holds the dropdown.
-                        span.color-mode-tooltip#color-mode-tooltip(title="Light or dark mode", aria-hidden="true")
+                        span.dropdown-button-tooltip#color-mode-tooltip(title="Light or dark mode", aria-hidden="true")
 
                     div.dropdown-menu.dropdown-menu-end(role="menu", aria-labelledby="color-mode-button")
                         each item in [{mode: "light", label: "Light"}, {mode: "dark", label: "Dark"}, {mode: "system", label: "System"}]
@@ -68,8 +68,11 @@ div#workarea-content
                         span.fa.fa-expand-arrows-alt
 
                 span.btn-group.ms-1
-                    button.btn.btn-default.btn-sm.btn-transparent.ms-1#actions-dropdown(type="button", title="More actions", data-bs-toggle="dropdown", aria-haspopup="true", aria-expanded="false")
+                    button.btn.btn-default.btn-sm.btn-transparent.ms-1#actions-dropdown(type="button", aria-label="More actions", data-bs-toggle="dropdown", aria-haspopup="true", aria-expanded="false")
                         span.fa.fa-bars
+                        //- The button's tooltip is on a span laid over it, as
+                        //- the colour mode button's is.
+                        span.dropdown-button-tooltip#actions-tooltip(title="More actions", aria-hidden="true")
 
                     div.dropdown-menu.dropdown-menu-right
                         if config.enable_workshop

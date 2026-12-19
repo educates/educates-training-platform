@@ -431,14 +431,16 @@ div.notify-hijacked:after {
 	background: none;
 }
 
-/* The tooltip of the colour mode menu's button is on a span laid over the
-   button, which the button's dropdown leaves free for it. */
+/* The tooltip of a button opening a dropdown menu, the colour mode menu's
+   and the menu of actions', is on a span laid over the button, which the
+   button's dropdown leaves free for it. */
 
-#color-mode-button {
+#color-mode-button,
+#actions-dropdown {
 	position: relative;
 }
 
-.color-mode-tooltip {
+.dropdown-button-tooltip {
 	position: absolute;
 	inset: 0;
 }

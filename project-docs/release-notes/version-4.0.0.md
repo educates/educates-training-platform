@@ -316,12 +316,13 @@ New Features
 
 * It is now possible for a theme to offer light, dark and system modes, by
   declaring `--educates-color-modes: light dark` in its `workshop-dashboard.css`
-  and `workshop-instructions.css`. The workshop user chooses a mode from a menu
-  in the bar of the workshop dashboard, and the choice holds in their later
-  workshop sessions. A token the theme sets on `:root` alone, a terminal colour
-  included, holds in dark mode too, unless the theme gives a dark value under
-  `[data-bs-theme="dark"]`. For more details see [Light and dark
-  modes](workshop-theme-color-modes).
+  and `workshop-instructions.css`, and in its `training-portal.css` for the
+  pages of the training portal. The workshop user chooses a mode from a menu in
+  the bar of the workshop dashboard or of the training portal, and the choice
+  holds in both and in their later workshop sessions. A token the theme sets on
+  `:root` alone, a terminal colour included, holds in dark mode too, unless the
+  theme gives a dark value under `[data-bs-theme="dark"]`. For more details see
+  [Light and dark modes](workshop-theme-color-modes).
 
 * It is now possible to set annotations on the copies a `SecretCopier` or
   `SecretExporter` makes, with `targetSecret.annotations` in its rules, such as
@@ -472,11 +473,11 @@ Features Changed
   font size](terminal-colours-and-font-size).
 
 * Educates' default theme, which a training portal uses when neither it nor
-  the install selects a theme, now offers light, dark and system modes. Its
-  terminals are now dark text on white in light mode, which System gives a
-  workshop user whose operating system is set to light, and dark navy in dark
-  mode. For more details see [Educates' default
-  theme](educates-default-theme).
+  the install selects a theme, now offers light, dark and system modes, on the
+  pages of the training portal and in the workshop dashboard. Its terminals are
+  now dark text on white in light mode, which System gives a workshop user
+  whose operating system is set to light, and dark navy in dark mode. For more
+  details see [Educates' default theme](educates-default-theme).
 
 * The body of the `editor:replace-matching-text` clickable action now shows the
   `match` and `replacement` values as two blocks of preformatted text in place

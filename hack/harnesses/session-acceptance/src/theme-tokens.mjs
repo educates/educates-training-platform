@@ -9,6 +9,7 @@
 // declares, on elements it adds to each page.
 
 import { settledInstructionsFrame } from "./browser.mjs";
+import { possessive, shows } from "./page-names.mjs";
 
 // The theme's colours are CSS named colours, sienna, darkslategray and
 // honeydew, which stand apart from Educates' own and are no brand's.
@@ -153,10 +154,6 @@ export async function checkThemeTokens(page, log) {
   return results;
 }
 
-function possessive(page) {
-  return page === "instructions" ? "the instructions'" : `the ${page}'s`;
-}
-
 // themeTokenProblems describes each check whose element was missing, could
 // not be read, or showed another colour than expected.
 export function themeTokenProblems(results) {
@@ -165,7 +162,7 @@ export function themeTokenProblems(results) {
     if (r.error) {
       problems.push(`theme tokens: the ${r.page} could not be read to check ${r.what}: ${r.error}`);
     } else if (r.actual === null) {
-      if (!r.optional) problems.push(`theme tokens: the ${r.page} show${r.page === "instructions" ? "" : "s"} no ${r.element} (${r.selector}) to check ${r.what} on`);
+      if (!r.optional) problems.push(`theme tokens: the ${r.page} ${shows(r.page)} no ${r.element} (${r.selector}) to check ${r.what} on`);
     } else if (r.actual !== r.expected) {
       problems.push(
         `theme tokens: ${possessive(r.page)} ${r.element} (${r.selector}) does not follow ${r.what}: its ${r.property} is ${r.actual}, not ${r.expected}`,

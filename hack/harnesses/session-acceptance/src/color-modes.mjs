@@ -6,6 +6,7 @@
 
 import { isDeepStrictEqual } from "node:util";
 import { loadInstructionPage, openDashboard, settledInstructionsFrame } from "./browser.mjs";
+import { possessive, shows } from "./page-names.mjs";
 import { EXPECTED_TERMINAL, readTerminals } from "./terminal-theme.mjs";
 import { sleep } from "./timing.mjs";
 
@@ -240,7 +241,7 @@ function cookieProblems({ dark: { cookie }, domain, protocol }) {
 // background, a dark text colour, or a colour other than the one it has to
 // have.
 function colourProblems(c) {
-  if (c.missing) return [`the ${c.page} show${c.page === "instructions" ? "" : "s"} no ${c.element} (${c.selector}) to read in dark mode`];
+  if (c.missing) return [`the ${c.page} ${shows(c.page)} no ${c.element} (${c.selector}) to read in dark mode`];
   const name = `${possessive(c.page)} ${c.element}`;
   const problems = [];
   if (c.background === null || !(luminance(c.background) < DARK_BACKGROUND)) {
@@ -253,10 +254,6 @@ function colourProblems(c) {
   const exact = EXACT_DARK_COLOURS.find((e) => e.page === c.page && e.element === c.element);
   if (exact && c.background !== exact.background) problems.push(`${name} has the background ${c.background} in dark mode, not ${exact.what}`);
   return problems;
-}
-
-function possessive(page) {
-  return page === "instructions" ? "the instructions'" : `the ${page}'s`;
 }
 
 // luminance returns the relative luminance of an opaque colour as

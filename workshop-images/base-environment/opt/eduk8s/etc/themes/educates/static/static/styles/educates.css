@@ -11,12 +11,12 @@
    The component tokens name one element each. Each defaults to a role token,
    or to a fixed colour where no role fits. Code takes the background mixed
    with yellow, which is lightyellow on a white background, so that it stands
-   out from the page whatever the background, and code blocks take the muted
-   text. The header of a clickable action and the border of a note take a
-   stronger shade of the accent than the soft accent, and a note's text the
-   accent mixed into the text, so that a clickable action stands apart from a
-   note, and a note reads as one of the admonitions. A theme sets a component
-   token to change that element alone.
+   out from the page whatever the background. Code blocks take the background
+   of code, and the muted text. The header of a clickable action and the
+   border of a note take a stronger shade of the accent than the soft accent,
+   and a note's text the accent mixed into the text, so that a clickable
+   action stands apart from a note, and a note reads as one of the
+   admonitions. A theme sets a component token to change that element alone.
 
    Educates' light values are in the block below. Each role token takes
    Bootstrap's light value for the variable it sets. The accent is the colour
@@ -48,7 +48,7 @@
     --educates-code-ink: var(--educates-color-ink);
     --educates-code-background: color-mix(in srgb, var(--educates-color-background), yellow 12%);
     --educates-code-block-ink: var(--educates-color-ink-muted);
-    --educates-code-block-background: color-mix(in srgb, var(--educates-color-background), yellow 12%);
+    --educates-code-block-background: var(--educates-code-background);
     --educates-action-header-ink: var(--educates-color-ink);
     --educates-action-header-background: color-mix(in srgb, var(--educates-color-accent) 40%, var(--educates-color-background));
     --educates-action-success-background: yellowgreen;
@@ -117,7 +117,6 @@
     --educates-color-on-header: #fff;
 
     --educates-code-background: color-mix(in srgb, var(--educates-color-background), #d29922 14%);
-    --educates-code-block-background: color-mix(in srgb, var(--educates-color-background), #d29922 14%);
     --educates-code-block-ink: var(--educates-color-ink);
     --educates-action-success-background: #3d5a1a;
     --educates-action-running-background: #7a4a00;

@@ -38,8 +38,9 @@ import (
 // portal serves its theme from. Every theme file must exist, empty when
 // neither Educates nor the platform operator gives it content, so that the
 // dashboard, instructions and portal pages that always link them don't get
-// a 404. The dashboard's and the instructions' style sheets carry
-// Educates' defaults, which offer light, dark and system modes.
+// a 404. The style sheets of the dashboard, the instructions and the
+// training portal carry Educates' defaults, which offer light, dark and
+// system modes.
 
 // renderWebsiteThemeData installs the session-manager chart with vals
 // and returns the stringData of the default-website-theme Secret.
@@ -82,14 +83,14 @@ func TestSessionManagerChart_DefaultWebsiteThemeOffersColorModes(t *testing.T) {
 
 	got := renderWebsiteThemeData(t, values)
 
-	for _, file := range []string{"workshop-dashboard.css", "workshop-instructions.css"} {
+	for _, file := range defaultStyleSheets {
 		modes := cssDeclarations(got[file], ":root")["--educates-color-modes"]
 		if modes != "light dark" {
 			t.Errorf("%s declares --educates-color-modes %q on :root, want %q", file, modes, "light dark")
 		}
 	}
 	if others, want := withoutDefaultStyleSheets(got), withoutDefaultStyleSheets(emptyWebsiteTheme()); !reflect.DeepEqual(others, want) {
-		t.Errorf("default-website-theme stringData, besides the dashboard's and instructions' style sheets, = %v, want %v", others, want)
+		t.Errorf("default-website-theme stringData, besides the style sheets with Educates' defaults, = %v, want %v", others, want)
 	}
 }
 
@@ -156,6 +157,7 @@ func TestSessionManagerChart_WebsiteThemeAddsInlineStylingAfterEducatesDefaults(
 	for file, inline := range map[string]string{
 		"workshop-dashboard.css":    "body { color: red; }",
 		"workshop-instructions.css": ":root { --educates-color-accent: #a0522d; }",
+		"training-portal.css":       "body { margin: 0; }",
 	} {
 		css := got[file]
 		if !strings.HasPrefix(css, defaults[file]) || !strings.HasSuffix(css, inline) || len(css) < len(defaults[file])+len(inline) {
@@ -166,9 +168,8 @@ func TestSessionManagerChart_WebsiteThemeAddsInlineStylingAfterEducatesDefaults(
 	want["workshop-started.html"] = "<p>started</p>"
 	want["training-portal.html"] = "<meta name=portal>"
 	want["training-portal.js"] = "console.log(1)"
-	want["training-portal.css"] = "body { margin: 0; }"
 	if others := withoutDefaultStyleSheets(got); !reflect.DeepEqual(others, want) {
-		t.Errorf("default-website-theme stringData, besides the dashboard's and instructions' style sheets, = %v, want %v", others, want)
+		t.Errorf("default-website-theme stringData, besides the style sheets with Educates' defaults, = %v, want %v", others, want)
 	}
 }
 
@@ -195,13 +196,17 @@ func cssDeclarations(css, selector string) map[string]string {
 
 var cssComment = regexp.MustCompile(`(?s)/\*.*?\*/`)
 
+// defaultStyleSheets are the theme files that carry Educates' defaults: the
+// style sheets of the dashboard, the instructions and the training portal.
+var defaultStyleSheets = []string{"workshop-dashboard.css", "workshop-instructions.css", "training-portal.css"}
+
 // withoutDefaultStyleSheets returns a copy of the theme files without the
-// dashboard's and the instructions' style sheets, which carry Educates'
-// defaults.
+// style sheets that carry Educates' defaults.
 func withoutDefaultStyleSheets(files map[string]string) map[string]string {
 	others := maps.Clone(files)
-	delete(others, "workshop-dashboard.css")
-	delete(others, "workshop-instructions.css")
+	for _, file := range defaultStyleSheets {
+		delete(others, file)
+	}
 	return others
 }
 

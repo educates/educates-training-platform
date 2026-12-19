@@ -322,7 +322,7 @@
           "inline": {
             "type": "object",
             "additionalProperties": false,
-            "description": "Inline HTML/JS/CSS for the fallback default theme. Each populated leaf becomes a stringData entry in the `default-website-theme` Secret. The `style` of workshopDashboard and workshopInstructions follows Educates' default CSS for those pages, which offers light, dark and system modes.",
+            "description": "Inline HTML/JS/CSS for the fallback default theme. Each populated leaf becomes a stringData entry in the `default-website-theme` Secret. The `style` of workshopDashboard, workshopInstructions and trainingPortal follows Educates' default CSS for those pages, which offers light, dark and system modes.",
             "properties": {
               "workshopDashboard":    { "$ref": "#/definitions/stylingTriple" },
               "workshopInstructions": { "$ref": "#/definitions/stylingTriple" },

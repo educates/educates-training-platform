@@ -4,7 +4,9 @@
 // a component token, --educates-page-background, which only the instructions'
 // page follows. It also styles Educates' own classes, as themes written before
 // the tokens do, and the check sees those rules still win over the colours
-// Educates takes from the tokens.
+// Educates takes from the tokens. Its rules on classes of its own read role
+// tokens it leaves unset, and the check sees them get the values Educates
+// declares, on elements it adds to each page.
 
 import { settledInstructionsFrame } from "./browser.mjs";
 
@@ -15,22 +17,35 @@ const BRAND_SEEN = "rgb(51, 17, 103)";
 const PAGE = "#f3edfb";
 const PAGE_SEEN = "rgb(243, 237, 251)";
 
+// The role tokens the theme leaves unset and reads in a rule of its own, with
+// the value Educates declares for each in light mode.
+const UNSET_ROLES = [
+  { role: "ink", declared: "rgb(33, 37, 41)" },
+  { role: "line", declared: "rgb(222, 226, 230)" },
+];
+
+const probeClass = (role) => `session-acceptance-reads-color-${role}`;
+
+const UNSET_ROLE_RULES = UNSET_ROLES.map(({ role }) => `.${probeClass(role)} { background-color: var(--educates-color-${role}); }\n`).join("");
+
 // The CSS the theme adds to its style sheets for the dashboard and for the
 // instructions.
 export const THEME_TOKEN_STYLES = {
   dashboard: `:root { --educates-color-accent: ${ACCENT}; }
 div#terminate-session-dialog { background-color: ${BRAND}; }
-`,
+${UNSET_ROLE_RULES}`,
   instructions: `:root { --educates-color-accent: ${ACCENT}; --educates-page-background: ${PAGE}; }
 .header.page-navbar.bg-primary { background-color: ${BRAND} !important; }
-`,
+${UNSET_ROLE_RULES}`,
 };
 
 // Each check names the page holding the element, what the element follows,
 // the element, its selector, the property read and the colour expected. An
 // optional element may be missing from the page, as the table of contents
-// shows other pages' steps only when the workshop has more than one page.
-const CHECKS = [
+// shows other pages' steps only when the workshop has more than one page. A
+// probe is an element the check adds to the page, with the selector's class,
+// and takes away once it has read it.
+export const THEME_TOKEN_CHECKS = [
   {
     page: "dashboard",
     what: "the role token --educates-color-accent",
@@ -83,6 +98,17 @@ const CHECKS = [
     property: "background-color",
     expected: BRAND_SEEN,
   },
+  ...["dashboard", "instructions"].flatMap((page) =>
+    UNSET_ROLES.map(({ role, declared }) => ({
+      page,
+      what: `Educates' value of the role token --educates-color-${role}, which the theme leaves unset`,
+      element: `element the theme's rule colours with --educates-color-${role}`,
+      selector: `.${probeClass(role)}`,
+      probe: true,
+      property: "background-color",
+      expected: declared,
+    })),
+  ),
 ];
 
 // themeTokenChecksApply says whether the platform's style sheets read the
@@ -97,14 +123,23 @@ export function themeTokenChecksApply(platform) {
 export async function checkThemeTokens(page, log) {
   const { frame } = await settledInstructionsFrame(page);
   const results = [];
-  for (const check of CHECKS) {
+  for (const check of THEME_TOKEN_CHECKS) {
     const target = check.page === "dashboard" ? page : frame;
     if (!target) {
       results.push({ ...check, error: "no instructions frame was found" });
       continue;
     }
     const seen = await target
-      .evaluate(({ selector, property }) => {
+      .evaluate(({ selector, property, probe }) => {
+        if (probe) {
+          const el = document.createElement("div");
+          el.className = selector.slice(1);
+          el.hidden = true;
+          document.body.appendChild(el);
+          const value = getComputedStyle(el).getPropertyValue(property);
+          el.remove();
+          return value;
+        }
         const el = document.querySelector(selector);
         return el ? getComputedStyle(el).getPropertyValue(property) : null;
       }, check)

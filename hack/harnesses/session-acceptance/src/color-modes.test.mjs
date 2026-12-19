@@ -80,6 +80,7 @@ function asExpected() {
     start: { menu: menu("system", "fa-circle-half-stroke"), ...modes("light"), accent: "rgb(160, 82, 45)" },
     dark: {
       menu: menu("dark", "fa-moon"),
+      tooltipOverMenu: null,
       ...modes("dark"),
       accent: "rgb(160, 82, 45)",
       cookie: { value: "dark", domain: ".dss05.educates.test", sameSite: "None", secure: true },
@@ -346,6 +347,13 @@ test("the website theme declares light and dark modes in both style sheets, and 
   for (const css of [styles.dashboard, styles.instructions]) assert.match(css, /^:root \{ --educates-color-modes: light dark; \}$/m);
   assert.match(styles.dashboard, /\[data-bs-theme="dark"\] \{\n  --educates-terminal-background: #002b36;\n/);
   assert.match(styles.instructions, /\[data-bs-theme="dark"\] \{ --educates-page-background: #556b2f; \}/);
+});
+
+test("the button's tooltip showing over the open menu is a problem", () => {
+  const check = asExpected();
+  check.dark.tooltipOverMenu = "Light or dark mode";
+
+  assert.deepEqual(colorModeProblems(check), ['colour modes: the menu\'s button shows its tooltip "Light or dark mode" over the open menu']);
 });
 
 test("a menu left open once an item is chosen is a problem, as is a menu open before any choice", () => {

@@ -127,6 +127,7 @@ function darkProblems(check) {
   const dark = check.dark;
   const when = "once Dark was chosen";
   const problems = [...chosenProblems(dark.menu, "dark"), ...modeProblems(dark, "dark", when), ...cookieProblems(check)];
+  if (dark.tooltipOverMenu) problems.push(`the menu's button shows its tooltip ${JSON.stringify(dark.tooltipOverMenu)} over the open menu`);
   for (const c of dark.colours) problems.push(...colourProblems(c));
   if (dark.accent !== check.start.accent) {
     problems.push(`the accent the website theme sets on :root alone is ${dark.accent} in dark mode, not its light value, ${check.start.accent}`);
@@ -411,17 +412,22 @@ function readColours(page) {
 // waits for the instructions and the terminals to follow. The pointer moves
 // onto the menu's button first, and waits there for the tooltip of a button
 // it rested on before, such as the full screen button's, which can show over
-// the menu's button, to fade.
+// the menu's button, to fade. With the menu open, the pointer rests on the
+// button past the tooltip's delay, and choose returns the text of the
+// tooltip then shown over the menu, or null for none.
 async function choose(page, mode) {
   await page.hover("#color-mode-button");
   await sleep(400);
   await page.click("#color-mode-button");
   const item = `#color-mode-menu .dropdown-menu.show [data-color-mode="${mode}"]`;
   await page.waitForSelector(item, { visible: true, timeout: 5000 });
+  await sleep(800);
+  const tooltipOverMenu = await page.evaluate(() => [...document.querySelectorAll(".tooltip.show .tooltip-inner")].map((t) => t.textContent).pop() ?? null);
   await page.hover(item);
   await sleep(200);
   await page.click(item);
   await sleep(1000);
+  return tooltipOverMenu;
 }
 
 // preferSystem has the system, as the page sees it, prefer scheme, and waits
@@ -531,9 +537,10 @@ export async function checkColorModes({ page, slug, portal, environment, newPage
     if (!check.start.menu.shown) return check;
     check.start.menu.tooltip = await readTooltip(page);
 
-    await choose(page, "dark");
+    const tooltipOverMenu = await choose(page, "dark");
     check.dark = {
       menu: await readMenu(page),
+      tooltipOverMenu,
       ...(await readModes(page)),
       cookie: await readCookie(page),
       colours: await readColours(page),

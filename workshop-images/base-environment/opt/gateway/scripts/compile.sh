@@ -13,3 +13,5 @@ esbuild build/frontend/scripts/educates.js --bundle --format=iife --global-name=
 
 esbuild build/frontend/scripts/color-mode-script.js --bundle --format=iife --outfile=build/frontend/scripts/educates-color-mode.js
 esbuild build/frontend/scripts/color-mode-script.js --bundle --format=iife --minify --outfile=build/frontend/scripts/educates-color-mode.min.js
+
+esbuild build/frontend/scripts/training-portal-color-mode.js --bundle --format=iife --outfile=build/training-portal/educates-color-mode.js

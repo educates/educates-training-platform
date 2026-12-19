@@ -294,10 +294,29 @@ ci-secrets-manager: ## CI parity for the secrets-manager (secrets-manager-ci.yam
 # when the base environment image is built, and this target runs them without
 # building the image. Dependencies are installed from the lock file without
 # install scripts, as the tests load no native module.
+#
+# The gateway's build also bundles the training portal's colour mode script
+# from the dashboard's colour mode sources, and the portal commits the bundle
+# in its static files, since its image builds from training-portal/ alone.
+# After the unit tests, test-workshop-gateway builds the bundle afresh and
+# fails when the committed copy differs; update-training-portal-color-mode
+# copies a fresh build into the portal.
 
-test-workshop-gateway: ## Run the workshop gateway's unit tests
-	cd workshop-images/base-environment/opt/gateway && npm ci --ignore-scripts --no-audit --no-fund
-	cd workshop-images/base-environment/opt/gateway && npm test
+GATEWAY_DIR := workshop-images/base-environment/opt/gateway
+TRAINING_PORTAL_COLOR_MODE_BUILD := $(GATEWAY_DIR)/build/training-portal/educates-color-mode.js
+TRAINING_PORTAL_COLOR_MODE_BUNDLE := training-portal/src/project/static/scripts/educates-color-mode.js
+
+test-workshop-gateway: ## Run the workshop gateway's unit tests, and check the portal's colour mode bundle
+	cd $(GATEWAY_DIR) && npm ci --ignore-scripts --no-audit --no-fund
+	cd $(GATEWAY_DIR) && npm test
+	cd $(GATEWAY_DIR) && npm run compile
+	@cmp -s $(TRAINING_PORTAL_COLOR_MODE_BUILD) $(TRAINING_PORTAL_COLOR_MODE_BUNDLE) \
+		|| { echo "ERROR: $(TRAINING_PORTAL_COLOR_MODE_BUNDLE) differs from a fresh build of the gateway's colour mode sources. Run 'make update-training-portal-color-mode' and commit."; exit 1; }
+
+update-training-portal-color-mode: ## Rebuild the training portal's colour mode bundle from the gateway's sources
+	cd $(GATEWAY_DIR) && npm ci --ignore-scripts --no-audit --no-fund
+	cd $(GATEWAY_DIR) && npm run compile
+	cp $(TRAINING_PORTAL_COLOR_MODE_BUILD) $(TRAINING_PORTAL_COLOR_MODE_BUNDLE)
 
 # The always-on localhost:5001 registry must exist before images can be
 # pushed to it. The freshly built CLI deploys it (idempotent, no cluster
@@ -457,6 +476,7 @@ help: ## Show available targets
   generate-cli-schemas verify-cli-schemas embed-installer-chart verify-installer-chart \
   build-cli build-client-programs client-programs-educates ensure-local-registry \
   stage-renderer-files ci ci-cli ci-operator ci-lookup-service ci-secrets-manager test-workshop-gateway \
+  update-training-portal-color-mode \
   release-prep \
   build-docker-extension install-docker-extension update-docker-extension \
   restart-training-platform deploy-workshop delete-workshop open-workshop \

@@ -703,6 +703,20 @@ const educates = (function () {
         });
     }
 
+    // Give an element a Bootstrap tooltip shown on hover, with the delay the
+    // buttons of the workshop dashboard use.
+
+    function add_hover_tooltip(element, placement, title) {
+        if (typeof bootstrap !== 'undefined') {
+            new bootstrap.Tooltip(element, {
+                trigger: 'hover',
+                placement: placement,
+                delay: { show: 500, hide: 0 },
+                title: title
+            });
+        }
+    }
+
     // The bar shows the workshop's title, and the page's title once the
     // page's heading has scrolled up out of sight, taking the page's title
     // away as soon as any of the heading shows again. The page scrolls in
@@ -722,13 +736,8 @@ const educates = (function () {
             .map(element => element.textContent.trim())
             .filter(name => name);
 
-        if (names.length && typeof bootstrap !== 'undefined') {
-            new bootstrap.Tooltip(titles, {
-                trigger: 'hover',
-                placement: 'bottom',
-                delay: { show: 500, hide: 0 },
-                title: names.join(' \u203a ')
-            });
+        if (names.length) {
+            add_hover_tooltip(titles, 'bottom', names.join(' \u203a '));
         }
 
         if (!page_title) return;
@@ -2541,20 +2550,12 @@ const educates = (function () {
         return text.idle;
     }
 
-    // Give an icon button its label and a tooltip saying the same, with the
-    // delay the buttons of the workshop dashboard use.
+    // Give an icon button its label and a tooltip saying the same.
 
     function add_icon_button_tooltip(button, text) {
         button.setAttribute('aria-label', text);
 
-        if (typeof bootstrap !== 'undefined') {
-            new bootstrap.Tooltip(button, {
-                trigger: 'hover',
-                placement: 'top',
-                delay: { show: 500, hide: 0 },
-                title: text
-            });
-        }
+        add_hover_tooltip(button, 'top', text);
     }
 
     function set_icon_button_text(button, text) {

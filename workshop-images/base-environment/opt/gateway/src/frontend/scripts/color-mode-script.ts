@@ -9,12 +9,12 @@
 // user chose there.
 
 import { ColorMode } from "./color-mode"
-import { SYSTEM_PREFERS_DARK, page_color_mode, set_color_mode } from "./color-mode-page"
+import { COLOR_MODE_ATTRIBUTE, SYSTEM_PREFERS_DARK, page_color_mode, set_color_mode } from "./color-mode-page"
 
 function framing_color_mode(): ColorMode | undefined {
     try {
         if (window.parent != window) {
-            let mode = window.parent.document.documentElement.getAttribute("data-bs-theme")
+            let mode = window.parent.document.documentElement.getAttribute(COLOR_MODE_ATTRIBUTE)
 
             if (mode == "light" || mode == "dark")
                 return mode

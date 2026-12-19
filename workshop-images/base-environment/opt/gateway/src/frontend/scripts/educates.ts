@@ -16,7 +16,7 @@ import { TerminalAppearance, terminal_appearance } from "./terminal-theme"
 
 import { COLOR_MODE_ICONS, ColorModeChoice, color_mode_choice, color_mode_cookie, color_mode_from_cookies } from "./color-mode"
 
-import { SYSTEM_PREFERS_DARK, page_color_mode, set_color_mode } from "./color-mode-page"
+import { COLOR_MODE_ATTRIBUTE, SYSTEM_PREFERS_DARK, page_color_mode, set_color_mode } from "./color-mode-page"
 
 const FontFaceObserver = require("fontfaceobserver")
 
@@ -2733,16 +2733,16 @@ function initialize_dashboard() {
     // The terminals take the Theme's terminal tokens again whenever the
     // page's colour mode changes, replacing any colours a program set.
 
-    let color_mode = document.documentElement.getAttribute("data-bs-theme")
+    let color_mode = document.documentElement.getAttribute(COLOR_MODE_ATTRIBUTE)
 
     new MutationObserver(() => {
-        let changed = document.documentElement.getAttribute("data-bs-theme")
+        let changed = document.documentElement.getAttribute(COLOR_MODE_ATTRIBUTE)
 
         if (changed != color_mode) {
             color_mode = changed
             terminals.apply_theme_all_terminals()
         }
-    }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-bs-theme"] })
+    }).observe(document.documentElement, { attributes: true, attributeFilter: [COLOR_MODE_ATTRIBUTE] })
 }
 
 $(document).ready(async () => {

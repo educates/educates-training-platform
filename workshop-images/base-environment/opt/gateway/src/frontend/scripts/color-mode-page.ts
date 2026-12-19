@@ -8,6 +8,10 @@ import { ColorMode, ColorModeChoice, ColorModeState, color_mode_from_cookies, re
 
 export const COLOR_MODES_PROPERTY = "--educates-color-modes"
 
+// The attribute of a page's root element holding its mode.
+
+export const COLOR_MODE_ATTRIBUTE = "data-bs-theme"
+
 export const SYSTEM_PREFERS_DARK = "(prefers-color-scheme: dark)"
 
 // The mode state of this page, for the choice given, or else the choice its
@@ -27,6 +31,6 @@ export function page_color_mode(choice?: ColorModeChoice): ColorModeState {
 export function set_color_mode(doc: Document, mode: ColorMode) {
     let root = doc.documentElement
 
-    if (root.getAttribute("data-bs-theme") != mode)
-        root.setAttribute("data-bs-theme", mode)
+    if (root.getAttribute(COLOR_MODE_ATTRIBUTE) != mode)
+        root.setAttribute(COLOR_MODE_ATTRIBUTE, mode)
 }

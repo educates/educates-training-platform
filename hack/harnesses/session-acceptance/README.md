@@ -1446,15 +1446,17 @@ on the page the key names. The web site theme declares light and dark modes, and
 the page's system prefers light, so the dashboard starts in System, and light.
 The harness then takes these steps in order:
 
-* It reads the menu. It has to show between the refresh and full screen buttons,
-  its button with the tooltip and label "Light or dark mode" and the half filled
-  circle of System, offering Light, Dark and System with the check by System.
-  The dashboard and the instructions have to be light.
-* It chooses Dark from the menu, as the workshop user does. The dashboard and
-  the instructions have to be dark, the button has to show the moon and the
-  check has to be by Dark. The choice has to be stored in the cookie
-  `educates-color-mode` on the ingress domain, `SameSite=None` and `Secure` over
-  HTTPS and `SameSite=Lax` over plain HTTP.
+* It reads the menu. It has to be closed and show between the refresh and full
+  screen buttons, its button with the label "Light or dark mode" and the half
+  filled circle of System, offering Light, Dark and System with the check by
+  System. Resting the pointer on the button has to show the tooltip "Light or
+  dark mode". The dashboard and the instructions have to be light.
+* It chooses Dark from the menu, as the workshop user does. The menu has to
+  close, the dashboard and the instructions have to be dark, the button has to
+  show the moon and the check has to be by Dark, as it has to be by each mode
+  chosen later. The choice has to be stored in the cookie `educates-color-mode`
+  on the ingress domain, `SameSite=None` and `Secure` over HTTPS and
+  `SameSite=Lax` over plain HTTP.
 * In dark mode, the dashboard's page, a dialog and the menu, and the
   instructions' page and a clickable action's header and body, have to have a
   dark background, and those with text a light text colour. The dashboard's page

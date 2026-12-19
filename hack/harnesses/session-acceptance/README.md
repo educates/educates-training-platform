@@ -1451,10 +1451,12 @@ The harness then takes these steps in order:
   filled circle of System, offering Light, Dark and System with the check by
   System. Resting the pointer on the button has to show the tooltip "Light or
   dark mode". The dashboard and the instructions have to be light.
-* It chooses Dark from the menu, as the workshop user does. The menu has to
-  close, the dashboard and the instructions have to be dark, the button has to
-  show the moon and the check has to be by Dark, as it has to be by each mode
-  chosen later. The choice has to be stored in the cookie `educates-color-mode`
+* It chooses Dark from the menu, as the workshop user does. While the menu is
+  open, with the pointer resting on its button past the tooltip's delay, the
+  button's tooltip must not show over the menu. Once Dark is chosen, the menu
+  has to close, the dashboard and the instructions have to be dark, the button
+  has to show the moon and the check has to be by Dark, as it has to be by
+  each mode chosen later. The choice has to be stored in the cookie `educates-color-mode`
   on the ingress domain, `SameSite=None` and `Secure` over HTTPS and
   `SameSite=Lax` over plain HTTP.
 * In dark mode, the dashboard's page, a dialog and the menu, and the

@@ -388,22 +388,23 @@ div.notify-hijacked:after {
 }
 
 /* The refresh button turns to the warning colour when a terminal needs
-   redrawing, with dark text, which reads on it in either colour mode. */
+   redrawing, with Bootstrap's dark colour for its text, which is the same in
+   either colour mode and reads on the warning colour in both. */
 
 .terminal-1-redraw-required {
-	color: #212529 !important;
+	color: var(--bs-dark) !important;
 	background-color: var(--bs-warning) !important;
 	border-color: var(--bs-warning) !important;
 }
 
 .terminal-2-redraw-required {
-	color: #212529 !important;
+	color: var(--bs-dark) !important;
 	background-color: var(--bs-warning) !important;
 	border-color: var(--bs-warning) !important;
 }
 
 .terminal-3-redraw-required {
-	color: #212529 !important;
+	color: var(--bs-dark) !important;
 	background-color: var(--bs-warning) !important;
 	border-color: var(--bs-warning) !important;
 }

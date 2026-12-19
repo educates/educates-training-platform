@@ -1209,6 +1209,13 @@ form.jsonform-hasrequired div.form-group {
     font-size: 0.85em;
 }
 
+/* In dark mode the Back button takes the muted text, since the grey of
+   Bootstrap's secondary outline button reads too dimly on a dark bar. */
+
+[data-bs-theme="dark"] .bottom-bar-back {
+    --bs-btn-color: var(--educates-color-ink-muted);
+}
+
 .bottom-bar-continue {
     font-size: 0.9em;
     padding: 6px 20px;

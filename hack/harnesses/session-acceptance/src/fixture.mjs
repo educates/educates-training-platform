@@ -11,6 +11,7 @@ import { consoleLog, kubectlChecks, tunnelCheck, waitForSessionPod } from "./che
 import { copyPasteProblems, runCopyPaste } from "./copypaste.mjs";
 import { colorModesStep } from "./color-modes.mjs";
 import { checkHeaderTitles, headerTitleProblems } from "./header-titles.mjs";
+import { portalColorModesStep } from "./portal-color-modes.mjs";
 import { checkPortalTokens } from "./portal-tokens.mjs";
 import { workshopName } from "./portal.mjs";
 import { fixtureProbes, probeChecks, probeProblems, probeSender, sendFromHost, sendFromSession } from "./probes.mjs";
@@ -234,6 +235,7 @@ export async function runFixture(h, fixture) {
     if (h.cluster.platform.themeTokens) result.problems.push(...themeTokenProblems((result.themeTokens = await checkThemeTokens(page, log))));
     await colorModesStep({ fixture, page, portal, environment, newPage, h, result, log, say });
     await actionsMenuStep({ fixture, page, result, log, say });
+    await portalColorModesStep({ fixture, page, newPage, h, result, log, say });
 
     if (result.features.websockets) {
       say("connecting websockets through the session's ingresses, with and without the login");

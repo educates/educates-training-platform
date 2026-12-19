@@ -10,28 +10,30 @@ import { EXPECTED_TERMINAL, TERMINAL_KEYS, readTerminals, terminalBackground, te
 import { sleep } from "./timing.mjs";
 import { shownTooltip } from "./tooltips.mjs";
 
-// The CSS the theme adds to its style sheets for the dashboard and for the
-// instructions: both declare light and dark modes, and give dark values for
-// some of the tokens they set on :root, leaving the others to keep their
-// value in dark mode.
+// The CSS the theme adds to its style sheets for the dashboard, for the
+// instructions and for the training portal: all three declare light and dark
+// modes, and the dashboard's and the instructions' give dark values for some
+// of the tokens they set on :root, leaving the others to keep their value in
+// dark mode.
 export function colorModeStyles() {
   const terminal = Object.entries(DARK_TERMINAL_TOKENS).map(([name, value]) => `  ${name}: ${value};`);
   return {
     dashboard: `:root { --educates-color-modes: light dark; }\n[data-bs-theme="dark"] {\n${terminal.join("\n")}\n}\n`,
     instructions: `:root { --educates-color-modes: light dark; }\n[data-bs-theme="dark"] { --educates-page-background: ${THEME_DARK_PAGE}; }\n`,
+    portal: `:root { --educates-color-modes: light dark; }\n`,
   };
 }
 
 // The menu's tooltip and items, and the icon its button shows for each
 // choice.
-const TOOLTIP = "Light or dark mode";
-const ITEMS = ["Light", "Dark", "System"];
-const ICONS = { light: "fa-sun", dark: "fa-moon", system: "fa-circle-half-stroke" };
+export const TOOLTIP = "Light or dark mode";
+export const ITEMS = ["Light", "Dark", "System"];
+export const ICONS = { light: "fa-sun", dark: "fa-moon", system: "fa-circle-half-stroke" };
 
 // The background Educates gives a page in dark mode, which the website theme
 // leaves unset, and the background the website theme gives the
 // instructions' page in dark mode, the CSS named colour darkolivegreen.
-const EDUCATES_DARK_BACKGROUND = "rgb(13, 17, 23)";
+export const EDUCATES_DARK_BACKGROUND = "rgb(13, 17, 23)";
 const THEME_DARK_PAGE = "#556b2f";
 const THEME_DARK_PAGE_SEEN = "rgb(85, 107, 47)";
 
@@ -60,8 +62,8 @@ const DARK_TERMINAL_BACKGROUND = terminalBackground(DARK_TERMINAL_TOKENS);
 
 // The relative luminance, from 0 for black to 1 for white, below which a
 // background is dark, and above which a text colour is light.
-const DARK_BACKGROUND = 0.2;
-const LIGHT_TEXT = 0.4;
+export const DARK_BACKGROUND = 0.2;
+export const LIGHT_TEXT = 0.4;
 
 // colorModeProblems lists what a check found of the dashboard not offering
 // or not following the modes, a problem each.
@@ -96,7 +98,7 @@ function menuProblems(menu, choice, when) {
 
 // choiceProblems says how the menu's checks and icon differ from those of
 // choice, when.
-function choiceProblems(menu, choice, when) {
+export function choiceProblems(menu, choice, when) {
   const problems = checkProblems(menu, choice, when);
   if (menu.icon !== ICONS[choice]) problems.push(`the menu's button shows ${menu.icon ?? "no icon"}, not ${ICONS[choice]}, ${when}`);
   return problems;
@@ -104,7 +106,7 @@ function choiceProblems(menu, choice, when) {
 
 // chosenProblems says how the menu, once choice was chosen from it, differs
 // from a closed menu showing that choice.
-function chosenProblems(menu, choice) {
+export function chosenProblems(menu, choice) {
   const when = `once ${ITEMS.find((i) => i.toLowerCase() === choice)} was chosen`;
   return [...(menu.open ? [`the menu stays open ${when}`] : []), ...choiceProblems(menu, choice, when)];
 }
@@ -203,7 +205,7 @@ function lightTerminalProblems(terminals, when) {
   return terminalProblems(terminals, when);
 }
 
-function cookieProblems({ dark: { cookie }, domain, protocol }) {
+export function cookieProblems({ dark: { cookie }, domain, protocol }) {
   if (!cookie) return ["the choice of Dark is stored in no cookie"];
   const problems = [];
   if (cookie.value !== "dark") problems.push(`the choice of Dark is stored as ${JSON.stringify(cookie.value)}`);
@@ -259,7 +261,7 @@ export function luminance(colour) {
 
 // checkProblems says how the items the menu checks, for screen readers and
 // with the check it shows, differ from the choice alone.
-function checkProblems(menu, choice, when) {
+export function checkProblems(menu, choice, when) {
   const checked = names(menu.items.filter((i) => i.checked).map((i) => i.mode));
   const shown = names(menu.items.filter((i) => i.checkShown).map((i) => i.mode));
   const problems = [];
@@ -311,7 +313,7 @@ const DARK_ELEMENTS = [
 // whether it is open, whether its button sits between the refresh and full
 // screen buttons of the bar, the button's label and icon, and each item with
 // whether it is checked, for screen readers and by the check it shows.
-function readMenu(page) {
+export function readMenu(page) {
   return page.evaluate((icons) => {
     const menu = document.getElementById("color-mode-menu");
     const button = document.getElementById("color-mode-button");
@@ -338,7 +340,7 @@ function readMenu(page) {
 // of the tooltip shown once Bootstrap's delay has passed and the tooltip of
 // any button the pointer rested on before has faded, or null for none. It
 // then moves the pointer onto the terminals, away from the bar.
-async function readTooltip(page) {
+export async function readTooltip(page) {
   await page.hover("#color-mode-button");
   await sleep(1000);
   const tooltip = await shownTooltip(page);
@@ -390,7 +392,7 @@ function readColors(page) {
 // the menu's button, to fade. With the menu open, the pointer rests on the
 // button past the tooltip's delay, and choose returns the text of the
 // tooltip then shown over the menu, or null for none.
-async function choose(page, mode) {
+export async function choose(page, mode) {
   await page.hover("#color-mode-button");
   await sleep(400);
   await page.click("#color-mode-button");
@@ -407,12 +409,12 @@ async function choose(page, mode) {
 
 // preferSystem has the system, as the page sees it, prefer scheme, and waits
 // for the page to follow.
-async function preferSystem(page, scheme) {
+export async function preferSystem(page, scheme) {
   await page.emulateMediaFeatures([{ name: "prefers-color-scheme", value: scheme }]);
   await sleep(1000);
 }
 
-async function readCookie(page) {
+export async function readCookie(page) {
   const cookie = (await page.browserContext().cookies()).find((c) => c.name === COOKIE);
   return cookie ? { value: cookie.value, domain: cookie.domain, sameSite: cookie.sameSite ?? null, secure: cookie.secure } : null;
 }

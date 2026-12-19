@@ -11,14 +11,21 @@
    The component tokens name one element each. Each defaults to a role token,
    or to a fixed colour where no role fits. Code takes the background mixed
    with yellow, which is lightyellow on a white background, so that it stands
-   out from the page whatever the background. A theme sets a component token
-   to change that element alone.
+   out from the page whatever the background, and code blocks take the muted
+   text. The header of a clickable action and the border of a note take a
+   stronger shade of the accent than the soft accent, and a note's text the
+   accent mixed into the text, so that a clickable action stands apart from a
+   note, and a note reads as one of the admonitions. A theme sets a component
+   token to change that element alone.
 
    Educates' light values are in the block below. Each role token takes
    Bootstrap's light value for the variable it sets. The accent is the colour
    of Bootstrap's --bs-primary-rgb triplet, and the strong accent that of
    --bs-link-color-rgb, so that a theme setting a triplet, and not the role
-   token, still colours what follows the role. The header takes the accent. */
+   token, still colours what follows the role. The soft accent mixes the
+   accent into the background, as Bootstrap's subtle primary does, and the
+   header takes the accent, so that a theme setting the accent alone colours
+   them too. */
 
 :root {
     --educates-color-background: #fff;
@@ -29,7 +36,7 @@
     --educates-color-accent: rgb(var(--bs-primary-rgb));
     --educates-color-accent-strong: rgb(var(--bs-link-color-rgb));
     --educates-color-on-accent: #fff;
-    --educates-color-accent-soft: #cfe2ff;
+    --educates-color-accent-soft: color-mix(in srgb, var(--educates-color-accent) 20%, var(--educates-color-background));
     --educates-color-header: var(--educates-color-accent);
     --educates-color-on-header: #fff;
     --educates-font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", "Noto Sans", "Liberation Sans", Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
@@ -40,18 +47,18 @@
     --educates-page-background: var(--educates-color-surface);
     --educates-code-ink: var(--educates-color-ink);
     --educates-code-background: color-mix(in srgb, var(--educates-color-background), yellow 12%);
-    --educates-code-block-ink: var(--educates-color-ink);
+    --educates-code-block-ink: var(--educates-color-ink-muted);
     --educates-code-block-background: color-mix(in srgb, var(--educates-color-background), yellow 12%);
     --educates-action-header-ink: var(--educates-color-ink);
-    --educates-action-header-background: var(--educates-color-accent-soft);
+    --educates-action-header-background: color-mix(in srgb, var(--educates-color-accent) 40%, var(--educates-color-background));
     --educates-action-success-background: yellowgreen;
     --educates-action-running-background: orange;
     --educates-action-failure-background: orangered;
     --educates-action-body-ink: var(--educates-code-block-ink);
     --educates-action-body-background: var(--educates-code-block-background);
-    --educates-admonition-note-ink: var(--educates-color-ink);
+    --educates-admonition-note-ink: color-mix(in srgb, var(--educates-color-accent) 60%, var(--educates-color-ink));
     --educates-admonition-note-background: var(--educates-color-accent-soft);
-    --educates-admonition-note-line: var(--educates-color-accent-soft);
+    --educates-admonition-note-line: color-mix(in srgb, var(--educates-color-accent) 40%, var(--educates-color-background));
     --educates-admonition-warning-ink: #7a6032;
     --educates-admonition-warning-background: #fffae5;
     --educates-admonition-warning-line: #fbeed5;
@@ -88,8 +95,9 @@
    they follow, and the soft accent and the header mix the accent into the
    background, so that a theme setting the accent alone colours them too.
    Links lighten on hover. The component tokens which default to a fixed
-   colour take dark ones, and code mixes the background with amber, which
-   reads better on a dark page than yellow.
+   colour take dark ones, code mixes the background with amber, which reads
+   better on a dark page than yellow, and code blocks take the text, which
+   the muted text would leave too dim on it.
 
    A theme's own rules under [data-bs-theme="dark"] come after these and win
    over them. A theme's rule on :root comes after them too, so a token a
@@ -110,6 +118,7 @@
 
     --educates-code-background: color-mix(in srgb, var(--educates-color-background), #d29922 14%);
     --educates-code-block-background: color-mix(in srgb, var(--educates-color-background), #d29922 14%);
+    --educates-code-block-ink: var(--educates-color-ink);
     --educates-action-success-background: #3d5a1a;
     --educates-action-running-background: #7a4a00;
     --educates-action-failure-background: #7f1d1d;

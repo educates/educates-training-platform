@@ -2149,16 +2149,20 @@ class Dashboard {
         $("#workshop-iframe").on("load", () => this.update_color_mode())
 
         // The button's tooltip hides while the menu is open, so that it
-        // doesn't cover the menu's items.
+        // doesn't cover the menu's items. Bootstrap raises its events as
+        // native events only, since jQuery is not global here, so a jQuery
+        // handler never sees them.
 
         let tooltip = () => bootstrap.Tooltip.getInstance(document.getElementById("color-mode-tooltip"))
 
-        $("#color-mode-button").on("show.bs.dropdown", () => {
+        let button = document.getElementById("color-mode-button")
+
+        button?.addEventListener("show.bs.dropdown", () => {
             tooltip()?.hide()
             tooltip()?.disable()
         })
 
-        $("#color-mode-button").on("hidden.bs.dropdown", () => tooltip()?.enable())
+        button?.addEventListener("hidden.bs.dropdown", () => tooltip()?.enable())
 
         this.update_color_mode()
     }

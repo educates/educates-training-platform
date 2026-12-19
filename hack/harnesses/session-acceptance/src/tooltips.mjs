@@ -20,6 +20,12 @@ export async function waitForTooltip(element, done, timeoutMs) {
   }
 }
 
+// shownTooltip returns the text of the tooltip a page shows, the last shown
+// if it shows more than one, or null for none.
+export function shownTooltip(page) {
+  return page.evaluate(() => [...document.querySelectorAll(".tooltip.show .tooltip-inner")].map((t) => t.textContent).pop() ?? null);
+}
+
 // hoverTooltip rests the pointer on an element and returns the text of the
 // tooltip it shows, which Bootstrap shows half a second after the pointer
 // enters, or null for none within three seconds.

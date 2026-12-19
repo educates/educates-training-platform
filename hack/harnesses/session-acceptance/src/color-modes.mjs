@@ -8,6 +8,7 @@ import { loadInstructionPage, openDashboard, settledInstructionsFrame } from "./
 import { possessive, shows } from "./page-names.mjs";
 import { EXPECTED_TERMINAL, TERMINAL_KEYS, readTerminals, terminalBackground, terminalProblems, xtermTheme } from "./terminal-theme.mjs";
 import { sleep } from "./timing.mjs";
+import { shownTooltip } from "./tooltips.mjs";
 
 // The CSS the theme adds to its style sheets for the dashboard and for the
 // instructions: both declare light and dark modes, and give dark values for
@@ -340,7 +341,7 @@ function readMenu(page) {
 async function readTooltip(page) {
   await page.hover("#color-mode-button");
   await sleep(1000);
-  const tooltip = await page.evaluate(() => [...document.querySelectorAll(".tooltip.show .tooltip-inner")].map((t) => t.textContent).pop() ?? null);
+  const tooltip = await shownTooltip(page);
   await page.mouse.move(1000, 600);
   await sleep(400);
   return tooltip;
@@ -396,7 +397,7 @@ async function choose(page, mode) {
   const item = `#color-mode-menu .dropdown-menu.show [data-color-mode="${mode}"]`;
   await page.waitForSelector(item, { visible: true, timeout: 5000 });
   await sleep(800);
-  const tooltipOverMenu = await page.evaluate(() => [...document.querySelectorAll(".tooltip.show .tooltip-inner")].map((t) => t.textContent).pop() ?? null);
+  const tooltipOverMenu = await shownTooltip(page);
   await page.hover(item);
   await sleep(200);
   await page.click(item);

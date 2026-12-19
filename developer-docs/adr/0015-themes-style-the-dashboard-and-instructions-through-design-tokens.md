@@ -15,17 +15,24 @@ Educates Sites gives its own tokens, under an ``--educates-`` prefix:
 ``--educates-color-on-header``, with ``--educates-font-sans``,
 ``--educates-font-heading``, ``--educates-radius-card`` and
 ``--educates-radius-control``. Educates maps them onto Bootstrap's own
-variables. Component tokens cover what no role fits, each defaulting to a role
-token or a mix of them: the header, body and state colours of a clickable action, code blocks
-and the terminal, whose ``--educates-terminal-*`` tokens give its background,
+variables. Component tokens cover what no role fits: the header, body and
+state colours of a clickable action, the admonitions, code blocks and the
+terminal, whose ``--educates-terminal-*`` tokens give its background,
 foreground, cursor, cursor accent, selection background, its sixteen colours
 by name from ``--educates-terminal-black`` to
-``--educates-terminal-bright-white``, and its font size. Educates' own
-stylesheets read the tokens in place of fixed colours. Educates declares a
+``--educates-terminal-bright-white``, and its font size. Each component token
+defaults to a role token, to a mix of role tokens, or to a fixed colour where
+no role fits, such as the green, orange and red of a clickable action's
+states and the colours of the warning and danger admonitions. The terminal
+tokens have no light default, so that a terminal keeps the light text on
+black of xterm.js, the terminal emulator, until a theme sets them. Educates'
+own stylesheets read their colours from the tokens, or from Bootstrap's
+variables which the role tokens set, in place of fixed colours, but for
+shadows, which stay a faint black in either mode. Educates declares a
 light value for every role token, the light colour Bootstrap gives the
-variable the role sets, and its component tokens default to the role tokens,
-so that a theme's own rules can read any token. The accent and the strong
-accent take their values from Bootstrap's ``--bs-primary-rgb`` and
+variable the role sets, and a default for every component token but the
+terminal's, so that a theme's own rules can read them. The accent and the
+strong accent take their values from Bootstrap's ``--bs-primary-rgb`` and
 ``--bs-link-color-rgb`` triplets, so that a theme which sets only a triplet
 still colours what follows the role.
 
@@ -39,8 +46,16 @@ from the dashboard, ``dark`` is always dark, and no declaration, or
 values under ``[data-bs-theme="dark"]``, the attribute Bootstrap 5.3's colour
 modes read, which the dashboard sets on itself and on the instructions, and
 which the instructions and the terminal page in windows of their own set on
-themselves. The default theme which the session-manager chart renders
-declares ``light dark``.
+themselves. Educates gives dark values of its own to the role tokens, to the
+component tokens with a fixed colour, and to the terminal tokens, a dark navy
+palette matching its dark pages, so that a theme which opts in has a whole
+dark page, and a dark terminal unless it sets its own. A token which a theme
+sets on ``:root`` alone keeps its value in dark mode, since the theme's
+stylesheets load after Educates' and their ``:root`` rule is as specific as
+Educates' dark one, so a theme which opts in gives a dark value under
+``[data-bs-theme="dark"]`` for each token it sets, the terminal's included.
+The default theme which the session-manager chart renders declares ``light
+dark``, and sets the terminal tokens in both modes.
 
 Until now a theme could style the dashboard and instructions only by
 overriding Educates' own selectors, a contract nobody documented, which
@@ -78,6 +93,13 @@ existing themes, written for light pages, mixing their light colours with
 Educates' dark ones until their authors updated them. Opting in leaves them as
 they were.
 
+Leaving the terminal tokens unset in dark mode as well would have kept light
+text on black, in both modes, for a theme which sets none. Educates' dark
+navy terminal matches the dark pages around it instead. A theme which sets a
+light terminal background on ``:root`` alone then shows it in dark mode with
+the colours of Educates' dark palette, which the theme's own dark values
+avoid.
+
 A ``TrainingPortal`` setting turning dark mode on would have needed a new
 field, passed by the session manager to every workshop session, and would
 have kept the declaration apart from the theme which has to provide the dark
@@ -90,9 +112,10 @@ A portal without a theme looks much as before in light mode. One value for
 each role cannot give every element of the instructions the colour it had, so
 those elements take their role's value, or a mix of roles. The text and code
 of the instructions are darker, the headers of clickable actions and the notes
-take Bootstrap's blues, and their page has rounded corners. The default theme also gives the terminal dark text
-on white in light mode, and dark navy pages and terminal in dark mode, in
-place of the light text on black the terminal always had.
+take Bootstrap's blues, and their page has rounded corners. The default theme
+also gives the terminal dark text on white in light mode, and dark navy pages
+and terminal in dark mode, in place of the light text on black the terminal
+always had.
 
 Full screen no longer changes the terminal's colours. The light terminal
 which a shift-click on the full screen button gave is gone, and a workshop
@@ -101,10 +124,12 @@ program in the terminal sets survive leaving full screen, which they did not
 before.
 
 Themes which style Educates' selectors keep working, since the classes stay,
-and they stay light only until they declare their modes. A theme's script
-which sets the terminal's colours through the dashboard's undocumented
-``terminals.set_theme_all_terminals()`` keeps working, until the workshop user
-changes mode and the tokens apply again.
+and they stay light only until they declare their modes. A theme which
+declares dark mode, and sets no terminal tokens, has terminals of light text
+on black in light mode and Educates' dark navy terminals in dark mode. A
+theme's script which sets the terminal's colours through the dashboard's
+undocumented ``terminals.set_theme_all_terminals()`` keeps working, until the
+workshop user changes mode and the tokens apply again.
 
 The workshop user's choice of mode is kept in a cookie on the ingress domain,
 so it follows them across the workshop sessions of one install in one

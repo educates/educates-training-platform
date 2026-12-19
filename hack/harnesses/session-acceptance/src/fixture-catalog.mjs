@@ -68,6 +68,9 @@ function readFixture(name, dir) {
     // The page whose elements are read in dark mode, once the walk is done,
     // when the dashboard's colour modes are checked.
     colorModes: readColorModeCheck(meta.colorModes),
+    // Whether the menu of actions in the dashboard's bar is opened and
+    // closed each way, once the walk is done.
+    actionsMenu: meta.actionsMenu === true,
     // The platform version the fixture needs, such as "4.0".
     since: platformVersion(meta.since),
     // Directories of the fixture's workshop files holding the source of an

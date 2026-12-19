@@ -2,6 +2,7 @@
 // observed, current behaviour included.
 
 import { actionIconLines } from "./action-icons.mjs";
+import { actionsMenuLines } from "./actions-menu.mjs";
 import { describeActionResult } from "./actions.mjs";
 import { SKIPPED_HANDLERS } from "./browser.mjs";
 import { colorModeLines } from "./color-modes.mjs";
@@ -179,6 +180,7 @@ function fixtureSection(r) {
   if (r.actionIcons) out.push(...actionIconLines(r.actionIcons));
   if (r.headerTitles) out.push(...headerTitleLines(r.headerTitles));
   if (r.colorModes) out.push(...colorModeLines(r.colorModes));
+  if (r.actionsMenu) out.push(...actionsMenuLines(r.actionsMenu));
   if (r.kubectl) {
     out.push(`- Context namespace in the workshop container: ${r.kubectl.contextNamespace}`);
     for (const id of ["getOwnNamespace", "listNamespaces", "listPods"]) {

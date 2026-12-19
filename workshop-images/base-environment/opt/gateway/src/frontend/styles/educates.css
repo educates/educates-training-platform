@@ -96,6 +96,56 @@
 	--bs-border-radius-lg: var(--educates-radius-card);
 }
 
+/* Educates' dark values, which a page takes in place of the light ones when
+   its data-bs-theme is dark. They are a dark navy family. Bootstrap's own
+   dark values give the accent and the strong accent, through the triplets
+   they follow, and the soft accent and the header mix the accent into the
+   background, so that a theme setting the accent alone colours them too.
+   Links lighten on hover. The terminal tokens take a dark palette, which a
+   page in light mode leaves to xterm.js.
+
+   A theme's own rules under [data-bs-theme="dark"] come after these and win
+   over them. A theme's rule on :root comes after them too, so a token a
+   theme sets on :root alone keeps its value in dark mode. */
+
+[data-bs-theme="dark"] {
+	--educates-color-background: #0d1117;
+	--educates-color-surface: #161b22;
+	--educates-color-ink: #e6edf3;
+	--educates-color-ink-muted: #9198a1;
+	--educates-color-line: #30363d;
+	--educates-color-accent: rgb(var(--bs-primary-rgb));
+	--educates-color-accent-strong: rgb(var(--bs-link-color-rgb));
+	--educates-color-on-accent: #fff;
+	--educates-color-accent-soft: color-mix(in srgb, var(--educates-color-accent) 20%, var(--educates-color-background));
+	--educates-color-header: color-mix(in srgb, var(--educates-color-accent) 35%, var(--educates-color-background));
+	--educates-color-on-header: #fff;
+
+	--bs-link-hover-color: color-mix(in srgb, var(--educates-color-accent-strong) 80%, white);
+
+	--educates-terminal-background: #0d1117;
+	--educates-terminal-foreground: #e6edf3;
+	--educates-terminal-cursor: #58a6ff;
+	--educates-terminal-cursor-accent: #0d1117;
+	--educates-terminal-selection-background: rgba(56, 139, 253, 0.4);
+	--educates-terminal-black: #484f58;
+	--educates-terminal-red: #ff7b72;
+	--educates-terminal-green: #3fb950;
+	--educates-terminal-yellow: #d29922;
+	--educates-terminal-blue: #58a6ff;
+	--educates-terminal-magenta: #bc8cff;
+	--educates-terminal-cyan: #39c5cf;
+	--educates-terminal-white: #b1bac4;
+	--educates-terminal-bright-black: #6e7681;
+	--educates-terminal-bright-red: #ffa198;
+	--educates-terminal-bright-green: #56d364;
+	--educates-terminal-bright-yellow: #e3b341;
+	--educates-terminal-bright-blue: #79c0ff;
+	--educates-terminal-bright-magenta: #d2a8ff;
+	--educates-terminal-bright-cyan: #56d4dd;
+	--educates-terminal-bright-white: #ffffff;
+}
+
 /* Links take the strong accent, and its hover colour. */
 
 a {
@@ -239,10 +289,15 @@ li.nav-item>span>button {
 	right: 0;
 }
 
+/* The terminal's number, in the terminal's text colour, which is white when
+   the terminal tokens leave it to xterm.js, so that it shows faintly on any
+   terminal. */
+
 .terminal-overlay:after {
 	font-size: 4em;
 	opacity: .4;
 	font-weight: 900;
+	color: var(--educates-terminal-foreground, #fff);
 }
 
 .terminal-overlay-1:after {

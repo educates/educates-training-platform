@@ -47,8 +47,12 @@ div#workarea-content
                 //- The colour mode menu, which the dashboard's script shows
                 //- for a Theme declaring both light and dark modes.
                 span.btn-group.d-none#color-mode-menu
-                    button.btn.btn-default.btn-sm.btn-transparent.ms-1#color-mode-button(type="button", title="Light or dark mode", aria-label="Light or dark mode", data-bs-toggle="dropdown", aria-haspopup="true", aria-expanded="false")
+                    button.btn.btn-default.btn-sm.btn-transparent.ms-1#color-mode-button(type="button", aria-label="Light or dark mode", data-bs-toggle="dropdown", aria-haspopup="true", aria-expanded="false")
                         span.fa.fa-circle-half-stroke(aria-hidden="true")
+                        //- The button's tooltip is on a span laid over it, since
+                        //- Bootstrap keeps one component on an element and the
+                        //- button holds the dropdown.
+                        span.color-mode-tooltip#color-mode-tooltip(title="Light or dark mode", aria-hidden="true")
 
                     div.dropdown-menu.dropdown-menu-end(role="menu", aria-labelledby="color-mode-button")
                         each item in [{mode: "light", icon: "fa-sun", label: "Light"}, {mode: "dark", icon: "fa-moon", label: "Dark"}, {mode: "system", icon: "fa-circle-half-stroke", label: "System"}]

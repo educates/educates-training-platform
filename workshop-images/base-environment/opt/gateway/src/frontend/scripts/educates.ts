@@ -2009,7 +2009,7 @@ class Dashboard {
             "#restart-button",
             "#countdown-button",
             "#refresh-button",
-            "#color-mode-button",
+            "#color-mode-tooltip",
             "#fullscreen-button",
             "#actions-dropdown",
         ]
@@ -2148,6 +2148,18 @@ class Dashboard {
 
         $("#workshop-iframe").on("load", () => this.update_color_mode())
 
+        // The button's tooltip hides while the menu is open, so that it
+        // doesn't cover the menu's items.
+
+        let tooltip = () => bootstrap.Tooltip.getInstance(document.getElementById("color-mode-tooltip"))
+
+        $("#color-mode-button").on("show.bs.dropdown", () => {
+            tooltip()?.hide()
+            tooltip()?.disable()
+        })
+
+        $("#color-mode-button").on("hidden.bs.dropdown", () => tooltip()?.enable())
+
         this.update_color_mode()
     }
 
@@ -2172,7 +2184,7 @@ class Dashboard {
 
         $("#color-mode-menu").toggleClass("d-none", !state.menu)
 
-        $("#color-mode-button>span")
+        $("#color-mode-button>.fa")
             .removeClass("fa-sun fa-moon fa-circle-half-stroke")
             .addClass(state.icon)
 

@@ -421,6 +421,18 @@ div.notify-hijacked:after {
 	background: none;
 }
 
+/* The tooltip of the colour mode menu's button is on a span laid over the
+   button, which the button's dropdown leaves free for it. */
+
+#color-mode-button {
+	position: relative;
+}
+
+.color-mode-tooltip {
+	position: absolute;
+	inset: 0;
+}
+
 /* Icon of the button collapsing or expanding the workshop panel. It takes the
    box of the Font Awesome icons of the other dashboard buttons, 1em high with
    its bottom 0.143em below the baseline, and its viewBox fits the drawing to

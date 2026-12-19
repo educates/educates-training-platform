@@ -2193,6 +2193,7 @@ class Dashboard {
                 set_color_mode(frame.contentDocument, state.mode)
         }
         catch {
+            // The instructions are of another origin, and keep their own mode.
         }
 
         $("#color-mode-menu").toggleClass("d-none", !state.menu)

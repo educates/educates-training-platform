@@ -74,7 +74,7 @@ Note that the training portal's own pages don't read the tokens. A theme styles 
 Role tokens
 -----------
 
-Each role token below gives its value in Educates and says what follows it. The role tokens also set Bootstrap's own variables, which Bootstrap's components follow, such as the dialogs and dropdown menus.
+Each role token below gives its value in Educates in light mode and says what follows it. The role tokens also set Bootstrap's own variables, which Bootstrap's components follow, such as the dialogs and dropdown menus.
 
 * ``--educates-color-background`` - The background of the pages and of images in the instructions, ``#fff``, which sets ``--bs-body-bg``. Code and code blocks take it mixed with yellow, through their component tokens.
 * ``--educates-color-surface`` - The background of panels, ``#f8f9fa``, which sets ``--bs-tertiary-bg``. The steps of the table of contents follow it, and the instructions' page through its component token.
@@ -147,7 +147,7 @@ The terminals of a workshop session take their colours and font size from the th
 }
 ```
 
-Each property sets a key of the theme of xterm.js, the terminal emulator of the workshop dashboard. A property the theme leaves unset, or sets to an empty value, keeps the default of xterm.js, so a theme which sets none of them gives terminals white text on black.
+Each property sets a key of the theme of xterm.js, the terminal emulator of the workshop dashboard. A property the theme leaves unset, or sets to an empty value, keeps the default of xterm.js, so a theme which sets none of them gives terminals white text on black. In dark mode, a property the theme leaves unset takes the dark value Educates gives it instead, as [Light and dark modes](workshop-theme-color-modes) describes.
 
 ```text
 | Custom property                          | xterm.js key        | Default                  |
@@ -182,9 +182,105 @@ Give a colour as a hexadecimal value, such as ``#fdf6e3``, or with ``rgba()`` fo
 
 The ``--educates-terminal-font-size`` property gives the font size in pixels, written with its unit, such as ``14px``. A size in another unit, such as ``1rem``, keeps the default. This is because the value of a custom property is read as it is written, and is not converted to pixels.
 
-The terminal page the workshop user opens with Open Terminal in the menu of the workshop dashboard also loads ``workshop-dashboard.css``, so its terminal takes the same colours and font size. When the workshop user leaves full screen, the terminals take the colours of the theme again.
+The terminal page the workshop user opens with Open Terminal in the menu of the workshop dashboard also loads ``workshop-dashboard.css``, so its terminal takes the same colours and font size. Going in and out of full screen leaves the colours of the terminals as they are, so colours which a program in a terminal sets survive it.
 
 Note that the font of the terminals is that of Educates, and a theme cannot change it.
+
+(workshop-theme-color-modes)=
+Light and dark modes
+--------------------
+
+A theme can offer the workshop user a dark mode as well as a light one. To do so, declare the modes the theme supports with ``--educates-color-modes`` on ``:root`` in both ``workshop-dashboard.css`` and ``workshop-instructions.css``.
+
+```css
+:root {
+  --educates-color-modes: light dark;
+}
+```
+
+A value of ``light dark`` lets the workshop user choose Light, Dark or System from a menu in the bar of the workshop dashboard, as [Choosing light or dark mode](choosing-light-or-dark-mode) describes. A value of ``dark`` makes the pages always dark, with no menu. A theme which declares nothing, or ``light``, is light only, with no menu.
+
+Note that the declaration has to be in both files. This is because the instructions and the terminal page, when the workshop user opens one in a window of its own, each read it from the one file they load, ``workshop-instructions.css`` or ``workshop-dashboard.css``.
+
+A page in dark mode has its ``data-bs-theme`` attribute set to ``dark``, which Bootstrap's own components follow. A theme gives its dark value for a token under ``[data-bs-theme="dark"]``, beside its light value on ``:root``.
+
+```css
+:root {
+  --educates-color-modes: light dark;
+  --educates-color-accent: #7b33ea;
+  --educates-terminal-background: #fdf6e3;
+  --educates-terminal-foreground: #073642;
+}
+
+[data-bs-theme="dark"] {
+  --educates-color-accent: #a477f2;
+  --educates-terminal-background: #1b1530;
+  --educates-terminal-foreground: #e6e1f5;
+}
+```
+
+Educates gives its role tokens dark values of its own, and dark values too for the component tokens which have a colour of their own and for the terminal tokens, so a theme which sets only some tokens still has a whole dark page. Educates sets its dark values under ``[data-bs-theme="dark"]`` as well, and the files of the theme are loaded after Educates' own, so the dark values of the theme win over them.
+
+Be aware that a token which a theme sets on ``:root`` alone keeps that value in dark mode too. This is because the theme's rule on ``:root`` comes after Educates' dark values and is as specific as they are. A theme which offers dark mode therefore gives a dark value for each token it sets.
+
+The role tokens take these values in dark mode:
+
+* ``--educates-color-background`` - ``#0d1117``.
+* ``--educates-color-surface`` - ``#161b22``.
+* ``--educates-color-ink`` - ``#e6edf3``.
+* ``--educates-color-ink-muted`` - ``#9198a1``.
+* ``--educates-color-line`` - ``#30363d``.
+* ``--educates-color-accent`` - The colour of ``--bs-primary-rgb``, as in light mode.
+* ``--educates-color-accent-strong`` - The colour of ``--bs-link-color-rgb``, which Bootstrap sets to ``#6ea8fe`` in dark mode. Links take it mixed with 20 percent of white on hover.
+* ``--educates-color-on-accent`` - ``#fff``.
+* ``--educates-color-accent-soft`` - The accent mixed with 80 percent of the background.
+* ``--educates-color-header`` - The accent mixed with 65 percent of the background.
+* ``--educates-color-on-header`` - ``#fff``.
+
+The soft accent and the header mix the accent into the background, so a theme which sets only the accent, or its triplet, colours them in dark mode too.
+
+The component tokens which have a colour of their own take these values in dark mode, and the others follow their role tokens:
+
+* ``--educates-code-background`` and ``--educates-code-block-background`` - ``--educates-color-background`` mixed with 14 percent of amber, ``#d29922``.
+* ``--educates-action-success-background`` - ``#3d5a1a``.
+* ``--educates-action-running-background`` - ``#7a4a00``.
+* ``--educates-action-failure-background`` - ``#7f1d1d``.
+* ``--educates-admonition-warning-ink``, ``--educates-admonition-warning-background`` and ``--educates-admonition-warning-line`` - ``#e3b341``, ``#2a2111`` and ``#5c4813``.
+* ``--educates-admonition-danger-ink``, ``--educates-admonition-danger-background`` and ``--educates-admonition-danger-line`` - ``#ff7b72``, ``#2c1416`` and ``#6b2b2e``.
+
+The terminal tokens take these values in dark mode, in place of the defaults of xterm.js. The font size keeps its default.
+
+```text
+| Custom property                          | Dark value              |
+|------------------------------------------|-------------------------|
+| --educates-terminal-background           | #0d1117                 |
+| --educates-terminal-foreground           | #e6edf3                 |
+| --educates-terminal-cursor               | #58a6ff                 |
+| --educates-terminal-cursor-accent        | #0d1117                 |
+| --educates-terminal-selection-background | rgba(56, 139, 253, 0.4) |
+| --educates-terminal-black                | #484f58                 |
+| --educates-terminal-red                  | #ff7b72                 |
+| --educates-terminal-green                | #3fb950                 |
+| --educates-terminal-yellow               | #d29922                 |
+| --educates-terminal-blue                 | #58a6ff                 |
+| --educates-terminal-magenta              | #bc8cff                 |
+| --educates-terminal-cyan                 | #39c5cf                 |
+| --educates-terminal-white                | #b1bac4                 |
+| --educates-terminal-bright-black         | #6e7681                 |
+| --educates-terminal-bright-red           | #ffa198                 |
+| --educates-terminal-bright-green         | #56d364                 |
+| --educates-terminal-bright-yellow        | #e3b341                 |
+| --educates-terminal-bright-blue          | #79c0ff                 |
+| --educates-terminal-bright-magenta       | #d2a8ff                 |
+| --educates-terminal-bright-cyan          | #56d4dd                 |
+| --educates-terminal-bright-white         | #ffffff                 |
+```
+
+The workshop dashboard sets the mode on itself, and on the instructions in its frame, as it loads and each time the workshop user changes the mode. The instructions and the terminal page, opened in a window of their own, take the mode from the choice the workshop user made in the dashboard. Each page sets its mode before it is first shown, so a dark page never shows light first.
+
+The terminals take the colours of the theme again each time the mode changes, which replaces any colours a program in a terminal set.
+
+Note that the instructions rendered outside a workshop session, such as by ``educates workshop render``, are always light.
 
 (styling-the-classes-of-the-pages)=
 Styling the classes of the pages

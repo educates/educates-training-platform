@@ -21,8 +21,13 @@ and the terminal, whose ``--educates-terminal-*`` tokens give its background,
 foreground, cursor, cursor accent, selection background, its sixteen colours
 by name from ``--educates-terminal-black`` to
 ``--educates-terminal-bright-white``, and its font size. Educates' own
-stylesheets read the tokens in place of fixed colours, and their light values
-are the colours Educates used before.
+stylesheets read the tokens in place of fixed colours. Educates declares a
+light value for every role token, the light colour Bootstrap gives the
+variable the role sets, and its component tokens default to the role tokens,
+so that a theme's own rules can read any token. The accent and the strong
+accent take their values from Bootstrap's ``--bs-primary-rgb`` and
+``--bs-link-color-rgb`` triplets, so that a theme which sets only a triplet
+still colours what follows the role.
 
 A theme declares the colour modes it supports with ``--educates-color-modes``
 on ``:root`` in its ``workshop-dashboard.css``. A value of ``light dark`` lets
@@ -77,10 +82,13 @@ values.
 Consequences
 ------------
 
-A portal without a theme looks as before in light mode, apart from its
-terminal. The default theme gives the terminal dark text on white in light
-mode, and dark navy pages and terminal in dark mode, in place of the light
-text on black the terminal always had.
+A portal without a theme looks much as before in light mode. One value for
+each role cannot give every element of the instructions the colour it had, so
+those elements take their role's value. The text and code of the instructions
+are darker, the headers of clickable actions and notes a paler blue, and their
+page has rounded corners. The default theme also gives the terminal dark text
+on white in light mode, and dark navy pages and terminal in dark mode, in
+place of the light text on black the terminal always had.
 
 Full screen no longer changes the terminal's colours. The light terminal
 which a shift-click on the full screen button gave is gone, and a workshop

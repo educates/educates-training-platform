@@ -244,7 +244,7 @@ test("choosing Light and finding a page, the menu or a terminal still dark is a 
     "colour modes: the menu's button shows fa-moon, not fa-sun, once Light was chosen",
     "colour modes: the dashboard is dark, not light, once Light was chosen",
     ...["1", "2"].flatMap((id) => [
-      `colour modes: terminal ${id} once Light was chosen has the xterm.js theme ${JSON.stringify(DARK_TERMINAL.theme)}, not the website theme's light one`,
+      `colour modes: terminal ${id} once Light was chosen has the xterm.js theme ${JSON.stringify(DARK_TERMINAL.theme)}, not the website theme's`,
       `colour modes: terminal ${id} once Light was chosen draws its background rgb(0, 43, 54), not the website theme's rgb(253, 246, 227)`,
     ]),
   ]);

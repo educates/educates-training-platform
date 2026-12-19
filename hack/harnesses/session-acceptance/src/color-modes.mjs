@@ -4,10 +4,9 @@
 // follows the system's preference, and that the choice carries over to the
 // next session in the same browser.
 
-import { isDeepStrictEqual } from "node:util";
 import { loadInstructionPage, openDashboard, settledInstructionsFrame } from "./browser.mjs";
 import { possessive, shows } from "./page-names.mjs";
-import { EXPECTED_TERMINAL, readTerminals } from "./terminal-theme.mjs";
+import { EXPECTED_TERMINAL, TERMINAL_KEYS, readTerminals, terminalBackground, terminalProblems, xtermTheme } from "./terminal-theme.mjs";
 import { sleep } from "./timing.mjs";
 
 // The CSS the theme adds to its style sheets for the dashboard and for the
@@ -54,22 +53,9 @@ export const DARK_TERMINAL_TOKENS = {
   "--educates-terminal-selection-background": "#073642",
 };
 
-const THEME_DARK_TERMINAL = {
-  ...EXPECTED_TERMINAL.theme,
-  background: "#002b36",
-  foreground: "#93a1a1",
-  cursor: "#cb4b16",
-  selectionBackground: "#073642",
-};
+const THEME_DARK_TERMINAL = { ...EXPECTED_TERMINAL.theme, ...xtermTheme(DARK_TERMINAL_TOKENS) };
 
-const DARK_TERMINAL_BACKGROUND = "rgb(0, 43, 54)";
-
-// Every colour key of xterm.js's theme that a terminal token sets.
-const TERMINAL_KEYS = [
-  "background", "foreground", "cursor", "cursorAccent", "selectionBackground",
-  "black", "red", "green", "yellow", "blue", "magenta", "cyan", "white",
-  "brightBlack", "brightRed", "brightGreen", "brightYellow", "brightBlue", "brightMagenta", "brightCyan", "brightWhite",
-];
+const DARK_TERMINAL_BACKGROUND = terminalBackground(DARK_TERMINAL_TOKENS);
 
 // The relative luminance, from 0 for black to 1 for white, below which a
 // background is dark, and above which a text colour is light.
@@ -213,16 +199,7 @@ function darkTerminalProblems(terminals, when, page = "the dashboard") {
 // xterm.js theme the website theme's light tokens give.
 function lightTerminalProblems(terminals, when) {
   if (!terminals.length) return [`the dashboard had no terminal to check ${when}`];
-  const problems = [];
-  for (const t of terminals) {
-    const name = `terminal ${t.id} ${when}`;
-    if (!isDeepStrictEqual(t.theme, EXPECTED_TERMINAL.theme)) problems.push(`${name} has the xterm.js theme ${JSON.stringify(t.theme)}, not the website theme's light one`);
-    if (t.fontSize !== EXPECTED_TERMINAL.fontSize) problems.push(`${name} has the font size ${t.fontSize}, not the website theme's ${EXPECTED_TERMINAL.fontSize}`);
-    if (t.background !== null && t.background !== EXPECTED_TERMINAL.background) {
-      problems.push(`${name} draws its background ${t.background}, not the website theme's ${EXPECTED_TERMINAL.background}`);
-    }
-  }
-  return problems;
+  return terminalProblems(terminals, when);
 }
 
 function cookieProblems({ dark: { cookie }, domain, protocol }) {

@@ -6,6 +6,41 @@
 import { isDeepStrictEqual } from "node:util";
 import { sleep } from "./timing.mjs";
 
+// Every colour key of xterm.js's theme that a terminal token sets.
+export const TERMINAL_KEYS = [
+  "background", "foreground", "cursor", "cursorAccent", "selectionBackground",
+  "black", "red", "green", "yellow", "blue", "magenta", "cyan", "white",
+  "brightBlack", "brightRed", "brightGreen", "brightYellow", "brightBlue", "brightMagenta", "brightCyan", "brightWhite",
+];
+
+// terminalToken returns the token that sets a key of xterm.js's theme: the
+// key in kebab case after --educates-terminal-, as for selectionBackground,
+// --educates-terminal-selection-background.
+export function terminalToken(key) {
+  return `--educates-terminal-${key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`;
+}
+
+// xtermTheme returns the xterm.js theme that terminal tokens give, a key for
+// each colour token set.
+export function xtermTheme(tokens) {
+  return Object.fromEntries(TERMINAL_KEYS.filter((key) => terminalToken(key) in tokens).map((key) => [key, tokens[terminalToken(key)]]));
+}
+
+// cssRgb returns a colour written as #rrggbb as getComputedStyle gives it.
+export function cssRgb(hex) {
+  const [r, g, b] = [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16));
+  return `rgb(${r}, ${g}, ${b})`;
+}
+
+const BACKGROUND_TOKEN = "--educates-terminal-background";
+const FONT_SIZE_TOKEN = "--educates-terminal-font-size";
+
+// terminalBackground returns the background the dashboard draws a terminal
+// with, from terminal tokens that set it.
+export function terminalBackground(tokens) {
+  return cssRgb(tokens[BACKGROUND_TOKEN]);
+}
+
 // The terminal tokens the theme's workshop-dashboard.css sets on :root: some
 // colours, the others left to xterm.js, and the font size.
 export const TERMINAL_TOKENS = {
@@ -15,7 +50,7 @@ export const TERMINAL_TOKENS = {
   "--educates-terminal-selection-background": "#eee8d5",
   "--educates-terminal-red": "#dc322f",
   "--educates-terminal-bright-blue": "#268bd2",
-  "--educates-terminal-font-size": "14px",
+  [FONT_SIZE_TOKEN]: "14px",
 };
 
 // terminalTokensCss returns the rule the theme's workshop-dashboard.css
@@ -29,16 +64,9 @@ export function terminalTokensCss() {
 // with every key the tokens leave unset left out, and the background the
 // dashboard then draws a terminal with.
 export const EXPECTED_TERMINAL = {
-  theme: {
-    background: "#fdf6e3",
-    foreground: "#073642",
-    cursor: "#d33682",
-    selectionBackground: "#eee8d5",
-    red: "#dc322f",
-    brightBlue: "#268bd2",
-  },
-  fontSize: 14,
-  background: "rgb(253, 246, 227)",
+  theme: xtermTheme(TERMINAL_TOKENS),
+  fontSize: Number.parseFloat(TERMINAL_TOKENS[FONT_SIZE_TOKEN]),
+  background: terminalBackground(TERMINAL_TOKENS),
 };
 
 const FULL_SCREEN_BUTTON = "#fullscreen-button";
@@ -114,7 +142,9 @@ export function terminalThemeProblems(check, expected = EXPECTED_TERMINAL) {
   return problems.map((p) => `terminal theme: ${p}`);
 }
 
-function terminalProblems(terminals, when, expected) {
+// terminalProblems says how each terminal, when, lacks the xterm.js theme,
+// font size and background expected.
+export function terminalProblems(terminals, when, expected = EXPECTED_TERMINAL) {
   const problems = [];
   for (const t of terminals) {
     if (!isDeepStrictEqual(t.theme, expected.theme)) {

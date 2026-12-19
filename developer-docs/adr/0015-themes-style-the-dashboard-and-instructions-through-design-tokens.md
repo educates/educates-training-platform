@@ -36,6 +36,20 @@ strong accent take their values from Bootstrap's ``--bs-primary-rgb`` and
 ``--bs-link-color-rgb`` triplets, so that a theme which sets only a triplet
 still colours what follows the role.
 
+The training portal's pages read the role tokens too. They are the catalogue
+and its alerts, login, registration, the finished page and the cover the
+session page shows while a session starts. A theme sets them in its
+``training-portal.css``, which every portal page loads after Educates' portal
+stylesheet. That stylesheet declares the role tokens with the dashboard's
+light values and maps them onto Bootstrap's variables as the dashboard does,
+so that one palette styles the portal and its workshops. The portal uses
+Bootstrap 5.3.2, the dashboard's version, whose components read those
+variables. Its bar at the top of the pages and its cover take the header
+role, as the bar of the instructions and the dashboard's cover do. The portal
+reads no component token. Its alerts keep Bootstrap's colours, and the lights
+of the catalogue their own, since no role fits them. The Django admin pages
+keep their own styles.
+
 A theme declares the colour modes it supports with ``--educates-color-modes``
 on ``:root`` in both its ``workshop-dashboard.css`` and its
 ``workshop-instructions.css``, since the instructions and the terminal page,
@@ -100,6 +114,12 @@ light terminal background on ``:root`` alone then shows it in dark mode with
 the colours of Educates' dark palette, which the theme's own dark values
 avoid.
 
+Keeping the portal's bar dark grey, through a component token of its own,
+would have kept its look as it was. The bar is the header of the portal's
+site, which the header role names, as Educates Sites' header token does for a
+site, so a theme which sets the header colours the portal's bar with the bar
+of the instructions.
+
 A ``TrainingPortal`` setting turning dark mode on would have needed a new
 field, passed by the session manager to every workshop session, and would
 have kept the declaration apart from the theme which has to provide the dark
@@ -134,9 +154,17 @@ workshop user changes mode and the tokens apply again.
 The workshop user's choice of mode is kept in a cookie on the ingress domain,
 so it follows them across the workshop sessions of one install in one
 browser. The editor, the console, slides, custom dashboard tabs and the
-training portal's own pages do not follow it. The training portal uses
-Bootstrap 5.0.2, which has no colour modes, so its tokens wait for its move to
-Bootstrap 5.3.
+training portal's own pages do not follow it, and the portal's pages are
+light only.
+
+Without a theme, the training portal's pages keep the colours of their
+backgrounds and text. Their bar takes the header's blue in place of
+Bootstrap's dark grey, the catalogue's cards take the line colour for their
+border and the card radius, and their alerts, fields and buttons take
+Bootstrap 5.3's colours and corners.
+A theme which styled the portal's bar or title through Bootstrap's ``bg-dark``
+or ``text-white`` classes with ``!important`` keeps its colours, since
+Educates' rules on them are no more specific than those classes.
 
 The user docs describe the tokens and ``--educates-color-modes`` as the theme
 contract.

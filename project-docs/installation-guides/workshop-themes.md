@@ -5,7 +5,7 @@ A theme changes the look of the training portal, the workshop dashboard and the 
 
 An install of Educates can hold several themes. It uses one of them as its default, and a training portal can select another.
 
-The workshop dashboard and the workshop instructions take their colours, fonts and corner radii from theme tokens, CSS custom properties which a theme sets. A theme can also style the elements of the pages by their classes.
+The training portal, the workshop dashboard and the workshop instructions take their colours, fonts and corner radii from theme tokens, CSS custom properties which a theme sets. A theme can also style the elements of the pages by their classes.
 
 (overriding-styling-of-the-workshop)=
 Providing a theme
@@ -56,7 +56,7 @@ Note that every item of the secret is made available to the training portal and 
 Styling with theme tokens
 -------------------------
 
-A theme sets the theme tokens on ``:root`` in its ``workshop-dashboard.css`` file for the workshop dashboard, and in its ``workshop-instructions.css`` file for the workshop instructions. The two are separate pages, so a theme which wants both to follow a token sets it in both files.
+A theme sets the theme tokens on ``:root`` in its ``training-portal.css`` file for the pages of the training portal, in its ``workshop-dashboard.css`` file for the workshop dashboard and in its ``workshop-instructions.css`` file for the workshop instructions. They are separate pages, so a theme which wants them all to follow a token sets it in each file.
 
 ```css
 :root {
@@ -67,11 +67,11 @@ A theme sets the theme tokens on ``:root`` in its ``workshop-dashboard.css`` fil
 }
 ```
 
-The tokens come in two layers. The role tokens name what a value is for, such as the accent or the text, and every element of that role follows them, so a theme setting a dozen role tokens restyles the whole of both pages. The component tokens each name one element, such as the header of a clickable action, and a theme sets one to change that element alone.
+The tokens come in two layers. The role tokens name what a value is for, such as the accent or the text, and every element of that role follows them, so a theme setting a dozen role tokens restyles the whole of each page. The component tokens each name one element, such as the header of a clickable action, and a theme sets one to change that element alone.
 
-Educates gives every role token a value of its own, taken from the light colours of Bootstrap, which the workshop dashboard and the workshop instructions are built with. A theme which sets no token keeps those values, and a rule of the theme's own can read any role token, whether the theme sets it or not. For example, a rule colouring an element of the theme with ``var(--educates-color-line)`` gets the colour of Educates' borders where the theme leaves that token unset.
+Educates gives every role token a value of its own, taken from the light colours of Bootstrap, which the training portal, the workshop dashboard and the workshop instructions are built with. A theme which sets no token keeps those values, and a rule of the theme's own can read any role token, whether the theme sets it or not. For example, a rule colouring an element of the theme with ``var(--educates-color-line)`` gets the colour of Educates' borders where the theme leaves that token unset.
 
-Note that the training portal's own pages don't read the tokens. A theme styles them in ``training-portal.css`` by their classes.
+Note that the training portal's pages read the role tokens alone. The component tokens style elements of the workshop dashboard and the workshop instructions.
 
 Role tokens
 -----------
@@ -79,19 +79,19 @@ Role tokens
 Each role token below gives its value in Educates in light mode and says what follows it. The role tokens also set Bootstrap's own variables, which Bootstrap's components follow, such as the dialogs and dropdown menus.
 
 * ``--educates-color-background`` - The background of the pages and of images in the instructions, ``#fff``, which sets ``--bs-body-bg``. Code and code blocks take it mixed with yellow, through their component tokens.
-* ``--educates-color-surface`` - The background of panels, ``#f8f9fa``, which sets ``--bs-tertiary-bg``. The steps of the table of contents follow it, and the instructions' page through its component token.
+* ``--educates-color-surface`` - The background of panels, ``#f8f9fa``, which sets ``--bs-tertiary-bg``. The steps of the table of contents and the band behind the cards of the training portal's catalogue follow it, and the instructions' page through its component token.
 * ``--educates-color-ink`` - The text, ``#212529``, which sets ``--bs-body-color``. It is also the text of the instructions' page and its headings, and of inline code and the headers of clickable actions, through their component tokens.
 * ``--educates-color-ink-muted`` - Secondary text, ``rgba(33, 37, 41, 0.75)``, which sets ``--bs-secondary-color``. The table of contents and blockquotes follow it, as do the step count and the table of contents button in the bottom bar of the instructions. It is also the text of code blocks and of the bodies of clickable actions in light mode, through their component tokens.
-* ``--educates-color-line`` - Borders, ``#dee2e6``, which sets ``--bs-border-color``. The borders of the instructions' page, images, blockquotes, the terminals and the table of contents button follow it.
-* ``--educates-color-accent`` - The brand colour, which sets ``--bs-primary``, and whose value is the colour of ``--bs-primary-rgb``, ``#0d6efd``. The primary buttons, the selected tab of the dashboard and the selected item of a dropdown menu follow it, as do the current page, the step ring and the pulse around the next clickable action in the instructions. The headers of clickable actions and the borders and text of notes take it mixed with the background or the text, through their component tokens.
+* ``--educates-color-line`` - Borders, ``#dee2e6``, which sets ``--bs-border-color``. The borders of the instructions' page, images, blockquotes, the terminals, the table of contents button, the fields of forms and the cards of the training portal's catalogue follow it.
+* ``--educates-color-accent`` - The brand colour, which sets ``--bs-primary``, and whose value is the colour of ``--bs-primary-rgb``, ``#0d6efd``. The primary buttons, the selected tab of the dashboard, the selected item of a dropdown menu and the focus ring of the fields of the training portal's forms follow it, as do the current page, the step ring and the pulse around the next clickable action in the instructions. The headers of clickable actions and the borders and text of notes take it mixed with the background or the text, through their component tokens.
 * ``--educates-color-accent-strong`` - Links and other text in the brand colour, such as the hint shown on the first clickable action. It sets ``--bs-link-color`` to its value and ``--bs-link-hover-color`` to its value mixed with 20 percent of black. Its value is the colour of ``--bs-link-color-rgb``, ``#0d6efd``.
 * ``--educates-color-on-accent`` - The text on the accent, ``#fff``, as on the primary buttons, the selected tab and the step of the current page.
 * ``--educates-color-accent-soft`` - A pale shade of the accent, which sets ``--bs-primary-bg-subtle``. Its value is the accent mixed with 80 percent of the background, ``#cfe2ff``, so a theme which sets only the accent changes it too. It is also the background of notes, through their component token.
-* ``--educates-color-header`` - The bar of the instructions, the backdrops of the dashboard's dialogs and the cover shown while a workshop session starts. Its value is the accent.
-* ``--educates-color-on-header`` - The icons and text on the header, ``#fff``, such as the titles in the bar of the instructions, and the spinner of the cover.
+* ``--educates-color-header`` - The bar of the instructions, the bar at the top of the training portal's pages, the backdrops of the dashboard's dialogs and the covers which the training portal and the dashboard show while a workshop session starts. Its value is the accent.
+* ``--educates-color-on-header`` - The icons and text on the header, ``#fff``, such as the titles in the bar of the instructions and of the training portal, and the spinner of the covers.
 * ``--educates-font-sans`` - The font of the pages, Bootstrap's system font stack, which sets ``--bs-font-sans-serif``.
 * ``--educates-font-heading`` - The font of headings. Its value is the font of the pages.
-* ``--educates-radius-card`` - The corners of cards, ``0.5rem``, which sets ``--bs-border-radius-lg``, as in the dialogs. The instructions' page, admonitions, images and the top of the table of contents follow it.
+* ``--educates-radius-card`` - The corners of cards, ``0.5rem``, which sets ``--bs-border-radius-lg``, as in the dialogs. The instructions' page, admonitions, images, the top of the table of contents and the cards of the training portal's catalogue follow it.
 * ``--educates-radius-control`` - The corners of controls, ``0.375rem``, as in buttons. It sets ``--bs-border-radius`` to its value and ``--bs-border-radius-sm`` to two thirds of it. The copy and run icons of clickable actions have corners of half of it.
 
 The hover and pressed shades of the primary buttons are the accent mixed with black.
@@ -348,7 +348,7 @@ session-manager:
           }
 ```
 
-This will give the workshop dashboard and the workshop instructions a brown accent, and the terminals a font size of 14 pixels, while they keep the modes and the terminal colours of Educates' default theme. The ``style`` value of ``trainingPortal`` is the whole of the ``training-portal.css`` file, as Educates gives the training portal's pages no defaults.
+This will give the workshop dashboard and the workshop instructions a brown accent, and the terminals a font size of 14 pixels, while they keep the modes and the terminal colours of Educates' default theme. The ``style`` value of ``trainingPortal`` is the whole of the ``training-portal.css`` file, as Educates' default theme has no CSS of its own for the training portal.
 
 Be aware that a token which the CSS sets on ``:root`` alone keeps that value in dark mode too, as it does for any theme. To change a colour of the terminals in both modes, set it on ``:root`` and give its dark value under ``[data-bs-theme="dark"]``.
 
@@ -363,6 +363,8 @@ A theme can style the pages by their classes and element IDs as well. Its files 
 The icons in the header of a clickable action are buttons with classes of their own, ``clickable-action__copy`` for the copy icon and ``clickable-action__run`` for the icon which runs the action, as [Icons of clickable actions](icons-of-clickable-actions) describes. The icon inside ``clickable-action__run`` keeps its ``clickable-action__icon`` class, so a rule on that class still applies to it.
 
 The bar of the instructions keeps Bootstrap's ``bg-primary`` class, and its colour from the tokens is set with ``!important`` to override that class. A theme's rule on the bar with ``!important``, such as one for ``.header.page-navbar.bg-primary``, still wins over it.
+
+The training portal's pages keep Bootstrap's classes in the same way. The bar at the top of the page keeps its ``bg-dark`` class, the band behind the cards of the catalogue its ``bg-light`` class, and the title on the bar and the message on the cover shown while a workshop session starts their ``text-white`` class. Their colours from the tokens are set with ``!important`` too, and a theme's rule on them with ``!important``, such as one for ``.navbar.bg-dark``, still wins over it.
 
 The bar of the instructions shows the title of the workshop and, once the heading of the page has scrolled out of sight, the title of the page, as [Titles in the bar of the instructions](titles-in-the-bar-of-the-instructions) describes. Each has a class of its own, so that a theme whose header carries its own branding can hide either:
 

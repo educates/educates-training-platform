@@ -310,14 +310,17 @@ New Features
 * It is now possible for a theme to set the colours and font size of the
   terminals of a workshop session, with `--educates-terminal-*` custom
   properties in its `workshop-dashboard.css`. A theme which sets none keeps
-  terminals white text on black in light mode. For more details see [Terminal
+  terminals white text on black in light mode, and has Educates' dark navy
+  terminals in dark mode if it offers one. For more details see [Terminal
   colours and font size](terminal-colours-and-font-size).
 
 * It is now possible for a theme to offer light, dark and system modes, by
   declaring `--educates-color-modes: light dark` in its `workshop-dashboard.css`
   and `workshop-instructions.css`. The workshop user chooses a mode from a menu
   in the bar of the workshop dashboard, and the choice holds in their later
-  workshop sessions. For more details see [Light and dark
+  workshop sessions. A token the theme sets on `:root` alone, a terminal colour
+  included, holds in dark mode too, unless the theme gives a dark value under
+  `[data-bs-theme="dark"]`. For more details see [Light and dark
   modes](workshop-theme-color-modes).
 
 * It is now possible to set annotations on the copies a `SecretCopier` or
@@ -1644,6 +1647,11 @@ Bugs Fixed
 * When a workshop user extended a workshop session by clicking the countdown
   timer, the timer could go back to its earlier time and colour for up to 15
   seconds. It now keeps the extended time.
+
+* When the menu of actions in the bar of the workshop dashboard was open,
+  clicking one of its items or anywhere outside it left it open, and only a
+  second click on its button or the Escape key closed it. Both clicks now close
+  the menu.
 
 * When using a 4.0.0 alpha release, if a workshop definition set
   `session.namespaces.security.rules.action` to `audit`, requests which broke

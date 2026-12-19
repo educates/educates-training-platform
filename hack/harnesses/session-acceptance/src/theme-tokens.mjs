@@ -6,7 +6,10 @@
 // the tokens do, and the check sees those rules still win over the colours
 // Educates takes from the tokens. Its rules on classes of its own read role
 // tokens it leaves unset, and the check sees them get the values Educates
-// declares, on elements it adds to each page.
+// declares, on elements it adds to each page. The training portal's style
+// sheet sets the same accent, styles the portal's bar by its classes and has
+// the same rules of its own, which portal-tokens.mjs checks on the
+// catalogue.
 
 import { settledInstructionsFrame } from "./browser.mjs";
 import { possessive, shows } from "./page-names.mjs";
@@ -14,31 +17,34 @@ import { possessive, shows } from "./page-names.mjs";
 // The theme's colours are CSS named colours, sienna, darkslategray and
 // honeydew, which stand apart from Educates' own and are no brand's.
 const ACCENT = "#a0522d";
-const ACCENT_SEEN = "rgb(160, 82, 45)";
+export const ACCENT_SEEN = "rgb(160, 82, 45)";
 const BRAND = "#2f4f4f";
-const BRAND_SEEN = "rgb(47, 79, 79)";
+export const BRAND_SEEN = "rgb(47, 79, 79)";
 const PAGE = "#f0fff0";
 const PAGE_SEEN = "rgb(240, 255, 240)";
 
 // The role tokens the theme leaves unset and reads in a rule of its own, with
 // the value Educates declares for each in light mode.
-const UNSET_ROLES = [
+export const UNSET_ROLES = [
   { role: "ink", declared: "rgb(33, 37, 41)" },
   { role: "line", declared: "rgb(222, 226, 230)" },
 ];
 
-const probeClass = (role) => `session-acceptance-reads-color-${role}`;
+export const probeClass = (role) => `session-acceptance-reads-color-${role}`;
 
 const UNSET_ROLE_RULES = UNSET_ROLES.map(({ role }) => `.${probeClass(role)} { background-color: var(--educates-color-${role}); }\n`).join("");
 
-// The CSS the theme adds to its style sheets for the dashboard and for the
-// instructions.
+// The CSS the theme adds to its style sheets for the dashboard, the
+// instructions and the training portal.
 export const THEME_TOKEN_STYLES = {
   dashboard: `:root { --educates-color-accent: ${ACCENT}; }
 div#terminate-session-dialog { background-color: ${BRAND}; }
 ${UNSET_ROLE_RULES}`,
   instructions: `:root { --educates-color-accent: ${ACCENT}; --educates-page-background: ${PAGE}; }
 .header.page-navbar.bg-primary { background-color: ${BRAND} !important; }
+${UNSET_ROLE_RULES}`,
+  portal: `:root { --educates-color-accent: ${ACCENT}; }
+.navbar.bg-dark { background-color: ${BRAND} !important; }
 ${UNSET_ROLE_RULES}`,
 };
 
@@ -126,26 +132,34 @@ export async function checkThemeTokens(page, log) {
       results.push({ ...check, error: "no instructions frame was found" });
       continue;
     }
-    const seen = await target
-      .evaluate(({ selector, property, probe }) => {
-        if (probe) {
-          const el = document.createElement("div");
-          el.className = selector.slice(1);
-          el.hidden = true;
-          document.body.appendChild(el);
-          const value = getComputedStyle(el).getPropertyValue(property);
-          el.remove();
-          return value;
-        }
-        const el = document.querySelector(selector);
-        return el ? getComputedStyle(el).getPropertyValue(property) : null;
-      }, check)
-      .then((actual) => ({ actual }))
-      .catch((e) => ({ error: String(e.message || e).slice(0, 200) }));
-    results.push({ ...check, ...seen });
+    results.push(await readTokenCheck(target, check));
   }
   log("theme-tokens", { results: results.map(({ page, selector, expected, actual, error }) => ({ page, selector, expected, actual, error })) });
   return results;
+}
+
+// readTokenCheck reads the computed colour of a check's element in target, a
+// page or a frame, adding a probe's element for the reading, and returns the
+// check with the colour as actual, null when target lacks the element, or
+// with the error that kept it from being read.
+export async function readTokenCheck(target, check) {
+  const seen = await target
+    .evaluate(({ selector, property, probe }) => {
+      if (probe) {
+        const el = document.createElement("div");
+        el.className = selector.slice(1);
+        el.hidden = true;
+        document.body.appendChild(el);
+        const value = getComputedStyle(el).getPropertyValue(property);
+        el.remove();
+        return value;
+      }
+      const el = document.querySelector(selector);
+      return el ? getComputedStyle(el).getPropertyValue(property) : null;
+    }, check)
+    .then((actual) => ({ actual }))
+    .catch((e) => ({ error: String(e.message || e).slice(0, 200) }));
+  return { ...check, ...seen };
 }
 
 // themeTokenProblems describes each check whose element was missing, could

@@ -78,8 +78,9 @@ async function readFromInstallConfig(cluster) {
 //   theme.mjs;
 // - authenticatedMirror: whether the run can give the install an
 //   authenticated registry mirror;
-// - themeTokens: whether its dashboard and instructions take their colours
-//   from the website theme's tokens, the terminals' among them.
+// - themeTokens: whether its training portal, dashboard and instructions
+//   take their colours from the website theme's tokens, the terminals' among
+//   them.
 
 export const VERSION_4 = {
   major: "4",

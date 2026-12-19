@@ -27,10 +27,10 @@ export const THEME_PROPERTY = "--session-acceptance-theme";
 
 // The theme's files, as the session-manager's default theme names them. The
 // portal's and the dashboard's style sheets set THEME_PROPERTY to marker, the
-// dashboard's also sets the terminal tokens of terminal-theme.mjs, and the
-// dashboard's and the instructions' set the theme tokens of theme-tokens.mjs
-// and declare the light and dark modes of color-modes.mjs, with their dark
-// values; the other files are empty.
+// dashboard's also sets the terminal tokens of terminal-theme.mjs, all three
+// style sheets set the theme tokens of theme-tokens.mjs, and the dashboard's
+// and the instructions' declare the light and dark modes of color-modes.mjs,
+// with their dark values; the other files are empty.
 export function themeFiles(marker) {
   const css = `/* session-acceptance website theme, run ${marker} */\n:root { ${THEME_PROPERTY}: "${marker}"; }\n`;
   const files = {};
@@ -45,6 +45,7 @@ export function themeFiles(marker) {
 
   files["workshop-dashboard.css"] += THEME_TOKEN_STYLES.dashboard;
   files["workshop-instructions.css"] += THEME_TOKEN_STYLES.instructions;
+  files["training-portal.css"] += THEME_TOKEN_STYLES.portal;
 
   const colorModes = colorModeStyles();
   files["workshop-dashboard.css"] += colorModes.dashboard;

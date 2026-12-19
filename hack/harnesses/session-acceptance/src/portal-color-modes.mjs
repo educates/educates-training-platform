@@ -182,12 +182,14 @@ async function recordFirstMode(page) {
   return () => page.removeScriptToEvaluateOnNewDocument(identifier).catch(() => {});
 }
 
-// loadAfresh loads page again, waits for its menu to check a choice, and
-// returns its mode, whether it was set before the first paint, and what its
-// menu checks.
+// loadAfresh brings page to the front, loads it again, waits for its menu to
+// check a choice, and returns its mode, whether it was set before the first
+// paint, and what its menu checks. Headless Chrome doesn't draw a page behind
+// another, and the pointer's moves and clicks wait for the page to be drawn.
 async function loadAfresh(page) {
   const stop = await recordFirstMode(page);
   try {
+    await page.bringToFront();
     await page.reload({ waitUntil: "load", timeout: 180_000 });
     await page.waitForSelector('#color-mode-menu [aria-checked="true"]', { timeout: 60_000 });
     await sleep(1000);
@@ -247,6 +249,7 @@ export async function checkPortalColorModes({ page, newPage, cluster, portalUrl,
     if (portalPage) await preferSystem(portalPage, "light").catch(() => {});
     log("portal-color-modes", check);
     await portalPage?.close().catch(() => {});
+    await page.bringToFront().catch(() => {});
   }
   return check;
 }

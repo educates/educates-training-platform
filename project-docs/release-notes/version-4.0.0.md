@@ -310,8 +310,15 @@ New Features
 * It is now possible for a theme to set the colours and font size of the
   terminals of a workshop session, with `--educates-terminal-*` custom
   properties in its `workshop-dashboard.css`. A theme which sets none keeps
-  terminals white text on black. For more details see [Terminal colours and
-  font size](terminal-colours-and-font-size).
+  terminals white text on black in light mode. For more details see [Terminal
+  colours and font size](terminal-colours-and-font-size).
+
+* It is now possible for a theme to offer light, dark and system modes, by
+  declaring `--educates-color-modes: light dark` in its `workshop-dashboard.css`
+  and `workshop-instructions.css`. The workshop user chooses a mode from a menu
+  in the bar of the workshop dashboard, and the choice holds in their later
+  workshop sessions. For more details see [Light and dark
+  modes](workshop-theme-color-modes).
 
 * It is now possible to set annotations on the copies a `SecretCopier` or
   `SecretExporter` makes, with `targetSecret.annotations` in its rules, such as
@@ -445,6 +452,13 @@ Features Changed
   rounded corners. A theme can set a theme token to give an element another
   colour. For more details see [Styling with theme
   tokens](workshop-theme-tokens).
+
+* When the workshop user goes in or out of full screen in the workshop
+  dashboard, the colours of the terminals now stay as they are, so colours
+  which a program in a terminal sets survive it. A Shift click on the full
+  screen button no longer gives the terminals light colours, which a theme now
+  gives with its terminal tokens. For more details see [Terminal colours and
+  font size](terminal-colours-and-font-size).
 
 * The body of the `editor:replace-matching-text` clickable action now shows the
   `match` and `replacement` values as two blocks of preformatted text in place

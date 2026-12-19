@@ -649,24 +649,36 @@ div.magic-code-block-upload {
     user-select: none;
 }
 
+/* The header of a clickable action lays out in one row, centred on one
+   line: the title, which wraps when narrow, then the copy icon and the
+   action's own icon at the right. Its left padding leaves room for the
+   border which marks a required action. */
+
 .clickable-action__header {
+    display: flex;
+    align-items: center;
+    column-gap: 10px;
     color: var(--educates-action-header-ink);
     background-color: var(--educates-action-header-background);
-    padding: 2px 4px;
+    padding: 2px 4px 2px 6px;
     font-size: 0.8em;
     user-select: none;
 }
 
 .clickable-action__icon {
     display: block;
-    float: right;
     padding: 3px;
     margin-left: 10px;
     pointer-events: none;
     user-select: none;
 }
 
+/* The body of an action is a code block, and its own tokens stand in for
+   the code block's, so that the code block rules give it its colours. */
+
 .clickable-action__body {
+    --educates-code-block-ink: var(--educates-action-body-ink);
+    --educates-code-block-background: var(--educates-action-body-background);
     color: var(--educates-color-ink);
     background-color: var(--educates-action-body-background);
     padding: 8px;
@@ -676,14 +688,6 @@ div.magic-code-block-upload {
     border-left-color: var(--educates-color-line);
     border-bottom-color: var(--educates-color-line);
     margin-bottom: 1em;
-}
-
-/* The body of an action is a code block, and its own tokens stand in for
-   the code block's, so that the code block rules give it its colours. */
-
-.clickable-action__body {
-    --educates-code-block-ink: var(--educates-action-body-ink);
-    --educates-code-block-background: var(--educates-action-body-background);
 }
 
 /* Action body made of labelled sections, each with preformatted text */
@@ -754,10 +758,6 @@ div.magic-code-block-upload {
 }
 
 /* Required action indicator */
-
-.clickable-action__header {
-    padding-left: 6px;
-}
 
 .clickable-action[data-action-required='true'] .clickable-action__header {
     border-left: 2px solid var(--bs-danger);
@@ -871,16 +871,8 @@ div.magic-code-block-upload {
     display: inline;
 }
 
-/* Clickable action header: one row centred on one line, the title, which
-   wraps when narrow, then the copy icon and the action's own icon at the
-   right. The icons are buttons, but for an action whose click does nothing,
-   which keeps a plain icon. */
-
-.clickable-action__header {
-    display: flex;
-    align-items: center;
-    column-gap: 10px;
-}
+/* The icons of a clickable action's header are buttons, but for an action
+   whose click does nothing, which keeps a plain icon. */
 
 .clickable-action__title {
     min-width: 0;
@@ -925,10 +917,6 @@ div.magic-code-block-upload {
 .clickable-action__run:focus-visible {
     outline: 2px solid currentColor;
     outline-offset: 1px;
-}
-
-.clickable-action__icon {
-    float: none;
 }
 
 .clickable-action__run > .clickable-action__icon {

@@ -460,6 +460,13 @@ Features Changed
   gives with its terminal tokens. For more details see [Terminal colours and
   font size](terminal-colours-and-font-size).
 
+* Educates' default theme, which a training portal uses when neither it nor
+  the install selects a theme, now offers light, dark and system modes. Its
+  terminals are now dark text on white in light mode, which System gives a
+  workshop user whose operating system is set to light, and dark navy in dark
+  mode. For more details see [Educates' default
+  theme](educates-default-theme).
+
 * The body of the `editor:replace-matching-text` clickable action now shows the
   `match` and `replacement` values as two blocks of preformatted text in place
   of one line joining them with an arrow, and holding down shift while clicking

@@ -29,10 +29,10 @@ const ICONS = { light: "fa-sun", dark: "fa-moon", system: "fa-circle-half-stroke
 
 // The background Educates gives a page in dark mode, which the website theme
 // leaves unset, and the background the website theme gives the
-// instructions' page in dark mode.
+// instructions' page in dark mode, the CSS named colour darkolivegreen.
 const EDUCATES_DARK_BACKGROUND = "rgb(13, 17, 23)";
-const THEME_DARK_PAGE = "#1d1430";
-const THEME_DARK_PAGE_SEEN = "rgb(29, 20, 48)";
+const THEME_DARK_PAGE = "#556b2f";
+const THEME_DARK_PAGE_SEEN = "rgb(85, 107, 47)";
 
 // The colours each element read in dark mode has to have exactly, beyond
 // being dark, with what gives them.

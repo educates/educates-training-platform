@@ -7,7 +7,7 @@ import { THEME_TOKEN_CHECKS, themeTokenChecksApply, themeTokenProblems } from ".
 test("the run's theme sets the accent role token in the dashboard's and the instructions' style sheets, and keeps the run's marker", () => {
   const files = themeFiles("run-1");
   for (const name of ["workshop-dashboard.css", "workshop-instructions.css"]) {
-    assert.match(files[name], /--educates-color-accent:\s*#7b33ea;/, name);
+    assert.match(files[name], /--educates-color-accent:\s*#a0522d;/, name);
   }
   assert.match(files["workshop-dashboard.css"], new RegExp(`${THEME_PROPERTY}: "run-1"`));
   assert.match(files["training-portal.css"], new RegExp(`${THEME_PROPERTY}: "run-1"`));
@@ -15,9 +15,9 @@ test("the run's theme sets the accent role token in the dashboard's and the inst
 
 test("the run's theme sets the instructions' page background component token, and styles Educates' own classes in both style sheets", () => {
   const files = themeFiles("run-1");
-  assert.match(files["workshop-instructions.css"], /--educates-page-background:\s*#f3edfb;/);
-  assert.match(files["workshop-instructions.css"], /\.header\.page-navbar\.bg-primary\s*\{\s*background-color:\s*#331167\s*!important;/);
-  assert.match(files["workshop-dashboard.css"], /div#terminate-session-dialog\s*\{\s*background-color:\s*#331167;/);
+  assert.match(files["workshop-instructions.css"], /--educates-page-background:\s*#f0fff0;/);
+  assert.match(files["workshop-instructions.css"], /\.header\.page-navbar\.bg-primary\s*\{\s*background-color:\s*#2f4f4f\s*!important;/);
+  assert.match(files["workshop-dashboard.css"], /div#terminate-session-dialog\s*\{\s*background-color:\s*#2f4f4f;/);
 });
 
 test("the run's theme leaves the ink and line role tokens unset, and has a rule reading each in both style sheets", () => {
@@ -62,16 +62,16 @@ const SEEN = {
   element: "page",
   selector: ".page-content",
   property: "background-color",
-  expected: "rgb(243, 237, 251)",
+  expected: "rgb(240, 255, 240)",
 };
 
 test("an element showing the colour its token or the theme's rule gives it is no problem", () => {
-  assert.deepEqual(themeTokenProblems([{ ...SEEN, actual: "rgb(243, 237, 251)" }]), []);
+  assert.deepEqual(themeTokenProblems([{ ...SEEN, actual: "rgb(240, 255, 240)" }]), []);
 });
 
 test("an element showing another colour than its token or the theme's rule gives it is a problem naming the page, the element and both colours", () => {
   assert.deepEqual(themeTokenProblems([{ ...SEEN, actual: "rgb(250, 250, 250)" }]), [
-    "theme tokens: the instructions' page (.page-content) does not follow the component token --educates-page-background: its background-color is rgb(250, 250, 250), not rgb(243, 237, 251)",
+    "theme tokens: the instructions' page (.page-content) does not follow the component token --educates-page-background: its background-color is rgb(250, 250, 250), not rgb(240, 255, 240)",
   ]);
 });
 

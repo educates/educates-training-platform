@@ -10,12 +10,14 @@
 
 import { settledInstructionsFrame } from "./browser.mjs";
 
-const ACCENT = "#7b33ea";
-const ACCENT_SEEN = "rgb(123, 51, 234)";
-const BRAND = "#331167";
-const BRAND_SEEN = "rgb(51, 17, 103)";
-const PAGE = "#f3edfb";
-const PAGE_SEEN = "rgb(243, 237, 251)";
+// The theme's colours are CSS named colours, sienna, darkslategray and
+// honeydew, which stand apart from Educates' own and are no brand's.
+const ACCENT = "#a0522d";
+const ACCENT_SEEN = "rgb(160, 82, 45)";
+const BRAND = "#2f4f4f";
+const BRAND_SEEN = "rgb(47, 79, 79)";
+const PAGE = "#f0fff0";
+const PAGE_SEEN = "rgb(240, 255, 240)";
 
 // The role tokens the theme leaves unset and reads in a rule of its own, with
 // the value Educates declares for each in light mode.

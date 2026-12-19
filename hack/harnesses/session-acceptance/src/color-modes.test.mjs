@@ -44,7 +44,7 @@ const EDUCATES_DARK = {
   magenta: "#bc8cff",
   cyan: "#39c5cf",
   white: "#b1bac4",
-  brightBlack: "#6e7681",
+  brightBlack: "#7d8590",
   brightRed: "#ffa198",
   brightGreen: "#56d364",
   brightYellow: "#e3b341",
@@ -77,16 +77,16 @@ function asExpected() {
   return {
     domain: "dss05.educates.test",
     protocol: "https",
-    start: { menu: menu("system", "fa-circle-half-stroke"), ...modes("light"), accent: "rgb(123, 51, 234)" },
+    start: { menu: menu("system", "fa-circle-half-stroke"), ...modes("light"), accent: "rgb(160, 82, 45)" },
     dark: {
       menu: menu("dark", "fa-moon"),
       ...modes("dark"),
-      accent: "rgb(123, 51, 234)",
+      accent: "rgb(160, 82, 45)",
       cookie: { value: "dark", domain: ".dss05.educates.test", sameSite: "None", secure: true },
       colours: [
         { page: "dashboard", element: "page", background: "rgb(13, 17, 23)", text: "rgb(230, 237, 243)" },
         { page: "dashboard", element: "dialog", background: "rgb(13, 17, 23)", text: "rgb(230, 237, 243)" },
-        { page: "instructions", element: "page", background: "rgb(29, 20, 48)", text: "rgb(230, 237, 243)" },
+        { page: "instructions", element: "page", background: "rgb(85, 107, 47)", text: "rgb(230, 237, 243)" },
         { page: "instructions", element: "clickable action's header", background: "rgb(61, 90, 26)", text: "rgb(230, 237, 243)" },
       ],
       terminals: terminals(DARK_TERMINAL),
@@ -201,10 +201,10 @@ test("in dark mode, an element light where the website theme sets no colour, or 
     "colour modes: the dashboard's page has the background rgb(255, 255, 255) in dark mode, not a dark one",
     "colour modes: the dashboard's page has the text colour rgb(33, 37, 41) in dark mode, not a light one",
     "colour modes: the dashboard's page has the background rgb(255, 255, 255) in dark mode, not Educates' dark background, rgb(13, 17, 23), which the website theme leaves unset",
-    "colour modes: the instructions' page has the background rgb(22, 27, 34) in dark mode, not the website theme's dark --educates-page-background, rgb(29, 20, 48)",
+    "colour modes: the instructions' page has the background rgb(22, 27, 34) in dark mode, not the website theme's dark --educates-page-background, rgb(85, 107, 47)",
     "colour modes: the instructions' clickable action's header has the background rgb(154, 205, 50) in dark mode, not a dark one",
     "colour modes: the instructions' clickable action's header has no text colour in dark mode",
-    "colour modes: the accent the website theme sets on :root alone is rgb(13, 110, 253) in dark mode, not its light value, rgb(123, 51, 234)",
+    "colour modes: the accent the website theme sets on :root alone is rgb(13, 110, 253) in dark mode, not its light value, rgb(160, 82, 45)",
   ]);
 });
 
@@ -345,7 +345,7 @@ test("the website theme declares light and dark modes in both style sheets, and 
   const styles = colorModeStyles();
   for (const css of [styles.dashboard, styles.instructions]) assert.match(css, /^:root \{ --educates-color-modes: light dark; \}$/m);
   assert.match(styles.dashboard, /\[data-bs-theme="dark"\] \{\n  --educates-terminal-background: #002b36;\n/);
-  assert.match(styles.instructions, /\[data-bs-theme="dark"\] \{ --educates-page-background: #1d1430; \}/);
+  assert.match(styles.instructions, /\[data-bs-theme="dark"\] \{ --educates-page-background: #556b2f; \}/);
 });
 
 test("a menu left open once an item is chosen is a problem, as is a menu open before any choice", () => {

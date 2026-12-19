@@ -22,6 +22,7 @@ import (
 	"math"
 	"reflect"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -76,7 +77,7 @@ func emptyWebsiteTheme() map[string]string {
 	}
 }
 
-func TestSessionManagerChart_DefaultWebsiteThemeOffersColourModes(t *testing.T) {
+func TestSessionManagerChart_DefaultWebsiteThemeOffersColorModes(t *testing.T) {
 	values := renderSessionManagerValues(&platformv1alpha1.SessionManager{}, valuesTestClusterConfig(), "educates-installer", testImageRegistryNamespace)
 
 	got := renderWebsiteThemeData(t, values)
@@ -92,7 +93,7 @@ func TestSessionManagerChart_DefaultWebsiteThemeOffersColourModes(t *testing.T) 
 	}
 }
 
-func TestSessionManagerChart_DefaultWebsiteThemeColoursTerminalsInBothModes(t *testing.T) {
+func TestSessionManagerChart_DefaultWebsiteThemeColorsTerminalsInBothModes(t *testing.T) {
 	values := renderSessionManagerValues(&platformv1alpha1.SessionManager{}, valuesTestClusterConfig(), "educates-installer", testImageRegistryNamespace)
 
 	css := renderWebsiteThemeData(t, values)["workshop-dashboard.css"]
@@ -100,24 +101,24 @@ func TestSessionManagerChart_DefaultWebsiteThemeColoursTerminalsInBothModes(t *t
 	light := cssDeclarations(css, ":root")
 	dark := cssDeclarations(css, `[data-bs-theme="dark"]`)
 	for mode, tokens := range map[string]map[string]string{"light": light, "dark": dark} {
-		for _, token := range terminalColourTokens {
+		for _, token := range terminalColorTokens {
 			if tokens[token] == "" {
 				t.Errorf("workshop-dashboard.css sets no %s for %s mode", token, mode)
 			}
 		}
 	}
 
-	background, foreground := hexColour(t, light["--educates-terminal-background"]), hexColour(t, light["--educates-terminal-foreground"])
+	background, foreground := hexColor(t, light["--educates-terminal-background"]), hexColor(t, light["--educates-terminal-foreground"])
 	if background.luminance() < 0.9 || contrast(background, foreground) < 7 {
 		t.Errorf("light mode's terminal is %s text on %s, want dark text on white", light["--educates-terminal-foreground"], light["--educates-terminal-background"])
 	}
-	background, foreground = hexColour(t, dark["--educates-terminal-background"]), hexColour(t, dark["--educates-terminal-foreground"])
+	background, foreground = hexColor(t, dark["--educates-terminal-background"]), hexColor(t, dark["--educates-terminal-foreground"])
 	if background.luminance() > 0.02 || background.b <= background.r || contrast(background, foreground) < 7 {
 		t.Errorf("dark mode's terminal is %s text on %s, want light text on dark navy", dark["--educates-terminal-foreground"], dark["--educates-terminal-background"])
 	}
 }
 
-func TestSessionManagerChart_DefaultWebsiteThemeTerminalColoursReadOnTheirBackground(t *testing.T) {
+func TestSessionManagerChart_DefaultWebsiteThemeTerminalColorsReadOnTheirBackground(t *testing.T) {
 	values := renderSessionManagerValues(&platformv1alpha1.SessionManager{}, valuesTestClusterConfig(), "educates-installer", testImageRegistryNamespace)
 
 	css := renderWebsiteThemeData(t, values)["workshop-dashboard.css"]
@@ -126,12 +127,12 @@ func TestSessionManagerChart_DefaultWebsiteThemeTerminalColoursReadOnTheirBackgr
 	// other colours, such as ls does for a directory on green.
 	for mode, selector := range map[string]string{"light": ":root", "dark": `[data-bs-theme="dark"]`} {
 		tokens := cssDeclarations(css, selector)
-		background := hexColour(t, tokens["--educates-terminal-background"])
+		background := hexColor(t, tokens["--educates-terminal-background"])
 		for _, token := range terminalPaletteTokens {
 			if mode == "dark" && token == "--educates-terminal-black" {
 				continue
 			}
-			if ratio := contrast(background, hexColour(t, tokens[token])); ratio < 4.5 {
+			if ratio := contrast(background, hexColor(t, tokens[token])); ratio < 4.5 {
 				t.Errorf("%s mode's %s, %s, has a contrast of %.2f against the terminal's background %s, want at least 4.5", mode, token, tokens[token], ratio, tokens["--educates-terminal-background"])
 			}
 		}
@@ -204,14 +205,19 @@ func withoutDefaultStyleSheets(files map[string]string) map[string]string {
 	return others
 }
 
-// terminalColourTokens are the custom properties that set the terminals'
-// colours.
-var terminalColourTokens = []string{
+// terminalSurfaceTokens are the custom properties that set the colours a
+// terminal draws itself with: its background, text, cursor and selection.
+var terminalSurfaceTokens = []string{
 	"--educates-terminal-background",
 	"--educates-terminal-foreground",
 	"--educates-terminal-cursor",
 	"--educates-terminal-cursor-accent",
 	"--educates-terminal-selection-background",
+}
+
+// terminalPaletteTokens are the custom properties that set the sixteen
+// colours a program in a terminal selects by number.
+var terminalPaletteTokens = []string{
 	"--educates-terminal-black",
 	"--educates-terminal-red",
 	"--educates-terminal-green",
@@ -230,15 +236,15 @@ var terminalColourTokens = []string{
 	"--educates-terminal-bright-white",
 }
 
-// terminalPaletteTokens are the custom properties that set the sixteen
-// colours a program in a terminal selects by number.
-var terminalPaletteTokens = terminalColourTokens[5:]
+// terminalColorTokens are the custom properties that set the terminals'
+// colours.
+var terminalColorTokens = slices.Concat(terminalSurfaceTokens, terminalPaletteTokens)
 
 // rgb is a colour's red, green and blue, each from 0 to 255.
 type rgb struct{ r, g, b uint8 }
 
-// hexColour parses a colour written as #rrggbb.
-func hexColour(t *testing.T, value string) rgb {
+// hexColor parses a colour written as #rrggbb.
+func hexColor(t *testing.T, value string) rgb {
 	t.Helper()
 	var c rgb
 	if _, err := fmt.Sscanf(value, "#%02x%02x%02x", &c.r, &c.g, &c.b); err != nil || len(value) != 7 {

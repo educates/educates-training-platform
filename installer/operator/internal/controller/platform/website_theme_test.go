@@ -144,7 +144,7 @@ func TestSessionManagerChart_WebsiteThemeAddsInlineStylingAfterEducatesDefaults(
 	values["websiteStyling"] = map[string]any{
 		"inline": map[string]any{
 			"workshopDashboard":    map[string]any{"style": "body { color: red; }"},
-			"workshopInstructions": map[string]any{"style": ":root { --educates-color-accent: #7b33ea; }"},
+			"workshopInstructions": map[string]any{"style": ":root { --educates-color-accent: #a0522d; }"},
 			"workshopStarted":      map[string]any{"html": "<p>started</p>"},
 			"trainingPortal":       map[string]any{"html": "<meta name=portal>", "script": "console.log(1)", "style": "body { margin: 0; }"},
 		},
@@ -154,7 +154,7 @@ func TestSessionManagerChart_WebsiteThemeAddsInlineStylingAfterEducatesDefaults(
 
 	for file, inline := range map[string]string{
 		"workshop-dashboard.css":    "body { color: red; }",
-		"workshop-instructions.css": ":root { --educates-color-accent: #7b33ea; }",
+		"workshop-instructions.css": ":root { --educates-color-accent: #a0522d; }",
 	} {
 		css := got[file]
 		if !strings.HasPrefix(css, defaults[file]) || !strings.HasSuffix(css, inline) || len(css) < len(defaults[file])+len(inline) {

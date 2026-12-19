@@ -22,8 +22,9 @@ What it does for each fixture
 For each fixture workshop, the harness takes these steps in order:
 
 * It requests a session from a test training portal of its own, as the portal's
-  robot client, checks that the portal serves the web site theme and activates
-  the session at once in Chrome.
+  robot client, checks that the portal serves the web site theme and that, on
+  version 4, its catalogue follows the theme's tokens, and activates the session
+  at once in Chrome.
 * It runs `kubectl get ns <session namespace>`, `kubectl get ns` and
   `kubectl get pods` inside the workshop container. It reports each as allowed,
   forbidden, not found or an error, along with the namespace of the container's
@@ -81,11 +82,11 @@ It then removes the web site theme and the mirror, and puts back what it changed
 in the platform's custom resources for them.
 
 A fixture passes when the portal and the workshop dashboard served the web site
-theme, the dashboard and the instructions followed its tokens, and its walk
-reached the last instruction page with every action clicked and no terminal
-errors. On version 4, the dashboard's terminals also have to draw with the
-theme's terminal colours and font size, before and after full screen. Depending
-on the fixture, it also has to meet these conditions:
+theme, the portal's catalogue, the dashboard and the instructions followed its
+tokens, and its walk reached the last instruction page with every action
+clicked and no terminal errors. On version 4, the dashboard's terminals also
+have to draw with the theme's terminal colours and font size, before and after
+full screen. Depending on the fixture, it also has to meet these conditions:
 
 * For the SSH fixture, the tunnel connected.
 * For a fixture with probes, every probe's last answer had the status it
@@ -618,6 +619,20 @@ it is the one the theme gives:
   which the theme leaves unset. The harness adds an element with each class to
   the dashboard and to the instructions, and checks it shows the value Educates
   gives the token, `#212529` or `#dee2e6`.
+
+The theme's style sheet for the portal sets the role token
+`--educates-color-accent` too, styles the portal's bar with a rule on
+`.navbar.bg-dark` with `!important`, and has the same rules on classes of its
+own reading `--educates-color-ink` and `--educates-color-line`. Once the portal
+lists the fixture's environment, the harness opens the portal's catalogue in a
+browser context of its own, where the test portal's anonymous registration signs
+a new user in, and checks the same way that:
+
+* The button starting a workshop takes the accent.
+* The bar takes the colour of the theme's rule, which would otherwise take the
+  header role token.
+* An element with each of the theme's classes shows the value Educates gives
+  the token, the same as in the dashboard and the instructions.
 
 A 3.x install's style sheets read no token, so the harness checks the tokens
 only on version 4.

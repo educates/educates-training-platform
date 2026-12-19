@@ -30,13 +30,17 @@ accent take their values from Bootstrap's ``--bs-primary-rgb`` and
 still colours what follows the role.
 
 A theme declares the colour modes it supports with ``--educates-color-modes``
-on ``:root`` in its ``workshop-dashboard.css``. A value of ``light dark`` lets
-the workshop user choose light, dark or the system's mode from the dashboard,
-``dark`` is always dark, and no declaration, or ``light``, is light only, as
-every theme was before. A theme gives its dark values under
-``[data-bs-theme="dark"]``, the attribute Bootstrap 5.3's colour modes read,
-which the dashboard sets on itself and on the instructions. The default theme
-which the session-manager chart renders declares ``light dark``.
+on ``:root`` in both its ``workshop-dashboard.css`` and its
+``workshop-instructions.css``, since the instructions and the terminal page,
+opened in windows of their own, each load only one of them. A value of
+``light dark`` lets the workshop user choose light, dark or the system's mode
+from the dashboard, ``dark`` is always dark, and no declaration, or
+``light``, is light only, as every theme was before. A theme gives its dark
+values under ``[data-bs-theme="dark"]``, the attribute Bootstrap 5.3's colour
+modes read, which the dashboard sets on itself and on the instructions, and
+which the instructions and the terminal page in windows of their own set on
+themselves. The default theme which the session-manager chart renders
+declares ``light dark``.
 
 Until now a theme could style the dashboard and instructions only by
 overriding Educates' own selectors, a contract nobody documented, which

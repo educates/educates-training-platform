@@ -46,69 +46,96 @@
    The role tokens name what a value is for: --educates-color-background,
    -surface, -ink, -ink-muted, -line, -accent, -accent-strong, -on-accent,
    -accent-soft, -header and -on-header, --educates-font-sans and -heading,
-   and --educates-radius-card and -control. Educates sets none of them. Each
-   rule reading one falls back to Educates' own value for its element, so a
-   dashboard without a theme keeps Educates' colours, and a theme setting a
-   role token changes every element reading it.
+   and --educates-radius-card and -control. A theme setting a role token
+   changes every element reading it, and a theme's own rules can read any of
+   them.
 
-   Bootstrap's own variables are mapped from the role tokens, with Bootstrap's
-   values where the theme sets none. Bootstrap's triplets, such as
-   --bs-primary-rgb, can't be computed from a token, so --bs-primary takes the
-   accent role token, and else the colour of --bs-primary-rgb. */
+   Educates' light values are in the block below. Each role token takes
+   Bootstrap's light value for the variable it sets. The accent is the colour
+   of Bootstrap's --bs-primary-rgb triplet, and the strong accent that of
+   --bs-link-color-rgb, so that a theme setting a triplet, and not the role
+   token, still colours what follows the role. The header takes the accent. */
 
 :root {
-	--bs-body-bg: var(--educates-color-background, #fff);
-	--bs-body-color: var(--educates-color-ink, #212529);
-	--bs-secondary-color: var(--educates-color-ink-muted, rgba(33, 37, 41, 0.75));
-	--bs-tertiary-bg: var(--educates-color-surface, #f8f9fa);
-	--bs-border-color: var(--educates-color-line, #dee2e6);
-	--bs-primary: var(--educates-color-accent, rgb(var(--bs-primary-rgb)));
-	--bs-primary-bg-subtle: var(--educates-color-accent-soft, #cfe2ff);
-	--bs-link-color: var(--educates-color-accent-strong, #0d6efd);
-	--bs-link-hover-color: var(--educates-color-accent-strong, #0a58ca);
-	--bs-font-sans-serif: var(--educates-font-sans, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", "Noto Sans", "Liberation Sans", Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji");
-	--bs-border-radius: var(--educates-radius-control, 0.375rem);
-	--bs-border-radius-sm: var(--educates-radius-control, 0.25rem);
-	--bs-border-radius-lg: var(--educates-radius-card, 0.5rem);
+	--educates-color-background: #fff;
+	--educates-color-surface: #f8f9fa;
+	--educates-color-ink: #212529;
+	--educates-color-ink-muted: rgba(33, 37, 41, 0.75);
+	--educates-color-line: #dee2e6;
+	--educates-color-accent: rgb(var(--bs-primary-rgb));
+	--educates-color-accent-strong: rgb(var(--bs-link-color-rgb));
+	--educates-color-on-accent: #fff;
+	--educates-color-accent-soft: #cfe2ff;
+	--educates-color-header: var(--educates-color-accent);
+	--educates-color-on-header: #fff;
+	--educates-font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", "Noto Sans", "Liberation Sans", Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+	--educates-font-heading: var(--educates-font-sans);
+	--educates-radius-card: 0.5rem;
+	--educates-radius-control: 0.375rem;
 }
 
-/* Links take the accent-strong role token, and else Bootstrap's link colour,
-   from its triplet, which also gives their hover colour. */
+/* Bootstrap's own variables, mapped from the role tokens. The hover colour
+   of links is the strong accent mixed with black, and the small radius two
+   thirds of the control radius, as Bootstrap's own are. Bootstrap's triplets,
+   such as --bs-primary-rgb, can't be computed from a token, so --bs-primary
+   takes the accent. */
+
+:root {
+	--bs-body-bg: var(--educates-color-background);
+	--bs-body-color: var(--educates-color-ink);
+	--bs-secondary-color: var(--educates-color-ink-muted);
+	--bs-tertiary-bg: var(--educates-color-surface);
+	--bs-border-color: var(--educates-color-line);
+	--bs-primary: var(--educates-color-accent);
+	--bs-primary-bg-subtle: var(--educates-color-accent-soft);
+	--bs-link-color: var(--educates-color-accent-strong);
+	--bs-link-hover-color: color-mix(in srgb, var(--educates-color-accent-strong) 80%, black);
+	--bs-font-sans-serif: var(--educates-font-sans);
+	--bs-border-radius: var(--educates-radius-control);
+	--bs-border-radius-sm: calc(var(--educates-radius-control) * 2 / 3);
+	--bs-border-radius-lg: var(--educates-radius-card);
+}
+
+/* Links take the strong accent, and its hover colour. */
 
 a {
-	color: var(--educates-color-accent-strong, rgba(var(--bs-link-color-rgb), var(--bs-link-opacity, 1)));
+	color: var(--bs-link-color);
+}
+
+a:hover {
+	color: var(--bs-link-hover-color);
 }
 
 h1, h2, h3, h4, h5, h6,
 .h1, .h2, .h3, .h4, .h5, .h6 {
-	font-family: var(--educates-font-heading, var(--bs-body-font-family));
+	font-family: var(--educates-font-heading);
 }
 
 .btn-primary {
-	--bs-btn-color: var(--educates-color-on-accent, #fff);
-	--bs-btn-bg: var(--educates-color-accent, #0d6efd);
-	--bs-btn-border-color: var(--educates-color-accent, #0d6efd);
-	--bs-btn-hover-color: var(--educates-color-on-accent, #fff);
-	--bs-btn-hover-bg: color-mix(in srgb, var(--educates-color-accent, #0d6efd) 85%, black);
-	--bs-btn-hover-border-color: color-mix(in srgb, var(--educates-color-accent, #0d6efd) 80%, black);
-	--bs-btn-active-color: var(--educates-color-on-accent, #fff);
-	--bs-btn-active-bg: color-mix(in srgb, var(--educates-color-accent, #0d6efd) 80%, black);
-	--bs-btn-active-border-color: color-mix(in srgb, var(--educates-color-accent, #0d6efd) 75%, black);
-	--bs-btn-disabled-color: var(--educates-color-on-accent, #fff);
-	--bs-btn-disabled-bg: var(--educates-color-accent, #0d6efd);
-	--bs-btn-disabled-border-color: var(--educates-color-accent, #0d6efd);
+	--bs-btn-color: var(--educates-color-on-accent);
+	--bs-btn-bg: var(--educates-color-accent);
+	--bs-btn-border-color: var(--educates-color-accent);
+	--bs-btn-hover-color: var(--educates-color-on-accent);
+	--bs-btn-hover-bg: color-mix(in srgb, var(--educates-color-accent) 85%, black);
+	--bs-btn-hover-border-color: color-mix(in srgb, var(--educates-color-accent) 80%, black);
+	--bs-btn-active-color: var(--educates-color-on-accent);
+	--bs-btn-active-bg: color-mix(in srgb, var(--educates-color-accent) 80%, black);
+	--bs-btn-active-border-color: color-mix(in srgb, var(--educates-color-accent) 75%, black);
+	--bs-btn-disabled-color: var(--educates-color-on-accent);
+	--bs-btn-disabled-bg: var(--educates-color-accent);
+	--bs-btn-disabled-border-color: var(--educates-color-accent);
 }
 
 /* The tabs of the dashboard's bar, and the dropdown menus' chosen item. */
 
 .nav-pills {
-	--bs-nav-pills-link-active-color: var(--educates-color-on-accent, #fff);
-	--bs-nav-pills-link-active-bg: var(--educates-color-accent, #0d6efd);
+	--bs-nav-pills-link-active-color: var(--educates-color-on-accent);
+	--bs-nav-pills-link-active-bg: var(--educates-color-accent);
 }
 
 .dropdown-menu {
-	--bs-dropdown-link-active-color: var(--educates-color-on-accent, #fff);
-	--bs-dropdown-link-active-bg: var(--educates-color-accent, #0d6efd);
+	--bs-dropdown-link-active-color: var(--educates-color-on-accent);
+	--bs-dropdown-link-active-bg: var(--educates-color-accent);
 }
 
 html {
@@ -231,7 +258,7 @@ li.nav-item>span>button {
 }
 
 .xterm {
-	border: 1px solid var(--educates-color-line, #e9e9e9);
+	border: 1px solid var(--educates-color-line);
 }
 
 .modal-body.preview-image-body {
@@ -357,26 +384,26 @@ div.notify-hijacked:after {
 }
 
 /* The backdrops of the dialogs, and the cover shown while the session
-   starts, take the header role token, and else the accent. */
+   starts, take the header role token. */
 
 div#started-workshop-dialog {
-    background-color: var(--educates-color-header, var(--educates-color-accent, #007bff));
+    background-color: var(--educates-color-header);
 }
 
 div#finished-workshop-dialog {
-    background-color: var(--educates-color-header, var(--educates-color-accent, #007bff));
+    background-color: var(--educates-color-header);
 }
 
 div#terminate-session-dialog {
-    background-color: var(--educates-color-header, var(--educates-color-accent, #007bff));
+    background-color: var(--educates-color-header);
 }
 
 div#workshop-expired-dialog {
-    background-color: var(--educates-color-header, var(--educates-color-accent, #007bff));
+    background-color: var(--educates-color-header);
 }
 
 div#workshop-failed-dialog {
-    background-color: var(--educates-color-header, var(--educates-color-accent, #007bff));
+    background-color: var(--educates-color-header);
 }
 
 #startup-cover-panel {
@@ -385,7 +412,7 @@ div#workshop-failed-dialog {
 	width: 100%;
 	top: 0;
 	left: 0;
-	background: var(--educates-color-header, var(--educates-color-accent, #007bff));
+	background: var(--educates-color-header);
 	z-index: 9999;
 	background-position: calc(100% - 25px) calc(100% - 25px);
 	background-repeat: no-repeat;
@@ -407,7 +434,7 @@ div#workshop-failed-dialog {
 }
 
 #startup-cover-panel-message.text-white {
-	color: var(--educates-color-on-header, #fff) !important;
+	color: var(--educates-color-on-header) !important;
 }
 
 .lds-roller {
@@ -431,7 +458,7 @@ div#workshop-failed-dialog {
 	width: 7px;
 	height: 7px;
 	border-radius: 50%;
-	background: var(--educates-color-on-header, #fff);
+	background: var(--educates-color-on-header);
 	margin: -4px 0 0 -4px;
 }
 

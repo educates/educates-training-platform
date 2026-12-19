@@ -169,10 +169,10 @@ export function describeTerminalTheme(check) {
   return `terminals ${ids} had the theme's colours and font size as the walk left them and after a trip through full screen`;
 }
 
-// terminalThemeStep checks a version 4 dashboard's terminals, on the walk's
-// page, into the fixture's result. A 3.x dashboard takes no terminal tokens.
+// terminalThemeStep checks the dashboard's terminals, on the walk's page,
+// into the fixture's result, on a platform whose pages read the theme tokens.
 export async function terminalThemeStep({ platform, page, result, log }) {
-  if (platform.major === "3") return;
+  if (!platform.themeTokens) return;
   result.terminalTheme = await checkTerminalTheme(page);
   log("terminal-theme", result.terminalTheme);
   result.problems.push(...terminalThemeProblems(result.terminalTheme));

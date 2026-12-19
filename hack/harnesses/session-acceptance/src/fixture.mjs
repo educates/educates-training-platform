@@ -15,7 +15,7 @@ import { fixtureProbes, probeChecks, probeProblems, probeSender, sendFromHost, s
 import { expectedLineChecks, expectedLineProblems } from "./terminal.mjs";
 import { terminalThemeStep } from "./terminal-theme.mjs";
 import { DASHBOARD_STYLESHEET, PORTAL_STYLESHEET, checkTheme, themeOutcome } from "./theme.mjs";
-import { checkThemeTokens, themeTokenChecksApply, themeTokenProblems } from "./theme-tokens.mjs";
+import { checkThemeTokens, themeTokenProblems } from "./theme-tokens.mjs";
 import { sleep } from "./timing.mjs";
 import { websocketChecks, websocketProblems } from "./websockets.mjs";
 
@@ -227,7 +227,7 @@ export async function runFixture(h, fixture) {
     for (const [where, t] of Object.entries(result.theme)) {
       if (!t.served || !t.applied) result.problems.push(`theme: the ${where} ${themeOutcome(t)}`);
     }
-    if (themeTokenChecksApply(h.cluster.platform)) result.problems.push(...themeTokenProblems((result.themeTokens = await checkThemeTokens(page, log))));
+    if (h.cluster.platform.themeTokens) result.problems.push(...themeTokenProblems((result.themeTokens = await checkThemeTokens(page, log))));
     await colorModesStep({ fixture, page, portal, environment, newPage, h, result, log, say });
 
     if (result.features.websockets) {

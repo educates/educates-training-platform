@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { VERSION_3, VERSION_4 } from "./platforms.mjs";
 import { THEME_PROPERTY, themeFiles } from "./theme.mjs";
-import { THEME_TOKEN_CHECKS, themeTokenChecksApply, themeTokenProblems } from "./theme-tokens.mjs";
+import { THEME_TOKEN_CHECKS, themeTokenProblems } from "./theme-tokens.mjs";
 
 test("the run's theme sets the accent role token in the dashboard's and the instructions' style sheets, and keeps the run's marker", () => {
   const files = themeFiles("run-1");
@@ -49,11 +48,6 @@ test("a theme's rule reading a role token Educates leaves undeclared, which show
   assert.deepEqual(themeTokenProblems([{ ...ink, actual: "rgba(0, 0, 0, 0)" }]), [
     "theme tokens: the dashboard's element the theme's rule colours with --educates-color-ink (.session-acceptance-reads-color-ink) does not follow Educates' value of the role token --educates-color-ink, which the theme leaves unset: its background-color is rgba(0, 0, 0, 0), not rgb(33, 37, 41)",
   ]);
-});
-
-test("the theme tokens are checked on a version 4 install, and not on 3.x, whose style sheets read no token", () => {
-  assert.equal(themeTokenChecksApply(VERSION_4), true);
-  assert.equal(themeTokenChecksApply(VERSION_3), false);
 });
 
 const SEEN = {

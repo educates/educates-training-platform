@@ -114,12 +114,6 @@ export const THEME_TOKEN_CHECKS = [
   ),
 ];
 
-// themeTokenChecksApply says whether the platform's style sheets read the
-// theme tokens: those of 3.x read none.
-export function themeTokenChecksApply(platform) {
-  return platform.major !== "3";
-}
-
 // checkThemeTokens reads, for each check, the computed colour of its element
 // in the dashboard's page or in the instructions' frame within it, or null
 // when the page lacks the element.

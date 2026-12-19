@@ -24,6 +24,11 @@ test("a cluster with neither runs no Educates", () => {
   assert.throws(() => platformFromCrds(""), message);
 });
 
+test("the theme tokens, the terminal's among them, are checked on a version 4 install, and not on 3.x, whose style sheets read no token", () => {
+  assert.equal(VERSION_4.themeTokens, true);
+  assert.equal(VERSION_3.themeTokens, false);
+});
+
 test("a platform is recorded in a report by its major version", () => {
   assert.equal(JSON.stringify({ platform: VERSION_4 }), '{"platform":"4"}');
   assert.equal(JSON.stringify({ platform: VERSION_3 }), '{"platform":"3"}');

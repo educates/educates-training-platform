@@ -52,8 +52,9 @@ For each fixture workshop, the harness takes these steps in order:
   full screen and back and checks them again, as [the web site
   theme](#the-web-site-theme) describes.
 * When the fixture asks for it, it chooses each colour mode from the dashboard's
-  menu, and opens another session of the workshop in the same browser, as [the
-  colour modes](#the-colour-modes) describes.
+  menu, and opens another session of the workshop in the same browser. It then
+  chooses colour modes from the portal's navbar, and carries them to the
+  dashboard and back, as [the colour modes](#the-colour-modes) describes.
 * When the fixture asks for it, it sends HTTP probes from this host or from a
   page of the session after an instruction page or at the end of the walk, as
   [the probes](#the-probes) describes, and checks that the terminals showed the
@@ -101,8 +102,9 @@ full screen. Depending on the fixture, it also has to meet these conditions:
 * For a fixture with bar titles, the bar of each page it names showed the
   titles it names when [the bar titles](#the-bar-titles) says.
 * For a fixture with colour modes, the menu, the pages and the terminals
-  followed each mode, and the next session showed the choice, as [the colour
-  modes](#the-colour-modes) says.
+  followed each mode, the next session showed the choice, and the portal's menu
+  switched the catalogue and shared the choice with the dashboard both ways, as
+  [the colour modes](#the-colour-modes) says.
 * For a fixture with extension packages, each was published, as [the extension
   packages](#the-extension-packages) describes.
 * For a fixture with the copy and paste step, every shortcut behaved as the key
@@ -651,12 +653,14 @@ font size. Headless Chrome allows full screen, and the dashboard hides the
 button where the browser does not, which fails the check. A 3.x dashboard takes
 no terminal properties, so the harness checks its terminals no further.
 
-Both of the theme's style sheets also declare light and dark modes, with
-`--educates-color-modes: light dark`, so that the dashboard offers its colour
-mode menu, and give dark values for some of the tokens they set, as [the colour
-modes](#the-colour-modes) describes. Every page the harness opens has its system
-prefer light, whatever this host prefers, so that a dashboard in System, as
-every session starts, shows the light colours the checks above read.
+The dashboard's and the instructions' style sheets also declare light and dark
+modes, with `--educates-color-modes: light dark`, so that the dashboard offers
+its colour mode menu, and give dark values for some of the tokens they set, as
+[the colour modes](#the-colour-modes) describes. The portal's style sheet
+declares them too, so that the portal offers the same menu in its navbar.
+Every page the harness opens has its system prefer light, whatever this host
+prefers, so that a dashboard in System, as every session starts, shows the
+light colours the checks above read.
 
 Changing `spec.themes` upgrades the session-manager chart, which the operator
 does in a few seconds while the session manager keeps running. At the end the
@@ -952,8 +956,8 @@ A fixture with neither a `sample` nor `files` uses files already published, as
   pathway lists its pages and gives its long page a title of its own, which
   the bar has to show once the page scrolls past its heading, as [the bar
   titles](#the-bar-titles) says. The dashboard's colour modes are checked on
-  its first page, as [the colour modes](#the-colour-modes) says. The fixture
-  needs version 4.0.
+  its first page, and the portal's after them, as [the colour
+  modes](#the-colour-modes) says. The fixture needs version 4.0.
 
 Most samples turn the session token off, and each fixture built from one turns
 it on, so its session has a service account token, as most workshops do.
@@ -1499,6 +1503,31 @@ The harness then takes these steps in order:
   terminals have to have exactly the theme's light colours.
 * It chooses System again, and leaves it chosen.
 
+It then checks the portal's colour modes, from the menu in the portal's navbar,
+in a page of the fixture's browser context, whose cookies hold the session's
+login and the choice of System:
+
+* It opens the portal's catalogue and reads the menu. It has to be closed and
+  show at the right of the navbar, after the portal's title, with the same
+  label, tooltip, icon, items and check as the dashboard's at the start, and
+  the portal has to draw the icon of its button and of each item. The
+  catalogue has to be light.
+* It chooses Dark from the portal's menu. The tooltip must not show over the
+  open menu, the menu has to close and check Dark, and the catalogue has to be
+  dark. Its page, the band behind the workshops, a workshop's card and the menu
+  have to have a dark background, and the page and the card a light text
+  colour. The page has to take Educates' dark background, which the theme
+  leaves unset. The choice has to be stored in the cookie on the ingress
+  domain, as the dashboard stores it.
+* It loads the fixture's dashboard again, on the walk's page. The dashboard has
+  to be dark, with its mode set before its first paint, and its menu has to
+  check Dark, so that a mode chosen in the portal holds in the dashboard.
+* It chooses Light from the dashboard's menu, and loads the catalogue again. The
+  catalogue has to be light from its first paint, with its menu checking Light,
+  so that a mode chosen in the dashboard holds back in the portal.
+* It chooses System from the portal's menu and has the system prefer dark and
+  then light again. The catalogue has to follow each. It leaves System chosen.
+
 Each fixture runs in a browser context of its own, which shares no cookies with
 another fixture's, and fixtures run at once. The next session is therefore one
 the harness requests in the fixture's own context, not the session of the next
@@ -1538,8 +1567,9 @@ The results directory holds the following:
   the line that matched it, each kubectl check with the first lines of its
   output, the console's probes, process and settings, the tunnel, the copy and
   paste cases, each websocket of the websocket step, each action icon checked,
-  the titles in the bar of each page checked, the colour modes, the actions
-  menu, its HTTP probes and any problems.
+  the titles in the bar of each page checked, the colour modes of the
+  dashboard and of the portal, the actions menu, its HTTP probes and any
+  problems.
 * `report.json` - The same, as data.
 * A directory per fixture - Its `result.json`, which holds every line the
   terminals showed during the walk, `log.jsonl`, the event log of the session,
@@ -1598,8 +1628,9 @@ They also cover the terminal colours and font size the web site theme sets,
 and judging what the terminals showed of them before and after full screen.
 They cover the light and dark modes the theme declares, and judging what the
 colour mode menu, the pages and the terminals showed in each mode and in the
-next session, and what the menu of actions did when opened and closed each
-way.
+next session, what the portal's menu and catalogue showed and whether the
+choice carried between the portal and the dashboard, and what the menu of
+actions did when opened and closed each way.
 
 They also cover judging the results the walk's actions showed against a
 fixture's expected results, what the action icons showed and did against what

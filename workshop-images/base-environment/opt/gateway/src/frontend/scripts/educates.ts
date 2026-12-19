@@ -1633,7 +1633,7 @@ class Terminals {
     // Gives every terminal the colours and font size the Theme's terminal
     // tokens set now.
 
-    apply_theme_all_terminals() {
+    apply_terminal_tokens() {
         let appearance = theme_terminal_appearance()
 
         for (let id in this.sessions)
@@ -2728,7 +2728,7 @@ function initialize_dashboard() {
     // built. One that loads after, or loads again, gives them its terminal
     // tokens once it has loaded.
 
-    $(`link[href="${THEME_STYLESHEET}"]`).on("load", () => terminals.apply_theme_all_terminals())
+    $(`link[href="${THEME_STYLESHEET}"]`).on("load", () => terminals.apply_terminal_tokens())
 
     // The terminals take the Theme's terminal tokens again whenever the
     // page's colour mode changes, replacing any colours a program set.
@@ -2740,7 +2740,7 @@ function initialize_dashboard() {
 
         if (changed != color_mode) {
             color_mode = changed
-            terminals.apply_theme_all_terminals()
+            terminals.apply_terminal_tokens()
         }
     }).observe(document.documentElement, { attributes: true, attributeFilter: [COLOR_MODE_ATTRIBUTE] })
 }

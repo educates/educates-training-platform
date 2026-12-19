@@ -19,7 +19,7 @@ export interface TerminalAppearance {
 
 // Each xterm.js theme key, with the token a Theme sets it with.
 
-const COLOUR_TOKENS: [keyof ITheme, string][] = [
+const COLOR_TOKENS: [keyof ITheme, string][] = [
     ["background", "--educates-terminal-background"],
     ["foreground", "--educates-terminal-foreground"],
     ["cursor", "--educates-terminal-cursor"],
@@ -54,7 +54,7 @@ const FONT_SIZE_PIXELS = /^(\d*\.?\d+)px$/i
 export function terminal_appearance(read: PropertyReader): TerminalAppearance {
     let theme: { [key: string]: string } = {}
 
-    for (let [key, token] of COLOUR_TOKENS) {
+    for (let [key, token] of COLOR_TOKENS) {
         let value = read(token).trim()
 
         if (value)

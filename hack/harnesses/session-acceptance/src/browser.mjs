@@ -53,6 +53,13 @@ export function launchBrowser({ chrome, cluster, profileDir, headful }) {
   });
 }
 
+// preferLightScheme has a page's system prefer light colours, whatever the
+// host's own preference, so that a website theme declaring light and dark
+// modes shows its light mode while the workshop user chooses none.
+export function preferLightScheme(page) {
+  return page.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }]);
+}
+
 // Requests to the portal's REST API run in a page on the portal's own
 // origin, so the browser's name mapping and certificate handling apply.
 export class PortalClient {

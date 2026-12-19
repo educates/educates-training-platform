@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { readActionIconChecks } from "./action-icons.mjs";
 import { readExpectedActionResults } from "./actions.mjs";
+import { readColorModeCheck } from "./color-modes.mjs";
 import { readHeaderTitleChecks } from "./header-titles.mjs";
 import { versionAtLeast } from "./install.mjs";
 import { readProbeDefinitions } from "./probes.mjs";
@@ -64,6 +65,9 @@ function readFixture(name, dir) {
     // The pages whose titles in the bar of the instructions are checked
     // after the walk, and the titles each shows.
     headerTitles: readHeaderTitleChecks(meta.headerTitles),
+    // The page whose elements are read in dark mode, once the walk is done,
+    // when the dashboard's colour modes are checked.
+    colorModes: readColorModeCheck(meta.colorModes),
     // The platform version the fixture needs, such as "4.0".
     since: platformVersion(meta.since),
     // Directories of the fixture's workshop files holding the source of an

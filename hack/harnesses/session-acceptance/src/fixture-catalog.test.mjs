@@ -146,6 +146,14 @@ test("a fixture checks the titles in the instructions' bar only on the pages it 
   assert.throws(() => loaded({ broken: { headerTitles: [] } }), /fixture broken: headerTitles must map page slugs/);
 });
 
+test("a fixture checks the colour modes only when it names the page to read them on", () => {
+  const [plain] = loaded({ "terminal-view": { sample: "lab-terminal-actions" } });
+  assert.equal(plain.colorModes, null);
+  const [f] = loaded({ "dashboard-styling": { colorModes: "01-action-icons" } });
+  assert.equal(f.colorModes, "01-action-icons");
+  assert.throws(() => loaded({ broken: { colorModes: true } }), /fixture broken: colorModes must be the slug of an instruction page/);
+});
+
 test("a fixture.json that is missing or not JSON is refused, naming the fixture", () => {
   assert.throws(() => loaded({ "no-meta": null }), /fixture no-meta: can't read fixture\.json/);
   assert.throws(() => loaded({ broken: "{ summary: " }), /fixture broken: fixture\.json is not valid JSON/);

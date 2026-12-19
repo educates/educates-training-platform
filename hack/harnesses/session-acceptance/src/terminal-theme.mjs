@@ -47,7 +47,7 @@ const FULL_SCREEN_BUTTON = "#fullscreen-button";
 // xterm.js theme and font size, and the background colour of the viewport
 // xterm.js draws it in, or null for a terminal not drawn yet, such as one in
 // a tab never shown.
-function readTerminals(page) {
+export function readTerminals(page) {
   return page.evaluate(() =>
     Object.entries(window.educates?.terminals?.sessions ?? {}).map(([id, { terminal }]) => {
       const viewport = terminal?.element?.querySelector(".xterm-viewport");

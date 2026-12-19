@@ -19,6 +19,7 @@ const FIXTURE = {
   expectActionResults: [],
   actionIcons: [],
   headerTitles: [],
+  colorModes: null,
 };
 
 const NOT_SENT = "not sent: the fixture failed before the probe was due";

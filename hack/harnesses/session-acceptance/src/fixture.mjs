@@ -5,9 +5,10 @@ import fs from "node:fs";
 import path from "node:path";
 import { actionIconProblems, checkActionIcons } from "./action-icons.mjs";
 import { actionResultProblems, matchActionResults } from "./actions.mjs";
-import { PortalClient, holdConsole, newFixtureLog, openDashboard, screenshot, walkInstructions } from "./browser.mjs";
+import { PortalClient, holdConsole, newFixtureLog, openDashboard, preferLightScheme, screenshot, walkInstructions } from "./browser.mjs";
 import { consoleLog, kubectlChecks, tunnelCheck, waitForSessionPod } from "./checks.mjs";
 import { copyPasteProblems, runCopyPaste } from "./copypaste.mjs";
+import { colorModesStep } from "./color-modes.mjs";
 import { checkHeaderTitles, headerTitleProblems } from "./header-titles.mjs";
 import { workshopName } from "./portal.mjs";
 import { fixtureProbes, probeChecks, probeProblems, probeSender, sendFromHost, sendFromSession } from "./probes.mjs";
@@ -46,6 +47,7 @@ export async function runFixture(h, fixture) {
       probes: fixture.probes.length > 0,
       actionIcons: fixture.actionIcons.length > 0,
       headerTitles: fixture.headerTitles.length > 0,
+      colorModes: !!fixture.colorModes,
       mirror: !!h.mirror,
     },
     problems: [],
@@ -116,6 +118,7 @@ export async function runFixture(h, fixture) {
   const newPage = async () => {
     const p = await context.newPage();
     pages.add(p);
+    await preferLightScheme(p);
     p.on("dialog", async (d) => {
       log("dialog-dismissed", { type: d.type(), message: d.message().slice(0, 120) });
       await d.dismiss().catch(() => {});
@@ -225,6 +228,7 @@ export async function runFixture(h, fixture) {
       if (!t.served || !t.applied) result.problems.push(`theme: the ${where} ${themeOutcome(t)}`);
     }
     if (themeTokenChecksApply(h.cluster.platform)) result.problems.push(...themeTokenProblems((result.themeTokens = await checkThemeTokens(page, log))));
+    await colorModesStep({ fixture, page, portal, environment, newPage, h, result, log, say });
 
     if (result.features.websockets) {
       say("connecting websockets through the session's ingresses, with and without the login");

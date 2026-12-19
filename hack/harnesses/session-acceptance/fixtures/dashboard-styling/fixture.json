@@ -1,5 +1,5 @@
 {
-  "summary": "clickable actions of every kind on pages of its own, checking which have the copy icon, what it copies, and that the copy, run and section icons do what their tooltips say, and a long page, checking the workshop's and page's titles in the instructions' bar",
+  "summary": "clickable actions of every kind on pages of its own, checking which have the copy icon, what it copies, and that the copy, run and section icons do what their tooltips say, a long page, checking the workshop's and page's titles in the instructions' bar, and the dashboard's light, dark and system modes, carried over to another session",
   "since": "4.0",
   "expectActionResults": {
     "01-action-icons": {
@@ -45,6 +45,7 @@
       }
     }
   },
+  "colorModes": "01-action-icons",
   "headerTitles": {
     "03-long-page": {
       "workshop": "Dashboard Styling Test",

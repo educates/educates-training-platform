@@ -14,9 +14,11 @@ import { CountdownDisplay, SessionCountdown, format_countdown } from "./countdow
 
 import { TerminalAppearance, terminal_appearance } from "./terminal-theme"
 
-import { COLOR_MODE_ICONS, ColorModeChoice, color_mode_choice, color_mode_cookie, color_mode_from_cookies } from "./color-mode"
+import { ColorMode } from "./color-mode"
 
-import { COLOR_MODE_ATTRIBUTE, SYSTEM_PREFERS_DARK, page_color_mode, set_color_mode } from "./color-mode-page"
+import { COLOR_MODE_ATTRIBUTE, set_color_mode } from "./color-mode-page"
+
+import { BAR_TOOLTIP_OPTIONS, ColorModeMenu, hide_tooltip_while_menu_open } from "./color-mode-menu"
 
 const FontFaceObserver = require("fontfaceobserver")
 
@@ -112,23 +114,10 @@ function dashboard_id(name: string): string {
     return id
 }
 
-// A button opening a dropdown menu has its tooltip on a span laid over it,
-// since Bootstrap keeps one component on an element and the button holds the
-// dropdown. The tooltip hides while the menu is open, so that it doesn't cover
-// the menu's items. Bootstrap raises its events as native events only, since
-// jQuery is not global here, so a jQuery handler never sees them.
+// The tooltip an element bears, once Bootstrap has made it.
 
-function hide_tooltip_while_menu_open(button_id: string, tooltip_id: string) {
-    let tooltip = () => bootstrap.Tooltip.getInstance(document.getElementById(tooltip_id))
-
-    let button = document.getElementById(button_id)
-
-    button?.addEventListener("show.bs.dropdown", () => {
-        tooltip()?.hide()
-        tooltip()?.disable()
-    })
-
-    button?.addEventListener("hidden.bs.dropdown", () => tooltip()?.enable())
+function tooltip_of(id: string) {
+    return () => bootstrap.Tooltip.getInstance(document.getElementById(id))
 }
 
 function update_refresh_button_tooltip() {
@@ -1665,7 +1654,6 @@ class Dashboard {
     private workshop_panel_sizes: number[] = [...WORKSHOP_PANEL_DEFAULT_SIZES]
     private messages: MessagesChannel
     private terminal_dialog_open: boolean = false
-    private color_mode_choice: ColorModeChoice | undefined
 
     constructor() {
         let $body = $("body")
@@ -1951,10 +1939,21 @@ class Dashboard {
         }
 
         // Set up the menu choosing the colour mode, which shows for a Theme
-        // declaring that it has light and dark modes.
+        // declaring that it has light and dark modes. The instructions show
+        // the dashboard's mode, and take it each time their frame loads a
+        // page.
 
-        if ($("#color-mode-menu").length)
-            this.setup_color_modes()
+        let color_mode_menu = document.getElementById("color-mode-menu")
+
+        if (color_mode_menu) {
+            let menu = new ColorModeMenu(color_mode_menu, {
+                domain: $("body").data("ingress-domain"),
+                tooltip: tooltip_of("color-mode-tooltip"),
+                shown: (state) => this.show_color_mode_in_instructions(state.mode),
+            })
+
+            $("#workshop-iframe").on("load", () => menu.update())
+        }
 
         // Add a click action for the refresh button to enable reloading
         // of workshop content, terminals or exposed tab.
@@ -2036,11 +2035,10 @@ class Dashboard {
         tooltip_buttons.forEach((selector) => {
             let element = $(selector).get(0)
             if (element)
-                new bootstrap.Tooltip(element, { trigger: "hover", delay: { show: 500, hide: 0 } })
+                new bootstrap.Tooltip(element, BAR_TOOLTIP_OPTIONS)
         })
 
-        hide_tooltip_while_menu_open("color-mode-button", "color-mode-tooltip")
-        hide_tooltip_while_menu_open("actions-dropdown", "actions-tooltip")
+        hide_tooltip_while_menu_open(document.getElementById("actions-dropdown"), tooltip_of("actions-tooltip"))
 
         // Initiate countdown timer if enabled for workshop session. Also
         // add a click action to the button so the workshop session can be
@@ -2131,89 +2129,20 @@ class Dashboard {
         return $("body").data("session-owner")
     }
 
-    // The workshop user's choice of colour mode starts as the one their
-    // cookie stores. A choice from the menu is stored in the cookie, on the
-    // session's ingress domain so that every session of the install shows
-    // it, and also held here, so that it holds on this page where the
-    // browser keeps no cookie for it, as for a dashboard which a page of
-    // another site embeds.
+    // Shows a mode in the instructions in the dashboard's frame. The
+    // instructions are of another origin when the workshop's instructions
+    // come from a site of their own, and keep their own mode.
 
-    private setup_color_modes() {
-        this.color_mode_choice = color_mode_from_cookies(document.cookie)
-
-        // Each item of the menu shows the icon of its choice.
-
-        $("#color-mode-menu [data-color-mode]").each((index: number, item: HTMLElement) => {
-            let choice = color_mode_choice($(item).data("color-mode"))
-
-            if (choice)
-                $(item).find(".color-mode-icon").addClass(COLOR_MODE_ICONS[choice])
-        })
-
-        $("#color-mode-menu [data-color-mode]").on("click", (event) => {
-            let choice = color_mode_choice($(event.currentTarget).data("color-mode"))
-
-            if (!choice)
-                return
-
-            this.color_mode_choice = choice
-
-            // A browser refuses a cookie on a domain it counts as public, and
-            // the choice is then stored on the session's own host.
-
-            let secure = window.location.protocol == "https:"
-
-            document.cookie = color_mode_cookie(choice, { domain: $("body").data("ingress-domain"), secure })
-
-            if (color_mode_from_cookies(document.cookie) != choice)
-                document.cookie = color_mode_cookie(choice, { secure })
-
-            this.update_color_mode()
-        })
-
-        // The mode follows the system's preference as it changes, while the
-        // choice is System. The instructions take the mode each time their
-        // frame loads a page.
-
-        window.matchMedia(SYSTEM_PREFERS_DARK).addEventListener("change", () => this.update_color_mode())
-
-        $("#workshop-iframe").on("load", () => this.update_color_mode())
-
-        this.update_color_mode()
-    }
-
-    // Sets the colour mode of the dashboard, and of the instructions in its
-    // frame, and shows the menu with the icon and the check of the choice in
-    // force. The instructions are of another origin when the workshop's
-    // instructions come from a site of their own, and keep their own mode.
-
-    private update_color_mode() {
-        let state = page_color_mode(this.color_mode_choice)
-
-        set_color_mode(document, state.mode)
-
+    private show_color_mode_in_instructions(mode: ColorMode) {
         let frame = document.getElementById("workshop-iframe") as HTMLIFrameElement | null
 
         try {
             if (frame?.contentDocument?.documentElement)
-                set_color_mode(frame.contentDocument, state.mode)
+                set_color_mode(frame.contentDocument, mode)
         }
         catch {
             // The instructions are of another origin, and keep their own mode.
         }
-
-        $("#color-mode-menu").toggleClass("d-none", !state.menu)
-
-        $("#color-mode-button>.fa")
-            .removeClass(Object.values(COLOR_MODE_ICONS).join(" "))
-            .addClass(state.icon)
-
-        $("#color-mode-menu [data-color-mode]").each((index: number, item: HTMLElement) => {
-            let checked = $(item).data("color-mode") == state.choice
-
-            item.setAttribute("aria-checked", checked ? "true" : "false")
-            $(item).find(".color-mode-check").toggleClass("invisible", !checked)
-        })
     }
 
     finished_workshop() {

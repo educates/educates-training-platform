@@ -750,6 +750,8 @@ Each fixture is a directory under `fixtures/` holding the `Workshop` definition,
 * `colorModes` - The slug of an instruction page with clickable actions, on
   which the dashboard's colour modes are checked after the walk, as [the colour
   modes](#the-colour-modes) describes.
+* `actionsMenu` - When `true`, checks the menu of actions in the dashboard's
+  bar after the walk, as [the actions menu](#the-actions-menu) describes.
 * `packages` - Directories of the fixture's workshop files, each holding the
   source of an extension package that the harness publishes before it deploys
   the fixture, as [the extension packages](#the-extension-packages) describes.
@@ -1487,6 +1489,25 @@ another fixture's, and fixtures run at once. The next session is therefore one
 the harness requests in the fixture's own context, not the session of the next
 fixture.
 
+The actions menu
+----------------
+
+A fixture whose `fixture.json` sets `actionsMenu` to `true` has the menu of
+actions in the dashboard's bar, behind the button with the bars icon, checked
+after the walk, on the walk's dashboard. The button has to have the label "More
+actions", and resting the pointer on it has to show the tooltip "More actions".
+
+The harness then opens the menu with a click on its button three times. It
+closes it the first time by pressing Escape, the second by clicking the
+dashboard's page outside the menu, and the third by clicking the first item of
+the menu that opens a window, such as Open Instructions. The menu has to open
+each time, and close each time within three seconds. While the menu is open,
+with the pointer resting on its button past the tooltip's delay, the button's
+tooltip must not show over the menu.
+
+The page's `window.open` records the address the item gives it in place of
+opening a window, and the item has to give one.
+
 The report
 ----------
 
@@ -1502,8 +1523,8 @@ The results directory holds the following:
   the line that matched it, each kubectl check with the first lines of its
   output, the console's probes, process and settings, the tunnel, the copy and
   paste cases, each websocket of the websocket step, each action icon checked,
-  the titles in the bar of each page checked, the colour modes, its HTTP probes
-  and any problems.
+  the titles in the bar of each page checked, the colour modes, the actions
+  menu, its HTTP probes and any problems.
 * `report.json` - The same, as data.
 * A directory per fixture - Its `result.json`, which holds every line the
   terminals showed during the walk, `log.jsonl`, the event log of the session,
@@ -1562,7 +1583,8 @@ They also cover the terminal colours and font size the web site theme sets,
 and judging what the terminals showed of them before and after full screen.
 They cover the light and dark modes the theme declares, and judging what the
 colour mode menu, the pages and the terminals showed in each mode and in the
-next session.
+next session, and what the menu of actions did when opened and closed each
+way.
 
 They also cover judging the results the walk's actions showed against a
 fixture's expected results, what the action icons showed and did against what

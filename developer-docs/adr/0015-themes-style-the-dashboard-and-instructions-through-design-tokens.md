@@ -16,7 +16,7 @@ Educates Sites gives its own tokens, under an ``--educates-`` prefix:
 ``--educates-font-heading``, ``--educates-radius-card`` and
 ``--educates-radius-control``. Educates maps them onto Bootstrap's own
 variables. Component tokens cover what no role fits, each defaulting to a role
-token: the header, body and state colours of a clickable action, code blocks
+token or a mix of them: the header, body and state colours of a clickable action, code blocks
 and the terminal, whose ``--educates-terminal-*`` tokens give its background,
 foreground, cursor, cursor accent, selection background, its sixteen colours
 by name from ``--educates-terminal-black`` to
@@ -88,9 +88,9 @@ Consequences
 
 A portal without a theme looks much as before in light mode. One value for
 each role cannot give every element of the instructions the colour it had, so
-those elements take their role's value. The text and code of the instructions
-are darker, the headers of clickable actions and notes a paler blue, and their
-page has rounded corners. The default theme also gives the terminal dark text
+those elements take their role's value, or a mix of roles. The text and code
+of the instructions are darker, the headers of clickable actions and the notes
+take Bootstrap's blues, and their page has rounded corners. The default theme also gives the terminal dark text
 on white in light mode, and dark navy pages and terminal in dark mode, in
 place of the light text on black the terminal always had.
 

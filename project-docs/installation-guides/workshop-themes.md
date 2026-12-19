@@ -92,7 +92,7 @@ Each role token below gives its value in Educates in light mode and says what fo
 * ``--educates-font-sans`` - The font of the pages, Bootstrap's system font stack, which sets ``--bs-font-sans-serif``.
 * ``--educates-font-heading`` - The font of headings. Its value is the font of the pages.
 * ``--educates-radius-card`` - The corners of cards, ``0.5rem``, which sets ``--bs-border-radius-lg``, as in the dialogs. The instructions' page, admonitions, images and the top of the table of contents follow it.
-* ``--educates-radius-control`` - The corners of controls, ``0.375rem``, as in buttons. It sets ``--bs-border-radius`` to its value and ``--bs-border-radius-sm`` to two thirds of it.
+* ``--educates-radius-control`` - The corners of controls, ``0.375rem``, as in buttons. It sets ``--bs-border-radius`` to its value and ``--bs-border-radius-sm`` to two thirds of it. The copy and run icons of clickable actions have corners of half of it.
 
 The hover and pressed shades of the primary buttons are the accent mixed with black.
 
@@ -109,7 +109,7 @@ Each component token below defaults to a role token, or to a mix of role tokens,
 * ``--educates-code-ink`` - The text of inline code. Defaults to ``--educates-color-ink``.
 * ``--educates-code-background`` - The background of inline code. Defaults to ``--educates-color-background`` mixed with 12 percent of yellow, which is ``lightyellow`` on a white background.
 * ``--educates-code-block-ink`` - The text of code blocks. Defaults to ``--educates-color-ink-muted``.
-* ``--educates-code-block-background`` - The background of code blocks. Defaults to ``--educates-color-background`` mixed with 12 percent of yellow, which is ``lightyellow`` on a white background.
+* ``--educates-code-block-background`` - The background of code blocks. Defaults to ``--educates-code-background``.
 * ``--educates-action-header-ink`` - The text in the header of a clickable action. Defaults to ``--educates-color-ink``.
 * ``--educates-action-header-background`` - The header of a clickable action which has not run. Defaults to ``--educates-color-accent`` mixed with 60 percent of ``--educates-color-background``, ``#9ec5fe``.
 * ``--educates-action-success-background`` - The header of a clickable action which succeeded, ``yellowgreen``.
@@ -152,6 +152,8 @@ The terminals of a workshop session take their colours and font size from the th
 ```
 
 Each property sets a key of the theme of xterm.js, the terminal emulator of the workshop dashboard. A property the theme leaves unset, or sets to an empty value, keeps the default of xterm.js, so a theme which sets none of them gives terminals white text on black. In dark mode, a property the theme leaves unset takes the dark value Educates gives it instead, as [Light and dark modes](workshop-theme-color-modes) describes.
+
+Be aware that a property the theme sets on ``:root`` alone keeps its value in dark mode too, beside the dark values Educates gives the others. A theme which offers dark mode therefore also gives the dark value of each terminal property it sets, under ``[data-bs-theme="dark"]``.
 
 ```text
 | Custom property                          | xterm.js key        | Default                  |
@@ -245,7 +247,7 @@ The soft accent and the header mix the accent into the background, so a theme wh
 
 The component tokens which have a colour of their own, and the text of code blocks, take these values in dark mode, and the others follow their role tokens:
 
-* ``--educates-code-background`` and ``--educates-code-block-background`` - ``--educates-color-background`` mixed with 14 percent of amber, ``#d29922``.
+* ``--educates-code-background`` - ``--educates-color-background`` mixed with 14 percent of amber, ``#d29922``, which ``--educates-code-block-background`` follows.
 * ``--educates-code-block-ink`` - ``--educates-color-ink``, since the muted text reads too dimly on the dark code blocks.
 * ``--educates-action-success-background`` - ``#3d5a1a``.
 * ``--educates-action-running-background`` - ``#7a4a00``.

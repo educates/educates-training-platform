@@ -357,11 +357,12 @@ New Features
   For more details see [Interpolation of data
   variables](interpolation-of-data-variables).
 
-* It is now possible to restyle the workshop dashboard and the workshop
-  instructions by setting theme tokens, such as `--educates-color-accent`, in
-  the `workshop-dashboard.css` and `workshop-instructions.css` files of a
-  theme. A theme which styles the classes of the pages still applies. For more
-  details see [Styling with theme tokens](workshop-theme-tokens).
+* It is now possible to restyle the training portal, the workshop dashboard
+  and the workshop instructions by setting theme tokens, such as
+  `--educates-color-accent`, in the `training-portal.css`,
+  `workshop-dashboard.css` and `workshop-instructions.css` files of a theme. A
+  theme which styles the classes of the pages still applies. For more details
+  see [Styling with theme tokens](workshop-theme-tokens).
 
 Features Changed
 ----------------
@@ -456,6 +457,12 @@ Features Changed
   style. Their page and admonitions have rounded corners. A theme can set a
   theme token to give an element another colour. For more details see [Styling
   with theme tokens](workshop-theme-tokens).
+
+* The training portal now uses Bootstrap 5.3.2, as the workshop dashboard
+  does, and takes its light colours from the theme tokens. Its bar now takes
+  the blue of the header in place of dark grey, and its cards, alerts, fields
+  and buttons change slightly. For more details see [Styling with theme
+  tokens](workshop-theme-tokens).
 
 * When the workshop user goes in or out of full screen in the workshop
   dashboard, the colours of the terminals now stay as they are, so colours

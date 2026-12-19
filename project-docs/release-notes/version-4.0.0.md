@@ -350,9 +350,8 @@ New Features
 * It is now possible to restyle the workshop dashboard and the workshop
   instructions by setting theme tokens, such as `--educates-color-accent`, in
   the `workshop-dashboard.css` and `workshop-instructions.css` files of a
-  theme. A theme which sets no token, or styles the classes of the pages, looks
-  as before. For more details see [Styling with theme
-  tokens](workshop-theme-tokens).
+  theme. A theme which styles the classes of the pages still applies. For more
+  details see [Styling with theme tokens](workshop-theme-tokens).
 
 Features Changed
 ----------------
@@ -439,6 +438,13 @@ Features Changed
   `table-of-contents` element ID and the `modules`, `page` and `toc-step`
   classes, and takes its highlight from the `--educates-color-accent` theme
   token, or else from `--bs-primary-rgb`.
+
+* The workshop instructions now take the light colours of Bootstrap, which the
+  theme tokens default to. Their text and code are darker and the headers of
+  clickable actions and notes are a paler blue. Their page and admonitions have
+  rounded corners. A theme can set a theme token to give an element another
+  colour. For more details see [Styling with theme
+  tokens](workshop-theme-tokens).
 
 * The body of the `editor:replace-matching-text` clickable action now shows the
   `match` and `replacement` values as two blocks of preformatted text in place

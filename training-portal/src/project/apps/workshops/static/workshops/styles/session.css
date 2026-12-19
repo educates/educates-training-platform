@@ -5,13 +5,20 @@ body, html {
   overflow: hidden;
 }
 
+/* The cover shown while the session starts takes the header role token, as
+   the workshop dashboard's own cover does, with its spinner, progress bar and
+   message in the colour on the header. The message keeps Bootstrap's
+   text-white class, and its colour is set with !important, in a rule as
+   specific as that class, to override it, so that a theme's rule on the class
+   with !important still wins. */
+
 #startup-cover-panel {
   position: fixed;
   height: 100%;
   width: 100%;
   top: 0;
   left: 0;
-  background: #007bff;
+  background: var(--educates-color-header);
   z-index: 9999;
   background-position: calc(100% - 25px) calc(100% - 25px);
   background-repeat: no-repeat;
@@ -31,6 +38,10 @@ body, html {
   position: absolute;
   left: 20px;
   bottom: 20px;
+}
+
+:where(#startup-cover-panel-message).text-white {
+  color: var(--educates-color-on-header) !important;
 }
 
 .lds-roller {
@@ -54,7 +65,7 @@ body, html {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #fff;
+  background: var(--educates-color-on-header);
   margin: -4px 0 0 -4px;
 }
 
@@ -158,5 +169,5 @@ body, html {
 #startup-progress-bar {
   width: 0%;
   height: 2px;
-  background-color: white;
+  background-color: var(--educates-color-on-header);
 }

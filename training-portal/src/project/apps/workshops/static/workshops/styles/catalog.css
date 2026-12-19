@@ -2,6 +2,15 @@ div#notification {
   margin: 0px;
 }
 
+/* The band behind the cards of the workshops takes the surface role token. It
+   keeps Bootstrap's bg-light class, and its colour from the token is set with
+   !important to override it, so that a theme's rule on the band with
+   !important still wins. */
+
+.jumbotron {
+  background-color: var(--educates-color-surface) !important;
+}
+
 .green-light {
   height: 25px;
   width: 25px;

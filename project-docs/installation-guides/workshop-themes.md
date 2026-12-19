@@ -67,55 +67,57 @@ A theme sets the theme tokens on ``:root`` in its ``workshop-dashboard.css`` fil
 
 The tokens come in two layers. The role tokens name what a value is for, such as the accent or the text, and every element of that role follows them, so a theme setting a dozen role tokens restyles the whole of both pages. The component tokens each name one element, such as the header of a clickable action, and a theme sets one to change that element alone.
 
-Educates sets none of the role tokens. Where a theme leaves a role token unset, each element reading it keeps its own colour, so a theme which sets no token leaves the pages with Educates' own colours.
+Educates gives every role token a value of its own, taken from the light colours of Bootstrap, which the workshop dashboard and the workshop instructions are built with. A theme which sets no token keeps those values, and a rule of the theme's own can read any role token, whether the theme sets it or not. For example, a rule colouring an element of the theme with ``var(--educates-color-line)`` gets the colour of Educates' borders where the theme leaves that token unset.
 
 Note that the training portal's own pages don't read the tokens. A theme styles them in ``training-portal.css`` by their classes.
 
 Role tokens
 -----------
 
-Each role token below says what follows it, and the value each of those elements keeps where the theme leaves it unset. The role tokens also set Bootstrap's own variables, which Bootstrap's components follow, such as the dialogs and dropdown menus.
+Each role token below gives its value in Educates and says what follows it. The role tokens also set Bootstrap's own variables, which Bootstrap's components follow, such as the dialogs and dropdown menus.
 
-* ``--educates-color-background`` - The background of the pages, which sets ``--bs-body-bg``, ``#fff``. It is also the background of images in the instructions, ``#fff``, and of code and code blocks, ``lightyellow``, through their component tokens.
-* ``--educates-color-surface`` - The background of panels, which sets ``--bs-tertiary-bg``, ``#f8f9fa``, as in the steps of the table of contents. It is also the background of the instructions' page, ``#fafafa``, through its component token.
-* ``--educates-color-ink`` - The text, which sets ``--bs-body-color``, ``#212529``. It is also the text of the instructions' page, ``#555``, and of its headings, ``#222``, and the text of code, code blocks, clickable actions and notes, through their component tokens.
-* ``--educates-color-ink-muted`` - Secondary text, which sets ``--bs-secondary-color``, ``rgba(33, 37, 41, 0.75)``. It is also the text of blockquotes, ``#6a737d``, and of the step count and the table of contents button in the bottom bar of the instructions, ``#555``.
-* ``--educates-color-line`` - Borders, which sets ``--bs-border-color``, ``#dee2e6``. It is also the border of the instructions' page and of the terminals, ``#e9e9e9``, of images, ``#d6d6d6``, of blockquotes, ``#dfe2e5``, of code blocks and clickable actions, ``#eee``, and of the table of contents button, ``#adb5bd``.
-* ``--educates-color-accent`` - The brand colour, which sets ``--bs-primary``, otherwise the colour of ``--bs-primary-rgb``, ``#0d6efd``. The current page and the step ring in the instructions follow ``--bs-primary``, and the primary buttons, the selected tab of the dashboard and the selected item of a dropdown menu keep ``#0d6efd`` without the accent. It is also the colour of the pulse around the next clickable action, ``#1e90ff``.
-* ``--educates-color-accent-strong`` - Links and other text in the brand colour, which sets ``--bs-link-color``, ``#0d6efd``, and ``--bs-link-hover-color``, ``#0a58ca``. It colours the links of the pages, which otherwise take Bootstrap's link colour, and the hint shown on the first clickable action, ``#1a5276``.
-* ``--educates-color-on-accent`` - The text on the accent, as on the primary buttons, the selected tab and the step of the current page, ``#fff``.
-* ``--educates-color-accent-soft`` - A pale shade of the accent, which sets ``--bs-primary-bg-subtle``, ``#cfe2ff``. It is also the background of the header of clickable actions, ``lightskyblue``, and of notes, ``#e2f0f7``, through their component tokens.
-* ``--educates-color-header`` - The bar of the instructions, the backdrops of the dashboard's dialogs and the cover shown while a workshop session starts. Without it they take the accent, which is ``#0d6efd`` for the bar and ``#007bff`` for the backdrops and the cover.
+* ``--educates-color-background`` - The background of the pages and of images in the instructions, ``#fff``, which sets ``--bs-body-bg``. Code and code blocks take it mixed with yellow, through their component tokens.
+* ``--educates-color-surface`` - The background of panels, ``#f8f9fa``, which sets ``--bs-tertiary-bg``. The steps of the table of contents follow it, and the instructions' page through its component token.
+* ``--educates-color-ink`` - The text, ``#212529``, which sets ``--bs-body-color``. It is also the text of the instructions' page and its headings, and of code, code blocks, clickable actions and notes, through their component tokens.
+* ``--educates-color-ink-muted`` - Secondary text, ``rgba(33, 37, 41, 0.75)``, which sets ``--bs-secondary-color``. The table of contents and blockquotes follow it, as do the step count and the table of contents button in the bottom bar of the instructions.
+* ``--educates-color-line`` - Borders, ``#dee2e6``, which sets ``--bs-border-color``. The borders of the instructions' page, images, blockquotes, the terminals and the table of contents button follow it.
+* ``--educates-color-accent`` - The brand colour, which sets ``--bs-primary``. Its value is the colour of ``--bs-primary-rgb``, ``#0d6efd``. The primary buttons, the selected tab of the dashboard and the selected item of a dropdown menu follow it, as do the current page, the step ring and the pulse around the next clickable action in the instructions.
+* ``--educates-color-accent-strong`` - Links and other text in the brand colour, such as the hint shown on the first clickable action. It sets ``--bs-link-color`` to its value and ``--bs-link-hover-color`` to its value mixed with 20 percent of black. Its value is the colour of ``--bs-link-color-rgb``, ``#0d6efd``.
+* ``--educates-color-on-accent`` - The text on the accent, ``#fff``, as on the primary buttons, the selected tab and the step of the current page.
+* ``--educates-color-accent-soft`` - A pale shade of the accent, ``#cfe2ff``, which sets ``--bs-primary-bg-subtle``. It is also the background of the header of clickable actions, and the background and border of notes, through their component tokens.
+* ``--educates-color-header`` - The bar of the instructions, the backdrops of the dashboard's dialogs and the cover shown while a workshop session starts. Its value is the accent.
 * ``--educates-color-on-header`` - The icons and text on the header, ``#fff``, such as the titles in the bar of the instructions, and the spinner of the cover.
-* ``--educates-font-sans`` - The font of the pages, which sets ``--bs-font-sans-serif``, Bootstrap's system font stack.
-* ``--educates-font-heading`` - The font of headings. Without it, headings take the font of the pages.
-* ``--educates-radius-card`` - The corners of cards, which sets ``--bs-border-radius-lg``, ``0.5rem``, as in the dialogs. It is also the corners of the instructions' page and of admonitions, ``0``, of images, ``4px``, and of the top of the table of contents, ``12px``.
-* ``--educates-radius-control`` - The corners of controls, which sets ``--bs-border-radius``, ``0.375rem``, and ``--bs-border-radius-sm``, ``0.25rem``, as in buttons.
+* ``--educates-font-sans`` - The font of the pages, Bootstrap's system font stack, which sets ``--bs-font-sans-serif``.
+* ``--educates-font-heading`` - The font of headings. Its value is the font of the pages.
+* ``--educates-radius-card`` - The corners of cards, ``0.5rem``, which sets ``--bs-border-radius-lg``, as in the dialogs. The instructions' page, admonitions, images and the top of the table of contents follow it.
+* ``--educates-radius-control`` - The corners of controls, ``0.375rem``, as in buttons. It sets ``--bs-border-radius`` to its value and ``--bs-border-radius-sm`` to two thirds of it.
 
 The hover and pressed shades of the primary buttons are the accent mixed with black.
 
-Note that Bootstrap's classes which read a colour as a triplet of numbers, such as ``bg-primary`` and ``text-primary``, which read ``--bs-primary-rgb``, don't follow the role tokens. This is because CSS can't compute a triplet from a colour. A theme whose workshop content uses those classes sets the triplets as well, and the elements of the instructions which take their colour from ``--bs-primary-rgb`` still follow it where the theme sets no accent.
+Note that Bootstrap's classes which read a colour as a triplet of numbers, such as ``bg-primary`` and ``text-primary``, which read ``--bs-primary-rgb``, don't follow the role tokens. This is because CSS can't compute a triplet from a colour. A theme whose workshop content uses those classes sets the triplets as well.
+
+The accent and the strong accent take their values from the triplets ``--bs-primary-rgb`` and ``--bs-link-color-rgb``, so a theme which sets a triplet and not the role token changes everything which follows that role token. A theme which sets the role token as well gives it the colour the theme sets.
 
 Component tokens
 ----------------
 
-Each component token below defaults to a role token, and to the colour given where the theme sets that role token neither. A token with no role token has its colour alone.
+Each component token below defaults to a role token, or has a colour of its own where no role token fits the element.
 
-* ``--educates-page-background`` - The background of the instructions' page. Defaults to ``--educates-color-surface``, or ``#fafafa``.
-* ``--educates-code-ink`` - The text of inline code. Defaults to ``--educates-color-ink``, or ``#555``.
-* ``--educates-code-background`` - The background of inline code. Defaults to ``--educates-color-background``, or ``lightyellow``.
-* ``--educates-code-block-ink`` - The text of code blocks. Defaults to ``--educates-color-ink``, or ``#657b83``.
-* ``--educates-code-block-background`` - The background of code blocks. Defaults to ``--educates-color-background``, or ``lightyellow``.
-* ``--educates-action-header-ink`` - The text in the header of a clickable action. Defaults to ``--educates-color-ink``, or the colour of the text around the action.
-* ``--educates-action-header-background`` - The header of a clickable action which has not run. Defaults to ``--educates-color-accent-soft``, or ``lightskyblue``.
+* ``--educates-page-background`` - The background of the instructions' page. Defaults to ``--educates-color-surface``.
+* ``--educates-code-ink`` - The text of inline code. Defaults to ``--educates-color-ink``.
+* ``--educates-code-background`` - The background of inline code. Defaults to ``--educates-color-background`` mixed with 12 percent of yellow, which is ``lightyellow`` on a white background.
+* ``--educates-code-block-ink`` - The text of code blocks. Defaults to ``--educates-color-ink``.
+* ``--educates-code-block-background`` - The background of code blocks. Defaults to ``--educates-color-background`` mixed with 12 percent of yellow, which is ``lightyellow`` on a white background.
+* ``--educates-action-header-ink`` - The text in the header of a clickable action. Defaults to ``--educates-color-ink``.
+* ``--educates-action-header-background`` - The header of a clickable action which has not run. Defaults to ``--educates-color-accent-soft``.
 * ``--educates-action-success-background`` - The header of a clickable action which succeeded, ``yellowgreen``.
 * ``--educates-action-running-background`` - The header of a clickable action which is running, ``orange``. It is also the colour of the pulse around a failed clickable action waiting to be run again.
 * ``--educates-action-failure-background`` - The header of a clickable action which failed, ``orangered``.
 * ``--educates-action-body-ink`` - The text of the body of a clickable action. Defaults to ``--educates-code-block-ink``.
 * ``--educates-action-body-background`` - The background of the body of a clickable action, and of its form. Defaults to ``--educates-code-block-background``.
-* ``--educates-admonition-note-ink`` - The text of a note. Defaults to ``--educates-color-ink``, or ``#2e6b89``.
-* ``--educates-admonition-note-background`` - The background of a note. Defaults to ``--educates-color-accent-soft``, or ``#e2f0f7``.
-* ``--educates-admonition-note-line`` - The border of a note. Defaults to ``--educates-color-accent-soft``, or ``#bce8f1``.
+* ``--educates-admonition-note-ink`` - The text of a note. Defaults to ``--educates-color-ink``.
+* ``--educates-admonition-note-background`` - The background of a note. Defaults to ``--educates-color-accent-soft``.
+* ``--educates-admonition-note-line`` - The border of a note. Defaults to ``--educates-color-accent-soft``.
 * ``--educates-admonition-warning-ink`` - The text of a warning, ``#7a6032``.
 * ``--educates-admonition-warning-background`` - The background of a warning, ``#fffae5``.
 * ``--educates-admonition-warning-line`` - The border of a warning, ``#fbeed5``.

@@ -117,6 +117,27 @@ func TestSessionManagerChart_DefaultWebsiteThemeColoursTerminalsInBothModes(t *t
 	}
 }
 
+func TestSessionManagerChart_DefaultWebsiteThemeTerminalColoursReadOnTheirBackground(t *testing.T) {
+	values := renderSessionManagerValues(&platformv1alpha1.SessionManager{}, valuesTestClusterConfig(), "educates-installer", testImageRegistryNamespace)
+
+	css := renderWebsiteThemeData(t, values)["workshop-dashboard.css"]
+
+	// Dark mode's black stays dark, as programs draw it as text on the
+	// other colours, such as ls does for a directory on green.
+	for mode, selector := range map[string]string{"light": ":root", "dark": `[data-bs-theme="dark"]`} {
+		tokens := cssDeclarations(css, selector)
+		background := hexColour(t, tokens["--educates-terminal-background"])
+		for _, token := range terminalPaletteTokens {
+			if mode == "dark" && token == "--educates-terminal-black" {
+				continue
+			}
+			if ratio := contrast(background, hexColour(t, tokens[token])); ratio < 4.5 {
+				t.Errorf("%s mode's %s, %s, has a contrast of %.2f against the terminal's background %s, want at least 4.5", mode, token, tokens[token], ratio, tokens["--educates-terminal-background"])
+			}
+		}
+	}
+}
+
 func TestSessionManagerChart_WebsiteThemeAddsInlineStylingAfterEducatesDefaults(t *testing.T) {
 	values := renderSessionManagerValues(&platformv1alpha1.SessionManager{}, valuesTestClusterConfig(), "educates-installer", testImageRegistryNamespace)
 	defaults := renderWebsiteThemeData(t, values)
@@ -208,6 +229,10 @@ var terminalColourTokens = []string{
 	"--educates-terminal-bright-cyan",
 	"--educates-terminal-bright-white",
 }
+
+// terminalPaletteTokens are the custom properties that set the sixteen
+// colours a program in a terminal selects by number.
+var terminalPaletteTokens = terminalColourTokens[5:]
 
 // rgb is a colour's red, green and blue, each from 0 to 255.
 type rgb struct{ r, g, b uint8 }

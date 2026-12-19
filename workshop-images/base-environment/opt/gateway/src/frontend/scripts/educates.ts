@@ -1885,23 +1885,16 @@ class Dashboard {
         })
 
         // Add a click action for the expand button to enable making full
-        // screen or exiting full screen. A click with Shift held also gives
-        // the terminals a light theme while in full screen, and leaving full
-        // screen gives them back the Theme's colours.
+        // screen or exiting full screen. Going in and out of full screen
+        // leaves the terminals' colours as they are, those a program in a
+        // terminal set included.
 
         if (document.fullscreenEnabled) {
-            $("#fullscreen-button").on("click", (event) => {
+            $("#fullscreen-button").on("click", () => {
                 let $glyph = $("#fullscreen-button>span")
                 if ($glyph.hasClass("fa-expand-arrows-alt")) {
                     if (document.documentElement.requestFullscreen) {
                         document.documentElement.requestFullscreen()
-                        if (event.shiftKey) {
-                            terminals.set_theme_all_terminals({
-                                background: '#fafafa',
-                                foreground: '#000000',
-                                cursor: '#000000'
-                            })
-                        }
                     }
                 }
                 else if ($glyph.hasClass("fa-compress-arrows-alt")) {
@@ -1920,7 +1913,6 @@ class Dashboard {
                 else {
                     $glyph.addClass("fa-expand-arrows-alt")
                     $glyph.removeClass("fa-compress-arrows-alt")
-                    terminals.apply_theme_all_terminals()
                 }
 
                 let fullscreen_button = document.getElementById("fullscreen-button")

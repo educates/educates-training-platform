@@ -132,12 +132,44 @@
           document.cookie = (0, color_mode_1.color_mode_cookie)(choice, { secure });
       }
       exports.store_color_mode_choice = store_color_mode_choice;
+      var MENU_LABEL = "Light or dark mode";
+      var CHOICE_LABELS = [
+        ["light", "Light"],
+        ["dark", "Dark"],
+        ["system", "System"]
+      ];
+      function element(tag, classes, attributes = {}, children = []) {
+        let made = document.createElement(tag);
+        made.setAttribute("class", classes);
+        for (let [name, value] of Object.entries(attributes))
+          made.setAttribute(name, value);
+        made.append(...children);
+        return made;
+      }
+      function build_color_mode_menu(menu, button_class) {
+        let hidden = { "aria-hidden": "true" };
+        let label = (text) => {
+          let span = element("span", "color-mode-label");
+          span.textContent = text;
+          return span;
+        };
+        let items = CHOICE_LABELS.map(([choice, text]) => element("button", "dropdown-item d-flex align-items-center", { "type": "button", "role": "menuitemradio", "aria-checked": "false", "data-color-mode": choice }, [
+          element("span", "fa fa-fw me-2 color-mode-icon", hidden),
+          label(text),
+          element("span", "fa fa-check fa-fw ms-auto ps-3 color-mode-check invisible", hidden)
+        ]));
+        menu.replaceChildren(element("button", ["btn btn-sm", button_class].filter((c) => c).join(" "), { "id": "color-mode-button", "type": "button", "aria-label": MENU_LABEL, "data-bs-toggle": "dropdown", "aria-haspopup": "true", "aria-expanded": "false" }, [
+          element("span", "fa", hidden),
+          element("span", "dropdown-button-tooltip", Object.assign({ "id": "color-mode-tooltip", "title": MENU_LABEL }, hidden))
+        ]), element("div", "dropdown-menu dropdown-menu-end", { "role": "menu", "aria-labelledby": "color-mode-button" }, items));
+      }
       var ColorModeMenu = class {
         constructor(menu, options = {}) {
           var _a, _b;
           this.menu = menu;
           this.options = options;
           this.choice = (0, color_mode_1.color_mode_from_cookies)(document.cookie);
+          build_color_mode_menu(menu, options.button_class);
           this.button = menu.querySelector("#color-mode-button");
           this.items = Array.from(menu.querySelectorAll("[data-color-mode]"));
           for (let item of this.items) {
@@ -197,14 +229,14 @@
         if (!menu)
           return;
         prefers_dark.removeEventListener("change", show_color_mode);
-        let tooltip_span = document.getElementById("color-mode-tooltip");
         let Tooltip = typeof bootstrap == "undefined" ? void 0 : bootstrap.Tooltip;
-        if (tooltip_span && Tooltip)
-          new Tooltip(tooltip_span, color_mode_menu_1.BAR_TOOLTIP_OPTIONS);
         new color_mode_menu_1.ColorModeMenu(menu, {
           domain: document.body.dataset.ingressDomain || void 0,
-          tooltip: () => Tooltip === null || Tooltip === void 0 ? void 0 : Tooltip.getInstance(tooltip_span)
+          tooltip: () => Tooltip === null || Tooltip === void 0 ? void 0 : Tooltip.getInstance(document.getElementById("color-mode-tooltip"))
         });
+        let tooltip_span = document.getElementById("color-mode-tooltip");
+        if (tooltip_span && Tooltip)
+          new Tooltip(tooltip_span, color_mode_menu_1.BAR_TOOLTIP_OPTIONS);
       });
     }
   });

@@ -1,22 +1,44 @@
 // A stand-in for the browser page the colour mode menu runs in, installed
-// as the globals the menu's code reads: the document, with its root element
-// and its cookies, getComputedStyle, which gives the Theme's declaration of
-// its modes, and the window, with the system's preference and the page's
-// protocol. Its elements hold attributes, classes, children and listeners,
-// and find their descendants by a simple selector, enough for the menu's
-// markup.
+// as the globals the menu's code reads: the document, with its root element,
+// its cookies and the elements it creates, getComputedStyle, which gives the
+// Theme's declaration of its modes, and the window, with the system's
+// preference and the page's protocol. Its elements hold a tag name,
+// attributes, classes, text, children and listeners, know whether they have
+// focus and whether the browser would draw it, and find their descendants by
+// a simple selector, enough for the menu's markup and the buttons of a bar.
 
 export class FakeElement {
     readonly attributes = new Map<string, string>()
     readonly classes = new Set<string>()
     readonly children: FakeElement[]
+    private text = ""
+    private focus_visible = false
     private listeners = new Map<string, Array<(event: object) => void>>()
 
-    constructor(attributes: { [name: string]: string } = {}, children: FakeElement[] = []) {
+    constructor(attributes: { [name: string]: string } = {}, children: FakeElement[] = [], readonly tagName = "DIV") {
         for (let [name, value] of Object.entries(attributes))
             this.setAttribute(name, value)
 
         this.children = children
+    }
+
+    get textContent(): string {
+        return this.text + this.children.map((child) => child.textContent).join("")
+    }
+
+    set textContent(text: string) {
+        this.children.length = 0
+        this.text = text
+    }
+
+    append(...children: FakeElement[]) {
+        this.children.push(...children)
+    }
+
+    replaceChildren(...children: FakeElement[]) {
+        this.text = ""
+        this.children.length = 0
+        this.children.push(...children)
     }
 
     getAttribute(name: string): string | null {
@@ -51,17 +73,38 @@ export class FakeElement {
         this.listeners.set(type, [...(this.listeners.get(type) ?? []), listener])
     }
 
-    dispatch(type: string) {
+    dispatch(type: string, fields: object = {}) {
         for (let listener of this.listeners.get(type) ?? [])
-            listener({ type, currentTarget: this, preventDefault: () => {} })
+            listener({ type, currentTarget: this, preventDefault: () => {}, ...fields })
     }
 
     click() {
         this.dispatch("click")
     }
 
-    // Matches "#id", ".class", "[name]" or '[name="value"]'.
+    // Focus reaches the element, by the keyboard, which the browser draws a
+    // focus ring for and matches :focus-visible, or by a click, which it
+    // doesn't.
+    focus(by: "keyboard" | "click") {
+        this.focus_visible = by == "keyboard"
+        this.dispatch("focus")
+    }
+
+    blur() {
+        this.focus_visible = false
+        this.dispatch("blur")
+    }
+
+    // A key is pressed while the element has focus.
+    press(key: string) {
+        this.dispatch("keydown", { key })
+    }
+
+    // Matches "#id", ".class", "[name]", '[name="value"]' or ":focus-visible".
     matches(selector: string): boolean {
+        if (selector == ":focus-visible")
+            return this.focus_visible
+
         let id = /^#([\w-]+)$/.exec(selector)
         if (id)
             return this.attributes.get("id") == id[1]
@@ -101,26 +144,10 @@ export function el(classes: string, attributes: { [name: string]: string } = {},
     return new FakeElement({ class: classes, ...attributes }, children)
 }
 
-// colorModeMenuMarkup builds the menu's markup, as the dashboard's bar and
-// the portal's navbar hold it.
-export function colorModeMenuMarkup(): FakeElement {
-    let item = (mode: string) => el("dropdown-item", { "role": "menuitemradio", "aria-checked": "false", "data-color-mode": mode }, [
-        el("fa fa-fw color-mode-icon"),
-        el("color-mode-label"),
-        el("fa fa-check fa-fw color-mode-check invisible"),
-    ])
-
-    return el("btn-group d-none", { id: "color-mode-menu" }, [
-        el("btn", { "id": "color-mode-button", "data-bs-toggle": "dropdown" }, [
-            el("fa"),
-            el("dropdown-button-tooltip", { id: "color-mode-tooltip" }),
-        ]),
-        el("dropdown-menu", {}, [
-            item("light"),
-            item("dark"),
-            item("system"),
-        ]),
-    ])
+// colorModeMenuPlaceholder builds the empty placeholder the dashboard's bar
+// and the portal's navbar hold for the menu.
+export function colorModeMenuPlaceholder(): FakeElement {
+    return el("btn-group d-none", { id: "color-mode-menu" })
 }
 
 // A cookie the page holds, with the domain it was stored on, or none when
@@ -202,6 +229,7 @@ export class FakePage {
 
         let document = {
             documentElement: this.root,
+            createElement: (tag: string) => new FakeElement({}, [], tag.toUpperCase()),
             get cookie() {
                 return page.cookies.map((c) => `${c.name}=${c.value}`).join("; ")
             },
@@ -244,6 +272,10 @@ export class FakePage {
 // A Bootstrap tooltip, recording what was asked of it.
 export class FakeTooltip {
     readonly calls: string[] = []
+
+    show() {
+        this.calls.push("show")
+    }
 
     hide() {
         this.calls.push("hide")

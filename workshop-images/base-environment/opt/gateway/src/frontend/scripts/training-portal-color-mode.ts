@@ -7,9 +7,9 @@
 // It sets the page's mode from the Theme's declaration of its modes, the
 // choice stored in the cookie on the ingress domain, which the workshop
 // dashboard stores too, and the system's preference, and follows the system
-// as it changes. Once the page has loaded, it sets up the menu in the
-// portal's navbar with the portal's own Bootstrap, and the menu follows the
-// system from then on.
+// as it changes. Once the page has loaded, it builds the menu into its
+// placeholder in the portal's navbar and gives its button a tooltip with the
+// portal's own Bootstrap, and the menu follows the system from then on.
 
 import { BAR_TOOLTIP_OPTIONS, ColorModeMenu } from "./color-mode-menu"
 import { SYSTEM_PREFERS_DARK, page_color_mode, set_color_mode } from "./color-mode-page"
@@ -34,14 +34,17 @@ document.addEventListener("DOMContentLoaded", () => {
 
     prefers_dark.removeEventListener("change", show_color_mode)
 
-    let tooltip_span = document.getElementById("color-mode-tooltip")
     let Tooltip = typeof bootstrap == "undefined" ? undefined : bootstrap.Tooltip
-
-    if (tooltip_span && Tooltip)
-        new Tooltip(tooltip_span, BAR_TOOLTIP_OPTIONS)
 
     new ColorModeMenu(menu, {
         domain: document.body.dataset.ingressDomain || undefined,
-        tooltip: () => Tooltip?.getInstance(tooltip_span),
+        tooltip: () => Tooltip?.getInstance(document.getElementById("color-mode-tooltip")),
     })
+
+    // The menu's button's tooltip is made once the menu has built it.
+
+    let tooltip_span = document.getElementById("color-mode-tooltip")
+
+    if (tooltip_span && Tooltip)
+        new Tooltip(tooltip_span, BAR_TOOLTIP_OPTIONS)
 })

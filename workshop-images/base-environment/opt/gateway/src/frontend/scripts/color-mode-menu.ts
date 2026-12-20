@@ -1,11 +1,11 @@
 // The menu choosing the colour mode, which the workshop dashboard shows in
-// its bar and the training portal in its navbar, from the same markup: an
-// element holding a button, with an icon and a span bearing its tooltip,
-// which opens a Bootstrap dropdown of an item for each of Light, Dark and
-// System, each naming its choice in data-color-mode and holding an icon and
-// a check. The menu shows only for a Theme declaring both light and dark
-// modes. Its button shows the icon of the choice in force, and the item of
-// that choice its check.
+// its bar and the training portal in its navbar. Each page holds an empty
+// placeholder for it, and the menu builds its markup into it: a button, with
+// an icon and a span bearing its tooltip, which opens a Bootstrap dropdown of
+// an item for each of Light, Dark and System, each naming its choice in
+// data-color-mode and holding an icon, its label and a check. The menu shows
+// only for a Theme declaring both light and dark modes. Its button shows the
+// icon of the choice in force, and the item of that choice its check.
 //
 // The workshop user's choice starts as the one the cookie stores. A choice
 // from the menu is stored in the cookie, on the ingress domain so that every
@@ -56,6 +56,10 @@ export function hide_tooltip_while_menu_open(button: Element | null, tooltip: ()
 }
 
 export interface ColorModeMenuOptions {
+    // The classes the menu's button has beyond Bootstrap's btn and btn-sm,
+    // so that it looks as the page's other buttons do.
+    button_class?: string
+
     // The ingress domain, under which every session of the install and the
     // training portal have their host.
     domain?: string
@@ -81,6 +85,58 @@ export function store_color_mode_choice(choice: ColorModeChoice, domain?: string
         document.cookie = color_mode_cookie(choice, { secure })
 }
 
+// The words of the menu: the label of its button, which is also its
+// tooltip, and the label of each choice, in the order the menu lists them.
+
+const MENU_LABEL = "Light or dark mode"
+
+const CHOICE_LABELS: ReadonlyArray<[ColorModeChoice, string]> = [
+    ["light", "Light"],
+    ["dark", "Dark"],
+    ["system", "System"],
+]
+
+function element(tag: string, classes: string, attributes: { [name: string]: string } = {}, children: Element[] = []): Element {
+    let made = document.createElement(tag)
+
+    made.setAttribute("class", classes)
+
+    for (let [name, value] of Object.entries(attributes))
+        made.setAttribute(name, value)
+
+    made.append(...children)
+
+    return made
+}
+
+// Builds the menu's markup into its placeholder. The button's tooltip is on
+// a span laid over it, since Bootstrap keeps one component on an element and
+// the button holds the dropdown.
+
+function build_color_mode_menu(menu: Element, button_class?: string) {
+    let hidden = { "aria-hidden": "true" }
+
+    let label = (text: string) => {
+        let span = element("span", "color-mode-label")
+        span.textContent = text
+        return span
+    }
+
+    let items = CHOICE_LABELS.map(([choice, text]) => element("button", "dropdown-item d-flex align-items-center", { "type": "button", "role": "menuitemradio", "aria-checked": "false", "data-color-mode": choice }, [
+        element("span", "fa fa-fw me-2 color-mode-icon", hidden),
+        label(text),
+        element("span", "fa fa-check fa-fw ms-auto ps-3 color-mode-check invisible", hidden),
+    ]))
+
+    menu.replaceChildren(
+        element("button", ["btn btn-sm", button_class].filter((c) => c).join(" "), { "id": "color-mode-button", "type": "button", "aria-label": MENU_LABEL, "data-bs-toggle": "dropdown", "aria-haspopup": "true", "aria-expanded": "false" }, [
+            element("span", "fa", hidden),
+            element("span", "dropdown-button-tooltip", { "id": "color-mode-tooltip", "title": MENU_LABEL, ...hidden }),
+        ]),
+        element("div", "dropdown-menu dropdown-menu-end", { "role": "menu", "aria-labelledby": "color-mode-button" }, items),
+    )
+}
+
 export class ColorModeMenu {
     private choice: ColorModeChoice | undefined
     private button: Element | null
@@ -88,6 +144,8 @@ export class ColorModeMenu {
 
     constructor(private menu: Element, private options: ColorModeMenuOptions = {}) {
         this.choice = color_mode_from_cookies(document.cookie)
+
+        build_color_mode_menu(menu, options.button_class)
 
         this.button = menu.querySelector("#color-mode-button")
         this.items = Array.from(menu.querySelectorAll("[data-color-mode]"))

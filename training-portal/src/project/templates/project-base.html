@@ -72,35 +72,11 @@
     {% endif %}
     <div class="text-white ms-auto"><div>{{ portal_title | escape }}</div></div>
     {% comment %}
-      The menu choosing the colour mode, the workshop dashboard's own, which
-      the colour mode script shows for a Theme declaring both light and dark
-      modes. The script gives the button and each item the icon of their
-      choice. The button's tooltip is on a span laid over it, since Bootstrap
-      keeps one component on an element and the button holds the dropdown.
+      The placeholder of the menu choosing the colour mode, the workshop
+      dashboard's own, which the colour mode script builds into it and shows
+      for a Theme declaring both light and dark modes.
     {% endcomment %}
-    <span class="btn-group d-none ms-2" id="color-mode-menu">
-      <button type="button" class="btn btn-sm" id="color-mode-button" aria-label="Light or dark mode" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-        <span class="fa" aria-hidden="true"></span>
-        <span class="dropdown-button-tooltip" id="color-mode-tooltip" title="Light or dark mode" aria-hidden="true"></span>
-      </button>
-      <div class="dropdown-menu dropdown-menu-end" role="menu" aria-labelledby="color-mode-button">
-        <button type="button" class="dropdown-item d-flex align-items-center" role="menuitemradio" aria-checked="false" data-color-mode="light">
-          <span class="fa fa-fw me-2 color-mode-icon" aria-hidden="true"></span>
-          <span class="color-mode-label">Light</span>
-          <span class="fa fa-check fa-fw ms-auto ps-3 color-mode-check invisible" aria-hidden="true"></span>
-        </button>
-        <button type="button" class="dropdown-item d-flex align-items-center" role="menuitemradio" aria-checked="false" data-color-mode="dark">
-          <span class="fa fa-fw me-2 color-mode-icon" aria-hidden="true"></span>
-          <span class="color-mode-label">Dark</span>
-          <span class="fa fa-check fa-fw ms-auto ps-3 color-mode-check invisible" aria-hidden="true"></span>
-        </button>
-        <button type="button" class="dropdown-item d-flex align-items-center" role="menuitemradio" aria-checked="false" data-color-mode="system">
-          <span class="fa fa-fw me-2 color-mode-icon" aria-hidden="true"></span>
-          <span class="color-mode-label">System</span>
-          <span class="fa fa-check fa-fw ms-auto ps-3 color-mode-check invisible" aria-hidden="true"></span>
-        </button>
-      </div>
-    </span>
+    <span class="btn-group d-none ms-2" id="color-mode-menu"></span>
     </nav>
     {% endblock %}
 

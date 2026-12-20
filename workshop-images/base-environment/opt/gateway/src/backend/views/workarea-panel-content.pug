@@ -44,24 +44,10 @@ div#workarea-content
                     button.btn.btn-default.btn-sm.btn-transparent.ms-1#refresh-button(type="button", title="Reload the current tab")
                         span.fa.fa-sync-alt
 
-                //- The colour mode menu, which the dashboard's script shows
-                //- for a Theme declaring both light and dark modes. The
-                //- script gives the button and each item the icon of their
-                //- choice.
+                //- The placeholder of the colour mode menu, which the
+                //- dashboard's script builds into it and shows for a Theme
+                //- declaring both light and dark modes.
                 span.btn-group.d-none#color-mode-menu
-                    button.btn.btn-default.btn-sm.btn-transparent.ms-1#color-mode-button(type="button", aria-label="Light or dark mode", data-bs-toggle="dropdown", aria-haspopup="true", aria-expanded="false")
-                        span.fa(aria-hidden="true")
-                        //- The button's tooltip is on a span laid over it, since
-                        //- Bootstrap keeps one component on an element and the
-                        //- button holds the dropdown.
-                        span.dropdown-button-tooltip#color-mode-tooltip(title="Light or dark mode", aria-hidden="true")
-
-                    div.dropdown-menu.dropdown-menu-end(role="menu", aria-labelledby="color-mode-button")
-                        each item in [{mode: "light", label: "Light"}, {mode: "dark", label: "Dark"}, {mode: "system", label: "System"}]
-                            button.dropdown-item.d-flex.align-items-center(type="button", role="menuitemradio", aria-checked="false", data-color-mode=item.mode)
-                                span.fa.fa-fw.me-2.color-mode-icon(aria-hidden="true")
-                                span.color-mode-label= item.label
-                                span.fa.fa-check.fa-fw.ms-auto.ps-3.color-mode-check.invisible(aria-hidden="true")
 
                 span
                     button.btn.btn-default.btn-sm.btn-transparent.ms-1#fullscreen-button(type="button", title="Enter full screen")
@@ -70,8 +56,10 @@ div#workarea-content
                 span.btn-group.ms-1
                     button.btn.btn-default.btn-sm.btn-transparent.ms-1#actions-dropdown(type="button", aria-label="More actions", data-bs-toggle="dropdown", aria-haspopup="true", aria-expanded="false")
                         span.fa.fa-bars
-                        //- The button's tooltip is on a span laid over it, as
-                        //- the colour mode button's is.
+                        //- The button's tooltip is on a span laid over it, since
+                        //- Bootstrap keeps one component on an element and the
+                        //- button holds the dropdown, as the colour mode
+                        //- menu's button has it.
                         span.dropdown-button-tooltip#actions-tooltip(title="More actions", aria-hidden="true")
 
                     div.dropdown-menu.dropdown-menu-right

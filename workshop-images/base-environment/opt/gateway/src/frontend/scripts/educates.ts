@@ -1938,15 +1938,17 @@ class Dashboard {
             $("#fullscreen-button").hide()
         }
 
-        // Set up the menu choosing the colour mode, which shows for a Theme
-        // declaring that it has light and dark modes. The instructions show
-        // the dashboard's mode, and take it each time their frame loads a
-        // page.
+        // Build the menu choosing the colour mode into its placeholder in the
+        // bar, before the bar's tooltips are made, its button's among them.
+        // The menu shows for a Theme declaring that it has light and dark
+        // modes. The instructions show the dashboard's mode, and take it each
+        // time their frame loads a page.
 
         let color_mode_menu = document.getElementById("color-mode-menu")
 
         if (color_mode_menu) {
             let menu = new ColorModeMenu(color_mode_menu, {
+                button_class: "btn-default btn-transparent ms-1",
                 domain: $("body").data("ingress-domain"),
                 tooltip: tooltip_of("color-mode-tooltip"),
                 shown: (state) => this.show_color_mode_in_instructions(state.mode),

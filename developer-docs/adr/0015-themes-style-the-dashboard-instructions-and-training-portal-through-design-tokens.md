@@ -43,7 +43,7 @@ for them in its ``training-portal.css``, which every portal page loads after
 Educates' portal stylesheet. That stylesheet declares the role tokens with
 the dashboard's light and dark values and maps them onto Bootstrap's
 variables as the dashboard does, so that one palette styles the portal and
-its workshops. The portal uses Bootstrap 5.3.2, the dashboard's version,
+its workshops. The portal uses Bootstrap 5.3.8, the dashboard's version,
 whose components read those variables. Its bar at the top of the pages and
 its cover take the header role, as the bar of the instructions and the
 dashboard's cover do. The portal reads no component token. Its alerts keep

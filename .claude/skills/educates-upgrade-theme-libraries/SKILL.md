@@ -73,7 +73,7 @@ only.
 A Bootstrap bump has a third copy to move, the training portal's: see "Keep
 the training portal's Bootstrap aligned".
 
-The `package.json` versions are caret ranges (e.g. `"bootstrap": "^5.3.2"`).
+The `package.json` versions are caret ranges (e.g. `"bootstrap": "^5.3.8"`).
 Set the range to the version you vendored (`^<VER>`), then refresh the lockfile
 and rebuild so the bundle matches:
 

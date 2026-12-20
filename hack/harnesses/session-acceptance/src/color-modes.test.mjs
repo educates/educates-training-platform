@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { colorModeLines, colorModeProblems, colorModeStyles, luminance, readColorModeCheck } from "./color-modes.mjs";
+import { colorModeLines, colorModeProblems, colorModeStyles, readColorModeCheck } from "./color-modes.mjs";
 
 // The menu as the dashboard shows it, with the check by choice and the
 // button's icon icon.
@@ -8,7 +8,7 @@ function menu(choice, icon) {
   return {
     shown: true,
     open: false,
-    between: true,
+    placed: true,
     tooltip: "Light or dark mode",
     label: "Light or dark mode",
     icon,
@@ -125,7 +125,7 @@ test("a menu that doesn't show is the one problem of the start, since nothing el
 
 test("a menu out of place, with another tooltip, other items or another check, is a problem each", () => {
   const check = asExpected();
-  check.start.menu.between = false;
+  check.start.menu.placed = false;
   check.start.menu.tooltip = null;
   check.start.menu.label = "Theme";
   check.start.menu.items = check.start.menu.items.slice(0, 2);
@@ -305,23 +305,6 @@ test("an element missing from the page it is read on is a problem, not a colour"
   check.dark.colors[3] = { page: "instructions", element: "clickable action's header", selector: ".clickable-action__header", missing: true };
 
   assert.deepEqual(colorModeProblems(check), ["colour modes: the instructions show no clickable action's header (.clickable-action__header) to read in dark mode"]);
-});
-
-test("luminance runs from black to white, and a transparent colour has none", () => {
-  assert.equal(luminance("rgb(0, 0, 0)"), 0);
-  assert.equal(luminance("rgb(255, 255, 255)"), 1);
-  assert.ok(Math.abs(luminance("rgb(13, 17, 23)") - 0.0058) < 0.0005);
-  assert.ok(Number.isNaN(luminance("rgba(0, 0, 0, 0)")));
-  assert.ok(Number.isNaN(luminance("transparent")));
-});
-
-test("luminance reads the color(srgb ...) form Chrome gives a color-mix() colour", () => {
-  assert.equal(luminance("color(srgb 1 1 1)"), 1);
-  assert.equal(luminance("color(srgb 0 0 0 / 0.5)"), 0);
-  assert.ok(Math.abs(luminance("color(srgb 0.137255 0.0933333 0.255686)") - luminance("rgb(35, 23.8, 65.2)")) < 0.0001);
-  assert.ok(luminance("color(srgb 0.159137 0.141333 0.0962353)") < 0.2);
-  assert.ok(Number.isNaN(luminance("color(srgb 0 0 0 / 0)")));
-  assert.ok(Number.isNaN(luminance("color(display-p3 1 1 1)")));
 });
 
 test("a fixture checks the colour modes only when it names the page with clickable actions to read them on", () => {

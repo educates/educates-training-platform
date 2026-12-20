@@ -10,7 +10,7 @@ function menu(choice) {
   return {
     shown: true,
     open: false,
-    atRight: true,
+    placed: true,
     tooltip: "Light or dark mode",
     label: "Light or dark mode",
     icon: ICONS[choice],
@@ -37,14 +37,14 @@ function asExpected() {
       mode: "dark",
       cookie: { value: "dark", domain: ".dss10.10-10-10-1.nip.io", sameSite: "Lax", secure: false },
       colors: [
-        { element: "page", selector: "body", background: "rgb(13, 17, 23)", text: "rgb(230, 237, 243)" },
-        { element: "band behind the workshops", selector: ".jumbotron", background: "rgb(22, 27, 34)" },
-        { element: "card of a workshop", selector: ".card", background: "rgb(13, 17, 23)", text: "rgb(230, 237, 243)" },
-        { element: "colour mode menu", selector: "#color-mode-menu .dropdown-menu", background: "rgb(13, 17, 23)" },
+        { page: "catalogue", element: "page", selector: "body", background: "rgb(13, 17, 23)", text: "rgb(230, 237, 243)" },
+        { page: "catalogue", element: "band behind the workshops", selector: ".jumbotron", background: "rgb(22, 27, 34)" },
+        { page: "catalogue", element: "card of a workshop", selector: ".card", background: "rgb(13, 17, 23)", text: "rgb(230, 237, 243)" },
+        { page: "catalogue", element: "colour mode menu", selector: "#color-mode-menu .dropdown-menu", background: "rgb(13, 17, 23)" },
       ],
     },
-    dashboard: { mode: "dark", beforeBody: true, checked: "dark" },
-    back: { mode: "light", beforeBody: true, checked: "light" },
+    dashboardAfterPortalDark: { mode: "dark", beforeBody: true, checked: "dark" },
+    catalogueAfterDashboardLight: { mode: "light", beforeBody: true, checked: "light" },
     system: { menu: menu("system"), dark: "dark", light: "light" },
   };
 }
@@ -69,7 +69,7 @@ test("a menu away from the right of the navbar, with other words, items or check
   const check = asExpected();
   check.start.menu = {
     ...menu("light"),
-    atRight: false,
+    placed: false,
     tooltip: null,
     label: "Theme",
     drawn: false,
@@ -91,10 +91,10 @@ test("a catalogue staying light once Dark was chosen, with light elements, is a 
   const check = asExpected();
   check.dark.mode = "light";
   check.dark.colors = [
-    { element: "page", selector: "body", background: "rgb(255, 255, 255)", text: "rgb(33, 37, 41)" },
-    { element: "band behind the workshops", selector: ".jumbotron", background: "rgb(248, 249, 250)" },
-    { element: "card of a workshop", selector: ".card", missing: true },
-    { element: "colour mode menu", selector: "#color-mode-menu .dropdown-menu", background: "rgb(13, 17, 23)" },
+    { page: "catalogue", element: "page", selector: "body", background: "rgb(255, 255, 255)", text: "rgb(33, 37, 41)" },
+    { page: "catalogue", element: "band behind the workshops", selector: ".jumbotron", background: "rgb(248, 249, 250)" },
+    { page: "catalogue", element: "card of a workshop", selector: ".card", missing: true },
+    { page: "catalogue", element: "colour mode menu", selector: "#color-mode-menu .dropdown-menu", background: "rgb(13, 17, 23)" },
   ];
 
   assert.deepEqual(portalColorModeProblems(check), [
@@ -105,6 +105,13 @@ test("a catalogue staying light once Dark was chosen, with light elements, is a 
     "portal colour modes: the catalogue's band behind the workshops has the background rgb(248, 249, 250) in dark mode, not a dark one",
     "portal colour modes: the catalogue shows no card of a workshop (.card) to read in dark mode",
   ]);
+});
+
+test("an element of the catalogue with no text colour in dark mode is a problem", () => {
+  const check = asExpected();
+  check.dark.colors[2].text = null;
+
+  assert.deepEqual(portalColorModeProblems(check), ["portal colour modes: the catalogue's card of a workshop has no text colour in dark mode"]);
 });
 
 test("a page background dark but not Educates' own is a problem", () => {
@@ -131,8 +138,8 @@ test("the tooltip over the open menu, the menu left open, and a cookie stored on
 
 test("a choice not carried from the portal to the dashboard, or back, is a problem, as is a mode set after the first paint", () => {
   const check = asExpected();
-  check.dashboard = { mode: "light", beforeBody: true, checked: "system" };
-  check.back = { mode: "light", beforeBody: false, checked: "light" };
+  check.dashboardAfterPortalDark = { mode: "light", beforeBody: true, checked: "system" };
+  check.catalogueAfterDashboardLight = { mode: "light", beforeBody: false, checked: "light" };
 
   assert.deepEqual(portalColorModeProblems(check), [
     "portal colour modes: the dashboard, loaded again once Dark was chosen in the portal, is light, not dark",
@@ -143,7 +150,7 @@ test("a choice not carried from the portal to the dashboard, or back, is a probl
 
 test("a page that could not be loaded again is a problem naming why", () => {
   const check = asExpected();
-  check.dashboard = { error: "timed out" };
+  check.dashboardAfterPortalDark = { error: "timed out" };
 
   assert.deepEqual(portalColorModeProblems(check), ["portal colour modes: the dashboard, loaded again once Dark was chosen in the portal, could not be checked: timed out"]);
 });
@@ -161,7 +168,7 @@ test("a catalogue not following the system under System is a problem", () => {
 
 test("a check that stopped early says why", () => {
   const check = asExpected();
-  delete check.back;
+  delete check.catalogueAfterDashboardLight;
   delete check.system;
   check.error = "Waiting for selector failed";
 

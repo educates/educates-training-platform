@@ -2471,7 +2471,9 @@ const educates = (function () {
         return elapsed >= cooldown_ms;
     }
 
-    // Default timeout for action execution in milliseconds.
+    // Default time limit, in milliseconds, of an action whose handler
+    // returns a promise, which its timeout property, in seconds, overrides.
+    // A handler registered with timed set to false has no time limit.
 
     const ACTION_TIMEOUT_MS = 30000;
     const ACTION_CASCADE_MS = 750;
@@ -2842,7 +2844,10 @@ const educates = (function () {
 
             const result = handler_config.handler(element, args);
 
-            if (result instanceof Promise) {
+            if (result instanceof Promise && !handler_config.timed) {
+                await result;
+            }
+            else if (result instanceof Promise) {
                 // Apply timeout using Promise.race.
 
                 const timeout = args.timeout ? args.timeout * 1000 : ACTION_TIMEOUT_MS;
@@ -2937,11 +2942,17 @@ const educates = (function () {
         execute_action(action);
     }
 
+    // Register the callbacks of a clickable action. An action whose handler
+    // returns a promise ends when the promise settles, and fails if that
+    // takes longer than its time limit, unless timed is false, for a handler
+    // which bounds its own work.
+
     function clickable_action_handler(name, callbacks) {
         clickable_action_handlers[name] = {
             setup: callbacks.setup || null,
             handler: callbacks.handler || null,
-            finish: callbacks.finish || null
+            finish: callbacks.finish || null,
+            timed: callbacks.timed !== false
         };
     }
 
@@ -4126,7 +4137,13 @@ const educates = (function () {
         }
     });
 
+    // An examiner test's timeout bounds each run of its test program, which
+    // the gateway kills once it runs that long, so the action has no time
+    // limit of its own. Its retries decide when it ends, and with retries of
+    // .INF or -1 it runs for as long as the page shows.
+
     clickable_action_handler("examiner:execute-test", {
+        timed: false,
         setup: function (element, args) {
             if (args.inputs && args.inputs.schema) {
                 const header_element = element.querySelector('.clickable-action__header');

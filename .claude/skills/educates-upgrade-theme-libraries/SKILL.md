@@ -1,6 +1,6 @@
 ---
 name: educates-upgrade-theme-libraries
-description: Upgrade the vendored third-party frontend libraries bundled into the Educates workshop dashboard theme (Bootstrap, Font Awesome, jQuery, Underscore.js, JSONForm, js-yaml). Invoke when asked to "update theme libraries", "upgrade bootstrap/font-awesome/jquery/underscore/jsonform/js-yaml", "bump the dashboard frontend libraries", or "refresh the vendored web assets".
+description: Upgrade the vendored third-party frontend libraries bundled into the Educates workshop dashboard theme (Bootstrap, Font Awesome, jQuery, Underscore.js, JSONForm, js-yaml), and the training portal's copy of Bootstrap. Invoke when asked to "update theme libraries", "upgrade bootstrap/font-awesome/jquery/underscore/jsonform/js-yaml", "bump the dashboard frontend libraries", or "refresh the vendored web assets".
 argument-hint: "[<library-name>] (omit to check/update all six)"
 allowed-tools: "Read, Bash, WebFetch, Glob, Edit"
 ---
@@ -70,6 +70,9 @@ npm dependency in `gateway/package.json`, and vice versa:
 `underscore` and `jsonform` have no npm counterpart: update the vendored file
 only.
 
+A Bootstrap bump has a third copy to move, the training portal's: see "Keep
+the training portal's Bootstrap aligned".
+
 The `package.json` versions are caret ranges (e.g. `"bootstrap": "^5.3.2"`).
 Set the range to the version you vendored (`^<VER>`), then refresh the lockfile
 and rebuild so the bundle matches:
@@ -84,6 +87,33 @@ runs during the base-environment image build, so a `make image-base-environment`
 (or running `npm run compile` in the gateway directory) is what proves the new
 version compiles and bundles cleanly.
 
+## Keep the training portal's Bootstrap aligned
+
+The training portal vendors Bootstrap too, in
+`training-portal/src/project/static/`, and stays on the gateway's version, the
+`bootstrap` release in `gateway/package-lock.json`. Its stylesheet,
+`styles/project.css`, maps the theme tokens onto the same Bootstrap variables
+the dashboard's does, and its navbar shows the dashboard's colour mode menu,
+so the two pages only look and behave as one on one Bootstrap release. Every
+Bootstrap bump therefore moves three copies to `<VER>` together: the theme's
+`$LIB/bootstrap`, the gateway's npm package, and the portal's.
+
+The portal keeps the whole dist of the release zip, source maps included:
+every file of the zip's `css/` in `training-portal/src/project/static/styles/`,
+and every file of its `js/` in `training-portal/src/project/static/scripts/`.
+"Zip-subset libraries" below copies them with the theme's two files.
+
+The portal's pages load `scripts/bootstrap.min.js`, which needs Popper, from
+their own `scripts/popper.js` and `scripts/popper.min.js`. When the new
+release's `package.json` names another `@popperjs/core` range in
+`peerDependencies`, refresh both from jsDelivr at a version in that range:
+
+```bash
+curl -fsS "https://cdn.jsdelivr.net/npm/bootstrap@<VER>/package.json" | grep -A2 peerDependencies
+curl -fsSL "https://cdn.jsdelivr.net/npm/@popperjs/core@<POPPER>/dist/umd/popper.js" -o training-portal/src/project/static/scripts/popper.js
+curl -fsSL "https://cdn.jsdelivr.net/npm/@popperjs/core@<POPPER>/dist/umd/popper.min.js" -o training-portal/src/project/static/scripts/popper.min.js
+```
+
 ## Finding current versions
 
 The committed minified files carry a version banner in their first line(s):
@@ -91,6 +121,8 @@ The committed minified files carry a version banner in their first line(s):
 ```bash
 LIB=workshop-images/base-environment/opt/eduk8s/etc/themes/educates/static/static/libraries
 head -c 200 "$LIB/bootstrap/css/bootstrap.min.css"      # "Bootstrap v5.3.8"
+head -c 120 training-portal/src/project/static/styles/bootstrap.min.css   # the portal's Bootstrap
+head -c 100 training-portal/src/project/static/scripts/popper.min.js      # "@popperjs/core v2.11.8"
 head -c 120 "$LIB/jquery/jquery.min.js"                  # "jQuery v3.7.1"
 head -c 200 "$LIB/font-awesome/css/all.min.css"          # "Font Awesome Free 6.5.1"
 head -c 200 "$LIB/underscore/underscore-umd-min.js"      # underscore version
@@ -138,6 +170,20 @@ cp "$ROOT/css/bootstrap.min.css" "$LIB/bootstrap/css/bootstrap.min.css"
 cp "$ROOT/js/bootstrap.bundle.min.js" "$LIB/bootstrap/js/bootstrap.bundle.min.js"
 ```
 
+From the same `$ROOT`, copy the whole dist into the training portal (see "Keep
+the training portal's Bootstrap aligned"):
+
+```bash
+PORTAL=training-portal/src/project/static
+ls "$ROOT/css" "$ROOT/js"
+cp "$ROOT"/css/* "$PORTAL/styles/"
+cp "$ROOT"/js/* "$PORTAL/scripts/"
+```
+
+Compare the `ls` with the portal's `bootstrap*` files, and `git rm` any file
+upstream no longer ships. `project.css` and `educates-color-mode.js` sit
+beside them and are the portal's own, so the copy leaves them as they are.
+
 Font Awesome example (`<VER>` e.g. `6.5.1`):
 
 ```bash
@@ -172,14 +218,23 @@ Clean up: `rm -rf "$TMP"`.
    when the version of a library the gateway declares changed, the gateway's
    `package.json` and `package-lock.json` (see "Keep aligned with the gateway
    app"). For those libraries, a theme-only change with no `package.json`
-   update is usually a drift bug.
+   update is usually a drift bug. A Bootstrap bump also shows every
+   `bootstrap*` file under `training-portal/src/project/static/`, and their
+   banners carry the same version as the theme's:
+   ```bash
+   head -c 120 training-portal/src/project/static/styles/bootstrap.min.css
+   head -c 120 training-portal/src/project/static/scripts/bootstrap.min.js
+   ```
 4. Full check (optional, heavy): rebuild the base environment image so the theme
    bundles the new assets:
    ```bash
    make image-base-environment
    ```
    then load a workshop and confirm the dashboard renders (no missing-asset 404s
-   in the browser console).
+   in the browser console). For a Bootstrap bump, also build the training
+   portal image and run the session acceptance harness's `dashboard-styling`
+   fixture on a local cluster: it checks the portal's catalogue, its colour
+   mode menu and its dark mode, as well as the dashboard's.
 
 ## Notes and gotchas
 
@@ -190,8 +245,9 @@ Clean up: `rm -rf "$TMP"`.
 - Keep the target filenames exactly as listed — the theme's HTML/templates
   reference them by these stable names (e.g. `jquery.min.js`,
   `bootstrap.bundle.min.js`, `underscore-umd-min.js`).
-- This skill only covers these six dashboard frontend libraries; it does not
-  touch base-image CLI tools (helm, yq, hugo, …) or any other software.
+- This skill only covers these six dashboard frontend libraries and the
+  training portal's Bootstrap and Popper; it does not touch base-image CLI
+  tools (helm, yq, hugo, …) or any other software.
 
 ## Post-upgrade checklist
 
@@ -201,5 +257,6 @@ Clean up: `rm -rf "$TMP"`.
 - [ ] No error-page HTML written into an asset (`curl -f` used)
 - [ ] Font Awesome / Bootstrap: upstream file set unchanged, or table + stale files updated
 - [ ] Matching npm dependency aligned to the same version in `gateway/package.json` (bootstrap, font-awesome, jquery, js-yaml), with `npm install` run to update its lockfile
-- [ ] `git diff --stat` limited to the intended library directories plus the aligned `package.json`/`package-lock.json` files
+- [ ] Bootstrap: the training portal's `styles/` and `scripts/` hold the new release's whole dist at the same version, with Popper in the range its `peerDependencies` name
+- [ ] `git diff --stat` limited to the intended library directories plus the aligned `package.json`/`package-lock.json` files, and for Bootstrap the portal's vendored files
 - [ ] Major-version bumps: changelog reviewed for breaking changes and flagged

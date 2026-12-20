@@ -18,7 +18,7 @@ When the workshop user scrolls down a page until its heading is out of sight und
 
 The title of the page is the name the table of contents gives it. This is the ``title`` of the entry for the page under ``pathways.modules`` in ``workshop/config.yaml``, or else the ``title`` in the front matter of the page. A page with neither has no heading, so the bar shows its path, as the table of contents does, from the start.
 
-When the instructions are narrow, the title of the page is cut short first, and is not shown when the bar is narrower than 420 pixels. The title of the workshop is then cut short. Resting the pointer on the titles shows both in full.
+When the instructions are narrow, the title of the page is cut short first, and is not shown when the bar is narrower than 420 pixels. The title of the workshop is then cut short.
 
 A theme can hide either title, as [Styling the classes of the pages](styling-the-classes-of-the-pages) describes.
 

@@ -722,8 +722,7 @@ const educates = (function () {
     // away as soon as any of the heading shows again. The page scrolls in
     // .main-content, below the bar, so the heading is out of sight once it
     // is wholly above the top of that scroll area. A page without a heading
-    // shows its title from the start. A tooltip on the titles gives both in
-    // full, since the bar cuts them when it is narrow.
+    // shows its title from the start.
 
     function activate_header_titles() {
         const titles = document.querySelector('.page-navbar .header-titles');
@@ -731,14 +730,6 @@ const educates = (function () {
         if (!titles) return;
 
         const page_title = titles.querySelector('.header-page-title');
-
-        const names = Array.from(titles.querySelectorAll('.header-workshop-title, .header-page-title'))
-            .map(element => element.textContent.trim())
-            .filter(name => name);
-
-        if (names.length) {
-            add_hover_tooltip(titles, 'bottom', names.join(' \u203a '));
-        }
 
         if (!page_title) return;
 

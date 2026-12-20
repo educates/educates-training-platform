@@ -36,7 +36,7 @@ function asExpected() {
       headingPartlyInView: { shown: false },
       headingOutOfSight: { shown: true, text: "Reading a Long Page", tocName: "Reading a Long Page" },
       headingBackInView: { shown: false },
-      tooltip: "Dashboard Styling Test \u203a Reading a Long Page",
+      tooltip: null,
     },
   };
 }
@@ -81,14 +81,10 @@ test("a page's title other than expected, or than the table of contents' name fo
   ]);
 });
 
-test("a tooltip that does not give both titles in full is a problem", () => {
+test("a tooltip on the titles is a problem, since a cut title keeps its ellipsis alone", () => {
   const page = asExpected();
-  page.observed.tooltip = "Dashboard Styling Test \u203a Reading a Long\u2026";
-  assert.deepEqual(headerTitleProblems([page]), [
-    `bar titles: the tooltip of the titles on 03-long-page, "Dashboard Styling Test \u203a Reading a Long\u2026", does not give both titles in full`,
-  ]);
-  page.observed.tooltip = null;
-  assert.deepEqual(headerTitleProblems([page]), ["bar titles: the titles on 03-long-page showed no tooltip"]);
+  page.observed.tooltip = "Dashboard Styling Test \u203a Reading a Long Page";
+  assert.deepEqual(headerTitleProblems([page]), [`bar titles: the titles on 03-long-page showed the tooltip "Dashboard Styling Test \u203a Reading a Long Page", which they should not`]);
 });
 
 test("a page the check could not observe is a problem saying why", () => {
@@ -103,8 +99,8 @@ test("the report says, for each page, which titles the bar showed and when", () 
   failing.observed.headingLines = 1;
   failing.observed.headingPartlyInView = { shown: true };
   assert.deepEqual(headerTitleLines([asExpected(), failing, { page: "05-missing", expected: failing.expected, error: "no such page" }]), [
-    `- Bar titles on 03-long-page: the workshop's title "Dashboard Styling Test", the page's title "Reading a Long Page" once the heading, of 2 lines, was out of sight, hidden while any of it showed, tooltip "Dashboard Styling Test \u203a Reading a Long Page", as expected`,
-    `- Bar titles on 04-short-page: the workshop's title "Dashboard Styling Test", the page's title "Reading a Long Page" once the heading, of 1 line, was out of sight, shown while any of it showed, tooltip "Dashboard Styling Test \u203a Reading a Long Page", NOT as expected`,
+    `- Bar titles on 03-long-page: the workshop's title "Dashboard Styling Test", the page's title "Reading a Long Page" once the heading, of 2 lines, was out of sight, hidden while any of it showed, tooltip none, as expected`,
+    `- Bar titles on 04-short-page: the workshop's title "Dashboard Styling Test", the page's title "Reading a Long Page" once the heading, of 1 line, was out of sight, shown while any of it showed, tooltip none, NOT as expected`,
     "- Bar titles on 05-missing: not checked: no such page",
   ]);
 });

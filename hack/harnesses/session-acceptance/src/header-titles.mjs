@@ -60,14 +60,14 @@ function pageProblems(r) {
     ...(out.text === expected.page ? [] : [`${page} is ${JSON.stringify(out.text)}, not ${JSON.stringify(expected.page)}`]),
     ...(out.text === out.tocName ? [] : [`${page} is ${JSON.stringify(out.text)}, not the table of contents' name for the page, ${JSON.stringify(out.tocName)}`]),
     ...(o.headingBackInView.shown ? [`${page} still showed once the last of the heading was back in view`] : []),
-    ...tooltipProblems(r.page, expected, o.tooltip),
+    ...tooltipProblems(r.page, o.tooltip),
   ];
 }
 
-function tooltipProblems(page, expected, tooltip) {
-  if (tooltip === null || tooltip === undefined) return [`the titles on ${page} showed no tooltip`];
-  if (tooltip.includes(expected.workshop) && tooltip.includes(expected.page)) return [];
-  return [`the tooltip of the titles on ${page}, ${JSON.stringify(tooltip)}, does not give both titles in full`];
+// The titles have no tooltip: a title the bar cuts keeps its ellipsis.
+function tooltipProblems(page, tooltip) {
+  if (tooltip === null || tooltip === undefined) return [];
+  return [`the titles on ${page} showed the tooltip ${JSON.stringify(tooltip)}, which they should not`];
 }
 
 // headerTitleLines reports, for each page checked, the titles its bar showed,
@@ -109,7 +109,7 @@ const LAST_OF_HEADING_PX = 4;
 // workshop's title, then scrolls the instructions so that only the last few
 // pixels of the page's heading show, then so that none of it shows, and back
 // again, reading each time whether the page's title shows. It then rests the
-// pointer on the titles for their tooltip.
+// pointer on the titles, which should show no tooltip.
 export async function checkHeaderTitles(page, checks, log) {
   const results = [];
   for (const check of checks) {
@@ -216,7 +216,7 @@ function readPageTitle(frame) {
 }
 
 // titlesTooltip rests the pointer on the titles and returns the text of the
-// tooltip they show, or null for none.
+// tooltip they show, or null for none within three seconds.
 async function titlesTooltip(frame) {
   const el = await frame.$(TITLES);
   return el ? hoverTooltip(el) : null;

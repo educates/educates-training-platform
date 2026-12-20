@@ -1452,7 +1452,7 @@ The harness reads the bar with the page at its top, then scrolls the
 instructions so that only the last few pixels of the page's heading show,
 then so that none of it shows, and back again. The bar has to show the title
 of the page only while none of the heading shows. Resting the pointer on the
-titles, their tooltip has to give both titles in full.
+titles has to show no tooltip.
 
 The page has to be long enough to scroll its heading out of sight. The report
 says how many lines the heading took, since a heading that wraps has to be

@@ -30,7 +30,7 @@ function asExpected() {
   return {
     domain: "dss10.10-10-10-1.nip.io",
     protocol: "http",
-    start: { menu: menu("system"), mode: "light" },
+    start: { menu: menu("system"), mode: "light", keyboard: { focused: true, tooltip: "Light or dark mode", below: true, blurred: null, escaped: null } },
     dark: {
       menu: menu("dark"),
       tooltipOverMenu: null,
@@ -84,6 +84,16 @@ test("a menu away from the right of the navbar, with other words, items or check
     "portal colour modes: the menu checks light, not system, at the start",
     "portal colour modes: the menu's button shows fa-sun, not fa-circle-half-stroke, at the start",
     "portal colour modes: the menu draws no icon for its button, the item Dark at the start",
+  ]);
+});
+
+test("a menu's button whose tooltip doesn't open below it on keyboard focus, or stays after Escape, is a problem each", () => {
+  const check = asExpected();
+  check.start.keyboard = { focused: true, tooltip: "Light or dark mode", below: false, blurred: null, escaped: "Light or dark mode" };
+
+  assert.deepEqual(portalColorModeProblems(check), [
+    `portal colour modes: the menu's button opens its tooltip "Light or dark mode" on keyboard focus elsewhere than below it`,
+    `portal colour modes: the menu's button keeps its tooltip "Light or dark mode" after Escape`,
   ]);
 });
 

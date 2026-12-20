@@ -71,6 +71,9 @@ function readFixture(name, dir) {
     // Whether the menu of actions in the dashboard's bar is opened and
     // closed each way, once the walk is done.
     actionsMenu: meta.actionsMenu === true,
+    // Whether the tooltips of the dashboard's bar are checked under the
+    // pointer and on keyboard focus, once the walk is done.
+    barTooltips: meta.barTooltips === true,
     // The platform version the fixture needs, such as "4.0".
     since: platformVersion(meta.since),
     // Directories of the fixture's workshop files holding the source of an

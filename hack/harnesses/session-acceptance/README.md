@@ -771,6 +771,9 @@ Each fixture is a directory under `fixtures/` holding the `Workshop` definition,
   modes](#the-colour-modes) describes.
 * `actionsMenu` - When `true`, checks the menu of actions in the dashboard's
   bar after the walk, as [the actions menu](#the-actions-menu) describes.
+* `barTooltips` - When `true`, checks the tooltips of the buttons of the
+  dashboard's bar after the walk, as [the bar tooltips](#the-bar-tooltips)
+  describes.
 * `packages` - Directories of the fixture's workshop files, each holding the
   source of an extension package that the harness publishes before it deploys
   the fixture, as [the extension packages](#the-extension-packages) describes.
@@ -957,7 +960,9 @@ A fixture with neither a `sample` nor `files` uses files already published, as
   the bar has to show once the page scrolls past its heading, as [the bar
   titles](#the-bar-titles) says. The dashboard's colour modes are checked on
   its first page, and the portal's after them, as [the colour
-  modes](#the-colour-modes) says. The fixture needs version 4.0.
+  modes](#the-colour-modes) says, then the menu of actions and the tooltips of
+  the dashboard's bar, as [the actions menu](#the-actions-menu) and [the bar
+  tooltips](#the-bar-tooltips) say. The fixture needs version 4.0.
 
 Most samples turn the session token off, and each fixture built from one turns
 it on, so its session has a service account token, as most workshops do.
@@ -1430,6 +1435,11 @@ A run icon has to say "Run the action", run its action to success and then say
 "Action executed". It has to say so again once the harness loads the page once
 more and the instructions restore the result.
 
+The harness also brings keyboard focus to each icon under `tooltips`, and to
+each copy icon before its copy, with the Tab key, as [the bar
+tooltips](#the-bar-tooltips) describes for the dashboard's bar. The icon has to
+show its tooltip, and hide it once focus leaves it and on Escape.
+
 The harness reads what a copy icon puts on the clipboard as the instructions
 write it, since the clipboard can't be read over plain HTTP. An observer in the
 instructions' frame notes each text they hand `navigator.clipboard.writeText`,
@@ -1512,8 +1522,9 @@ login and the choice of System:
 * It opens the portal's catalogue and reads the menu. It has to be closed and
   show at the right of the navbar, after the portal's title, with the same
   label, tooltip, icon, items and check as the dashboard's at the start, and
-  the portal has to draw the icon of its button and of each item. The
-  catalogue has to be light.
+  the portal has to draw the icon of its button and of each item. The Tab key
+  has to bring up the button's tooltip below it, as [the bar
+  tooltips](#the-bar-tooltips) describes. The catalogue has to be light.
 * It chooses Dark from the portal's menu. The tooltip must not show over the
   open menu, the menu has to close and check Dark, and the catalogue has to be
   dark. Its page, the band behind the workshops, a workshop's card and the menu
@@ -1554,6 +1565,26 @@ tooltip must not show over the menu.
 The page's `window.open` records the address the item gives it in place of
 opening a window, and the item has to give one.
 
+The bar tooltips
+----------------
+
+A fixture whose `fixture.json` sets `barTooltips` to `true` has the tooltips of
+the buttons of the dashboard's bar checked after the walk, on the walk's
+dashboard. For each button that shows, the toggle of the instructions' panel
+and the buttons at the bar's right, the colour mode menu's and the menu of
+actions' among them, resting the pointer on it has to show its tooltip below
+it, over no other button of the bar.
+
+The harness then focuses the button, moves focus back with Shift+Tab and
+forward again with Tab, as a workshop user does with the keyboard. The button
+has to have focus and show the same tooltip, below it, at once. Its tooltip has
+to hide once Shift+Tab moves focus away again, and once Escape is pressed with
+focus brought back by Tab. For a button opening a dropdown menu, the tooltip is
+that of the span laid over the button.
+
+Last, the harness clicks the refresh button and moves the pointer away. The
+button keeps focus, and its tooltip must not stay up.
+
 The report
 ----------
 
@@ -1570,8 +1601,8 @@ The results directory holds the following:
   output, the console's probes, process and settings, the tunnel, the copy and
   paste cases, each websocket of the websocket step, each action icon checked,
   the titles in the bar of each page checked, the colour modes of the
-  dashboard and of the portal, the actions menu, its HTTP probes and any
-  problems.
+  dashboard and of the portal, the actions menu, the bar's tooltips, its HTTP
+  probes and any problems.
 * `report.json` - The same, as data.
 * A directory per fixture - Its `result.json`, which holds every line the
   terminals showed during the walk, `log.jsonl`, the event log of the session,

@@ -1,10 +1,12 @@
 // The icons in the header of the actions of an instruction page: which
 // actions have the copy icon, what it puts on the clipboard, the tooltips the
-// icons show, and that an action's own icon runs it.
+// icons show, under the pointer and on keyboard focus, and that an action's
+// own icon runs it.
 
+import { keyboardTooltipProblems } from "./bar-tooltips.mjs";
 import { loadInstructionPage } from "./browser.mjs";
 import { sleep } from "./timing.mjs";
-import { hoverTooltip, waitForTooltip } from "./tooltips.mjs";
+import { hoverTooltip, keyboardTooltip, waitForTooltip } from "./tooltips.mjs";
 import { isPlainObject } from "./validation.mjs";
 
 const PAGE_KEYS = ["copy", "run", "tooltips", "sections"];
@@ -78,11 +80,24 @@ function pageProblems(r) {
   return [
     ...expected.filter((t) => !observed.includes(t)).map((t) => `${t} on ${r.page} has no copy icon`),
     ...observed.filter((t) => !expected.includes(t)).map((t) => `${t} on ${r.page} has a copy icon, which it should not`),
-    ...r.copies.flatMap((c) => iconProblems(`the copy icon of ${c.title} on ${r.page}`, c.observed, () => copyProblems(c.command, c.observed))),
-    ...r.tooltips.flatMap((t) => iconProblems(`the icon of ${t.title} on ${r.page}`, t.observed, () => tooltipProblems(t.expected, t.observed))),
+    ...r.copies.flatMap((c) => [
+      ...iconProblems(`the copy icon of ${c.title} on ${r.page}`, c.observed, () => copyProblems(c.command, c.observed)),
+      ...keyboardProblems(`the copy icon of ${c.title} on ${r.page}`, c.observed, TOOLTIPS.copy),
+    ]),
+    ...r.tooltips.flatMap((t) => [
+      ...iconProblems(`the icon of ${t.title} on ${r.page}`, t.observed, () => tooltipProblems(t.expected, t.observed)),
+      ...keyboardProblems(`the icon of ${t.title} on ${r.page}`, t.observed, t.expected),
+    ]),
     ...r.runs.flatMap((u) => iconProblems(`the run icon of ${u.title} on ${r.page}`, u.observed, () => runProblems(u.observed))),
     ...r.sections.flatMap((u) => iconProblems(`the chevron of ${u.title} on ${r.page}`, u.observed, () => sectionProblems(u.observed))),
   ];
+}
+
+// keyboardProblems says what an icon did wrong when the Tab key brought
+// keyboard focus to it, when it was checked.
+function keyboardProblems(icon, observed, expected) {
+  if (observed.error || !observed.keyboard) return [];
+  return keyboardTooltipProblems(icon, observed.keyboard, expected);
 }
 
 function iconProblems(icon, observed, problems) {
@@ -141,12 +156,17 @@ export function actionIconLines(results) {
         o.error
           ? `- Copy icon of ${c.title}: not checked: ${o.error}`
           : `- Copy icon of ${c.title}: ${o.copied ? `copied ${JSON.stringify(o.copied.text)} through ${o.copied.via}` : "copied nothing"}, ` +
-              `tooltips ${quoted(o.tooltip, o.copiedTooltip, o.laterTooltip)}, the action ${o.result}, ${verdict(copyProblems(c.command, o))}`,
+              `tooltips ${quoted(o.tooltip, o.copiedTooltip, o.laterTooltip)}, on the Tab key ${quoted(o.keyboard?.tooltip)}, the action ${o.result}, ` +
+              `${verdict([...copyProblems(c.command, o), ...keyboardProblems("", o, TOOLTIPS.copy)])}`,
       );
     }
     for (const t of r.tooltips) {
       const o = t.observed;
-      lines.push(o.error ? `- Icon of ${t.title}: not checked: ${o.error}` : `- Icon of ${t.title}: tooltip ${quoted(o.tooltip)}, ${verdict(tooltipProblems(t.expected, o))}`);
+      lines.push(
+        o.error
+          ? `- Icon of ${t.title}: not checked: ${o.error}`
+          : `- Icon of ${t.title}: tooltip ${quoted(o.tooltip)}, on the Tab key ${quoted(o.keyboard?.tooltip)}, ${verdict([...tooltipProblems(t.expected, o), ...keyboardProblems("", o, t.expected)])}`,
+      );
     }
     for (const u of r.runs) {
       const o = u.observed;
@@ -179,9 +199,11 @@ function differs(observed, expected, what, when) {
 
 // checkActionIcons checks the icons of the actions on each page the checks
 // name, in the instructions of the dashboard page shows, as a workshop user
-// would with the pointer. Each page is loaded afresh, with the state the
-// instructions keep for the browser tab cleared, so that no action shows a
-// result, and then once more for the results a run left to be restored.
+// would with the pointer. It brings keyboard focus to the icons whose
+// tooltip it checks and to the copy icons with the Tab key too. Each page is
+// loaded afresh, with the state the instructions keep for the browser tab
+// cleared, so that no action shows a result, and then once more for the
+// results a run left to be restored.
 //
 // What a copy puts on the clipboard is read as the instructions write it,
 // since the clipboard itself can't be read over plain HTTP: an observer in
@@ -197,8 +219,8 @@ export async function checkActionIcons(page, checks, log) {
       result.copyIcons.observed = await frame.$$eval(".clickable-action", (els) =>
         els.filter((el) => el.querySelector(".clickable-action__header > .clickable-action__copy")).map((el) => el.querySelector(".clickable-action__title").textContent.trim()),
       );
-      for (const t of check.tooltips) result.tooltips.push({ title: t.title, expected: t.tooltip, observed: await observe(frame, t.title, hoverIcon) });
-      for (const c of check.copy) result.copies.push({ title: c.title, command: c.command, observed: await observe(frame, c.title, (a) => copyWithIcon(frame, a)) });
+      for (const t of check.tooltips) result.tooltips.push({ title: t.title, expected: t.tooltip, observed: await observe(frame, t.title, (a) => hoverIcon(a, page)) });
+      for (const c of check.copy) result.copies.push({ title: c.title, command: c.command, observed: await observe(frame, c.title, (a) => copyWithIcon(page, frame, a)) });
       for (const title of check.sections) result.sections.push({ title, observed: await observe(frame, title, showSection) });
       for (const title of check.run) result.runs.push({ title, observed: await observe(frame, title, runWithIcon) });
       if (result.runs.length) {
@@ -242,22 +264,26 @@ const RUN_ICON = ".clickable-action__header > .clickable-action__run";
 const COPY_ICON = ".clickable-action__header > .clickable-action__copy";
 
 // hoverIcon reads the label of an action's icon, and the tooltip it shows
-// when the pointer rests on it.
-async function hoverIcon(action) {
+// when the pointer rests on it. Given the dashboard's page, it also reads
+// what keyboardTooltip reads of the icon.
+async function hoverIcon(action, page = null) {
   const button = await action.$(RUN_ICON);
   if (!button) return { button: false, label: null, tooltip: null };
   const tooltip = await hoverTooltip(button);
   const label = await attribute(button, "aria-label");
   await leave(action);
-  return { button: true, label, tooltip };
+  const keyboard = page ? await keyboardTooltip(page, button) : undefined;
+  return { button: true, label, tooltip, ...(keyboard ? { keyboard } : {}) };
 }
 
-// copyWithIcon clicks an action's copy icon, and reads what it put on the
-// clipboard, the tooltips it showed before, just after and a moment after
-// the copy, whether it showed a check, and the result the action shows.
-async function copyWithIcon(frame, action) {
+// copyWithIcon reads what keyboardTooltip reads of an action's copy icon,
+// then clicks it, and reads what it put on the clipboard, the tooltips it
+// showed before, just after and a moment after the copy, whether it showed
+// a check, and the result the action shows.
+async function copyWithIcon(page, frame, action) {
   const button = await action.$(COPY_ICON);
   if (!button) return { error: "the action has no copy icon" };
+  const keyboard = await keyboardTooltip(page, button);
   const tooltip = await hoverTooltip(button);
   const label = await attribute(button, "aria-label");
   await frame.evaluate(() => {
@@ -270,7 +296,7 @@ async function copyWithIcon(frame, action) {
   const result = await action.evaluate((el) => el.dataset.actionResult || "not run");
   const laterTooltip = await waitForTooltip(button, (t) => t !== null && t !== TOOLTIPS.copied, 5000);
   await leave(action);
-  return { button: true, label, tooltip, copied, copiedTooltip, check, result, laterTooltip };
+  return { button: true, label, tooltip, copied, copiedTooltip, check, result, laterTooltip, keyboard };
 }
 
 // showSection clicks the chevron of a hidden section, and reads its tooltip

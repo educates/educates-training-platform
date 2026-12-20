@@ -65,6 +65,7 @@ function asExpected() {
           check: true,
           result: "not run",
           laterTooltip: "Copy to the clipboard",
+          keyboard: { focused: true, tooltip: "Copy to the clipboard", below: false, blurred: null, escaped: null },
         },
       },
     ],
@@ -72,7 +73,12 @@ function asExpected() {
       {
         title: "Workshop: Copy text to paste buffer",
         expected: "Copy to the clipboard",
-        observed: { button: true, label: "Copy to the clipboard", tooltip: "Copy to the clipboard" },
+        observed: {
+          button: true,
+          label: "Copy to the clipboard",
+          tooltip: "Copy to the clipboard",
+          keyboard: { focused: true, tooltip: "Copy to the clipboard", below: false, blurred: null, escaped: null },
+        },
       },
     ],
     runs: [
@@ -199,6 +205,17 @@ test("an icon whose tooltip or label is not the one expected is a problem", () =
   ]);
 });
 
+test("an icon the Tab key doesn't reach, or whose tooltip doesn't show on keyboard focus or stays after blur or Escape, is a problem", () => {
+  const page = asExpected();
+  page.copies[0].observed.keyboard = { focused: true, tooltip: null, below: null, blurred: null, escaped: "Copy to the clipboard" };
+  page.tooltips[0].observed.keyboard = { focused: false, tooltip: null, below: null, blurred: null, escaped: null };
+  assert.deepEqual(actionIconProblems([page]), [
+    "action icons: the copy icon of Terminal: Execute command in terminal 1 on 01-action-icons shows no tooltip when the Tab key brings keyboard focus to it",
+    'action icons: the copy icon of Terminal: Execute command in terminal 1 on 01-action-icons keeps its tooltip "Copy to the clipboard" after Escape',
+    "action icons: the Tab key brought no keyboard focus to the icon of Workshop: Copy text to paste buffer on 01-action-icons",
+  ]);
+});
+
 test("a page or an action the check could not look at is a problem saying why", () => {
   const page = asExpected();
   page.runs[0].observed = { error: "no action titled Terminal: Execute command in terminal 1" };
@@ -211,8 +228,8 @@ test("a page or an action the check could not look at is a problem saying why", 
 test("the report says what each icon checked showed and did", () => {
   assert.deepEqual(actionIconLines([asExpected(), { page: "02-legacy-fences", error: "the page did not load" }]), [
     "- Action icons on 01-action-icons: copy icons on Terminal: Execute command in terminal 1",
-    '- Copy icon of Terminal: Execute command in terminal 1: copied "echo one" through writeText, tooltips "Copy to the clipboard", "Copied", "Copy to the clipboard", the action not run, as expected',
-    '- Icon of Workshop: Copy text to paste buffer: tooltip "Copy to the clipboard", as expected',
+    '- Copy icon of Terminal: Execute command in terminal 1: copied "echo one" through writeText, tooltips "Copy to the clipboard", "Copied", "Copy to the clipboard", on the Tab key "Copy to the clipboard", the action not run, as expected',
+    '- Icon of Workshop: Copy text to paste buffer: tooltip "Copy to the clipboard", on the Tab key "Copy to the clipboard", as expected',
     '- Run icon of Terminal: Execute command in terminal 1: success, tooltips "Run the action", "Action executed", "Action executed" once the page loaded again, as expected',
     '- Chevron of Section: More commands: the section shown, tooltips "Show the section", "Hide the section", aria-expanded false, true, as expected',
     "- Action icons on 02-legacy-fences: not checked: the page did not load",

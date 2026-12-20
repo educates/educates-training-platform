@@ -21,7 +21,9 @@ import {
   readTooltip,
   recordFirstMode,
 } from "./color-mode-probes.mjs";
+import { keyboardTooltipProblems } from "./bar-tooltips.mjs";
 import { sleep } from "./timing.mjs";
+import { keyboardTooltip } from "./tooltips.mjs";
 
 // The elements of the catalogue read in dark mode, each with the page
 // holding it, its name, its selector, whether its text colour is read as
@@ -46,6 +48,7 @@ export function portalColorModeProblems(check) {
     } else {
       problems.push(...menuProblems(check.start.menu, "system", "at the start", "at the right of the navbar, after the portal's title"));
       problems.push(...iconProblems(check.start.menu, "at the start"));
+      if (check.start.keyboard) problems.push(...keyboardTooltipProblems("the menu's button", check.start.keyboard, check.start.menu.tooltip, { checkBelow: true }));
       if (check.start.mode !== "light") problems.push(`the catalogue is ${check.start.mode ?? "in no mode"}, not light, at the start, in System with the system preferring light`);
     }
   }
@@ -145,11 +148,12 @@ async function loadAfresh(page) {
 // checkPortalColorModes opens the portal's catalogue in a page of the
 // fixture's browser context, whose system prefers light and whose cookies
 // hold the session's login and the choice of System the dashboard's own
-// check left. It reads the portal's menu, chooses Dark from it and reads the
-// catalogue and the cookie, loads the session's dashboard on the walk's page
-// again, chooses Light from the dashboard's menu and loads the catalogue
-// again, then chooses System in the portal and has the system prefer dark
-// and then light. It leaves System chosen.
+// check left. It reads the portal's menu, and what keyboardTooltip reads of
+// its button, chooses Dark from it and reads the catalogue and the cookie,
+// loads the session's dashboard on the walk's page again, chooses Light from
+// the dashboard's menu and loads the catalogue again, then chooses System in
+// the portal and has the system prefer dark and then light. It leaves System
+// chosen.
 export async function checkPortalColorModes({ page, newPage, cluster, portalUrl, log }) {
   const check = { domain: cluster.domain, protocol: cluster.protocol };
   let portalPage = null;
@@ -160,6 +164,7 @@ export async function checkPortalColorModes({ page, newPage, cluster, portalUrl,
     check.start = { menu: await readPortalMenu(portalPage), mode: await readMode(portalPage) };
     if (!check.start.menu.shown) return check;
     check.start.menu.tooltip = await readTooltip(portalPage);
+    check.start.keyboard = await keyboardTooltip(portalPage, await portalPage.$("#color-mode-button"));
 
     const tooltipOverMenu = await choose(portalPage, "dark");
     check.dark = {

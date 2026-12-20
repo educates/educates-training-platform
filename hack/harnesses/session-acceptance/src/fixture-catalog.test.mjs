@@ -161,6 +161,13 @@ test("a fixture checks the menu of actions in the dashboard's bar only when it a
   assert.equal(f.actionsMenu, true);
 });
 
+test("a fixture checks the tooltips of the dashboard's bar only when it asks for it", () => {
+  const [plain] = loaded({ "terminal-view": { sample: "lab-terminal-actions" } });
+  assert.equal(plain.barTooltips, false);
+  const [f] = loaded({ "dashboard-styling": { barTooltips: true } });
+  assert.equal(f.barTooltips, true);
+});
+
 test("a fixture.json that is missing or not JSON is refused, naming the fixture", () => {
   assert.throws(() => loaded({ "no-meta": null }), /fixture no-meta: can't read fixture\.json/);
   assert.throws(() => loaded({ broken: "{ summary: " }), /fixture broken: fixture\.json is not valid JSON/);

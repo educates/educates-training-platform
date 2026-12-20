@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { actionIconProblems, checkActionIcons } from "./action-icons.mjs";
 import { actionsMenuStep } from "./actions-menu.mjs";
+import { barTooltipsStep } from "./bar-tooltips.mjs";
 import { actionResultProblems, matchActionResults } from "./actions.mjs";
 import { PortalClient, holdConsole, newFixtureLog, openDashboard, preferLightScheme, screenshot, walkInstructions } from "./browser.mjs";
 import { consoleLog, kubectlChecks, tunnelCheck, waitForSessionPod } from "./checks.mjs";
@@ -52,6 +53,7 @@ export async function runFixture(h, fixture) {
       headerTitles: fixture.headerTitles.length > 0,
       colorModes: !!fixture.colorModes,
       actionsMenu: fixture.actionsMenu,
+      barTooltips: fixture.barTooltips,
       mirror: !!h.mirror,
     },
     problems: [],
@@ -235,6 +237,7 @@ export async function runFixture(h, fixture) {
     if (h.cluster.platform.themeTokens) result.problems.push(...themeTokenProblems((result.themeTokens = await checkThemeTokens(page, log))));
     await colorModesStep({ fixture, page, portal, environment, newPage, h, result, log, say });
     await actionsMenuStep({ fixture, page, result, log, say });
+    await barTooltipsStep({ fixture, page, result, log, say });
     await portalColorModesStep({ fixture, page, newPage, h, result, log, say });
 
     if (result.features.websockets) {

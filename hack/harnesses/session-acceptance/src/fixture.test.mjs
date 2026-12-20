@@ -21,6 +21,7 @@ const FIXTURE = {
   headerTitles: [],
   colorModes: null,
   actionsMenu: false,
+  barTooltips: false,
 };
 
 const NOT_SENT = "not sent: the fixture failed before the probe was due";

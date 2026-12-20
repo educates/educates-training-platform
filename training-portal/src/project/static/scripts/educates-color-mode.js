@@ -1,3 +1,4 @@
+// Built from the workshop gateway's colour mode sources. Do not edit it by hand: refresh it with 'make update-training-portal-color-mode'.
 "use strict";
 (() => {
   var __getOwnPropNames = Object.getOwnPropertyNames;

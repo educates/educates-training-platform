@@ -188,21 +188,21 @@
       function show_color_mode() {
         (0, color_mode_page_1.set_color_mode)(document, (0, color_mode_page_1.page_color_mode)().mode);
       }
-      var system = window.matchMedia(color_mode_page_1.SYSTEM_PREFERS_DARK);
+      var prefers_dark = window.matchMedia(color_mode_page_1.SYSTEM_PREFERS_DARK);
       show_color_mode();
-      system.addEventListener("change", show_color_mode);
+      prefers_dark.addEventListener("change", show_color_mode);
       document.addEventListener("DOMContentLoaded", () => {
         let menu = document.getElementById("color-mode-menu");
         if (!menu)
           return;
-        system.removeEventListener("change", show_color_mode);
-        let tooltip = document.getElementById("color-mode-tooltip");
-        let tooltips = typeof bootstrap == "undefined" ? void 0 : bootstrap.Tooltip;
-        if (tooltip && tooltips)
-          new tooltips(tooltip, color_mode_menu_1.BAR_TOOLTIP_OPTIONS);
+        prefers_dark.removeEventListener("change", show_color_mode);
+        let tooltip_span = document.getElementById("color-mode-tooltip");
+        let Tooltip = typeof bootstrap == "undefined" ? void 0 : bootstrap.Tooltip;
+        if (tooltip_span && Tooltip)
+          new Tooltip(tooltip_span, color_mode_menu_1.BAR_TOOLTIP_OPTIONS);
         new color_mode_menu_1.ColorModeMenu(menu, {
           domain: document.body.dataset.ingressDomain || void 0,
-          tooltip: () => tooltips === null || tooltips === void 0 ? void 0 : tooltips.getInstance(tooltip)
+          tooltip: () => Tooltip === null || Tooltip === void 0 ? void 0 : Tooltip.getInstance(tooltip_span)
         });
       });
     }

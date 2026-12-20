@@ -20,11 +20,11 @@ function show_color_mode() {
     set_color_mode(document, page_color_mode().mode)
 }
 
-let system = window.matchMedia(SYSTEM_PREFERS_DARK)
+let prefers_dark = window.matchMedia(SYSTEM_PREFERS_DARK)
 
 show_color_mode()
 
-system.addEventListener("change", show_color_mode)
+prefers_dark.addEventListener("change", show_color_mode)
 
 document.addEventListener("DOMContentLoaded", () => {
     let menu = document.getElementById("color-mode-menu")
@@ -32,16 +32,16 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!menu)
         return
 
-    system.removeEventListener("change", show_color_mode)
+    prefers_dark.removeEventListener("change", show_color_mode)
 
-    let tooltip = document.getElementById("color-mode-tooltip")
-    let tooltips = typeof bootstrap == "undefined" ? undefined : bootstrap.Tooltip
+    let tooltip_span = document.getElementById("color-mode-tooltip")
+    let Tooltip = typeof bootstrap == "undefined" ? undefined : bootstrap.Tooltip
 
-    if (tooltip && tooltips)
-        new tooltips(tooltip, BAR_TOOLTIP_OPTIONS)
+    if (tooltip_span && Tooltip)
+        new Tooltip(tooltip_span, BAR_TOOLTIP_OPTIONS)
 
     new ColorModeMenu(menu, {
         domain: document.body.dataset.ingressDomain || undefined,
-        tooltip: () => tooltips?.getInstance(tooltip),
+        tooltip: () => Tooltip?.getInstance(tooltip_span),
     })
 })

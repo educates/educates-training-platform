@@ -300,7 +300,8 @@ ci-secrets-manager: ## CI parity for the secrets-manager (secrets-manager-ci.yam
 # in its static files, since its image builds from training-portal/ alone.
 # test-workshop-gateway fails when the committed copy differs from a fresh
 # build; update-training-portal-color-mode copies a fresh build into the
-# portal.
+# portal. It also fails when the role tokens' light and dark values differ
+# between the dashboard's, the instructions' and the portal's stylesheets.
 
 GATEWAY_DIR := workshop-images/base-environment/opt/gateway
 TRAINING_PORTAL_COLOR_MODE_BUILD := $(GATEWAY_DIR)/build/training-portal/educates-color-mode.js
@@ -310,10 +311,11 @@ compile-workshop-gateway: ## Install the workshop gateway's dependencies from it
 	cd $(GATEWAY_DIR) && npm ci --ignore-scripts --no-audit --no-fund
 	cd $(GATEWAY_DIR) && npm run compile
 
-test-workshop-gateway: compile-workshop-gateway ## Run the workshop gateway's unit tests, and check the portal's colour mode bundle
+test-workshop-gateway: compile-workshop-gateway ## Run the workshop gateway's unit tests, and check the portal's colour mode bundle and the role tokens
 	cd $(GATEWAY_DIR) && npm test
 	@cmp -s $(TRAINING_PORTAL_COLOR_MODE_BUILD) $(TRAINING_PORTAL_COLOR_MODE_BUNDLE) \
 		|| { echo "ERROR: $(TRAINING_PORTAL_COLOR_MODE_BUNDLE) differs from a fresh build of the gateway's colour mode sources. Run 'make update-training-portal-color-mode' and commit."; exit 1; }
+	./hack/check-theme-role-tokens.sh
 
 update-training-portal-color-mode: compile-workshop-gateway ## Rebuild the training portal's colour mode bundle from the gateway's sources
 	cp $(TRAINING_PORTAL_COLOR_MODE_BUILD) $(TRAINING_PORTAL_COLOR_MODE_BUNDLE)

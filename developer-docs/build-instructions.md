@@ -322,6 +322,8 @@ If you change the colour mode sources, you can update the committed copy by runn
 make update-training-portal-color-mode
 ```
 
+The workshop dashboard, the workshop instructions and the training portal's pages each load only their own stylesheet, so Educates' role tokens are declared, with the same light and dark values, in `src/frontend/styles/educates.css` of the workshop gateway, in `static/styles/educates.css` of the `educates` Hugo theme under `workshop-images/base-environment/opt/eduk8s/etc/themes` and in `training-portal/src/project/static/styles/project.css`. Last of all, `make test-workshop-gateway` runs `hack/check-theme-role-tokens.sh`, which fails if one of the three lacks a role token, or gives one another value in light or dark mode than the workshop dashboard's stylesheet does. If you change the value of a role token, change it in all three files.
+
 Cleaning up available storage space
 -----------------------------------
 

@@ -3,8 +3,9 @@
    portal loads after this style sheet.
 
    They are the role tokens of the workshop dashboard and the workshop
-   instructions, with the same light and dark values, so that one theme's
-   palette styles the portal and its workshops alike:
+   instructions, with the same light and dark values, which
+   hack/check-theme-role-tokens.sh checks, so that one theme's palette styles
+   the portal and its workshops alike:
    --educates-color-background, -surface, -ink, -ink-muted, -line, -accent,
    -accent-strong, -on-accent, -accent-soft, -header and -on-header,
    --educates-font-sans and -heading, and --educates-radius-card and

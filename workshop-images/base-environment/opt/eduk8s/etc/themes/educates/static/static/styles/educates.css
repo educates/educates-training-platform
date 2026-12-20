@@ -25,7 +25,12 @@
    token, still colours what follows the role. The soft accent mixes the
    accent into the background, as Bootstrap's subtle primary does, and the
    header takes the accent, so that a theme setting the accent alone colours
-   them too. */
+   them too.
+
+   The workshop dashboard's and the instructions' educates.css and the
+   training portal's project.css give the role tokens the same light and dark
+   values, which hack/check-theme-role-tokens.sh checks, so a value changed
+   here is changed in all three. */
 
 :root {
     --educates-color-background: #fff;

@@ -125,7 +125,8 @@ func TestSessionManagerChart_DefaultWebsiteThemeTerminalColorsReadOnTheirBackgro
 	css := renderWebsiteThemeData(t, values)["workshop-dashboard.css"]
 
 	// Dark mode's black stays dark, as programs draw it as text on the
-	// other colours, such as ls does for a directory on green.
+	// other colours, such as ls does for a directory on green, and as a
+	// background under the terminal's text, so it is checked on its own.
 	for mode, selector := range map[string]string{"light": ":root", "dark": `[data-bs-theme="dark"]`} {
 		tokens := cssDeclarations(css, selector)
 		background := hexColor(t, tokens["--educates-terminal-background"])
@@ -137,6 +138,22 @@ func TestSessionManagerChart_DefaultWebsiteThemeTerminalColorsReadOnTheirBackgro
 				t.Errorf("%s mode's %s, %s, has a contrast of %.2f against the terminal's background %s, want at least 4.5", mode, token, tokens[token], ratio, tokens["--educates-terminal-background"])
 			}
 		}
+	}
+}
+
+func TestSessionManagerChart_DefaultWebsiteThemeDarkTerminalBlackReadsAsTextAndUnderText(t *testing.T) {
+	values := renderSessionManagerValues(&platformv1alpha1.SessionManager{}, valuesTestClusterConfig(), "educates-installer", testImageRegistryNamespace)
+
+	dark := cssDeclarations(renderWebsiteThemeData(t, values)["workshop-dashboard.css"], `[data-bs-theme="dark"]`)
+	black := hexColor(t, dark["--educates-terminal-black"])
+
+	// Text in black reads at 3:1 on the terminal's background, and the
+	// terminal's text at 4.5:1 on black.
+	if ratio := contrast(hexColor(t, dark["--educates-terminal-background"]), black); ratio < 3 {
+		t.Errorf("dark mode's black, %s, has a contrast of %.2f against the terminal's background %s, want at least 3", dark["--educates-terminal-black"], ratio, dark["--educates-terminal-background"])
+	}
+	if ratio := contrast(black, hexColor(t, dark["--educates-terminal-foreground"])); ratio < 4.5 {
+		t.Errorf("dark mode's terminal text, %s, has a contrast of %.2f against black, %s, want at least 4.5", dark["--educates-terminal-foreground"], ratio, dark["--educates-terminal-black"])
 	}
 }
 

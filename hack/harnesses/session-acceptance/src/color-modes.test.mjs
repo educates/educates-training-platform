@@ -37,7 +37,7 @@ const LIGHT_TERMINAL = {
 // Educates' dark palette, for the keys the website theme leaves to it.
 const EDUCATES_DARK = {
   cursorAccent: "#0d1117",
-  black: "#484f58",
+  black: "#5a626c",
   green: "#3fb950",
   yellow: "#d29922",
   blue: "#58a6ff",

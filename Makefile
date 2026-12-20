@@ -71,9 +71,13 @@ IMAGE_PLATFORMS = $(TARGET_PLATFORMS)
 endif
 
 # PUSH_IMAGES=false loads the image into the Docker daemon (`--load`
-# semantics, single platform only) instead of pushing to the registry.
+# semantics, single platform only) instead of pushing to the registry. It
+# builds with the current Docker context's own builder, which bears the
+# context's name (desktop-linux on Docker Desktop, default on Linux), not
+# with the current buildx builder, which setup-buildx makes
+# $(BUILDX_BUILDER).
 ifeq ($(PUSH_IMAGES),false)
-DOCKER_BUILDER =
+DOCKER_BUILDER = --builder $(shell docker context show) --load
 IMAGE_PLATFORMS = linux/$(TARGET_MACHINE)
 else
 DOCKER_BUILDER = --builder ${BUILDX_BUILDER} --push

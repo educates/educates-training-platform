@@ -120,7 +120,7 @@ The build can be changed with these make variables, set in the environment or as
 
 * `TARGET_PLATFORMS` - The image platforms, by default the current host architecture only, for example `linux/arm64` on Apple silicon. A build for several architectures, such as `TARGET_PLATFORMS=linux/amd64,linux/arm64`, has to be asked for and is slow under emulation.
 * `IMAGE_REPOSITORY` and `PACKAGE_VERSION` - The registry and tag for images, by default `localhost:5001` and `latest`.
-* `PUSH_IMAGES` - Set to `false` to load images into the Docker daemon instead of pushing them, which builds for a single platform only.
+* `PUSH_IMAGES` - Set to `false` to load images into the Docker daemon instead of pushing them, which builds for a single platform only. The images are then built with the current Docker context's own builder, such as `desktop-linux` on Docker Desktop, in place of the `educates-multiarch-builder` buildx builder.
 * `CLI_VERSION` and `CLI_IMAGE_REPOSITORY` - The version and image registry compiled into the CLI, by default `PACKAGE_VERSION` and `IMAGE_REPOSITORY`. A semantic version as `CLI_VERSION` makes the binary behave like a release build, with no defaulting of the core platform images to the local registry.
 
 Any single image can be rebuilt with `make image-<name>`, for example `make image-training-portal`. The `make image-operator` target refreshes the embedded subchart tarballs first. To see the full list of targets, you can run `make help`.

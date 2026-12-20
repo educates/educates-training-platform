@@ -1075,8 +1075,10 @@ make image-conda-environment PACKAGE_VERSION=<tag>
 
 Note that the build of `jdk21-environment` can fail in the image's `gradle init`
 step on the `educates-multiarch-builder` buildx builder, since Gradle's client
-can't connect to its daemon there. To build that image with Docker's default
-builder instead and push it, run:
+can't connect to its daemon there. With `PUSH_IMAGES=false`, the build uses the
+current Docker context's own builder instead, `desktop-linux` on Docker Desktop
+and `default` on Linux, and loads the image into the Docker daemon. To build
+the image that way and push it, run:
 
 ```
 make image-jdk21-environment PACKAGE_VERSION=<tag> PUSH_IMAGES=false

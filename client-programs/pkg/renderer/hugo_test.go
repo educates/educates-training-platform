@@ -339,6 +339,58 @@ func TestGenerateHugoConfigurationThemeMounts(t *testing.T) {
 	}
 }
 
+func TestGenerateStaticHugoConfigurationStagesEmptyPortalTheme(t *testing.T) {
+	// A static render has no session to fetch the portal theme from, so its
+	// pages would link theme files missing from its output.
+
+	target := t.TempDir()
+
+	if err := GenerateStaticHugoConfiguration(workshopDirectory(t, ""), target, map[string]string{"assets_path": "/static"}); err != nil {
+		t.Fatalf("GenerateStaticHugoConfiguration() error = %v", err)
+	}
+
+	data, err := os.ReadFile(filepath.Join(target, "hugo.yaml"))
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var config struct {
+		Module *struct {
+			Mounts []map[string]string `yaml:"mounts"`
+		} `yaml:"module"`
+	}
+
+	if err := yaml.Unmarshal(data, &config); err != nil {
+		t.Fatal(err)
+	}
+
+	themeDir := filepath.Join(target, "theme")
+
+	wantMounts := []map[string]string{
+		{"source": "static", "target": "static"},
+		{"source": themeDir, "target": "static/static/theme"},
+		{"source": themeDir, "target": "assets/theme"},
+	}
+
+	if config.Module == nil || !reflect.DeepEqual(config.Module.Mounts, wantMounts) {
+		t.Fatalf("hugo.yaml module = %+v, want mounts %v", config.Module, wantMounts)
+	}
+
+	for _, name := range []string{"workshop-instructions.css", "workshop-instructions.js", "workshop-instructions.html"} {
+		data, err := os.ReadFile(filepath.Join(themeDir, name))
+
+		if err != nil {
+			t.Errorf("reading %s: %v", name, err)
+			continue
+		}
+
+		if len(data) != 0 {
+			t.Errorf("%s = %q, want empty", name, data)
+		}
+	}
+}
+
 func TestFetchPortalTheme(t *testing.T) {
 	session := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {

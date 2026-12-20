@@ -119,6 +119,14 @@ h1, h2, h3, h4, h5, h6,
   --bs-btn-disabled-border-color: var(--educates-color-accent);
 }
 
+/* The dropdown menus' chosen item, as the item of the colour mode menu being
+   chosen, takes the accent, as in the workshop dashboard. */
+
+.dropdown-menu {
+  --bs-dropdown-link-active-color: var(--educates-color-on-accent);
+  --bs-dropdown-link-active-bg: var(--educates-color-accent);
+}
+
 /* The focus ring of the fields of the forms, Bootstrap's mix of the accent
    with the background for the border and its translucent accent for the
    ring. */

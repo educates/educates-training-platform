@@ -10,6 +10,50 @@
     }
   };
 
+  // build/frontend/scripts/bar-tooltips.js
+  var require_bar_tooltips = __commonJS({
+    "build/frontend/scripts/bar-tooltips.js"(exports) {
+      "use strict";
+      Object.defineProperty(exports, "__esModule", { value: true });
+      exports.hide_tooltip_while_menu_open = exports.show_tooltip_on_keyboard_focus = exports.BAR_TOOLTIP_OPTIONS = void 0;
+      exports.BAR_TOOLTIP_OPTIONS = {
+        trigger: "hover",
+        placement: "bottom",
+        fallbackPlacements: ["bottom"],
+        delay: { show: 500, hide: 0 }
+      };
+      function show_tooltip_on_keyboard_focus(button, tooltip) {
+        button === null || button === void 0 ? void 0 : button.addEventListener("focus", () => {
+          var _a;
+          if (button.matches(":focus-visible"))
+            (_a = tooltip()) === null || _a === void 0 ? void 0 : _a.show();
+        });
+        button === null || button === void 0 ? void 0 : button.addEventListener("blur", () => {
+          var _a;
+          return (_a = tooltip()) === null || _a === void 0 ? void 0 : _a.hide();
+        });
+        button === null || button === void 0 ? void 0 : button.addEventListener("keydown", (event) => {
+          var _a;
+          if (event.key == "Escape")
+            (_a = tooltip()) === null || _a === void 0 ? void 0 : _a.hide();
+        });
+      }
+      exports.show_tooltip_on_keyboard_focus = show_tooltip_on_keyboard_focus;
+      function hide_tooltip_while_menu_open(button, tooltip) {
+        button === null || button === void 0 ? void 0 : button.addEventListener("show.bs.dropdown", () => {
+          var _a, _b;
+          (_a = tooltip()) === null || _a === void 0 ? void 0 : _a.hide();
+          (_b = tooltip()) === null || _b === void 0 ? void 0 : _b.disable();
+        });
+        button === null || button === void 0 ? void 0 : button.addEventListener("hidden.bs.dropdown", () => {
+          var _a;
+          return (_a = tooltip()) === null || _a === void 0 ? void 0 : _a.enable();
+        });
+      }
+      exports.hide_tooltip_while_menu_open = hide_tooltip_while_menu_open;
+    }
+  });
+
   // build/frontend/scripts/color-mode.js
   var require_color_mode = __commonJS({
     "build/frontend/scripts/color-mode.js"(exports) {
@@ -106,25 +150,10 @@
     "build/frontend/scripts/color-mode-menu.js"(exports) {
       "use strict";
       Object.defineProperty(exports, "__esModule", { value: true });
-      exports.ColorModeMenu = exports.store_color_mode_choice = exports.hide_tooltip_while_menu_open = exports.BAR_TOOLTIP_OPTIONS = void 0;
+      exports.ColorModeMenu = exports.store_color_mode_choice = void 0;
       var color_mode_1 = require_color_mode();
       var color_mode_page_1 = require_color_mode_page();
-      exports.BAR_TOOLTIP_OPTIONS = {
-        trigger: "hover",
-        delay: { show: 500, hide: 0 }
-      };
-      function hide_tooltip_while_menu_open(button, tooltip) {
-        button === null || button === void 0 ? void 0 : button.addEventListener("show.bs.dropdown", () => {
-          var _a, _b;
-          (_a = tooltip()) === null || _a === void 0 ? void 0 : _a.hide();
-          (_b = tooltip()) === null || _b === void 0 ? void 0 : _b.disable();
-        });
-        button === null || button === void 0 ? void 0 : button.addEventListener("hidden.bs.dropdown", () => {
-          var _a;
-          return (_a = tooltip()) === null || _a === void 0 ? void 0 : _a.enable();
-        });
-      }
-      exports.hide_tooltip_while_menu_open = hide_tooltip_while_menu_open;
+      var bar_tooltips_1 = require_bar_tooltips();
       function store_color_mode_choice(choice, domain) {
         let secure = window.location.protocol == "https:";
         document.cookie = (0, color_mode_1.color_mode_cookie)(choice, { domain, secure });
@@ -179,8 +208,10 @@
             (_b = item.querySelector(".color-mode-icon")) === null || _b === void 0 ? void 0 : _b.classList.add(color_mode_1.COLOR_MODE_ICONS[choice]);
             item.addEventListener("click", () => this.choose(choice));
           }
-          if (options.tooltip)
-            hide_tooltip_while_menu_open(this.button, options.tooltip);
+          if (options.tooltip) {
+            (0, bar_tooltips_1.show_tooltip_on_keyboard_focus)(this.button, options.tooltip);
+            (0, bar_tooltips_1.hide_tooltip_while_menu_open)(this.button, options.tooltip);
+          }
           window.matchMedia(color_mode_page_1.SYSTEM_PREFERS_DARK).addEventListener("change", () => this.update());
           this.update();
         }
@@ -216,6 +247,7 @@
   var require_training_portal_color_mode = __commonJS({
     "build/frontend/scripts/training-portal-color-mode.js"(exports) {
       Object.defineProperty(exports, "__esModule", { value: true });
+      var bar_tooltips_1 = require_bar_tooltips();
       var color_mode_menu_1 = require_color_mode_menu();
       var color_mode_page_1 = require_color_mode_page();
       function show_color_mode() {
@@ -236,7 +268,7 @@
         });
         let tooltip_span = document.getElementById("color-mode-tooltip");
         if (tooltip_span && Tooltip)
-          new Tooltip(tooltip_span, color_mode_menu_1.BAR_TOOLTIP_OPTIONS);
+          new Tooltip(tooltip_span, bar_tooltips_1.BAR_TOOLTIP_OPTIONS);
       });
     }
   });

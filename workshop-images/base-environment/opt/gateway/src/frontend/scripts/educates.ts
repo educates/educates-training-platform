@@ -18,7 +18,9 @@ import { ColorMode } from "./color-mode"
 
 import { COLOR_MODE_ATTRIBUTE, set_color_mode } from "./color-mode-page"
 
-import { BAR_TOOLTIP_OPTIONS, ColorModeMenu, hide_tooltip_while_menu_open } from "./color-mode-menu"
+import { BAR_TOOLTIP_OPTIONS, hide_tooltip_while_menu_open, show_tooltip_on_keyboard_focus } from "./bar-tooltips"
+
+import { ColorModeMenu } from "./color-mode-menu"
 
 const FontFaceObserver = require("fontfaceobserver")
 
@@ -2020,9 +2022,12 @@ class Dashboard {
             window.open($(event.target).data("url"))
         })
 
-        // Enable hover tooltips on the navbar buttons so it is clear what each
-        // one will do. A short show delay stops tooltips flashing as the
-        // pointer sweeps across the row of buttons.
+        // Enable tooltips on the navbar buttons so it is clear what each one
+        // will do, on hover after a short delay, which stops tooltips
+        // flashing as the pointer sweeps across the row of buttons, and when
+        // keyboard focus reaches a button. A button opening a dropdown menu
+        // has its tooltip on a span laid over it, and the colour mode menu
+        // shows its button's on keyboard focus itself.
 
         let tooltip_buttons = [
             "#workshop-panel-toggle-button",
@@ -2040,6 +2045,10 @@ class Dashboard {
                 new bootstrap.Tooltip(element, BAR_TOOLTIP_OPTIONS)
         })
 
+        for (let id of ["workshop-panel-toggle-button", "restart-button", "countdown-button", "refresh-button", "fullscreen-button"])
+            show_tooltip_on_keyboard_focus(document.getElementById(id), tooltip_of(id))
+
+        show_tooltip_on_keyboard_focus(document.getElementById("actions-dropdown"), tooltip_of("actions-tooltip"))
         hide_tooltip_while_menu_open(document.getElementById("actions-dropdown"), tooltip_of("actions-tooltip"))
 
         // Initiate countdown timer if enabled for workshop session. Also

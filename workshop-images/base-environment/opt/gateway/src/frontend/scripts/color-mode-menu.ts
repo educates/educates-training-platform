@@ -19,46 +19,7 @@
 
 import { COLOR_MODE_ICONS, ColorModeChoice, ColorModeState, color_mode_choice, color_mode_cookie, color_mode_from_cookies } from "./color-mode"
 import { SYSTEM_PREFERS_DARK, page_color_mode, set_color_mode } from "./color-mode-page"
-
-// The options of the tooltips of the buttons of the dashboard's bar and of
-// the portal's navbar, the menu's button among them: a tooltip shows on hover
-// alone, half a second after the pointer comes to rest, so that tooltips
-// don't flash as the pointer sweeps across a row of buttons. It opens below
-// its button, whatever room there is beside it, and slides sideways to stay
-// on screen, so that it never covers the button beside it, as it would if it
-// fell back to the left or right of its button.
-
-export const BAR_TOOLTIP_OPTIONS: { trigger: "hover", placement: "bottom", fallbackPlacements: string[], delay: { show: number, hide: number } } = {
-    trigger: "hover",
-    placement: "bottom",
-    fallbackPlacements: ["bottom"],
-    delay: { show: 500, hide: 0 },
-}
-
-// A Bootstrap tooltip, as the menu uses it.
-
-export interface MenuTooltip {
-    hide(): void
-    disable(): void
-    enable(): void
-}
-
-// A button opening a dropdown menu has its tooltip on a span laid over it,
-// since Bootstrap keeps one component on an element and the button holds the
-// dropdown. The tooltip hides while the menu is open, so that it doesn't
-// cover the menu's items. It is looked up each time, as it may be made after
-// this is called. Bootstrap raises its events as native events, which a
-// jQuery handler of the dashboard's never sees, since jQuery is not global
-// there.
-
-export function hide_tooltip_while_menu_open(button: Element | null, tooltip: () => MenuTooltip | null | undefined) {
-    button?.addEventListener("show.bs.dropdown", () => {
-        tooltip()?.hide()
-        tooltip()?.disable()
-    })
-
-    button?.addEventListener("hidden.bs.dropdown", () => tooltip()?.enable())
-}
+import { BarTooltip, hide_tooltip_while_menu_open, show_tooltip_on_keyboard_focus } from "./bar-tooltips"
 
 export interface ColorModeMenuOptions {
     // The classes the menu's button has beyond Bootstrap's btn and btn-sm,
@@ -69,8 +30,9 @@ export interface ColorModeMenuOptions {
     // training portal have their host.
     domain?: string
 
-    // The tooltip of the menu's button, once made.
-    tooltip?: () => MenuTooltip | null | undefined
+    // The tooltip of the menu's button, once made. It shows when keyboard
+    // focus reaches the button, and hides while the menu is open.
+    tooltip?: () => BarTooltip | null | undefined
 
     // Called with each mode state, once the page shows it, as for the
     // dashboard to show it in the instructions' frame too.
@@ -166,8 +128,10 @@ export class ColorModeMenu {
             item.addEventListener("click", () => this.choose(choice))
         }
 
-        if (options.tooltip)
+        if (options.tooltip) {
+            show_tooltip_on_keyboard_focus(this.button, options.tooltip)
             hide_tooltip_while_menu_open(this.button, options.tooltip)
+        }
 
         // The mode follows the system's preference as it changes, while the
         // choice is System.

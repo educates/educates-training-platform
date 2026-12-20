@@ -252,6 +252,26 @@ test("the tooltip of the menu's button hides and is disabled while the menu is o
     assert.deepEqual(tooltip.calls, ["hide", "disable", "enable"])
 })
 
+test("the tooltip of the menu's button shows when keyboard focus reaches the button, not on a click, and hides on Escape", () => {
+    new FakePage({ declared: "light dark" }).install()
+    let menu = colorModeMenuPlaceholder()
+    let tooltip = new FakeTooltip()
+
+    new ColorModeMenu(menu as unknown as Element, { tooltip: () => tooltip })
+
+    let button = menu.querySelector("#color-mode-button")!
+
+    button.focus("click")
+    assert.deepEqual(tooltip.calls, [])
+
+    button.blur()
+    button.focus("keyboard")
+    assert.deepEqual(tooltip.calls, ["hide", "show"])
+
+    button.press("Escape")
+    assert.deepEqual(tooltip.calls, ["hide", "show", "hide"])
+})
+
 test("a menu whose tooltip is not yet made opens and closes all the same", () => {
     new FakePage({ declared: "light dark" }).install()
     let menu = colorModeMenuPlaceholder()

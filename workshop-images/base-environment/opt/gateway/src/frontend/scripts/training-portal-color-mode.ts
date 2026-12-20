@@ -11,7 +11,8 @@
 // placeholder in the portal's navbar and gives its button a tooltip with the
 // portal's own Bootstrap, and the menu follows the system from then on.
 
-import { BAR_TOOLTIP_OPTIONS, ColorModeMenu } from "./color-mode-menu"
+import { BAR_TOOLTIP_OPTIONS } from "./bar-tooltips"
+import { ColorModeMenu } from "./color-mode-menu"
 import { SYSTEM_PREFERS_DARK, page_color_mode, set_color_mode } from "./color-mode-page"
 
 declare const bootstrap: typeof import("bootstrap") | undefined

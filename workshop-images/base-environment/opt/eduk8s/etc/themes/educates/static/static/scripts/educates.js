@@ -2550,12 +2550,43 @@ const educates = (function () {
         return text.idle;
     }
 
-    // Give an icon button its label and a tooltip saying the same.
+    // Give an icon button its label and a tooltip saying the same, which
+    // shows on hover, and when keyboard focus reaches the button, as the
+    // buttons of the workshop dashboard's bar do. The browser marks focus
+    // from the keyboard by matching :focus-visible, and a click, which
+    // focuses the button too, shows no tooltip. Focus leaving the button, or
+    // Escape, hides it.
 
     function add_icon_button_tooltip(button, text) {
         button.setAttribute('aria-label', text);
 
         add_hover_tooltip(button, 'top', text);
+
+        const tooltip = () => typeof bootstrap !== 'undefined' ? bootstrap.Tooltip.getInstance(button) : null;
+
+        const show = () => {
+            const shown = tooltip();
+            if (shown) shown.show();
+        };
+
+        const hide = () => {
+            const shown = tooltip();
+            if (shown) shown.hide();
+        };
+
+        button.addEventListener('focus', () => {
+            if (button.matches(':focus-visible')) {
+                show();
+            }
+        });
+
+        button.addEventListener('blur', hide);
+
+        button.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape') {
+                hide();
+            }
+        });
     }
 
     function set_icon_button_text(button, text) {

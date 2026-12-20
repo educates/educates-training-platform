@@ -1,25 +1,25 @@
-Themes style the dashboard and instructions through Educates' design tokens
-===========================================================================
+Themes style the dashboard, instructions and training portal through Educates' design tokens
+============================================================================================
 
-The workshop dashboard and the workshop instructions take their colours,
-fonts and corner radii from CSS custom properties which Educates defines, and
-a theme styles them by setting those properties in its
-``workshop-dashboard.css`` and ``workshop-instructions.css``. The tokens come
-in two layers. Role tokens name what a colour is for, after the names
-Educates Sites gives its own tokens, under an ``--educates-`` prefix:
-``--educates-color-background``, ``--educates-color-surface``,
-``--educates-color-ink``, ``--educates-color-ink-muted``,
-``--educates-color-line``, ``--educates-color-accent``,
-``--educates-color-accent-strong``, ``--educates-color-on-accent``,
-``--educates-color-accent-soft``, ``--educates-color-header`` and
-``--educates-color-on-header``, with ``--educates-font-sans``,
-``--educates-font-heading``, ``--educates-radius-card`` and
-``--educates-radius-control``. Educates maps them onto Bootstrap's own
-variables. Component tokens cover what no role fits: the header, body and
-state colours of a clickable action, the admonitions, code blocks and the
-terminal, whose ``--educates-terminal-*`` tokens give its background,
-foreground, cursor, cursor accent, selection background, its sixteen colours
-by name from ``--educates-terminal-black`` to
+The workshop dashboard, the workshop instructions and the pages of the
+training portal take their colours, fonts and corner radii from CSS custom
+properties which Educates defines, and a theme styles them by setting those
+properties in its ``workshop-dashboard.css``, ``workshop-instructions.css``
+and ``training-portal.css``. The tokens come in two layers. Role tokens name
+what a colour is for, after the names Educates Sites gives its own tokens,
+under an ``--educates-`` prefix: ``--educates-color-background``,
+``--educates-color-surface``, ``--educates-color-ink``,
+``--educates-color-ink-muted``, ``--educates-color-line``,
+``--educates-color-accent``, ``--educates-color-accent-strong``,
+``--educates-color-on-accent``, ``--educates-color-accent-soft``,
+``--educates-color-header`` and ``--educates-color-on-header``, with
+``--educates-font-sans``, ``--educates-font-heading``,
+``--educates-radius-card`` and ``--educates-radius-control``. Educates maps
+them onto Bootstrap's own variables. Component tokens cover what no role
+fits: the header, body and state colours of a clickable action, the
+admonitions, code blocks and the terminal, whose ``--educates-terminal-*``
+tokens give its background, foreground, cursor, cursor accent, selection
+background, its sixteen colours by name from ``--educates-terminal-black`` to
 ``--educates-terminal-bright-white``, and its font size. Each component token
 defaults to a role token, to a mix of role tokens, or to a fixed colour where
 no role fits, such as the green, orange and red of a clickable action's
@@ -28,28 +28,27 @@ tokens have no light default, so that a terminal keeps the light text on
 black of xterm.js, the terminal emulator, until a theme sets them. Educates'
 own stylesheets read their colours from the tokens, or from Bootstrap's
 variables which the role tokens set, in place of fixed colours, but for
-shadows, which stay a faint black in either mode. Educates declares a
-light value for every role token, the light colour Bootstrap gives the
-variable the role sets, and a default for every component token but the
-terminal's, so that a theme's own rules can read them. The accent and the
-strong accent take their values from Bootstrap's ``--bs-primary-rgb`` and
+shadows, which stay a faint black in either mode. Educates declares a light
+value for every role token, the light colour Bootstrap gives the variable the
+role sets, and a default for every component token but the terminal's, so
+that a theme's own rules can read them. The accent and the strong accent take
+their values from Bootstrap's ``--bs-primary-rgb`` and
 ``--bs-link-color-rgb`` triplets, so that a theme which sets only a triplet
 still colours what follows the role.
 
-The training portal's pages read the role tokens too. They are the catalogue
-and its alerts, login, registration, the finished page and the cover the
-session page shows while a session starts. A theme sets them in its
-``training-portal.css``, which every portal page loads after Educates' portal
-stylesheet. That stylesheet declares the role tokens with the dashboard's
-light and dark values and maps them onto Bootstrap's variables as the
-dashboard does,
-so that one palette styles the portal and its workshops. The portal uses
-Bootstrap 5.3.2, the dashboard's version, whose components read those
-variables. Its bar at the top of the pages and its cover take the header
-role, as the bar of the instructions and the dashboard's cover do. The portal
-reads no component token. Its alerts keep Bootstrap's colours, and the lights
-of the catalogue their own, since no role fits them. The Django admin pages
-keep their own styles.
+The training portal's pages read the role tokens alone. They are the
+catalogue and its alerts, login, registration, the finished page and the
+cover the session page shows while a session starts. A theme sets the tokens
+for them in its ``training-portal.css``, which every portal page loads after
+Educates' portal stylesheet. That stylesheet declares the role tokens with
+the dashboard's light and dark values and maps them onto Bootstrap's
+variables as the dashboard does, so that one palette styles the portal and
+its workshops. The portal uses Bootstrap 5.3.2, the dashboard's version,
+whose components read those variables. Its bar at the top of the pages and
+its cover take the header role, as the bar of the instructions and the
+dashboard's cover do. The portal reads no component token. Its alerts keep
+Bootstrap's colours, and the lights of the catalogue their own, since no role
+fits them. The Django admin pages keep their own styles.
 
 A theme declares the colour modes it supports with ``--educates-color-modes``
 on ``:root`` in both its ``workshop-dashboard.css`` and its
@@ -163,10 +162,11 @@ undocumented ``terminals.set_theme_all_terminals()`` keeps working, until the
 workshop user changes mode and the tokens apply again.
 
 The workshop user's choice of mode is kept in a cookie on the ingress domain,
-so it follows them across the workshop sessions of one install in one
-browser. The editor, the console, slides, custom dashboard tabs and the
-training portal's own pages do not follow it, and the portal's pages are
-light only.
+so it follows them across the workshop sessions of one install and the pages
+of its training portals in one browser, whichever of them it was made in. A
+training portal whose host name is outside the ingress domain keeps its own
+choice. The editor, the console, slides, custom dashboard tabs and the
+training portal's Django admin pages do not follow it.
 
 Without a theme, the training portal's pages keep the colours of their
 backgrounds and text. Their bar takes the header's blue in place of

@@ -38,5 +38,6 @@ Records
 * [0012 - Local clusters are served through one shared router on one host address](0012-local-clusters-are-served-through-one-shared-router.md)
 * [0013 - Local cluster API servers are reached through the router by TLS server name](0013-local-cluster-api-servers-are-reached-through-the-router-by-tls-server-name.md)
 * [0014 - The CLI keeps the Secrets it places in a cluster in the operator namespace](0014-the-cli-keeps-its-secrets-in-the-operator-namespace.md)
-* [0015 - Themes style the dashboard and instructions through Educates' design
-  tokens](0015-themes-style-the-dashboard-and-instructions-through-design-tokens.md)
+* [0015 - Themes style the dashboard, instructions and training portal
+  through Educates' design
+  tokens](0015-themes-style-the-dashboard-instructions-and-training-portal-through-design-tokens.md)

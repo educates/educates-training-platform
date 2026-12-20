@@ -459,11 +459,13 @@ Features Changed
   theme token to give an element another colour. For more details see [Styling
   with theme tokens](workshop-theme-tokens).
 
-* The training portal now uses Bootstrap 5.3.2, as the workshop dashboard
-  does, and takes its light colours from the theme tokens. Its bar now takes
-  the blue of the header in place of dark grey, and its cards, alerts, fields
-  and buttons change slightly. For more details see [Styling with theme
-  tokens](workshop-theme-tokens).
+* Updated Bootstrap version to 5.3.2 in the training portal.
+
+* The pages of the training portal now take their light colours from the
+  theme tokens. Their bar is now the blue of the header in place of dark grey,
+  their corners are rounder, the borders of cards and fields are lighter and
+  alerts take the colours of Bootstrap 5.3. For more details see [Styling with
+  theme tokens](workshop-theme-tokens).
 
 * When the workshop user goes in or out of full screen in the workshop
   dashboard, the colours of the terminals now stay as they are, so colours

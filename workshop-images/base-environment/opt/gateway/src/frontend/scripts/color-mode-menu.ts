@@ -23,10 +23,15 @@ import { SYSTEM_PREFERS_DARK, page_color_mode, set_color_mode } from "./color-mo
 // The options of the tooltips of the buttons of the dashboard's bar and of
 // the portal's navbar, the menu's button among them: a tooltip shows on hover
 // alone, half a second after the pointer comes to rest, so that tooltips
-// don't flash as the pointer sweeps across a row of buttons.
+// don't flash as the pointer sweeps across a row of buttons. It opens below
+// its button, whatever room there is beside it, and slides sideways to stay
+// on screen, so that it never covers the button beside it, as it would if it
+// fell back to the left or right of its button.
 
-export const BAR_TOOLTIP_OPTIONS: { trigger: "hover", delay: { show: number, hide: number } } = {
+export const BAR_TOOLTIP_OPTIONS: { trigger: "hover", placement: "bottom", fallbackPlacements: string[], delay: { show: number, hide: number } } = {
     trigger: "hover",
+    placement: "bottom",
+    fallbackPlacements: ["bottom"],
     delay: { show: 500, hide: 0 },
 }
 

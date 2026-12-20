@@ -368,7 +368,7 @@ The icons in the header of a clickable action are buttons with classes of their 
 
 The bar of the instructions keeps Bootstrap's ``bg-primary`` class, and its colour from the tokens is set with ``!important`` to override that class. A theme's rule on the bar with ``!important``, such as one for ``.header.page-navbar.bg-primary``, still wins over it.
 
-The training portal's pages keep Bootstrap's classes in the same way. The bar at the top of the page keeps its ``bg-dark`` class, the band behind the cards of the catalogue its ``bg-light`` class, and the title on the bar and the message on the cover shown while a workshop session starts their ``text-white`` class. Their colours from the tokens are set with ``!important`` too, and a theme's rule on them with ``!important``, such as one for ``.navbar.bg-dark``, still wins over it.
+Note that a rule of an existing theme which styles the training portal's pages through Bootstrap's ``bg-dark``, ``bg-light`` or ``text-white`` classes with ``!important``, such as one for ``.navbar.bg-dark`` on the bar at the top of the pages, keeps working. This is because the rules which give those elements their colours from the tokens are no more specific than those classes.
 
 The bar of the instructions shows the title of the workshop and, once the heading of the page has scrolled out of sight, the title of the page, as [Titles in the bar of the instructions](titles-in-the-bar-of-the-instructions) describes. Each has a class of its own, so that a theme whose header carries its own branding can hide either:
 

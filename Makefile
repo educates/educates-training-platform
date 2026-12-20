@@ -245,7 +245,7 @@ stage-base-environment-fetcher: ## Stage the fetcher source the base image build
 # leave generated files modified in the working tree (same as CI flags).
 # =============================================================================
 
-ci: ci-cli ci-operator ci-lookup-service ci-secrets-manager ## Run all CI checks locally (CLI, operator, Lookup Service, secrets-manager)
+ci: ci-cli ci-operator ci-lookup-service ci-secrets-manager ci-workshop-gateway ## Run all CI checks locally (CLI, operator, Lookup Service, secrets-manager, workshop gateway)
 
 ci-cli: stage-renderer-files ## CI parity for the CLI (client-programs-ci.yaml)
 	cd client-programs && go vet ./...
@@ -286,6 +286,8 @@ ci-secrets-manager: ## CI parity for the secrets-manager (secrets-manager-ci.yam
 			echo "ERROR: generated DeepCopy drifted. Run 'make -C secrets-manager generate' and commit."; exit 1; }
 	$(MAKE) -C secrets-manager test
 	$(MAKE) -C secrets-manager lint
+
+ci-workshop-gateway: test-workshop-gateway ## CI parity for the workshop gateway (workshop-gateway-ci.yaml)
 
 # =============================================================================
 # Workshop gateway
@@ -477,7 +479,7 @@ help: ## Show available targets
   refresh-operator-embeds refresh-cli-embeds package-local-charts \
   generate-cli-schemas verify-cli-schemas embed-installer-chart verify-installer-chart \
   build-cli build-client-programs client-programs-educates ensure-local-registry \
-  stage-renderer-files ci ci-cli ci-operator ci-lookup-service ci-secrets-manager \
+  stage-renderer-files ci ci-cli ci-operator ci-lookup-service ci-secrets-manager ci-workshop-gateway \
   compile-workshop-gateway test-workshop-gateway update-training-portal-color-mode \
   release-prep \
   build-docker-extension install-docker-extension update-docker-extension \

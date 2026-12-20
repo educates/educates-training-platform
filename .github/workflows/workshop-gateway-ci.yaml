@@ -1,0 +1,48 @@
+name: Workshop Gateway CI
+
+on:
+  push:
+    branches: [develop, main]
+    paths:
+      - 'workshop-images/base-environment/opt/gateway/**'
+      - 'workshop-images/base-environment/opt/eduk8s/etc/themes/educates/static/static/styles/educates.css'
+      - 'training-portal/src/project/static/scripts/educates-color-mode.js'
+      - 'training-portal/src/project/static/styles/project.css'
+      - 'hack/check-theme-role-tokens.sh'
+      - 'Makefile'
+      - '.github/workflows/workshop-gateway-ci.yaml'
+  pull_request:
+    paths:
+      - 'workshop-images/base-environment/opt/gateway/**'
+      - 'workshop-images/base-environment/opt/eduk8s/etc/themes/educates/static/static/styles/educates.css'
+      - 'training-portal/src/project/static/scripts/educates-color-mode.js'
+      - 'training-portal/src/project/static/styles/project.css'
+      - 'hack/check-theme-role-tokens.sh'
+      - 'Makefile'
+      - '.github/workflows/workshop-gateway-ci.yaml'
+
+jobs:
+  ci:
+    name: Unit tests, portal bundle and role token checks
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v6
+
+      # Node 24, the release the base environment image installs from
+      # NodeSource for the gateway.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: workshop-images/base-environment/opt/gateway/package-lock.json
+
+      # Single source of truth: `make ci-workshop-gateway` runs exactly the
+      # checks this job gates: the gateway's build and unit tests, the check
+      # that the training portal's committed colour mode bundle matches a
+      # fresh build, and the check that the role tokens agree across the
+      # dashboard's, the instructions' and the portal's stylesheets. Edit
+      # the Makefile, not this list, so local `make ci` and CI never drift
+      # apart. See developer-docs/build-instructions.md.
+      - name: make ci-workshop-gateway
+        run: make ci-workshop-gateway

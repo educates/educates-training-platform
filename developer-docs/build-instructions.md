@@ -259,7 +259,7 @@ make build-cli CLI_VERSION=4.0.0 CLI_IMAGE_REPOSITORY=ghcr.io/educates
 Running CI checks locally
 -------------------------
 
-The GitHub actions workflows which gate pull requests, [client-programs-ci.yaml](../.github/workflows/client-programs-ci.yaml), [installer-operator-ci.yaml](../.github/workflows/installer-operator-ci.yaml), [lookup-service-ci.yaml](../.github/workflows/lookup-service-ci.yaml) and [secrets-manager-ci.yaml](../.github/workflows/secrets-manager-ci.yaml), run make targets you can also run locally, so you can check exactly what CI checks, with no second copy of the steps to drift out of step.
+The GitHub actions workflows which gate pull requests, [client-programs-ci.yaml](../.github/workflows/client-programs-ci.yaml), [installer-operator-ci.yaml](../.github/workflows/installer-operator-ci.yaml), [lookup-service-ci.yaml](../.github/workflows/lookup-service-ci.yaml), [secrets-manager-ci.yaml](../.github/workflows/secrets-manager-ci.yaml) and [workshop-gateway-ci.yaml](../.github/workflows/workshop-gateway-ci.yaml), run make targets you can also run locally, so you can check exactly what CI checks, with no second copy of the steps to drift out of step.
 
 To run all of the checks, or those of one workflow, you can run from the repository root:
 
@@ -269,9 +269,10 @@ make ci-cli
 make ci-operator
 make ci-lookup-service
 make ci-secrets-manager
+make ci-workshop-gateway
 ```
 
-where `make ci` runs the checks of all four workflows, for the CLI, the operator, the lookup service and the secrets-manager, and each other target the checks of one of them.
+where `make ci` runs the checks of all five workflows, for the CLI, the operator, the lookup service, the secrets-manager and the workshop gateway, and each other target the checks of one of them.
 
 The `make ci-cli` target is what the client-programs workflow runs. It stages the embedded theme files, described below, then runs `go vet`, `go build` and `go test` against `client-programs`, and finally the drift checks of the embedded chart and the CLI schemas, `verify-installer-chart` and `verify-cli-schemas`.
 
@@ -286,6 +287,8 @@ Among the lookup service's test suites is the REST suite, which runs the service
 The `make ci-secrets-manager` target is what the secrets-manager workflow runs. It runs `go vet` and `go build` against `secrets-manager`, the DeepCopy drift check, `make -C secrets-manager generate` followed by a check that `git status` shows no change under `secrets-manager/api`, the test suites with `make -C secrets-manager test` and `golangci-lint` with `make -C secrets-manager lint`.
 
 Among the secrets-manager's test suites is the scenario suite, which runs the secrets-manager in process against envtest with the custom resource definitions of its subchart, so the workflow also runs when those custom resource definitions change.
+
+The `make ci-workshop-gateway` target is what the workshop gateway workflow runs. It runs `make test-workshop-gateway`, which builds the workshop gateway, runs its unit tests, checks that the training portal's committed colour mode bundle matches the fresh build and checks that the role tokens agree across the stylesheets which declare them, as the section on running the workshop gateway unit tests below describes. The workflow sets up Node.js 24, the version the base environment image installs, and runs when the workshop gateway, the training portal's bundle or one of those stylesheets changes.
 
 The Hugo renderer of the CLI embeds theme files with `//go:embed` from `client-programs/pkg/renderer/files/`, but that directory is ignored by git and is populated at build time from the workshop base environment, from `workshop-images/base-environment/opt/eduk8s/etc/themes`. Without it `go vet`, `go build` and `go test` fail with `pattern all:files/*: no matching files found`.
 

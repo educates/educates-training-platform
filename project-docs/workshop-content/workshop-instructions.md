@@ -243,7 +243,9 @@ An action executing a command in a terminal also has a copy icon, left of its ow
 
 An action which sets ``description`` has no copy icon, since the description hides the command. No other action has one, including ``terminal:input``, ``editor:execute-command`` and the editor actions which insert text into a file.
 
-The icons can be reached with the ``Tab`` key and used with the ``Enter`` or ``Space`` key, and screen readers announce each by the text of its tooltip. The end of a section, and an action which takes its input from a form, such as ``examiner:execute-test`` with ``inputs`` or ``files:upload-file``, keep a plain icon, since a click on them does nothing.
+The icons can be reached with the ``Tab`` key and used with the ``Enter`` or ``Space`` key, and screen readers announce each by the text of its tooltip. An icon shows its tooltip when the ``Tab`` key reaches it, as well as when the pointer rests on it, and hides it when the ``Tab`` key moves on or ``Escape`` is pressed.
+
+The end of a section, and an action which takes its input from a form, such as ``examiner:execute-test`` with ``inputs`` or ``files:upload-file``, keep a plain icon, since a click on them does nothing.
 
 A click anywhere else on the action still triggers it, and holding down shift while clicking on the action copies the text the action shows to the paste buffer.
 
@@ -1053,7 +1055,7 @@ delay: 1
 ```
 ~~~
 
-When retries are being used, the testing will be stopped as soon as the test program returns that it was sucessful.
+When retries are being used, the testing will be stopped as soon as the test program returns that it was sucessful. The ``timeout`` applies to each run of the test program, so the number of retries and the delay between them decide how long the clickable action runs before it fails.
 
 If you want to have retries go on for as long as the page of the workshop instructions is displayed, you can set ``retries`` to the special YAML value of ``.INF`` or to ``-1``.
 

@@ -459,7 +459,15 @@ Features Changed
   theme token to give an element another colour. For more details see [Styling
   with theme tokens](workshop-theme-tokens).
 
-* Updated Bootstrap version to 5.3.2 in the training portal.
+* Updated Bootstrap version to 5.3.8 in the training portal.
+
+* Updated Bootstrap version to 5.3.8 in the workshop dashboard.
+
+* The tooltips of the buttons in the bar of the workshop dashboard now also
+  show when the `Tab` key brings keyboard focus to a button, as do those of
+  the icons of clickable actions and of the menu choosing light or dark mode.
+  Moving focus on, or pressing `Escape`, hides them. For more details see
+  [Icons of clickable actions](icons-of-clickable-actions).
 
 * The pages of the training portal now take their light colours from the
   theme tokens. Their bar is now the blue of the header in place of dark grey,
@@ -1662,6 +1670,22 @@ Bugs Fixed
   clicking one of its items or anywhere outside it left it open, and only a
   second click on its button or the Escape key closed it. Both clicks now close
   the menu.
+
+* When the pointer rested on a button near the right end of the bar of the
+  workshop dashboard, such as the button of the menu of actions, its tooltip
+  could open to the left of the button and cover the button beside it. The
+  tooltips of the bar's buttons now open below them.
+
+* When an `examiner:execute-test` clickable action set `retries`, it failed
+  once its `timeout` had passed, or after 30 seconds without one, so a test
+  with `retries` of `.INF` or `-1` stopped retrying. The `timeout` now bounds
+  each run of the test alone. For more details see [Clickable actions for the
+  examiner](clickable-actions-for-the-examiner).
+
+* When `educates workshop render` rendered the workshop instructions as static
+  HTML, each page linked `/static/theme/workshop-instructions.css` and
+  `/static/theme/workshop-instructions.js`, which the output lacked, so a web
+  browser reported both as missing. The output now holds both files, empty.
 
 * When using a 4.0.0 alpha release, if a workshop definition set
   `session.namespaces.security.rules.action` to `audit`, requests which broke

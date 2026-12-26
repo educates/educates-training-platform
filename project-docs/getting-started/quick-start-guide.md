@@ -19,7 +19,7 @@ To deploy Educates on your local machine using the Educates command line tool th
 
 * You need to have sufficient memory and disk resources allocated to the `docker` environment to run Kubernetes, Educates etc.
 
-* You cannot be running an existing Kubernetes cluster created using Kind.
+* You cannot be running an existing Kubernetes cluster created using Kind with the same name as the local cluster you create. Other Kind clusters can keep running, as long as none of them publishes ports 80 and 443 on the router address described in the next item.
 
 * You cannot be using port 80 (HTTP), 443 (HTTPS) and 6443 (the Kubernetes API server) on the router address, the IP address of the local machine every local cluster is served on, as the router which sends requests on to the clusters requires them.
 

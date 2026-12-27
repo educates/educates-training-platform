@@ -163,12 +163,14 @@ To install the theme, create the secret from the directory of the theme in a nam
 
 ```
 kubectl create namespace themes
-kubectl create secret generic workshops-example-com-theme --namespace themes --from-file=theme/ --dry-run=client -o yaml | kubectl apply --server-side -f -
+kubectl create secret generic workshops-example-com-theme --namespace themes --from-file=theme/ --dry-run=client -o yaml | kubectl apply --server-side --force-conflicts -f -
 ```
 
 This will create the secret ``workshops-example-com-theme`` with a key for each file of the directory, the fonts and images included. Run the same command again after you change the files, to update the secret.
 
 Be aware that ``kubectl apply`` without ``--server-side`` can fail on a theme holding fonts or images. This is because it keeps a copy of the whole secret in an annotation of the secret, and the annotations of a resource can hold at most 262144 bytes. Creating the secret with ``kubectl create``, or with server-side apply as above, keeps no such copy.
+
+The ``--force-conflicts`` option lets the command update a secret created first with ``kubectl create``, or by an apply under another field manager. Without it, the update fails with a conflict on each file you changed.
 
 Then make the theme available to the install. In the ``SessionManager`` custom resource, add an entry naming the secret under ``themes``, as [Providing a theme](overriding-styling-of-the-workshop) shows. In a configuration of the CLI other than ``EducatesConfig``, list the secret under ``websiteStyling.themeDataRefs`` instead, which the CLI turns into an entry named after the secret.
 

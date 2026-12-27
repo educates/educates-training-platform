@@ -21,6 +21,8 @@ Version 3 named the theme in ``websiteStyling.themeDataRefs`` and ``websiteStyli
 
 Be aware that ``kubectl apply`` can fail on the secret of a theme holding fonts, images or large CSS files. This is because it keeps a copy of the whole secret in an annotation of the secret, and the annotations of a resource can hold at most 262144 bytes. Create the secret with server-side apply instead, as [Installing the theme](creating-theme-installing) describes.
 
+The command given there also updates the secret of the theme if you created it for version 3 with ``kubectl create``. This is because its ``--force-conflicts`` option takes over the files of the secret from that command.
+
 Rules and scripts which keep working
 ------------------------------------
 

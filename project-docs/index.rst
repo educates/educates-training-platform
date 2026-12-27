@@ -38,6 +38,7 @@ Educates can be deployed to a Kubernetes cluster (including OpenShift) to host w
   installation-guides/secure-http-connections
   installation-guides/configuration-settings
   installation-guides/workshop-themes
+  installation-guides/creating-workshop-themes
   installation-guides/airgapped-installation
   installation-guides/migrating-from-v3
 

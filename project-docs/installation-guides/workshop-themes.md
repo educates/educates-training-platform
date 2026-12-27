@@ -7,6 +7,8 @@ An install of Educates can hold several themes. It uses one of them as its defau
 
 The training portal, the workshop dashboard and the workshop instructions take their colours, fonts and corner radii from theme tokens, CSS custom properties which a theme sets. A theme can also style the elements of the pages by their classes.
 
+To build a theme of your own step by step, see [Creating a workshop theme](creating-a-workshop-theme).
+
 (overriding-styling-of-the-workshop)=
 Providing a theme
 -----------------
@@ -73,6 +75,7 @@ Educates gives every role token a value of its own, taken from the light colours
 
 Note that the training portal's pages read the role tokens alone. The component tokens style elements of the workshop dashboard and the workshop instructions.
 
+(workshop-theme-role-tokens)=
 Role tokens
 -----------
 
@@ -100,6 +103,7 @@ Note that Bootstrap's classes which read a colour as a triplet of numbers, such 
 
 The accent and the strong accent take their values from the triplets ``--bs-primary-rgb`` and ``--bs-link-color-rgb``, so a theme which sets a triplet and not the role token changes everything which follows that role token. A theme which sets the role token as well gives it the colour the theme sets.
 
+(workshop-theme-component-tokens)=
 Component tokens
 ----------------
 

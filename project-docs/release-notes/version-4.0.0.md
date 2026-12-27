@@ -697,6 +697,13 @@ Features Changed
   cannot select it. For more details see [Instructions
   rendering](instructions-rendering).
 
+* The clickable actions of the workshop instructions are now elements with
+  `clickable-action` classes, in place of the `magic-code-block` classes and
+  `data-action-name` attributes they had before. A theme whose
+  `workshop-instructions.css` or `workshop-instructions.js` file relies on the
+  old markup needs updating to the new classes. For more details see [Styling
+  the classes of the pages](styling-the-classes-of-the-pages).
+
 * The `baseurl` shortcode of the Hugo renderer no longer expands with a trailing
   slash, so the documented `{{<baseurl>}}/path` now gives a URL with a single
   slash, which static HTML rendered by `educates workshop render` needs.

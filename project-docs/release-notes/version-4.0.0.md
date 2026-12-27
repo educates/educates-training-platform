@@ -707,9 +707,10 @@ Features Changed
 * The buttons for moving between the pages of the workshop instructions, Back,
   Continue and the table of contents, are now in a bar at the bottom of each
   page, and the bar at the top keeps the home button, the titles and the print
-  button of the last page. A theme written for version 3 leaves the new bar
-  white until it sets the theme tokens the bar follows. For more details see
-  [Navigation in the bottom bar](migrating-theme-navigation).
+  button of the last page. A theme written for version 3 which darkens the
+  pages with rules of its own leaves the new bar white until it sets the theme
+  tokens the bar follows. For more details see [Navigation in the bottom
+  bar](migrating-theme-navigation).
 
 * The `baseurl` shortcode of the Hugo renderer no longer expands with a trailing
   slash, so the documented `{{<baseurl>}}/path` now gives a URL with a single

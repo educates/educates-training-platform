@@ -17,7 +17,7 @@ Every file of the secret is still served, by the training portal under ``/static
 
 Note that the workshop session no longer serves the files under ``/workshop/static/theme/``, which version 3 served as well. If the theme refers to a file by a full path under ``/workshop/static/theme/``, the file no longer loads, so refer to it by a relative URL from CSS or by its path under ``/static/theme/``.
 
-Version 3 named the theme in ``websiteStyling.themeDataRefs`` and ``websiteStyling.defaultTheme`` of the configuration of the install. Version 4 names it in ``themes`` and ``defaultTheme`` of the ``SessionManager`` custom resource, or in ``websiteStyling.themeDataRefs`` and ``websiteStyling.defaultTheme`` of a configuration of the CLI, as [Migrating from Educates v3](migrating-from-v3) describes for the install. A training portal still selects a theme with ``portal.theme.name``.
+Version 3 named the theme in ``websiteStyling.themeDataRefs`` and ``websiteStyling.defaultTheme`` of the configuration of the install. Version 4 names it in ``themes`` and ``defaultTheme`` of the ``SessionManager`` custom resource, or in ``websiteStyling.themeDataRefs`` and ``websiteStyling.defaultTheme`` of a configuration of the CLI, as [Migrating a theme](migrating-from-v3-themes) describes for the install. A training portal still selects a theme with ``portal.theme.name``.
 
 Be aware that ``kubectl apply`` can fail on the secret of a theme holding fonts, images or large CSS files. This is because it keeps a copy of the whole secret in an annotation of the secret, and the annotations of a resource can hold at most 262144 bytes. Create the secret with server-side apply instead, as [Installing the theme](creating-theme-installing) describes.
 

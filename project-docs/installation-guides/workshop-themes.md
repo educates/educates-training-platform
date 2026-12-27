@@ -5,37 +5,45 @@ A theme changes the look of the training portal, the workshop dashboard and the 
 
 An install of Educates can hold several themes. It uses one of them as its default, and a training portal can select another.
 
-The training portal, the workshop dashboard and the workshop instructions take their colours, fonts and corner radii from theme tokens, CSS custom properties which a theme sets. A theme can also style the elements of the pages by their classes.
-
-To build a theme of your own step by step, see [Creating a workshop theme](creating-a-workshop-theme).
+The training portal, the workshop dashboard and the workshop instructions take their colours, fonts and corner radii from theme tokens, CSS custom properties which a theme sets. A theme can also style the elements of the pages by their classes, and add scripts of its own where the tokens can't do what it needs. If you have a theme written for version 3 of Educates, see [Migrating a theme from version 3](migrating-a-theme-from-v3) as well.
 
 (overriding-styling-of-the-workshop)=
 Providing a theme
 -----------------
 
-A theme is a secret holding the files of the theme under these keys. A file the theme does not need can be left empty.
+A theme is a secret holding the files of the theme, one key for each file. While you build it, keep the files in a directory of their own, named as the keys of the secret, so that you can create the secret from the directory.
 
-```yaml
-apiVersion: v1
-kind: Secret
-metadata:
-  name: workshops-example-com-theme
-  namespace: themes
-stringData:
-  workshop-dashboard.html: ""
-  workshop-dashboard.css: ""
-  workshop-dashboard.js: ""
-  workshop-instructions.html: ""
-  workshop-instructions.css: ""
-  workshop-instructions.js: ""
-  workshop-started.html: ""
-  workshop-finished.html: ""
-  training-portal.html: ""
-  training-portal.css: ""
-  training-portal.js: ""
+```text
+theme/
+  training-portal.css
+  training-portal.html
+  training-portal.js
+  workshop-dashboard.css
+  workshop-dashboard.html
+  workshop-dashboard.js
+  workshop-finished.html
+  workshop-instructions.css
+  workshop-instructions.html
+  workshop-instructions.js
+  workshop-started.html
 ```
 
-To make the theme available, add an entry naming its secret under ``themes`` in the spec of the ``SessionManager`` custom resource. If you deploy with a configuration of the CLI other than ``EducatesConfig``, list the ``name`` and ``namespace`` of the secret under ``websiteStyling.themeDataRefs`` instead.
+A file the theme does not need can be left empty. The pages of the training portal load the ``training-portal`` files, the workshop dashboard and its terminals the ``workshop-dashboard`` files, and the workshop instructions the ``workshop-instructions`` files. Each page adds the HTML file of the theme to its head, and loads the CSS file after its own styles and the JavaScript file after its own scripts.
+
+To create the secret from the directory, in a namespace of your own, run:
+
+```
+kubectl create namespace themes
+kubectl create secret generic workshops-example-com-theme --namespace themes --from-file=theme/ --dry-run=client -o yaml | kubectl apply --server-side --force-conflicts -f -
+```
+
+This will create the secret ``workshops-example-com-theme`` with a key for each file of the directory, the fonts and images included. Run the same command again after you change the files, to update the secret.
+
+Be aware that ``kubectl apply`` without ``--server-side`` can fail on a theme holding fonts or images. This is because it keeps a copy of the whole secret in an annotation of the secret, and the annotations of a resource can hold at most 262144 bytes. Creating the secret with ``kubectl create``, or with server-side apply as above, keeps no such copy.
+
+The ``--force-conflicts`` option lets the command update a secret created first with ``kubectl create``, or by an apply under another field manager. Without it, the update fails with a conflict on each file you changed.
+
+To make the theme available to the install, add an entry naming its secret under ``themes`` in the spec of the ``SessionManager`` custom resource.
 
 ```yaml
 spec:
@@ -48,11 +56,27 @@ spec:
         namespace: themes
 ```
 
-To use the theme as the default of the install, set ``defaultTheme``, or ``websiteStyling.defaultTheme`` in a configuration of the CLI, to the name of its entry. A training portal can select a theme of its own with ``portal.theme.name``, as [Selecting the user interface theme](selecting-the-user-interface-theme) describes.
+If you deploy with a configuration of the CLI other than ``EducatesConfig``, list the ``name`` and ``namespace`` of the secret under ``websiteStyling.themeDataRefs`` instead, which the CLI turns into an entry named after the secret.
+
+```yaml
+websiteStyling:
+  themeDataRefs:
+  - name: workshops-example-com-theme
+    namespace: themes
+```
+
+Selecting a theme
+-----------------
+
+To use the theme as the default of the install, for every training portal which selects no theme, set ``defaultTheme`` in the ``SessionManager`` custom resource, or ``websiteStyling.defaultTheme`` in a configuration of the CLI, to the name of its entry.
+
+To use the theme for one training portal only, set ``portal.theme.name`` in its ``TrainingPortal`` definition, as [Selecting the user interface theme](selecting-the-user-interface-theme) describes, or create the training portal with ``educates cluster portal create --theme-name``.
+
+Note that ``portal.theme.name`` names the secret of the theme, while ``defaultTheme`` names its entry under ``themes``. If you write the ``themes`` entries yourself, give each the name of its secret, as the CLI does, so that one name serves for both.
 
 If the training portal selects no theme, and the install names no default theme, the training portal uses Educates' default theme, as [Educates' default theme](educates-default-theme) describes.
 
-Note that every item of the secret is made available to the training portal and the workshop dashboard. You can therefore add further files to the secret, such as images, and refer to them from the HTML, JavaScript or CSS of the theme.
+A training portal takes its theme when it is created. A training portal created before you make the theme the default, or before you change its ``portal.theme.name``, therefore keeps the theme it had until you delete it and create it again.
 
 (workshop-theme-tokens)=
 Styling with theme tokens
@@ -63,11 +87,14 @@ A theme sets the theme tokens on ``:root`` in its ``training-portal.css`` file f
 ```css
 :root {
   --educates-color-accent: #a0522d;
+  --educates-color-accent-strong: #8b4513;
   --educates-color-header: #2f4f4f;
   --educates-color-on-header: #ffffff;
   --educates-font-sans: "Noto Sans", system-ui, sans-serif;
 }
 ```
+
+This will give the primary buttons, the selected tab of the dashboard and the current page of the instructions a brown accent, links a darker brown and the bars of the instructions and the training portal a dark slate. The text of every page takes the Noto Sans font where the web browser has it. The pale shades of the accent, such as the headers of clickable actions and the notes, mix the accent into the background, so they follow it without a token of their own.
 
 The tokens come in two layers. The role tokens name what a value is for, such as the accent or the text, and every element of that role follows them, so a theme setting a dozen role tokens restyles the whole of each page. The component tokens each name one element, such as the header of a clickable action, and a theme sets one to change that element alone.
 
@@ -78,6 +105,8 @@ Note that the training portal's pages read the role tokens alone. The component 
 (workshop-theme-role-tokens)=
 Role tokens
 -----------
+
+The accent, the header and the text on the header are the role tokens a brand most often needs. For the background, the panels, the text and the borders, set ``--educates-color-background``, ``--educates-color-surface``, ``--educates-color-ink``, ``--educates-color-ink-muted`` and ``--educates-color-line`` as well.
 
 Each role token below gives its value in Educates in light mode and says what follows it. The role tokens also set Bootstrap's own variables, which Bootstrap's components follow, such as the dialogs and dropdown menus.
 
@@ -99,7 +128,7 @@ Each role token below gives its value in Educates in light mode and says what fo
 
 The hover and pressed shades of the primary buttons are the accent mixed with black.
 
-Note that Bootstrap's classes which read a colour as a triplet of numbers, such as ``bg-primary`` and ``text-primary``, which read ``--bs-primary-rgb``, don't follow the role tokens. This is because CSS can't compute a triplet from a colour. A theme whose workshop content uses those classes sets the triplets as well.
+Note that Bootstrap's classes which read a colour as a triplet of numbers, such as ``bg-primary`` and ``text-primary``, which read ``--bs-primary-rgb``, don't follow the role tokens. This is because CSS can't compute a triplet from a colour. A theme whose workshop content uses those classes sets the triplets as well, such as ``--bs-primary-rgb`` to the triplet of its accent.
 
 The accent and the strong accent take their values from the triplets ``--bs-primary-rgb`` and ``--bs-link-color-rgb``, so a theme which sets a triplet and not the role token changes everything which follows that role token. A theme which sets the role token as well gives it the colour the theme sets.
 
@@ -141,7 +170,7 @@ The names of the tokens are kept stable from one release to the next, and a toke
 Terminal colours and font size
 ------------------------------
 
-The terminals of a workshop session take their colours and font size from the theme. To set them, set the ``--educates-terminal-*`` custom properties on ``:root`` in the ``workshop-dashboard.css`` file of the theme.
+The terminals of a workshop session take their colours and font size from the theme. To set them, set the ``--educates-terminal-*`` custom properties on ``:root`` in the ``workshop-dashboard.css`` file of the theme. Set at least the background, the text and the cursor, to match the workshop dashboard.
 
 ```css
 :root {
@@ -186,7 +215,7 @@ Be aware that a property the theme sets on ``:root`` alone keeps its value in da
 | --educates-terminal-font-size            | fontSize            | 15px                     |
 ```
 
-The colours from ``--educates-terminal-black`` to ``--educates-terminal-bright-white`` are the sixteen colours a program in the terminal selects by number, such as for a coloured shell prompt.
+The colours from ``--educates-terminal-black`` to ``--educates-terminal-bright-white`` are the sixteen colours a program in the terminal selects by number, such as for a coloured shell prompt. If you change the background, check each of them against it, and set those which read too faintly.
 
 Give a colour as a hexadecimal value, such as ``#fdf6e3``, or with ``rgba()`` for one that is partly transparent. A value which xterm.js cannot read as a colour keeps the default. Note that xterm.js draws an opaque selection background at 30 percent opacity, so that the text under it stays readable.
 
@@ -297,6 +326,91 @@ Note that the training portal shares the choice with the workshop sessions only 
 
 Note that the instructions rendered outside a workshop session, such as by ``educates workshop render``, are always light.
 
+Adding fonts and images
+-----------------------
+
+Every file of the secret is served beside the files of the theme, so a font or an image can be added to the theme as a file of its own. A CSS file of the theme refers to it by a relative URL, which works on every page, since each page loads the CSS file from the directory holding the other files.
+
+To use a font of your own, add its files to the directory of the theme, and describe them in a CSS file of their own, such as ``fonts.css``:
+
+```css
+@font-face {
+  font-family: "Example Sans";
+  src: url("example-sans.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+```
+
+Then import that file at the top of each of the three CSS files, and name the font in the font tokens:
+
+```css
+@import url("fonts.css");
+
+:root {
+  --educates-font-sans: "Example Sans", system-ui, sans-serif;
+  --educates-font-heading: "Example Sans", system-ui, sans-serif;
+}
+```
+
+Note that an ``@import`` rule has to come before the other rules of the file. This is because a web browser ignores an ``@import`` rule which follows another rule.
+
+An image goes in the same way, referenced from CSS by a relative URL, such as ``url("logo.svg")``. From the HTML or JavaScript files of the theme, refer to a file by its full path, ``/static/workshops/theme/<file>`` on the pages of the training portal and ``/static/theme/<file>`` in a workshop session.
+
+Care should be taken with the size of the theme. A secret holds at most about 1 MiB, so prefer ``woff2`` fonts holding only the characters and weights you use, and compressed images.
+
+(styling-the-classes-of-the-pages)=
+Styling the classes of the pages
+--------------------------------
+
+A theme can style the pages by their classes and element IDs as well. Its files are loaded after the pages' own styles, so a rule as specific as the one it overrides wins over the colour the tokens give. For example, a rule on ``.clickable-action__header`` sets the header of every clickable action which has not run.
+
+The icons in the header of a clickable action are buttons with classes of their own, ``clickable-action__copy`` for the copy icon and ``clickable-action__run`` for the icon which runs the action, as [Icons of clickable actions](icons-of-clickable-actions) describes. The icon inside ``clickable-action__run`` keeps its ``clickable-action__icon`` class, so a rule on that class still applies to it.
+
+The bar of the instructions keeps Bootstrap's ``bg-primary`` class, and its colour from the tokens is set with ``!important`` to override that class. A theme's rule on the bar with ``!important``, such as one for ``.header.page-navbar.bg-primary``, still wins over it.
+
+Note that a rule of an existing theme which styles the training portal's pages through Bootstrap's ``bg-dark``, ``bg-light`` or ``text-white`` classes with ``!important``, such as one for ``.navbar.bg-dark`` on the bar at the top of the pages, keeps working. This is because the rules which give those elements their colours from the tokens are no more specific than those classes.
+
+The bar of the instructions shows the title of the workshop and, once the heading of the page has scrolled out of sight, the title of the page, as [Titles in the bar of the instructions](titles-in-the-bar-of-the-instructions) describes. Each has a class of its own, so that a theme whose header carries its own branding can hide either:
+
+* ``header-titles`` - Both titles.
+* ``header-workshop-title`` - The title of the workshop.
+* ``header-page-title`` - The title of the page, with the separator before it.
+* ``header-title-separator`` - The separator between the titles, inside ``header-page-title``.
+
+For example, to show only the title of the page, hide the title of the workshop and the separator.
+
+```css
+.header-workshop-title,
+.header-title-separator {
+  display: none;
+}
+```
+
+Note that the classes and element IDs of the pages are not part of the theme contract, and can change between releases. A theme which does what it needs through the tokens needs no change when the markup of the pages changes.
+
+Adding scripts
+--------------
+
+Use the JavaScript files of the theme only for what the tokens and the classes of the pages can't do, such as adding a button of your own to a page. A script which only changes colours or spacing is better written as rules of the CSS file, which apply before the page is first shown.
+
+A script should find the elements it changes by their element IDs and classes, rather than by where they sit in the page. For example, a script adding a label above every code block which is not a clickable action can tell the two apart by the ``clickable-action`` class:
+
+```javascript
+document.querySelectorAll("pre").forEach(function (pre) {
+  if (pre.closest(".clickable-action")) {
+    return;
+  }
+
+  var label = document.createElement("div");
+  label.className = "example-code-label";
+  label.textContent = "Example";
+  pre.before(label);
+});
+```
+
+Be aware that a script relies on the classes and element IDs of the pages as much as a rule on them does, and they can change between releases. Check each script against a new release of Educates before you move to it.
+
 (educates-default-theme)=
 Educates' default theme
 -----------------------
@@ -362,32 +476,34 @@ Be aware that a token which the CSS sets on ``:root`` alone keeps that value in 
 
 Note that the operator sets no inline styling, so an install which the operator deploys, such as with the ``educates`` CLI, uses Educates' default theme as it is. This is because the ``SessionManager`` custom resource has no field for it. To style such an install, provide a theme of your own and make it the default of the install, as [Providing a theme](overriding-styling-of-the-workshop) describes.
 
-(styling-the-classes-of-the-pages)=
-Styling the classes of the pages
---------------------------------
+(workshop-theme-local-cluster)=
+Checking a theme on a local cluster
+-----------------------------------
 
-A theme can style the pages by their classes and element IDs as well. Its files are loaded after the pages' own styles, so a rule as specific as the one it overrides wins over the colour the tokens give. For example, a rule on ``.clickable-action__header`` sets the header of every clickable action which has not run.
+A local cluster lets you check the theme on every page before you install it elsewhere. With the cluster running, create the secret on it as [Providing a theme](overriding-styling-of-the-workshop) describes. Then add the theme to the configuration of the local cluster, by running:
 
-The icons in the header of a clickable action are buttons with classes of their own, ``clickable-action__copy`` for the copy icon and ``clickable-action__run`` for the icon which runs the action, as [Icons of clickable actions](icons-of-clickable-actions) describes. The icon inside ``clickable-action__run`` keeps its ``clickable-action__icon`` class, so a rule on that class still applies to it.
-
-The bar of the instructions keeps Bootstrap's ``bg-primary`` class, and its colour from the tokens is set with ``!important`` to override that class. A theme's rule on the bar with ``!important``, such as one for ``.header.page-navbar.bg-primary``, still wins over it.
-
-Note that a rule of an existing theme which styles the training portal's pages through Bootstrap's ``bg-dark``, ``bg-light`` or ``text-white`` classes with ``!important``, such as one for ``.navbar.bg-dark`` on the bar at the top of the pages, keeps working. This is because the rules which give those elements their colours from the tokens are no more specific than those classes.
-
-The bar of the instructions shows the title of the workshop and, once the heading of the page has scrolled out of sight, the title of the page, as [Titles in the bar of the instructions](titles-in-the-bar-of-the-instructions) describes. Each has a class of its own, so that a theme whose header carries its own branding can hide either:
-
-* ``header-titles`` - Both titles.
-* ``header-workshop-title`` - The title of the workshop.
-* ``header-page-title`` - The title of the page, with the separator before it.
-* ``header-title-separator`` - The separator between the titles, inside ``header-page-title``.
-
-For example, to show only the title of the page, hide the title of the workshop and the separator.
-
-```css
-.header-workshop-title,
-.header-title-separator {
-  display: none;
-}
+```
+educates local config edit
 ```
 
-Note that the classes and element IDs of the pages are not part of the theme contract, and can change between releases. A theme which does what it needs through the tokens needs no change when the markup of the pages changes.
+and adding the ``websiteStyling.themeDataRefs`` entry for the secret. The ``educates local config set`` command does not set a list, so the entry is added in the editor. To apply the configuration to the cluster, run:
+
+```
+educates admin platform deploy --local-config
+```
+
+To check the theme without making it the default of the cluster, create a training portal which selects it, deploy a workshop to the training portal and open it:
+
+```
+educates cluster portal create --theme-name workshops-example-com-theme
+educates cluster workshop deploy --file <workshop>
+educates cluster portal open
+```
+
+The ``--file`` option takes the directory of a workshop, or its definition file. Choose a workshop whose instructions have clickable actions.
+
+Start a workshop session and look at each page the theme styles. These are the pages of the training portal, the workshop dashboard and its terminals, and the workshop instructions.
+
+In the instructions, check a clickable action before it runs, while it runs and after it succeeds or fails, the bar at the bottom with its table of contents, and the last page. If the theme offers dark mode, choose each mode from the menu in the bar of the workshop dashboard and check each page in both.
+
+After you change the files of the theme, run the command creating the secret again. The training portal and the workshop dashboard take the new files once the copies of the secret are updated, which can take a minute. A workshop session renders its instructions with the files it finds when it starts, so to check a change to the instructions, start a new workshop session.

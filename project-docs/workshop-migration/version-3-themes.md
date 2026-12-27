@@ -6,7 +6,7 @@ A theme written for version 3 of Educates still installs and loads with version 
 
 In version 3 the ``educates`` Hugo theme built the clickable actions in the web browser with the scripts of the classic renderer, so a workshop rendered with Hugo and a classic workshop gave the actions the same markup. A theme therefore migrates the same way for both. If a workshop is still in the classic format, it needs converting as well, as [Converting a classic workshop to Hugo](converting-a-classic-workshop) describes.
 
-The sections below say what carries over, what moved and what breaks, and end with an order of work. For the theme tokens and the light and dark modes a migrated theme can then use, see [Creating a workshop theme](creating-a-workshop-theme).
+The sections below say what carries over, what moved and what breaks, and end with an order of work. For the theme tokens and the light and dark modes a migrated theme can then use, see [Workshop themes](../installation-guides/workshop-themes).
 
 The theme secret
 ----------------
@@ -19,7 +19,7 @@ Note that the workshop session no longer serves the files under ``/workshop/stat
 
 Version 3 named the theme in ``websiteStyling.themeDataRefs`` and ``websiteStyling.defaultTheme`` of the configuration of the install. Version 4 names it in ``themes`` and ``defaultTheme`` of the ``SessionManager`` custom resource, or in ``websiteStyling.themeDataRefs`` and ``websiteStyling.defaultTheme`` of a configuration of the CLI, as [Migrating a theme](migrating-from-v3-themes) describes for the install. A training portal still selects a theme with ``portal.theme.name``.
 
-Be aware that ``kubectl apply`` can fail on the secret of a theme holding fonts, images or large CSS files. This is because it keeps a copy of the whole secret in an annotation of the secret, and the annotations of a resource can hold at most 262144 bytes. Create the secret with server-side apply instead, as [Installing the theme](creating-theme-installing) describes.
+Be aware that ``kubectl apply`` can fail on the secret of a theme holding fonts, images or large CSS files. This is because it keeps a copy of the whole secret in an annotation of the secret, and the annotations of a resource can hold at most 262144 bytes. Create the secret with server-side apply instead, as [Providing a theme](overriding-styling-of-the-workshop) describes.
 
 The command given there also updates the secret of the theme if you created it for version 3 with ``kubectl create``. This is because its ``--force-conflicts`` option takes over the files of the secret from that command.
 
@@ -146,5 +146,5 @@ To migrate a theme, work through these steps:
 * Replace the rules on the ``magic-code-block`` classes with the tokens of clickable actions, or move them to the ``clickable-action`` classes, as [Markup of clickable actions](migrating-theme-clickable-actions) shows.
 * Update each script which finds clickable actions, testing for the ``clickable-action`` class.
 * Replace each full path under ``/workshop/static/theme/`` with a relative URL or a path under ``/static/theme/``.
-* Create the secret of the theme on a local cluster and select the theme for a training portal, as [Checking the theme on a local cluster](creating-theme-local-cluster) describes.
+* Create the secret of the theme on a local cluster and select the theme for a training portal, as [Checking a theme on a local cluster](workshop-theme-local-cluster) describes.
 * Open the same workshop on the local cluster and on the live version 3 site side by side to compare each page. Check the pages of the training portal, the workshop dashboard, a clickable action before and after it runs, the bottom bar with its table of contents and the last page of the instructions.

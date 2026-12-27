@@ -101,7 +101,7 @@ A theme carries over as the secret holding its files. The version 3 ``websiteSty
 
 The inline styling of version 3, under ``websiteStyling.workshopDashboard``, ``workshopInstructions``, ``workshopStarted``, ``workshopFinished`` and ``trainingPortal``, has no equivalent in a configuration of the CLI or in the ``SessionManager`` custom resource. To keep it, put its content in the files of a theme secret and make that theme the default.
 
-Note that a theme written for version 3 can need updating, since the markup of the workshop instructions has changed. Its rules and scripts for the clickable actions stop matching, and it leaves the new bar at the bottom of the instructions unstyled. To update it, see [Migrating a theme from version 3](migrating-a-theme-from-v3), and for writing a theme to the theme tokens and the light and dark modes of version 4, see [Creating a workshop theme](creating-a-workshop-theme).
+Note that a theme written for version 3 can need updating, since the markup of the workshop instructions has changed. Its rules and scripts for the clickable actions stop matching, and it leaves the new bar at the bottom of the instructions unstyled. To update it, see [Migrating a theme from version 3](migrating-a-theme-from-v3), and for writing a theme to the theme tokens and the light and dark modes of version 4, see [Workshop themes](workshop-themes).
 
 (laptop-installs-migrate-automatically)=
 Laptop installs migrate automatically

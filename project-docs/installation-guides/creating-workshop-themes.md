@@ -4,7 +4,7 @@ Creating a Workshop Theme
 
 A theme of your own gives the training portal, the workshop dashboard and the workshop instructions the colours, fonts and images of your brand. You build it mostly from theme tokens, which every page of Educates follows, and add rules and scripts of your own only where the tokens can't do what you need.
 
-The sections below take you through building a theme, from its colours to checking it on a local cluster. Each points to the part of [Workshop themes](workshop-themes) that gives the full detail.
+The sections below take you through building a theme, from its colours to checking it on a local cluster. Each points to the part of [Workshop themes](workshop-themes) that gives the full detail. If you have a theme written for version 3 of Educates, see [Migrating a theme from version 3](migrating-a-theme-from-v3) instead.
 
 Starting the files of the theme
 -------------------------------

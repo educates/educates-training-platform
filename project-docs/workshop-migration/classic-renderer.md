@@ -421,6 +421,8 @@ is marked with the shortcode instead:
 Text to ``copy``{{< copy >}}.
 ```
 
+The markup of the clickable actions in the rendered page has changed. The classic renderer and the ``educates`` Hugo theme of version 3 both gave them the ``magic-code-block`` classes. If a theme or a script of the workshop selects the actions by those classes, it needs updating as [Migrating a theme from version 3](migrating-a-theme-from-v3) describes.
+
 Images next to pages
 --------------------
 

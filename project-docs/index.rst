@@ -100,6 +100,7 @@ Educates can be deployed to a Kubernetes cluster (including OpenShift) to host w
 
   workshop-migration/learning-center
   workshop-migration/classic-renderer
+  workshop-migration/version-3-themes
 
 .. toctree::
   :maxdepth: 2

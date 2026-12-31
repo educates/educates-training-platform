@@ -454,9 +454,10 @@ written with `lab()` or `color()`, or for a `color-mix()` in another colour
 space than `srgb`. It then leaves them as they are and says so, with a way to
 write the colour that moves both.
 
-When you change the light value of a colour in a theme with both modes, and the
-theme has no dark value for it, dark mode is given Educates' own one. This is
-because it would otherwise take the light value.
+When you change the light value of a colour in a theme with both modes, and a
+stylesheet has no dark value for it, dark mode is given one there too. This is
+because it would otherwise take the light value. The dark value is the one
+another stylesheet of the theme has, or else Educates' own.
 
 To take a token out of the theme, select "Back to Educates' own". To take back
 what you did in the tuner, select "Undo" beside a value, or discard every change
@@ -467,10 +468,52 @@ only or dark only. Only the modes it offers are previewed. When the stylesheets
 of the theme don't declare the same modes, none is selected and the tuner says
 what each declares.
 
-Be aware that the tuner doesn't write to the files of the theme. Your changes
-are kept in the web browser, for that theme and port, so they are still there
-after you reload the page or restart the tuner. When you edit the files
-yourself, select "Reload the previews" to see them, with your changes on top.
+Your changes are kept in the web browser, for that theme and port, so they are
+still there after you reload the page or restart the tuner. They aren't in the
+files of the theme until you save them. When you edit the files yourself, select
+"Reload the previews" to see them, with your changes on top.
+
+Saving your changes
+-------------------
+
+To write your changes to the files of the theme, select "Save to the Theme" at
+the end of the editor. The tuner first shows a diff of each file against what is
+on disk, and writes nothing. When you select "Write this to the files", it
+writes that diff and shows the previews again from the files.
+
+The tuner only writes the three stylesheets of the theme. A role token is saved
+in all three, a component token in those of the workshop dashboard and the
+workshop instructions, and a terminal token in that of the workshop dashboard.
+The modes the theme offers are saved in all three. A stylesheet that is missing
+is created when it is needed.
+
+The light value is saved in the rule for `:root` or `html`, and the dark value
+in the one for `[data-bs-theme="dark"]`. A stylesheet with no such rule is given
+one after its imports. The triplet of an accent is saved beside it. A token that
+goes back to Educates' own is taken out, with its triplet. It is only written
+out where the page would otherwise get another value, such as from a stylesheet
+the theme imports. Everything else in a file stays as it is, byte for byte,
+including its comments and line ends.
+
+A token that is set in any other rule, such as one on `.card`,
+`[data-bs-theme="light"]` or inside `@media`, is left alone there. When that
+rule can keep the value you save from showing, the tuner says so above the diff,
+with the file, the line and the rule. It also says when a value is saved for
+something else than the page, as it is in a rule on `:root, .card`, and when
+Bootstrap's triplet can't follow an accent.
+
+The tuner refuses to save, and gives the reason, when:
+
+* A stylesheet has changed on disk since the diff was made. This includes one
+  that the theme imports from its own directory. Select "Show a new diff" to
+  compare your changes with the files as they are now.
+* A stylesheet it has to write is a symbolic link, is read-only or is in UTF-16.
+* The theme passes the `check` command, and wouldn't with your changes.
+
+No file is written then, and your changes are kept. All of the files are looked
+at before the first one is written, and each is replaced in one step with the
+permissions it had. Be aware that the disk can still fail between two files. The
+tuner then names those it wrote, and a new diff shows what is left.
 
 Checking a theme
 ----------------
@@ -685,7 +728,8 @@ Adding a preview
 The tuner is in `tuner/`, where `server.ts` serves its page, the previews and
 what they load. The page itself is in `tuner/page/`. What it changes in a
 preview is worked out in `tuner/values.ts`, which uses nothing of Node.js, so
-that a page and a server can share it.
+that the page and the server can share it. What a save writes to the files is
+worked out from it too, in `tuner/saving/`.
 
 Each kind of preview is a module in `tuner/previews/`, listed in
 `tuner/previews.ts`. It says which page of Educates it shows, the tools it needs

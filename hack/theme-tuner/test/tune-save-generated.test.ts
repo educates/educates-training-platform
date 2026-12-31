@@ -59,7 +59,10 @@ async function saveOne(tuner: Tuner, directory: string, theme: GeneratedTheme, p
   for (const [name, css] of Object.entries(files)) await writeFile(join(directory, name), css);
 
   const answer = await askForDiff(tuner, changes);
-  if (isBroken && answer.status === 409) return false;
+  if (isBroken && answer.status === 409) {
+    assert.match(answer.text, /workshop-dashboard\.css.* has no end\. Close it first\./);
+    return false;
+  }
   assert.equal(answer.status, 200, answer.text);
   const diff = JSON.parse(answer.text) as Awaited<ReturnType<typeof diffOf>>;
   const shown = { ...files };
@@ -74,7 +77,9 @@ async function saveOne(tuner: Tuner, directory: string, theme: GeneratedTheme, p
     if (stylesheets.includes(name)) requireRestKept(files[name] ?? "", after[name], name, changes);
     else assert.equal(after[name], files[name], `${name} changed`);
   }
-  if (!isBroken) requireShown(files, after, changes, diff.notes, pages);
+  requireShown(files, after, changes, diff.notes, pages);
+  const unread = diff.notes.filter((note) => /--educates-terminal-\S+ is \S.* resolves to/.test(note));
+  assert.deepEqual(unread, [], "a terminal colour which a browser reads is said to be none");
   return true;
 }
 
@@ -107,10 +112,13 @@ function namesOf({ modes, tokens: changed = {} }: Changes): string[] {
   return [...(modes ? [modesProperty] : []), ...Object.keys(changed).flatMap((name) => [name, tokens[name].triplet ?? name])];
 }
 
+// The rules which a save makes.
+const madeRules = [":root", '[data-bs-theme="dark"]', ':root[data-bs-theme="dark"]'];
+
 // The parts without the rules for a mode's values which hold nothing.
 function withoutEmptyRules(parts: Part[]): { parts: Part[]; empty: number } {
   const isEmpty = ({ kind, text }: Part, index: number) =>
-    kind === "open" && parts[index + 1]?.kind === "close" && [":root", '[data-bs-theme="dark"]'].includes(text);
+    kind === "open" && parts[index + 1]?.kind === "close" && madeRules.includes(text);
   const empty = parts.filter(isEmpty).length;
   return { parts: parts.filter((part, index) => !isEmpty(part, index) && !(index > 0 && isEmpty(parts[index - 1], index - 1))), empty };
 }
@@ -143,7 +151,7 @@ function requireShown(before: Files, after: Files, changes: Changes, notes: stri
     assert.deepEqual(offered, changes.modes ?? modesOf(old), `${file} offers other modes`);
     for (const mode of offered) {
       for (const [name, { files, triplet }] of Object.entries(tokens)) {
-        const has = shownIn(made, name, own, mode).value;
+        const { value: has, within: hasFrom } = shownIn(made, name, own, mode);
         const where = `${name} in ${mode} mode in ${file}`;
         // A Theme for dark mode alone has the light value there, unless it has a
         // dark one.
@@ -156,6 +164,11 @@ function requireShown(before: Files, after: Files, changes: Changes, notes: stri
           const isLeftAlone = within !== undefined && modeOfRule(within) === undefined;
           const isBoundToLight = mode === "dark" && (change.light !== undefined || (changes.modes && !isLeftAlone));
           if (!isBoundToLight) assert.equal(has, had, `the value of ${where} changed`);
+          // Dark mode has a value of its own beside the light one of a colour.
+          const isOfLight = hasFrom !== undefined && modeOfRule(hasFrom) === "light" && offered.length === 2;
+          if (isBoundToLight && isOfLight && isColor(name) && files.includes(file) && has !== had) {
+            hidden.add(`${name} ${mode} ${file}: ${has}, the light value`);
+          }
           continue;
         }
         const wanted = value ?? [own, ...Object.values(pages).map(({ own }) => own)].find((own) => own[mode][name])?.[mode][name].value;
@@ -170,7 +183,12 @@ function requireShown(before: Files, after: Files, changes: Changes, notes: stri
     const asked = Object.entries(changed).find(([token]) => token === name || tokens[token].triplet === name)?.[1];
     const isSaved = asked?.[mode as Mode] !== undefined || (mode === "dark" && (asked?.light !== undefined || changes.modes));
     assert.ok(!mode || isSaved, `a note speaks of ${name} in ${mode} mode, which wasn't saved`);
+    const isShown = changed[name]?.[mode as Mode] !== undefined && ![...hidden].some((what) => what.startsWith(`${name} ${mode} `));
+    assert.ok(!isShown, `the pages show ${name} in ${mode} mode, and a note says they don't`);
   }
+  // No rule here outweighs one for `:root[data-bs-theme="dark"]`.
+  const outweighed = notes.filter((note) => note.includes("counts for more"));
+  assert.deepEqual(outweighed, [], "a note gives a reason which isn't so");
   for (const what of hidden) {
     const [name, mode] = what.split(" ");
     const isSaid = notes.some((note) => note.startsWith(`The value saved for ${name} won't show in ${mode} mode`));

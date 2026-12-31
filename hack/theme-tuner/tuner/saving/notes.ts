@@ -5,6 +5,7 @@ import { isRootRule, isUnsetting, rootDeclarations, unreadDeclarations } from ".
 import { modeOf, type Mode } from "../../lib/color-modes.ts";
 import type { Declaration, Rule } from "../../lib/stylesheet.ts";
 import { pageDeclarations, type Theme } from "../../lib/theme.ts";
+import { asSaved } from "../values.ts";
 
 // A property which is saved, and what the page is to have for it in each mode it
 // is saved for, undefined for nothing.
@@ -28,8 +29,9 @@ export function notesOn(
     const named = all.filter((declaration) => declaration.name === name);
     const hiding = (Object.keys(wanted) as Mode[]).flatMap((mode) => {
       const taken = rootDeclarations(named, mode).get(name);
-      if (!taken || styles.includes(taken) || isEdited(taken, file)) return [];
-      if ((isUnsetting(taken.value) ? undefined : taken.value) === wanted[mode]) return [];
+      if (!taken || styles.includes(taken) || (isEdited(taken, file) && modeOf(taken.rule) === mode)) return [];
+      const value = isUnsetting(taken.value) ? undefined : asSaved(taken.value);
+      if (value === (wanted[mode] && asSaved(wanted[mode]))) return [];
       return [`The value saved for ${name} won't show in ${mode} mode, since ${placeOf(taken)}`];
     });
     const elsewhere = unreadDeclarations(own)
@@ -39,8 +41,12 @@ export function notesOn(
   });
 
   function placeOf(declaration: Declaration): string {
-    const { line, value, rule } = asBefore(declaration, before, after);
-    return `${declaration.file}:${line} sets it to ${value} under ${whereOf(rule)}, which the tuner leaves alone.`;
+    const { file: place, value, rule } = declaration;
+    const line = lineBefore(declaration, before, after);
+    // Of the rules which a save writes to, one for light mode can name dark mode
+    // too, by a selector which none for dark mode alone outweighs.
+    const reason = isEdited(declaration, file) ? "counts for more than a rule for dark mode" : "the tuner leaves alone";
+    return `${place}:${line} sets it to ${value} under ${whereOf(rule)}, which ${reason}.`;
   }
 }
 
@@ -71,11 +77,15 @@ function isEdited(declaration: Declaration, file: string): boolean {
   return declaration.file === file && modeOf(declaration.rule) !== undefined;
 }
 
-// A declaration which a save left alone, as it stands in the file before the
-// save, where it can be on another line.
-function asBefore(declaration: Declaration, before: Theme, after: Theme): Declaration {
-  const leftAlone = (theme: Theme) =>
-    theme.stylesheets.get(declaration.file)?.declarations.filter(({ rule }) => modeOf(rule) === undefined) ?? [];
-  const index = leftAlone(after).findIndex(({ start }) => start === declaration.start);
-  return leftAlone(before)[index] ?? declaration;
+// The line of a declaration in the file as it is before the save, or that of its
+// rule when the save adds it there. Before a rule which can keep a value from
+// showing, a save adds none with the same selectors.
+function lineBefore({ file, name, line, start, rule }: Declaration, before: Theme, after: Theme): number {
+  const rules = ({ stylesheets }: Theme) =>
+    stylesheets.get(file)?.rules.filter((other) => whereOf(other) === whereOf(rule)) ?? [];
+  const was = rules(before)[rules(after).findIndex((other) => other.start === rule.start)];
+  const named = ({ stylesheets }: Theme, { start }: Rule) =>
+    stylesheets.get(file)!.declarations.filter((other) => other.rule.start === start && other.name === name);
+  if (!was) return line;
+  return (named(before, was)[named(after, rule).findIndex((other) => other.start === start)] ?? was).line;
 }

@@ -58,6 +58,8 @@ export const channelsOf: Record<string, string> = {
   "#FFF": "255, 255, 255",
   teal: "0, 128, 128",
   "rgb(1 2 3)": "1, 2, 3",
+  // `others` can set the property, to teal too or to no value.
+  "var(--loop, teal)": "0, 128, 128",
 };
 
 // A colour which isn't the same in both modes, that of a token which no Theme
@@ -66,7 +68,7 @@ export const reference = "var(--educates-color-ink)";
 
 const values: Record<GeneratedToken["holds"], string[]> = {
   color: [...Object.keys(channelsOf), reference, "lab(40% 56.6 39)", "color-mix(in srgb, var(--educates-color-ink) 20%, black)"],
-  "terminal color": ["#dc322f", "#FDF6E3", "rgba(9, 105, 218, 0.2)", "rgb(1, 2, 3)"],
+  "terminal color": ["#dc322f", "#FDF6E3", "rgba(9, 105, 218, 0.2)", "rgb(1, 2, 3)", "var(--loop, teal)", "var(--loop-too, var(--loop, teal))"],
   font: ["system-ui", '"Open Sans", sans-serif', "'A } b; {', serif", '"x /* y */ z"', '"it\\"s", serif', "Ünica"],
   radius: ["0", "4px", "calc(1px + (2px * 3))"],
   size: ["14px", "13.5px"],
@@ -102,14 +104,15 @@ export function generatedTheme(random: Random): GeneratedTheme {
   if (random.chance(0.3) && files[dashboard]) files[instructions] = files[portal] = files[dashboard];
   const imported = ["tokens.css", "fonts.css"].filter((name) => Object.values(files).some((css) => css.includes(name)));
   for (const name of imported) files[name] = stylesheet(random).replace(/@import[^;]*;/g, "");
-  const isBroken = random.chance(0.06) && files[dashboard] !== undefined;
+  const isBroken = random.chance(0.15) && files[dashboard] !== undefined;
   if (isBroken) files[dashboard] = broken(random, files[dashboard]);
   return { files, changes: generatedChanges(random), isBroken };
 }
 
 function broken(random: Random, css: string): string {
   const cut = css.slice(0, random.below(css.length));
-  return random.of([cut, `${css}}`, `${css}/* open`, `${css}.z { color: red`, `}${css}`, `${css} "`]);
+  const unclosed = css.slice(0, css.lastIndexOf("}"));
+  return random.of([cut, cut, cut, unclosed, unclosed, `${css}}`, `${css}/* open`, `${css}.z { color: red`, `}${css}`, `${css} "`]);
 }
 
 function generatedChanges(random: Random): Changes {
@@ -136,6 +139,7 @@ const remarks = [
 const others = [
   "color: red", 'content: "}"', "--mine: 1px", "--mine: {a: b; c: d}", '--mine: "} :root {"', "--mine: [a;b]", "--mine:",
   '--mine: "a \\\n} c"', "--mine: 'a \\\n b'", "--mine: \\7d x", "--mine: a\\;b", "--Mine: X", "--educates-color-accentuate: 1",
+  "--loop: var(--loop)", "--loop: var(--loop-too, teal)", "--loop-too: var(--loop, teal)",
   "background: url( 'a}b' )", "background: url(data:image/png;base64,AA==)", 'font: 12px/1.5 "A;B", serif',
 ];
 
@@ -175,7 +179,7 @@ function stylesheet(random: Random): string {
   }
 
   function lightSelectors(): string {
-    return random.of([":root", ":root", ":root", ":root", ":root, .card", ".card,:root", ":root,html", ":root /* r */", ':root, [data-bs-theme="dark"]']);
+    return random.of([":root", ":root", ":root", ":root", ":root, .card", ".card,:root", ":root,html", ":root /* r */", ':root, [data-bs-theme="dark"]', ":root, html:root", ':root, :root[data-bs-theme="dark"]']);
   }
 
   function modesRule(modes: string): string {

@@ -38,19 +38,37 @@ test("the line a note gives is that of the file as it is before the save", async
   assert.match(diff.notes[0], /workshop-dashboard\.css:2 sets it to olive/);
 });
 
-test("an imported value which wins over that for the page is named", async (t) => {
-  const { diff, after } = await save(
-    t,
-    {
-      [dashboard]: '@import url("tokens.css");\n',
-      "tokens.css": `html[data-bs-theme="dark"] {\n  ${red}: navy !important;\n}\n`,
-    },
-    { modes: ["light", "dark"], tokens: { [red]: { light: "#dc322f", dark: "#ff8080" } } },
-  );
-  assert.match(after[dashboard], new RegExp(`\\[data-bs-theme="dark"\\] \\{\n {2}${red}: #ff8080 !important;`));
-  assert.deepEqual(diff.notes, [
-    `The value saved for ${red} won't show in dark mode, since tokens.css:2 sets it to navy under html[data-bs-theme="dark"], which the tuner leaves alone.`,
+test("an imported value is outweighed where a rule for the page can, and named where none can", async (t) => {
+  const saved = (selector: string) =>
+    save(
+      t,
+      {
+        [dashboard]: '@import url("tokens.css");\n',
+        "tokens.css": `${selector} {\n  ${red}: navy !important;\n}\n`,
+      },
+      { modes: ["light", "dark"], tokens: { [red]: { light: "#dc322f", dark: "#ff8080" } } },
+    );
+  const outweighed = await saved('html[data-bs-theme="dark"]');
+  assert.match(outweighed.after[dashboard], new RegExp(`\\n:root\\[data-bs-theme="dark"\\] \\{\n {2}${red}: #ff8080 !important;`));
+  assert.deepEqual(outweighed.diff.notes, []);
+
+  const named = await saved('html:root[data-bs-theme="dark"]');
+  assert.match(named.after[dashboard], new RegExp(`\\n\\[data-bs-theme="dark"\\] \\{\n {2}${red}: #ff8080;`));
+  assert.deepEqual(named.diff.notes, [
+    `The value saved for ${red} won't show in dark mode, since tokens.css:2 sets it to navy under html:root[data-bs-theme="dark"], which the tuner leaves alone.`,
   ]);
+});
+
+test("a rule for light mode which outweighs every one for dark mode is named", async (t) => {
+  const selectors = ':root, html:root[data-bs-theme="dark"]';
+  const before = `/* Ours. */\n${selectors} {\n  --educates-color-modes: light dark;\n  ${red}: teal;\n}\n`;
+  const note = `The value saved for ${red} won't show in dark mode, since ${dashboard}:4 sets it to`;
+  const counts = `under ${selectors}, which counts for more than a rule for dark mode.`;
+  const dark = await save(t, { [dashboard]: before }, { tokens: { [red]: { dark: "#ff8080" } } });
+  assert.deepEqual(dark.diff.notes, [`${note} teal ${counts}`]);
+  // It is the light value which is saved then.
+  const light = await save(t, { [dashboard]: before }, change);
+  assert.deepEqual(light.diff.notes, [`${note} #dc322f ${counts}`]);
 });
 
 test("a rule which a save edits for the page is named when it is for something else too", async (t) => {

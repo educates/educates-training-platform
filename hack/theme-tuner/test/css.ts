@@ -61,11 +61,18 @@ export function partsOf(css: string): Part[] {
 
   function addDeclaration(within: string[], start: number, end: number, name: string): void {
     const from = blankEnd(css, start + name.length) + 1;
-    const [, value, important] = /^([^]*?)(! ?important)?$/i.exec(plain(css.slice(from, end)))!;
+    const written = plain(css.slice(from, end));
+    // It is part of the value inside a bracket, such as one which isn't closed.
+    const mark = stopFrom(written, 0, "!");
+    const important = /^! ?important$/i.test(written.slice(mark));
     let last = from;
     for (let at = from; at < end; at = pieceEnd(css, at)) if (blankEnd(css, at) === at) last = pieceEnd(css, at);
     if (css[end] === ";") last = end;
-    add("declaration", within, start, last, { name, value: value.trim(), important: important !== undefined });
+    add("declaration", within, start, last, {
+      name,
+      value: (important ? written.slice(0, mark) : written).trim(),
+      important,
+    });
     for (let at = last; at < end; at = pieceEnd(css, at)) {
       if (css.startsWith("/*", at)) add("comment", within, at, pieceEnd(css, at));
     }

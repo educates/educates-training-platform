@@ -148,6 +148,11 @@ const cases: Record<string, { before: string; changes: Changes; after: string }>
     changes: { tokens: { [red]: { light: "#dc322f", dark: "#ff8080" } } },
     after: `:root {\n  --educates-color-modes: light dark;\n  ${red}: #dc322f;\n\n  &[data-bs-theme="dark"] {\n    ${red}: #ff8080;\n  }\n}\n`,
   },
+  "a dark value outweighs that of a rule for light mode which names dark mode too": {
+    before: `:root, :root[data-bs-theme="dark"] {\n  --educates-color-modes: light dark;\n  ${red}: teal;\n}\n\n[data-bs-theme="dark"] {\n  ${red}: navy;\n}\n`,
+    changes: dark("#dc322f"),
+    after: `:root, :root[data-bs-theme="dark"] {\n  --educates-color-modes: light dark;\n  ${red}: teal;\n}\n\n:root[data-bs-theme="dark"] {\n  ${red}: #dc322f;\n}\n\n[data-bs-theme="dark"] {\n  ${red}: navy;\n}\n`,
+  },
   "a value set at some times alone is left as it is": {
     before: `:root {\n  --mine: 1px;\n}\n\n@media print {\n  :root {\n    ${red}: black;\n  }\n}\n`,
     changes: light("#dc322f"),
@@ -220,14 +225,37 @@ test("bytes which aren't UTF-8 are kept", async (t) => {
   assert.deepEqual(await readFile(file), sheet("#dc322f"));
 });
 
-test("a new rule can't be added after a rule which has no end, and that is said", async (t) => {
-  const before = `:root {\n  --educates-color-modes: light dark;\n  ${red}: teal;\n`;
-  const directory = await temporaryDirectory(t, { [dashboard]: before });
-  const answer = await askForDiff(await openTuner(t, directory), light("#dc322f"));
-  assert.equal(answer.status, 409);
-  assert.match(answer.text, /workshop-dashboard\.css.*has no end/);
-  assert.equal(await readFile(join(directory, dashboard), "utf8"), before);
-});
+// Stylesheets which end in the middle of something, where a dark value could be
+// written but wouldn't show.
+const unclosed: Record<string, { before: string; changes: Changes }> = {
+  "after a rule": { before: `:root {\n  --educates-color-modes: light dark;\n  ${red}: teal;\n`, changes: light("#dc322f") },
+  "with the rule for dark mode before it": {
+    before: `[data-bs-theme="dark"] {\n  --mine: 1px;\n}\n:root {\n  --educates-color-modes: light dark;\n  ${red}: teal;\n`,
+    changes: dark("#dc322f"),
+  },
+  "with that very value in the rule for dark mode before it": {
+    before: `[data-bs-theme="dark"] {\n  ${red}: navy;\n}\n:root {\n  --educates-color-modes: light dark;\n  ${red}: teal;\n`,
+    changes: dark("navy"),
+  },
+  "in the middle of a name": {
+    before: `[data-bs-theme="dark"] {\n  --mine: 1px;\n}\n:root {\n  --educates-color-modes: light dark;\n  --educates-terminal-backgrou`,
+    changes: { tokens: { [red]: { light: "teal", dark: "#dc322f" } } },
+  },
+  "in the middle of the dark value itself, beside an important light one": {
+    before: `:root {\n  --educates-color-modes: light dark;\n  ${red}: teal !important;\n}\n[data-bs-theme="dark"] {\n  ${red}: rgb(10, 20, 30`,
+    changes: light("#dc322f"),
+  },
+};
+
+for (const [name, { before, changes }] of Object.entries(unclosed)) {
+  test(`a dark value which can't show, as the stylesheet has no end, is refused: ${name}`, async (t) => {
+    const directory = await temporaryDirectory(t, { [dashboard]: before });
+    const answer = await askForDiff(await openTuner(t, directory), changes);
+    assert.equal(answer.status, 409, answer.text);
+    assert.match(answer.text, /workshop-dashboard\.css.*has no end/);
+    assert.equal(await readFile(join(directory, dashboard), "utf8"), before);
+  });
+}
 
 test("a stylesheet in UTF-16 is refused", async (t) => {
   const directory = await temporaryDirectory(t, { [dashboard]: Buffer.from(`\ufeff:root { ${red}: teal; }\n`, "utf16le") });

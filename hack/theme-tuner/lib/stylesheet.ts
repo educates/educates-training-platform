@@ -217,7 +217,9 @@ export function parseStylesheet(file: string, bytes: Buffer): Stylesheet {
     if (all[first].kind !== "word" || all[colon]?.text !== ":" || colon >= stop) return;
     let valueTo = skipBlankBack(stop, colon + 1);
     const exclamation = skipBlankBack(valueTo - 1, colon + 1) - 1;
-    const important = all[valueTo - 1].text.toLowerCase() === "important" && all[exclamation].text === "!";
+    // Inside a bracket, such as one which isn't closed, it is part of the value.
+    const isMarked = findStop(colon + 1, "!", valueTo) === exclamation;
+    const important = isMarked && all[valueTo - 1].text.toLowerCase() === "important";
     if (important) valueTo = skipBlankBack(exclamation, colon + 1);
     const valueFrom = Math.min(skipBlank(colon + 1), valueTo);
     const name = decode(all[first].text);

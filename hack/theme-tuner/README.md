@@ -508,12 +508,18 @@ the page would otherwise get another value, such as from a stylesheet the theme
 imports. Everything else in a file stays as it is, byte for byte, including its
 comments and line ends.
 
+A rule for `:root` can name dark mode too, such as one for
+`:root, :root[data-bs-theme="dark"]`. It then takes precedence over the rule for
+dark mode, so your dark value is saved in a new one after it, for
+`:root[data-bs-theme="dark"]`.
+
 A token that is set in any other rule, such as one on `html`, `.card`,
 `[data-bs-theme="light"]` or inside `@media`, is left alone there. When that
 rule can keep the value you save from showing, the tuner says so above the diff,
-with the file, the line and the rule. It also says when a value is saved for
-something else than the page, as it is in a rule on `:root, .card`, and when
-Bootstrap's triplet can't follow an accent.
+with the file, the line and the rule. It says the same of a rule for `:root`
+when even the new rule for dark mode doesn't take precedence over it. It also
+says when a value is saved for something else than the page, as it is in a rule
+on `:root, .card`, and when Bootstrap's triplet can't follow an accent.
 
 The tuner refuses to save, and gives the reason, when:
 
@@ -523,6 +529,8 @@ The tuner refuses to save, and gives the reason, when:
 * The directory of the theme was moved while the tuner was open, or a symbolic
   link took its place.
 * A stylesheet it has to write is a symbolic link, is read-only or is in UTF-16.
+* A value needs a new rule to show, and the last rule, comment or text of the
+  stylesheet has no end, such as one that lacks its last `}`. Close it first.
 * The theme passes the `check` command, and wouldn't with your changes.
 
 No file is written then, and your changes are kept. All of the files are looked
@@ -729,7 +737,8 @@ a warning and 3.70:1 in a danger. In dark mode they are for the black of the
 terminals at 3.00:1 and the labels in the body of a clickable action at 4.15:1.
 
 The colours are resolved as a web browser does. A `var()` takes the value the
-page has for that property, a `color-mix()` in `srgb` is mixed, and a
+page has for that property, or its fallback when the property has none. One
+that refers back to itself has none. A `color-mix()` in `srgb` is mixed, and a
 transparent colour is laid over what is under it. The accent and the strong
 accent follow Bootstrap's `--bs-primary-rgb` and `--bs-link-color-rgb`, whether
 the theme sets them or not.

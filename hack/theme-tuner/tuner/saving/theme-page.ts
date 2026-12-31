@@ -77,24 +77,28 @@ export class ThemePage {
     const otherTaken = this.#taken(name, other);
 
     const before = this.#sheet;
-    let best: { sheet: Stylesheet; rank: number } | undefined;
+    let best = { sheet: before, rank: 0 };
+    let last = before;
     for (const sheet of this.#attempts(name, mode, value, isGiven && taken.important, after)) {
+      last = sheet;
       this.#replace(sheet);
       const own = this.#own(sheet, name, mode).filter((declaration) => declaration.value === value);
       const isTaken = own.includes(this.#taken(name, mode)!);
       // Both modes can have had the one value until now.
       const isApart = otherTaken === taken || this.#taken(name, other)?.value === otherTaken?.value;
       const rank = own.length === 0 ? 0 : isTaken ? (isApart ? 3 : 2) : 1;
-      if (rank > (best?.rank ?? 0)) best = { sheet, rank };
+      if (rank > best.rank) best = { sheet, rank };
       if (rank === 3) break;
     }
-    this.#replace(before);
-    if (!best) {
+    this.#replace(best.sheet);
+    // The last attempt adds a rule of its own, and only in a stylesheet without an
+    // end is that read as something else.
+    const isAdded = this.#own(last, name, mode).length > this.#own(before, name, mode).length;
+    if (best.rank < 2 && !isAdded) {
       throw new Refused(
         `${name} can't be added to ${this.file}, since the last rule, comment or text in it has no end. Close it first.`,
       );
     }
-    this.#replace(best.sheet);
   }
 
   *#attempts(name: string, mode: Mode, value: string, important: boolean, after?: string): Generator<Stylesheet> {
@@ -116,6 +120,9 @@ export class ThemePage {
     }
     const lightRules = sheet.rules.filter((rule) => modeOf(rule) === "light");
     yield withRule(sheet, mode, added, lightRules);
+    // A rule for light mode can name dark mode too, as `:root,
+    // :root[data-bs-theme="dark"]` does, which counts for more than the last one.
+    if (mode === "dark") yield withRule(sheet, mode, added, lightRules, ':root[data-bs-theme="dark"]');
   }
 
   // The stylesheet's own declarations of a property in the rules for a mode.

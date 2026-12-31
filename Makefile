@@ -291,7 +291,7 @@ ci-secrets-manager: ## CI parity for the secrets-manager (secrets-manager-ci.yam
 	$(MAKE) -C secrets-manager test
 	$(MAKE) -C secrets-manager lint
 
-ci-workshop-gateway: test-workshop-gateway ## CI parity for the workshop gateway (workshop-gateway-ci.yaml)
+ci-workshop-gateway: test-workshop-gateway test-theme-tuner ## CI parity for the workshop gateway (workshop-gateway-ci.yaml)
 
 # =============================================================================
 # Workshop gateway
@@ -325,6 +325,17 @@ test-workshop-gateway: compile-workshop-gateway ## Run the workshop gateway's un
 
 update-training-portal-color-mode: compile-workshop-gateway ## Rebuild the training portal's colour mode bundle from the gateway's sources
 	cp $(TRAINING_PORTAL_COLOR_MODE_BUILD) $(TRAINING_PORTAL_COLOR_MODE_BUNDLE)
+
+# =============================================================================
+# Theme tuner
+# =============================================================================
+# The theme tuner, in hack/theme-tuner/, makes a Theme for the workshop
+# dashboard, the instructions and the training portal. It reads the theme
+# tokens from their sources, so its tests run in ci-workshop-gateway. Node runs
+# its TypeScript as it is.
+
+test-theme-tuner: ## Run the theme tuner's tests
+	node --test "hack/theme-tuner/test/*.test.ts"
 
 # The always-on localhost:5001 registry must exist before images can be
 # pushed to it. The freshly built CLI deploys it (idempotent, no cluster
@@ -485,6 +496,7 @@ help: ## Show available targets
   build-cli build-client-programs client-programs-educates ensure-local-registry \
   stage-renderer-files ci ci-cli ci-operator ci-lookup-service ci-secrets-manager ci-workshop-gateway \
   compile-workshop-gateway test-workshop-gateway update-training-portal-color-mode \
+  test-theme-tuner \
   release-prep \
   build-docker-extension install-docker-extension update-docker-extension \
   restart-training-platform deploy-workshop delete-workshop open-workshop \

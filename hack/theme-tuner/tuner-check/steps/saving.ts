@@ -70,6 +70,10 @@ async function refuse({ tuner, theme }: Given): Promise<void> {
   if (!css.startsWith("/* By hand. */\n") || !css.includes(accentIs)) {
     throw new Error("workshop-instructions.css doesn't have both the edit made by hand and the change after a second save");
   }
+  // The page loads the previews again once it says that it has saved, and
+  // leaving in the middle of that would count as failed requests.
+  await previewsHave(tuner, accent, { light: "#0a7a5a", dark: shared.dark[accent] });
+  await tuner.settled();
 }
 
 // Waits until the dialog shows a diff which takes lines out of a file and puts

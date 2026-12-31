@@ -7,7 +7,7 @@ import { isTerminalColor, isTerminalFontSize, terminalDefaults } from "../../lib
 import type { CatalogueToken, Place } from "../catalogue.ts";
 import { changeFor, givenValue, offeredModes } from "../values.ts";
 import { hexOf, textOf, type Colors, type Resolved } from "./colors.ts";
-import { element } from "./elements.ts";
+import { element, setChildren } from "./elements.ts";
 import { readMix } from "./mix.ts";
 import type { State } from "./state.ts";
 
@@ -36,10 +36,7 @@ export function tokenEditor(state: State, colors: Colors, token: CatalogueToken)
     for (const mode of modes) {
       if (!editors.has(mode)) editors.set(mode, valueEditor(state, colors, token, mode));
     }
-    for (const [mode, editor] of editors) {
-      if (!modes.includes(mode)) editor.element.remove();
-    }
-    made.append(...modes.map((mode) => editors.get(mode)!.element), elsewhere);
+    setChildren(made, [name, ...modes.map((mode) => editors.get(mode)!.element), elsewhere]);
     for (const mode of modes) editors.get(mode)!.update();
     const change = state.changes.tokens[token.name];
     made.classList.toggle("changed", change !== undefined);

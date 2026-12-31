@@ -3,7 +3,7 @@
 import { colorModesProperty, type Mode } from "../../lib/color-modes.ts";
 import type { Page } from "../../lib/components.ts";
 import { offeredModes } from "../values.ts";
-import { byId, element } from "./elements.ts";
+import { byId, element, setChildren } from "./elements.ts";
 import type { State } from "./state.ts";
 
 export function showChanges(state: State): void {
@@ -13,6 +13,8 @@ export function showChanges(state: State): void {
   };
   const switches = [...document.querySelectorAll<HTMLInputElement>("#modes input")];
   for (const input of switches) input.onchange = () => state.changeModes(input.value.split(" ") as Mode[]);
+  // The items of the list, by what each is a change of.
+  const listed = new Map<string, HTMLElement>();
   state.listen(update);
   update();
 
@@ -20,24 +22,33 @@ export function showChanges(state: State): void {
     showModes();
     const { modes, tokens } = state.changes;
     const items = [
-      ...(modes ? [change(`${colorModesProperty}: ${modes.join(" ")}`, () => state.changeModes(undefined))] : []),
+      ...(modes
+        ? [change(colorModesProperty, `${colorModesProperty}: ${modes.join(" ")}`, () => state.changeModes(undefined))]
+        : []),
       ...Object.entries(tokens).flatMap(([name, values]) =>
         (Object.entries(values) as [Mode, string | null][]).map(([mode, value]) => {
-          const token = state.token(name);
-          const text = `${name}, ${mode}: ${value ?? "Educates' own"}`;
-          return change(text, () => token && state.change(token, mode, undefined));
+          const what = `${name}, ${mode}`;
+          return change(what, `${what}: ${value ?? "Educates' own"}`, () => {
+            const token = state.token(name);
+            if (token) state.change(token, mode, undefined);
+          });
         }),
       ),
     ];
-    byId("changes").replaceChildren(...items);
+    setChildren(byId("changes"), items);
     byId("changes-title").textContent = items.length === 1 ? "1 change" : `${items.length || "No"} changes`;
     byId("discard").hidden = items.length === 0;
   }
 
-  function change(text: string, undone: () => void): HTMLElement {
-    const undo = element("button", { textContent: "Undo", ariaLabel: `Undo ${text}` });
-    undo.onclick = undone;
-    return element("li", {}, element("code", { textContent: text }), " ", undo);
+  function change(what: string, text: string, undone: () => void): HTMLElement {
+    let item = listed.get(what);
+    if (!item) {
+      item = element("li", {}, element("code"), " ", element("button", { textContent: "Undo", onclick: undone }));
+      listed.set(what, item);
+    }
+    item.querySelector("code")!.textContent = text;
+    item.querySelector("button")!.ariaLabel = `Undo ${text}`;
+    return item;
   }
 
   // Shows the modes every page of the Theme offers, or how they differ.

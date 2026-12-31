@@ -326,6 +326,12 @@ install the packages of the workshop gateway from its lock file. It will then
 print the address of the tuner, `http://127.0.0.1:8766/`, which you can open in
 a web browser. The tuner runs until you stop it with Ctrl+C.
 
+The preview of the workshop instructions also needs two tools, which render its
+pages as a workshop session does. They are Hugo, which you can install as
+https://gohugo.io/installation/ describes, and ytt, which you can install as
+https://carvel.dev/ytt/docs/latest/install/ describes. When a tool is missing,
+the tuner names it and doesn't start.
+
 Every preview is open by default. If you want to open only some of them, you can
 name them in `PREVIEWS`, separated by spaces, such as `PREVIEWS="dashboard"`.
 A tool that only the other previews need can then be missing.
@@ -345,7 +351,8 @@ hack/theme-tuner/theme-tuner.ts tune <directory>
 Its options are:
 
 * `--preview <name>` - A preview to open. You can give it more than once. By
-  default, every preview is open. There is one, `dashboard`.
+  default, every preview is open. They are `dashboard`, the workshop dashboard,
+  and `instructions`, the workshop instructions.
 * `--port <port>` - The port to listen on, or 0 for any free one. By default, it
   is 8766.
 * `--checkout <dir>` - Take the pages and the theme tokens from another checkout
@@ -353,16 +360,36 @@ Its options are:
   they come from the checkout the tool is in. The packages of the workshop
   gateway have to be installed in it.
 
-The tuner previews the workshop dashboard, in a frame for each mode the theme
-offers, light beside dark. The page is the one the workshop gateway serves,
-with the stylesheet, the HTML, the fonts and the images of the theme on it, and
-example data in place of a workshop session. You can have it show its menu, its
-dialogs and its startup cover, which a workshop user sees only at times.
+Each preview has a frame for each mode the theme offers, light beside dark. The
+pages are those of a workshop session, with the stylesheet, the HTML, the
+scripts, the fonts and the images of the theme on them, and example data in
+place of the session.
+
+The preview of the workshop dashboard is the page the workshop gateway serves.
+You can have it show its menu, its dialogs and its startup cover, which a
+workshop user sees only at times. Its panel has the workshop instructions when
+that preview is open too, and is otherwise blank.
 
 The terminals are drawn by the terminal emulator that a workshop session uses.
 They show the sixteen colours as text and as background, and take each colour
 as they would in a session. A value they can't read counts as unset, so they
 keep their own colour.
+
+The preview of the workshop instructions is a page with everything a theme
+colours, such as clickable actions, code blocks and admonitions. It shows a
+clickable action before it is run, while it runs and once it has succeeded or
+failed. You can have it show its table of contents and the title of the page in
+its bar. Note that the button to continue is dimmed until you scroll to the end
+of the page, as it is in a session.
+
+The pages which follow it are those of the `dashboard-styling` workshop in
+`hack/harnesses/session-acceptance/fixtures/`. To go to them, turn off "A click
+in a preview selects its component" and use the button to continue or the table
+of contents. Nothing is run when you click on an action.
+
+The workshop instructions are rendered with the configuration and the Hugo theme
+that a workshop session uses. If you change `workshop-instructions.html` in the
+theme, select "Reload the previews" to have them rendered again.
 
 Note that what the tuner serves is there for your own web browser alone. It
 listens on the loopback address, and refuses a request which comes through
@@ -598,7 +625,9 @@ browser nor a network other than the loopback address, and
 The tests open the tuner with the preview of the dashboard alone, so that they
 need no other tool. A test of a preview that needs one should open that preview
 by name, and be skipped with the reason where the tool is missing. This is
-because the CI job installs none of them.
+because the CI job installs none of them. The tests of the workshop instructions
+are skipped where Hugo or ytt is missing, so care should be taken to run them
+with both installed when you change that preview.
 
 The web sites that `brand` is tested on are in `test/fixtures/sites/`, and are
 served from the loopback address. The companies and their fonts are made up.
@@ -644,6 +673,11 @@ The tuner adds a script to each page, `tuner/previews/frame.ts`, which sets the
 changed tokens and outlines the selected component. A preview whose own script
 has to follow a change, as the terminals do, can listen for the event named in
 `tuner/previews/messages.ts`.
+
+The page with everything a theme colours in the workshop instructions is
+`tuner/previews/instructions-tour.md`. When you add a component of the workshop
+instructions to the component map, add an element it finds to that page too, so
+that the component can be seen in the tuner.
 
 Note that the packages come from the workshop gateway, and the tool has no
 `package.json` of its own. To try a change in the page or in a preview, restart

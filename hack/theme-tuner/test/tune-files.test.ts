@@ -15,7 +15,7 @@ test("each file of the Theme is served, with its type, where a session and the p
   const contents = Object.fromEntries(Object.entries(files).map(([name, [content]]) => [name, content]));
   const tuner = await openTuner(t, await temporaryDirectory(t, contents));
   for (const [name, [content, type]] of Object.entries(files)) {
-    for (const at of ["/static/theme/", "/static/workshops/theme/"]) {
+    for (const at of ["/static/theme/", "/workshop/content/static/theme/", "/static/workshops/theme/"]) {
       const answer = await tuner.ask(at + encodeURIComponent(name));
       assert.equal(answer.status, 200, name);
       assert.match(answer.headers["content-type"]!, type);

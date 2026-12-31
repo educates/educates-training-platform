@@ -1,5 +1,6 @@
 // `check <directory>`: says whether a Theme is sound, and names the file and
-// line of each mistake which breaks it.
+// line of each mistake which breaks it. It also warns about text which is hard
+// to read on its background.
 
 import { stat } from "node:fs/promises";
 import { join } from "node:path";
@@ -14,15 +15,16 @@ import { warningsIn, type Warning } from "../lib/warnings.ts";
 export const usage = `Usage: theme-tuner.ts check [options] <directory>
 
 Checks the Theme whose files are in <directory> for the mistakes that break
-it, and prints each one with its file and line.
+it, and prints each one with its file and line. It also warns about each text
+with less than 4.5:1 contrast on its background, in each mode the Theme offers.
 
 Options:
   --json              Print the findings as JSON.
-  --checkout <dir>    The Educates checkout to read the theme tokens from. By
-                      default, the one this tool is in.
+  --checkout <dir>    The Educates checkout to read the theme tokens and their
+                      values from. By default, the one this tool is in.
 
-Exit status: 0 when the Theme is sound, 1 when it has a mistake, 2 when the
-command line is misused.
+Exit status: 0 when the Theme is sound, warnings or not, 1 when it has a
+mistake, 2 when the command line is misused.
 `;
 
 export async function run(args: string[]): Promise<number> {

@@ -360,10 +360,12 @@ export const componentGroups: ComponentGroup[] = [
           "--educates-color-accent",
           "--educates-color-background",
           "--educates-color-ink",
+          "--educates-color-ink-muted",
           "--educates-radius-control",
         ],
-        selectors: { instructions: [".form-control"], portal: [".form-control"] },
-        pairs: [inkOnPage],
+        selectors: { instructions: [".form-control"], portal: [".form-control", ".form-text"] },
+        // The help below a field has the muted text's colour.
+        pairs: [inkOnPage, { ...mutedOnPage, page: "portal" }],
       },
       {
         label: "Links",
@@ -397,7 +399,7 @@ export const componentGroups: ComponentGroup[] = [
         tokens: ["--educates-color-ink", "--educates-font-heading", "--educates-color-accent"],
         selectors: {
           instructions: [".page-content h1", ".page-content h2", ".page-content h3", ".page-content h4"],
-          portal: ["h1", "h5"],
+          portal: ["h1", ".card-title"],
         },
         pairs: [
           { text: "--educates-color-ink", background: instructionsPage, page: "instructions" },

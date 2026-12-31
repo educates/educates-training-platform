@@ -89,11 +89,12 @@ export function showPreviews(state: State, listed: ListedPreview[]): (listed: Li
       frames.push({ mode, page, view, box, frame });
       return box;
     });
+    const own = parts.filter((part) => part.view === undefined || part.view === view.path);
     return element(
       "section",
       {},
       element("h2", { textContent: view.label }),
-      element("div", { className: "parts" }, ...parts.map((part) => partSwitch(name, parts, part))),
+      element("div", { className: "parts" }, ...own.map((part) => partSwitch(name, own, part))),
       element("div", { className: "frames" }, ...boxes),
     );
   }

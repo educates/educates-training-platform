@@ -6,10 +6,11 @@ import type { Page } from "../lib/components.ts";
 import { gatewayPackages } from "./gateway-packages.ts";
 import { dashboard } from "./previews/dashboard.ts";
 import { instructions } from "./previews/instructions.ts";
+import { portal } from "./previews/portal.ts";
 import type { Answer } from "./server.ts";
 
 // Every preview there is, in the order the tuner shows them.
-export const previews: Preview[] = [dashboard, instructions];
+export const previews: Preview[] = [dashboard, instructions, portal];
 
 // What the previews are made from.
 export interface Sources {
@@ -70,6 +71,8 @@ export interface Part {
   label: string;
   // Only one of the parts of a group shows at a time.
   group?: string;
+  // The path of the view it is of, when it isn't of all of them.
+  view?: string;
 }
 
 // Refuses to go on while a tool of the tuner's own or of these previews is

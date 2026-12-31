@@ -3,7 +3,7 @@
 
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdir, mkdtemp, readlink, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readlink, rm, rmdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -52,11 +52,9 @@ export async function withTuner<Result>(chrome: string, work: (opened: Opened) =
       try {
         return await work({ browser, address: tuner.address, theme });
       } finally {
-        // Chrome has a socket outside its profile, which it leaves behind when it
-        // has to be killed.
         const socket = await readlink(join(profile, "SingletonSocket")).catch(() => undefined);
         await within(5, browser.close(), "").catch(() => browser.process()?.kill("SIGKILL"));
-        if (socket) await rm(dirname(socket), { recursive: true, force: true });
+        if (socket) await removeSocket(socket);
       }
     } finally {
       await tuner.stop();
@@ -64,6 +62,14 @@ export async function withTuner<Result>(chrome: string, work: (opened: Opened) =
   } finally {
     await rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
+}
+
+// Chrome has a socket in a directory outside its profile, which it leaves behind
+// when it has to be killed. Only what Chrome puts there is removed.
+async function removeSocket(socket: string): Promise<void> {
+  const directory = dirname(socket);
+  for (const name of ["SingletonSocket", "SingletonCookie"]) await rm(join(directory, name), { force: true });
+  await rmdir(directory).catch(() => {});
 }
 
 interface Tuner {

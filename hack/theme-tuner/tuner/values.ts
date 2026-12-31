@@ -81,6 +81,59 @@ export function changedProperties(
   return changed;
 }
 
+// Whether the triplet of a token stays as it is although the changes give the
+// token a value on a page in a mode. That is so for a colour the tool can't read
+// itself, such as lab(), since a triplet is worked out by the tuner's page and
+// its server alike.
+export function leavesTriplet(
+  catalogue: Catalogue,
+  changes: Changes,
+  token: CatalogueToken,
+  page: Page,
+  mode: Mode,
+): boolean {
+  if (!token.triplet || typeof changeFor(catalogue, changes, token, page, mode) !== "string") return false;
+  return !(token.triplet in changedProperties(catalogue, changes, page, mode));
+}
+
+const closers: Record<string, string> = { "(": ")", "[": "]", "{": "}" };
+
+// The comments, strings, unquoted addresses and escapes of a value, each whole,
+// and every other character by itself. The start of one which has no end is a
+// piece by itself too.
+const valuePieces = new RegExp(
+  [
+    String.raw`/\*[^]*?\*/|/\*`,
+    String.raw`"(?:[^"\\\n\r\f]|\\[^])*"`,
+    String.raw`'(?:[^'\\\n\r\f]|\\[^])*'`,
+    String.raw`(?<![\w-])url\(\s*(?!["'\s])(?:(?:[^"'()\\\s]|\\[^\n\r\f])*\s*\))?`,
+    String.raw`\\[^\n\r\f]`,
+    "[^]",
+  ].join("|"),
+  "gi",
+);
+
+// Why a text can't be the value of a custom property, to follow "since", or
+// undefined when it can. Written into a stylesheet, one which can't would end
+// its declaration early, or run on into what follows it. The rule is that of CSS
+// Syntax Module Level 3
+// (https://www.w3.org/TR/css-syntax-3/#typedef-declaration-value).
+export function valueProblem(value: string): string | undefined {
+  if (value.trim() === "") return "it is blank";
+  const open: string[] = [];
+  for (const [piece] of value.matchAll(valuePieces)) {
+    if (Object.hasOwn(closers, piece)) open.push(piece);
+    else if (piece === ")" || piece === "]" || piece === "}") {
+      if (closers[open.pop() ?? ""] !== piece) return `it has a ${piece} with nothing to close`;
+    } else if ((piece === ";" || piece === "!") && open.length === 0) return `a value can't have a ${piece} in it`;
+    else if (piece === '"' || piece === "'") return `it has a ${piece} which isn't closed`;
+    else if (piece === "/*") return "it has a comment which isn't closed";
+    else if (piece === "\\") return "it has a \\ with nothing after it";
+    else if (/^url\([^)]*$/i.test(piece)) return "it has a url() which isn't closed, or needs quotes";
+  }
+  return open.length > 0 ? `it has a ${open.at(-1)} which isn't closed` : undefined;
+}
+
 // The custom properties of a page's root element in a mode, with the changes.
 export function propertiesOf(catalogue: Catalogue, changes: Changes, page: Page, mode: Mode): Properties {
   return propertiesWith(catalogue, changedProperties(catalogue, changes, page, mode), page, mode);

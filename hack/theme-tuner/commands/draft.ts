@@ -1,8 +1,8 @@
 // `draft <directory>`: writes a new Theme from the values chosen for a brand.
 
-import { mkdir, readdir, writeFile } from "node:fs/promises";
+import { access, mkdir, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { readBrandValue, type BrandValues } from "../lib/brand-values.ts";
+import { readBrandFile, readBrandValue, type BrandValues } from "../lib/brand-values.ts";
 import { defaultDashboardTheme, ownCheckout, requireCheckout } from "../lib/checkout.ts";
 import { exitCodes, parseCommandLine, UsageError } from "../lib/command.ts";
 import { draftTheme } from "../lib/draft.ts";
@@ -32,13 +32,17 @@ export async function run(args: string[]): Promise<number> {
       "heading-font": { type: "string" },
       "card-radius": { type: "string" },
       "control-radius": { type: "string" },
+      from: { type: "string" },
       checkout: { type: "string", default: ownCheckout },
     },
   });
   if (positionals.length !== 1) throw new UsageError("give the directory to write one Theme to");
   const [directory] = positionals;
-  const { brandColor, ...others } = brandOptions(values);
-  if (brandColor === undefined) throw new UsageError("give the colour of the brand with --brand-color");
+  const chosen = values.from === undefined ? {} : await readFrom(values.from);
+  const { brandColor, ...others } = { ...chosen, ...brandOptions(values) };
+  if (brandColor === undefined) {
+    throw new UsageError("give the colour of the brand, with --brand-color or as brandColor in the file --from names");
+  }
   await refuseInUse(directory);
   await requireCheckout(values.checkout, defaultDashboardTheme);
   const { files } = draftTheme({ brandColor, ...others }, await readEducatesLook(values.checkout));
@@ -47,6 +51,13 @@ export async function run(args: string[]): Promise<number> {
     await writeFile(join(directory, name), content, { flag: "wx" });
   }
   return exitCodes.success;
+}
+
+async function readFrom(file: string): Promise<Partial<BrandValues>> {
+  await access(file).catch(() => {
+    throw new UsageError(`there is no file ${file}`);
+  });
+  return readBrandFile(file);
 }
 
 // The values which the options give, by their keys.

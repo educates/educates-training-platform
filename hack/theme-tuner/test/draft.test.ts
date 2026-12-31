@@ -429,3 +429,90 @@ test("without a directory, or with two, it prints the usage and exits 2", async 
     assert.match(run.stderr, /^Usage: theme-tuner\.ts draft/m);
   }
 });
+
+// Writes a file of a brand's values, and returns its path.
+async function brandFile(t: TestContext, text: string): Promise<string> {
+  return join(await temporaryDirectory(t, { "brand.json": text }), "brand.json");
+}
+
+test("the values can come from a file, with comments which say why they were chosen", async (t) => {
+  const file = await brandFile(
+    t,
+    `// Read from https://www.example.com/ on 1 March.
+{
+  "brandColor": "#0f766e", // The "Sign up" buttons, not the links.
+  "headerColor": "#1a1f36",
+  /* The site's own font isn't openly licensed,
+     and this is the closest which is. */
+  "font": "Open Sans",
+  "headingFont": "Source Serif 4",
+  "cardRadius": "12px",
+  "controlRadius": "6px",
+}
+`,
+  );
+  const { light } = await draftedValues(t, "--from", file);
+  assert.equal(light["--educates-color-accent"], "#0f766e");
+  assert.equal(light["--educates-color-header"], "#1a1f36");
+  assert.equal(light["--educates-font-sans"], `"Open Sans", ${ownFonts}`);
+  assert.equal(light["--educates-font-heading"], '"Source Serif 4", var(--educates-font-sans)');
+  assert.equal(light["--educates-radius-card"], "12px");
+  assert.equal(light["--educates-radius-control"], "6px");
+});
+
+test("an option wins over the value the file has", async (t) => {
+  const file = await brandFile(t, '{ "brandColor": "#0f766e", "headerColor": "#1a1f36" }');
+  const { light } = await draftedValues(t, "--from", file, "--brand-color", "#a0522d");
+  assert.equal(light["--educates-color-accent"], "#a0522d");
+  assert.equal(light["--educates-color-header"], "#1a1f36");
+});
+
+test("the brand colour can be given by an option alone, beside a file without it", async (t) => {
+  const file = await brandFile(t, '{ "cardRadius": "4px" }');
+  const { light } = await draftedValues(t, "--from", file, "--brand-color", "#a0522d");
+  assert.equal(light["--educates-color-accent"], "#a0522d");
+  assert.equal(light["--educates-radius-card"], "4px");
+});
+
+test("each unknown key and wrong value of the file is named with its line", async (t) => {
+  const file = await brandFile(
+    t,
+    `{
+  // The accent of the site.
+  "brandColour": "#0f766e",
+  "headerColor": "bleu",
+  "cardRadius": 12
+}
+`,
+  );
+  const stderr = await refused(t, 1, "--from", file);
+  assert.deepEqual(stderr.split("\n").slice(0, 4), [
+    `theme-tuner draft: ${file}:3: brandColour isn't one of a brand's keys, which are brandColor, headerColor, font, ` +
+      "headingFont, cardRadius and controlRadius",
+    `${file}:4: headerColor is "bleu", and has to be an opaque colour, such as "#0f766e"`,
+    `${file}:5: cardRadius is 12, and has to be a length, such as "6px" or "0.5rem"`,
+    "",
+  ]);
+});
+
+test("a file without the brand colour is refused, naming it", async (t) => {
+  assert.match(await refused(t, 2, "--from", await brandFile(t, "{}")), /--brand-color.*brandColor in the file/);
+});
+
+test("a file which isn't JSON is refused with the line it goes wrong on", async (t) => {
+  const file = await brandFile(t, '{\n  // Teal.\n  "brandColor": "#0f766e"\n  "font": "Lora"\n}\n');
+  const stderr = await refused(t, 1, "--from", file);
+  assert.ok(stderr.startsWith(`theme-tuner draft: ${file} isn't valid JSON: `), stderr);
+  assert.match(stderr, /line 4/);
+});
+
+for (const text of ["[]", '"#0f766e"', "null"]) {
+  test(`a file which holds ${text} is refused`, async (t) => {
+    const file = await brandFile(t, text);
+    assert.match(await refused(t, 1, "--from", file), /brand\.json has to hold an object/);
+  });
+}
+
+test("a file which doesn't exist is misuse", async (t) => {
+  assert.match(await refused(t, 2, "--from", "/nowhere/brand.json"), /there is no file \/nowhere\/brand\.json/);
+});

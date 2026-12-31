@@ -1,0 +1,117 @@
+Theme Tuner
+===========
+
+This directory holds the theme tuner, a command line for working on a theme for
+the training portal, the workshop dashboard and the workshop instructions. You
+can run it from a checkout of Educates, on a theme kept in a directory of its
+own, as "Providing a theme" on the workshop themes page of the main Educates
+documentation describes.
+
+Running the theme tuner
+-----------------------
+
+`theme-tuner.ts` needs Node.js 24, the version the workshop gateway uses, and
+no installed packages. Node.js runs its TypeScript as it is, so there is nothing
+to build.
+
+It has a command for each thing it does. To list the commands, and the options
+of one of them, you can run:
+
+```
+hack/theme-tuner/theme-tuner.ts --help
+hack/theme-tuner/theme-tuner.ts check --help
+```
+
+Every command runs to completion without prompting, so an agent or a script can
+drive it. A command exits 0 when it succeeds, 1 when what it checks is not sound
+or it can't do its work, and 2, with its usage, when the command line is
+misused.
+
+Checking a theme
+----------------
+
+To check a theme before you install it, you can run:
+
+```
+hack/theme-tuner/theme-tuner.ts check <directory>
+```
+
+with the directory that holds the files of the theme. This will print a line for
+each mistake it finds, with the file and the line the mistake is on, then the
+number of mistakes. It exits 0 when it finds none, and 1 otherwise.
+
+```
+theme/workshop-dashboard.css:9: --educates-color-acent isn't one of Educates' theme tokens
+1 mistake found.
+```
+
+Most of these mistakes show no error in the web browser. Each has a name, which
+`--json` gives as its `rule`:
+
+* `unknown-token` - A property whose name starts with `--educates-` that is
+  not a theme token, where a stylesheet sets it or reads it with `var()`.
+* `terminal-value` - A terminal colour that is not written as the terminals need
+  it, such as a `color-mix()`, a `var()` or a transparent colour other than a
+  hexadecimal value or `rgba()`, or a terminal font size that is not in pixels.
+* `missing-dark` - A colour token which a stylesheet sets on `:root` with no
+  dark value under `[data-bs-theme="dark"]`, in a theme that offers both
+  modes. Fonts, corner radii and the font size of the terminals need no dark
+  value.
+* `color-modes` - A stylesheet that declares other modes in
+  `--educates-color-modes` than the rest, or none when another declares them.
+* `late-import` - An `@import` that follows another rule, which web browsers
+  ignore.
+* `stray-file` - A file that is not one of those a theme can hold, and that no
+  file of the theme refers to, or a directory or symbolic link, which a secret
+  created from the directory leaves out.
+* `too-big` - Files that hold more than 1 MiB together, the most a secret can
+  hold.
+
+A theme can leave out any of its files, or leave them empty. Note that once one
+of the three stylesheets declares the modes, one that is left out or empty is
+reported as `color-modes`. This is because the pages which load it stay light
+only.
+
+What a stylesheet of the theme imports counts as its own, so tokens which the
+three stylesheets share can sit in a file which each of them imports.
+
+The options are:
+
+* `--json` - Print a JSON object in place of the text. Its `sound` is true when
+  there are no mistakes, and its `mistakes` lists each with its `rule`, `file`,
+  `line` and `message`. The `file` and `line` are null where the mistake has
+  none.
+* `--checkout <dir>` - Take the theme tokens from another checkout of Educates,
+  such as one of the release you install the theme on. By default, they come
+  from the checkout the tool is in.
+
+The tokens are read from the stylesheets of the workshop dashboard, the workshop
+instructions and the training portal, and from the list of terminal tokens in
+the source of the workshop dashboard, each time the command runs. A token added
+to Educates is therefore known with no change to the tool.
+
+Running the tests
+-----------------
+
+To run the tests of the theme tuner, you can run:
+
+```
+make test-theme-tuner
+```
+
+This will run the command line on small themes and check what it prints and how
+it exits. The tests need neither a web browser nor a network, and
+`make ci-workshop-gateway` runs them too.
+
+Adding a command
+----------------
+
+Each command is a module of its own in `commands/`, which exports its `usage`
+and a `run` function that takes its arguments and returns its exit code. To add
+one, name it in the table of `theme-tuner.ts`, with a summary for the usage.
+What the commands share is in `lib/`, and the tests of a command are in
+`test/<command>.test.ts`.
+
+A command is loaded only when it is asked for. Care should be taken that one
+which needs installed packages imports them itself, and not through `lib/`, so
+that the others keep running with Node.js alone.

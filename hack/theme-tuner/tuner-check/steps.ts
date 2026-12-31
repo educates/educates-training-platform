@@ -2,6 +2,7 @@
 
 import { editing } from "./steps/editing.ts";
 import { pages } from "./steps/pages.ts";
+import { saving } from "./steps/saving.ts";
 import type { TunerPage } from "./tuner-page.ts";
 
 // One thing which a person does in the tuner, or has it do.
@@ -21,4 +22,4 @@ export interface Given {
   mistake(text: string): void;
 }
 
-export const steps: Step[] = [...pages, ...editing];
+export const steps: Step[] = [...pages, ...editing, ...saving];

@@ -5,7 +5,7 @@ import type { IncomingMessage } from "node:http";
 import type { Mode } from "../../lib/color-modes.ts";
 import { valueOf } from "../../lib/stylesheet.ts";
 import { Refused } from "../refused.ts";
-import type { Changes } from "../values.ts";
+import { valueProblem, type Changes } from "../values.ts";
 
 // More than the changes to every token come to.
 const mostBytes = 1024 * 1024;
@@ -55,8 +55,9 @@ function tokenValue(name: string, given: unknown): string | null {
   if (given === null) return null;
   if (typeof given !== "string") throw malformed();
   const value = valueOf(given);
-  if (value === undefined) throw new Refused(`${JSON.stringify(given)} can't be written as the value of ${name}.`, 400);
-  return value;
+  const problem = valueProblem(given) ?? (value === undefined ? "it doesn't stay one value there" : undefined);
+  if (problem) throw new Refused(`${JSON.stringify(given)} can't be the value of ${name}, since ${problem}.`, 400);
+  return value!;
 }
 
 // The fields of an object, which has none but those named, when they are.

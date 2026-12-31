@@ -327,25 +327,13 @@ export function parseStylesheet(file: string, bytes: Buffer): Stylesheet {
 }
 
 // The value a custom property has when `text` is written as its value, or
-// undefined for a text which can't be written there: one which would end the
-// declaration, its rule or a string, open a comment, or run on into what follows
-// it. A block, or anything marked with "!", is no value of a theme token either.
+// undefined for a text which doesn't stay one value there, such as one which
+// ends the declaration or takes in what follows it.
 export function valueOf(text: string): string | undefined {
-  if (/[^\P{Cc}\t]/u.test(text) || !text.isWellFormed()) return undefined;
-  const all = piecesOf(Buffer.from(text).toString("latin1"));
-  const open: string[] = [];
-  for (const { kind, text } of all) {
-    if (kind === "comment") return undefined;
-    if (kind === "string" && !/^(["'])(?:[^\\]|\\[^])*\1$/.test(text)) return undefined;
-    if (kind === "url" && !/^url\((?:[^\\]|\\[^])*\)$/i.test(text)) return undefined;
-    if (kind !== "mark") continue;
-    if ("\\;!{}".includes(text)) return undefined;
-    if (text in closers) open.push(closers[text]);
-    else if (")]".includes(text) && open.pop() !== text) return undefined;
-  }
-  if (open.length > 0) return undefined;
-  const { declarations } = parseStylesheet("", Buffer.from(`:root{--value:${text};--next:1}`));
-  return declarations.length === 2 && declarations[0].value !== "" ? declarations[0].value : undefined;
+  const { rules, declarations } = parseStylesheet("", Buffer.from(`:root{--value:${text};--next:1}`));
+  const [written, next] = declarations;
+  const isOne = rules.length === 1 && declarations.length === 2 && next.name === "--next" && !written.important;
+  return isOne && written.value !== "" ? written.value : undefined;
 }
 
 function piecesOf(source: string): Piece[] {

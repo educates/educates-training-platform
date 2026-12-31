@@ -75,6 +75,18 @@ test("nothing is said of a rule which doesn't win, or of a token which isn't sav
   assert.deepEqual(diff.notes, []);
 });
 
+test("a triplet which can't follow its token stays as it is, and is named", async (t) => {
+  const before = ":root {\n  --educates-color-accent: teal;\n  --bs-primary-rgb: 0, 128, 128;\n}\n";
+  const files = { [dashboard]: before, "workshop-instructions.css": before, "training-portal.css": before };
+  const { diff, after } = await save(t, files, {
+    tokens: { "--educates-color-accent": { light: "lab(40% 56.6 39)" } },
+  });
+  assert.equal(after[dashboard], before.replace("teal", "lab(40% 56.6 39)"));
+  assert.deepEqual(diff.notes, [
+    "Bootstrap's --bs-primary-rgb can't follow --educates-color-accent in light mode, since lab(40% 56.6 39) is written in a way the tuner can't read, and stays at 0, 128, 128.",
+  ]);
+});
+
 test("a mode which the Theme doesn't offer has nothing said of it", async (t) => {
   const before = `:root {\n  --educates-color-modes: dark;\n  ${red}: teal;\n}\n[data-bs-theme="light"] { ${red}: olive; }\n`;
   const { diff } = await save(t, { [dashboard]: before }, { tokens: { [red]: { dark: "#ff8080" } } });

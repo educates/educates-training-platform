@@ -11,7 +11,7 @@ import { readTokens, type Tokens } from "../../lib/tokens.ts";
 import { catalogueOf, type Catalogue } from "../catalogue.ts";
 import type { Sources } from "../previews.ts";
 import { Refused } from "../refused.ts";
-import { changedProperties, changeFor, darkFollowsLight, offeredModes, type Changes } from "../values.ts";
+import { changedProperties, changeFor, darkFollowsLight, leavesTriplet, offeredModes, type Changes } from "../values.ts";
 import { notesOn } from "./notes.ts";
 import type { Edits } from "./saves.ts";
 import { ThemePage } from "./theme-page.ts";
@@ -75,7 +75,8 @@ function editedTheme({ theme, styles, catalogue }: Read, changes: Changes): { ed
       name: goal.name,
       wanted: Object.fromEntries(offered.map((mode) => [mode, wantedBy(goal, catalogue, page, mode)])),
     }));
-    return notesOn(saved, themePage.file, styles[page], { before: theme, after: edited });
+    const hidden = notesOn(saved, themePage.file, styles[page], { before: theme, after: edited });
+    return [...hidden, ...leftTriplets(catalogue, changes, page, offered)];
   });
   return { edited, notes };
 }
@@ -127,6 +128,20 @@ function reach(goal: Goal, catalogue: Catalogue, page: Page, themePage: ThemePag
     const written = to[mode] === null ? ownValue(catalogue, page, name, mode) : wanted;
     themePage.set(name, mode, written ?? "initial", after);
   }
+}
+
+// The notes on the triplets which can't follow the tokens that are saved.
+function leftTriplets(catalogue: Catalogue, changes: Changes, page: Page, offered: Mode[]): string[] {
+  return catalogue.tokens.flatMap((token) =>
+    offered
+      .filter((mode) => leavesTriplet(catalogue, changes, token, page, mode))
+      .map((mode) => {
+        const value = changeFor(catalogue, changes, token, page, mode);
+        const kept = catalogue.pages[page].values[mode][token.triplet!]?.value;
+        const reason = `since ${value} is written in a way the tuner can't read, and stays at ${kept}`;
+        return `Bootstrap's ${token.triplet} can't follow ${token.name} in ${mode} mode, ${reason}.`;
+      }),
+  );
 }
 
 // Gives a dark value to each colour that is saved and has a light one alone, or

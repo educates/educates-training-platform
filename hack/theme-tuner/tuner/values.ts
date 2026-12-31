@@ -114,12 +114,12 @@ export function leavesTriplet(
 
 const closers: Record<string, string> = { "(": ")", "[": "]", "{": "}" };
 
-// The comments, strings, unquoted addresses and escapes of a value, each whole,
-// and every other character by itself. The start of one which has no end is a
-// piece by itself too.
+// The strings, unquoted addresses and escapes of a value, each whole, the start
+// of a comment, and every other character by itself. The start of a string or an
+// address which has no end is a piece by itself too.
 const valuePieces = new RegExp(
   [
-    String.raw`/\*[^]*?\*/|/\*`,
+    String.raw`/\*`,
     String.raw`"(?:[^"\\\n\r\f]|\\[^])*"`,
     String.raw`'(?:[^'\\\n\r\f]|\\[^])*'`,
     String.raw`(?<![\w-])url\(\s*(?!["'\s])(?:(?:[^"'()\\\s]|\\[^\n\r\f])*\s*\))?`,
@@ -133,9 +133,12 @@ const valuePieces = new RegExp(
 // undefined when it can. Written into a stylesheet, one which can't would end
 // its declaration early, or run on into what follows it. The rule is that of CSS
 // Syntax Module Level 3
-// (https://www.w3.org/TR/css-syntax-3/#typedef-declaration-value).
+// (https://www.w3.org/TR/css-syntax-3/#typedef-declaration-value), for a value
+// on one line and without comments.
 export function valueProblem(value: string): string | undefined {
   if (value.trim() === "") return "it is blank";
+  if (/[\n\r\f]/.test(value)) return "it is on more than one line";
+  if (/[^\P{Cc}\t]/u.test(value) || !value.isWellFormed()) return "it has a character in it which isn't text";
   const open: string[] = [];
   for (const [piece] of value.matchAll(valuePieces)) {
     if (Object.hasOwn(closers, piece)) open.push(piece);
@@ -143,7 +146,7 @@ export function valueProblem(value: string): string | undefined {
       if (closers[open.pop() ?? ""] !== piece) return `it has a ${piece} with nothing to close`;
     } else if ((piece === ";" || piece === "!") && open.length === 0) return `a value can't have a ${piece} in it`;
     else if (piece === '"' || piece === "'") return `it has a ${piece} which isn't closed`;
-    else if (piece === "/*") return "it has a comment which isn't closed";
+    else if (piece === "/*") return "it has a comment in it";
     else if (piece === "\\") return "it has a \\ with nothing after it";
     else if (/^url\([^)]*$/i.test(piece)) return "it has a url() which isn't closed, or needs quotes";
   }

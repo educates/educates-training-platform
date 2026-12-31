@@ -446,7 +446,9 @@ A colour can be edited in each mode the theme offers. You can pick it, write it
 as text, or move the slider of its opacity. A `color-mix()` has a slider for the
 share of its first colour instead. The previews and the terminals follow at
 once. Text that can't be the value of a CSS property, such as one with a
-semicolon in it, isn't taken, and the tuner says why beside the field.
+semicolon in it, isn't taken, and the tuner says why beside the field. The same
+goes for text that can't be a colour, such as `#4985ff#9dbcff`. Every colour a
+web browser reads is taken, even when the tuner can't work it out itself.
 
 Editing the accent or the strong accent moves Bootstrap's `--bs-primary-rgb` or
 `--bs-link-color-rgb` with it. The tuner can't work these out for a colour
@@ -487,15 +489,15 @@ workshop instructions, and a terminal token in that of the workshop dashboard.
 The modes the theme offers are saved in all three. A stylesheet that is missing
 is created when it is needed.
 
-The light value is saved in the rule for `:root` or `html`, and the dark value
-in the one for `[data-bs-theme="dark"]`. A stylesheet with no such rule is given
-one after its imports. The triplet of an accent is saved beside it. A token that
-goes back to Educates' own is taken out, with its triplet. It is only written
-out where the page would otherwise get another value, such as from a stylesheet
-the theme imports. Everything else in a file stays as it is, byte for byte,
-including its comments and line ends.
+The light value is saved in the rule for `:root`, and the dark value in the one
+for `[data-bs-theme="dark"]`. A stylesheet with no such rule is given one after
+its imports. The triplet of an accent is saved beside it. A token that goes back
+to Educates' own is taken out, with its triplet. It is only written out where
+the page would otherwise get another value, such as from a stylesheet the theme
+imports. Everything else in a file stays as it is, byte for byte, including its
+comments and line ends.
 
-A token that is set in any other rule, such as one on `.card`,
+A token that is set in any other rule, such as one on `html`, `.card`,
 `[data-bs-theme="light"]` or inside `@media`, is left alone there. When that
 rule can keep the value you save from showing, the tuner says so above the diff,
 with the file, the line and the rule. It also says when a value is saved for
@@ -507,6 +509,8 @@ The tuner refuses to save, and gives the reason, when:
 * A stylesheet has changed on disk since the diff was made. This includes one
   that the theme imports from its own directory. Select "Show a new diff" to
   compare your changes with the files as they are now.
+* The directory of the theme was moved since the diff was made, or a symbolic
+  link took its place.
 * A stylesheet it has to write is a symbolic link, is read-only or is in UTF-16.
 * The theme passes the `check` command, and wouldn't with your changes.
 
@@ -514,6 +518,10 @@ No file is written then, and your changes are kept. All of the files are looked
 at before the first one is written, and each is replaced in one step with the
 permissions it had. Be aware that the disk can still fail between two files. The
 tuner then names those it wrote, and a new diff shows what is left.
+
+Note that a file which is replaced loses its access control list and its
+extended attributes, such as the tags of the macOS Finder. Set them again after
+a save when you need them.
 
 Checking a theme
 ----------------
@@ -627,7 +635,8 @@ from another host.
 
 When a colour can't be resolved, such as one written with `lch()`, the command
 warns that the contrast can't be told and gives the reason. You will then need
-to check that pair yourself.
+to check that pair yourself. When a value can't be a colour at all, the warning
+says that it isn't one, and you will need to correct it.
 
 Note that a terminal colour which the theme leaves unset in light mode is the
 terminal's own default, made for a black background. Some of those defaults are

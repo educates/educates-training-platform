@@ -33,6 +33,8 @@ A theme's rules on the classes of the pages keep working where the markup they s
 * A script adding a button of its own to the controls of the workshop dashboard, ``#workarea-controls``.
 * Rules on the pages of the training portal. Version 3 built them with Bootstrap 5.0.2, and the workshop dashboard and the workshop instructions with Bootstrap 5.3.2. All three now use Bootstrap 5.3.8.
 
+Note that the bar at the top of the pages of the training portal now stays in place as a page scrolls. A theme which gives the bar a transparent background shows the page scrolling under it, unless it also sets the ``position`` of the bar to ``static``.
+
 A theme which declares no colour modes stays light, even when the operating system of the workshop user is set to dark, and the workshop dashboard and the training portal show no menu of modes for it.
 
 (migrating-theme-clickable-actions)=

@@ -136,6 +136,15 @@ h1, h2, h3, h4, h5, h6,
   box-shadow: 0 0 0 0.25rem color-mix(in srgb, var(--educates-color-accent) 25%, transparent);
 }
 
+/* The band holding the content of each page, which keeps Bootstrap 4's
+   jumbotron classes that Bootstrap 5 no longer styles, with space above and
+   below the content. The rule is no more specific than the class, so that a
+   theme's rule on the band wins. */
+
+.jumbotron {
+  padding-block: 1.5rem;
+}
+
 /* The cards of the workshops in the catalogue, panels on the page with the
    surface colour for their background, the line colour for their border and
    the card radius for their corners. */

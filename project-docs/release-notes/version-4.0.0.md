@@ -476,6 +476,11 @@ Features Changed
   lighter and alerts take the colours of Bootstrap 5.3. For more details see
   [Styling with theme tokens](workshop-theme-tokens).
 
+* The bar at the top of the pages of the training portal now stays in place
+  as a page scrolls, and the content of each page has space above and below
+  it. A theme which sets the position of the bar, or the padding of the
+  `jumbotron` element holding the content, keeps its own.
+
 * When the workshop user goes in or out of full screen in the workshop
   dashboard, the colours of the terminals now stay as they are, so colours
   which a program in a terminal sets survive it. A Shift click on the full

@@ -64,7 +64,7 @@
   </head>
   <body data-ingress-domain="{{ ingress_domain }}">
     {% block navbar %}
-    <nav class="navbar navbar-fixed-top navbar-light bg-dark">
+    <nav class="navbar sticky-top navbar-light bg-dark">
     {% if portal_logo %}
     <a href="{% url 'index' %}"><img id="logo" class="portal-logo navbar-brand" src="{{ portal_logo | escape }}"></img></a>
     {% else %}

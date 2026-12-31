@@ -2,11 +2,11 @@
 // between two of them. It uses nothing of Node's, so a page can load it too.
 
 import { parseColor } from "../brand/color.ts";
+import { contrastRatio as ratioOf, type Rgb } from "../brand/contrast.ts";
 import { namedColors } from "./color-names.ts";
 
 export interface Color {
-  // Red, green and blue, from 0 to 255.
-  channels: [number, number, number];
+  channels: Rgb;
   // The opacity, from 0 to 1.
   alpha: number;
 }
@@ -34,12 +34,9 @@ export function over(top: Color, under: Color): Color {
   return blend(top, top.alpha, under, under.alpha * (1 - top.alpha), alpha);
 }
 
-// The contrast ratio of two opaque colours, from 1 to 21, as the Web Content
-// Accessibility Guidelines define it
-// (https://www.w3.org/TR/WCAG22/#dfn-contrast-ratio).
+// The contrast ratio of two opaque colours, from 1 to 21.
 export function contrastRatio(a: Color, b: Color): number {
-  const [darker, lighter] = [luminance(a), luminance(b)].sort((x, y) => x - y);
-  return (lighter + 0.05) / (darker + 0.05);
+  return ratioOf(a.channels, b.channels);
 }
 
 // A function's arguments, or a list's items, split at the commas outside any
@@ -54,14 +51,6 @@ export function splitAtCommas(text: string): string[] {
     else parts[parts.length - 1] += character;
   }
   return parts.map((part) => part.trim());
-}
-
-function luminance({ channels }: Color): number {
-  const [red, green, blue] = channels.map((channel) => {
-    const value = channel / 255;
-    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
 }
 
 // Two colours added by the weights given, which make up the opacity `alpha`.

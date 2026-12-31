@@ -36,7 +36,7 @@ export interface FontSource {
 
 // The names in a font-family list that name no family of their own but the
 // browser's or the system's.
-const genericFamilies = new Set([
+export const genericFamilies = new Set([
   "serif",
   "sans-serif",
   "monospace",

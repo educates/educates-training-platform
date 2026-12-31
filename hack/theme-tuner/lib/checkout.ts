@@ -28,9 +28,14 @@ export const bootstrap =
 // from.
 export const terminalTokens = `${gateway}/src/frontend/scripts/terminal-theme.ts`;
 
-// Refuses a directory given as a checkout which has none of the files above.
-export async function requireCheckout(directory: string): Promise<void> {
-  for (const file of [...Object.values(stylesheets), bootstrap, terminalTokens]) {
+// The stylesheet with which Educates' default Theme colours the terminals.
+export const defaultDashboardTheme =
+  "installer/charts/educates-training-platform/charts/session-manager/files/default-website-theme/workshop-dashboard.css";
+
+// Refuses a directory given as a checkout which lacks one of the files the
+// theme tokens are read from, or of the `others` a command needs.
+export async function requireCheckout(directory: string, ...others: string[]): Promise<void> {
+  for (const file of [...Object.values(stylesheets), bootstrap, terminalTokens, ...others]) {
     await access(join(directory, file)).catch(() => {
       throw new UsageError(`${directory} is not a checkout of Educates 4.0 or later, since it has no ${file}`);
     });

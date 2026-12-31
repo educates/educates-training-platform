@@ -3,9 +3,14 @@
 import { readFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import type { Mode } from "../lib/color-modes.ts";
 import { themeFile } from "../lib/theme.ts";
-import { contentTypeOf, readThemeFile } from "./files.ts";
+import { bundle } from "./bundles.ts";
+import { contentTypeOf, readFileBelow, readThemeFile } from "./files.ts";
+import { frameScript, previewedPage } from "./previewed-page.ts";
+import { previews, type Preview, type Sources } from "./previews.ts";
 import { refusalOf } from "./refusals.ts";
 
 // What answers a request.
@@ -23,17 +28,37 @@ export interface TunerServer {
   close(): Promise<void>;
 }
 
-const pageFile = (name: string) => fileURLToPath(new URL(`page/${name}`, import.meta.url));
+const own = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 
-// Starts the server on the loopback address, at `port`, or at a free one for 0.
-// `theme` is the directory of the Theme it shows.
-export async function startServer(port: number, theme: string): Promise<TunerServer> {
-  // What answers each address, by its method and path.
+// The files of the tuner's own page, and its scripts, by their addresses.
+const pageFiles: Record<string, string> = {
+  "/": own("page/index.html"),
+  "/tuner/tuner.css": own("page/tuner.css"),
+};
+const pageScripts: Record<string, string> = {
+  "/tuner/tuner.js": own("page/main.ts"),
+  [frameScript]: own("previews/frame.ts"),
+};
+
+// Starts the server on the loopback address, at `port`, or at a free one for 0,
+// with the previews made from `sources`.
+export async function startServer(port: number, sources: Sources): Promise<TunerServer> {
+  const scripts = await bundle(
+    sources.checkout,
+    Object.assign({}, pageScripts, ...previews.map((preview) => preview.scripts)),
+  );
+
+  // What answers a request for data, by its method and path.
   const routes: Record<string, () => Promise<Answer>> = {
-    "GET /": async () => ({ type: "text/html; charset=utf-8", body: await readFile(pageFile("index.html")) }),
+    "GET /api/previews": async () => inJson({ previews: await Promise.all(previews.map(described)) }),
   };
 
-  const server = createServer(async (request, response) => send(response, await answerTo(request)));
+  // What a request to read is answered with, the first which has its path.
+  const readers = [ownFile, previewPage, themeFileAt, checkoutFile];
+
+  const server = createServer(async (request, response) => {
+    send(response, await answerTo(request).catch((error) => inPlainText(500, String(error?.stack ?? error))));
+  });
   await new Promise<void>((resolve, reject) => {
     server.once("error", reject).listen(port, "127.0.0.1", resolve);
   });
@@ -44,25 +69,76 @@ export async function startServer(port: number, theme: string): Promise<TunerSer
     const refusal = refusalOf(request.headers, address);
     if (refusal !== undefined) return inPlainText(403, refusal);
     const method = request.method === "HEAD" ? "GET" : request.method;
-    const path = URL.parse(address + request.url)?.pathname ?? "";
+    const path = pathOf(address + request.url);
+    if (path === undefined) return inPlainText(404, `There is no ${request.url} here`);
     const route = routes[`${method} ${path}`];
     if (route) return route();
     if (method !== "GET") return inPlainText(405, `${method} isn't a method of ${path}`);
-    return (await themeFileAt(path)) ?? inPlainText(404, `There is no ${path} here`);
+    for (const read of readers) {
+      const answer = await read(path);
+      if (answer) return answer;
+    }
+    return inPlainText(404, `There is no ${path} here`);
+  }
+
+  async function ownFile(path: string): Promise<Answer | undefined> {
+    const body = scripts.get(path);
+    if (body) return { type: contentTypeOf(path), body };
+    const file = Object.hasOwn(pageFiles, path) ? pageFiles[path] : undefined;
+    return file === undefined ? undefined : { type: contentTypeOf(file), body: await readFile(file) };
+  }
+
+  // What the tuner's page needs to know of a preview.
+  async function described({ name, page, views, parts }: Preview) {
+    return { name, page, views, parts: await parts(sources) };
+  }
+
+  // A page of a preview, at /preview/<mode>/<name>/<path>, or a file beside it.
+  async function previewPage(path: string): Promise<Answer | undefined> {
+    const [, mode, name, rest] = /^\/preview\/(light|dark)\/([^/]+)\/(.*)$/.exec(path) ?? [];
+    const preview = previews.find((preview) => preview.name === name);
+    const answer = await preview?.serve(decodeURIComponent(rest), mode as Mode, sources);
+    if (!answer?.type.startsWith("text/html")) return answer;
+    return { ...answer, body: previewedPage(answer.body.toString(), preview!.page, mode as Mode) };
   }
 
   // A file of the Theme, where a workshop session or the training portal
   // serves it.
   async function themeFileAt(path: string): Promise<Answer | undefined> {
     const name = themeFile(path);
-    const body = name === undefined ? undefined : await readThemeFile(theme, name);
+    const body = name === undefined ? undefined : await readThemeFile(sources.theme, name);
     return body && { type: contentTypeOf(name!), body };
+  }
+
+  // A file of the product's which a preview loads, where the product serves it.
+  async function checkoutFile(path: string): Promise<Answer | undefined> {
+    for (const [address, directory] of previews.flatMap(({ files }) => Object.entries(files))) {
+      if (!path.startsWith(address)) continue;
+      const body = await readFileBelow(join(sources.checkout, directory), decodeURIComponent(path.slice(address.length)));
+      if (body) return { type: contentTypeOf(path), body };
+    }
+    return undefined;
   }
 
   async function close(): Promise<void> {
     server.closeAllConnections();
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }
+}
+
+// The path of an address, with its escapes, or undefined when it can't be read.
+function pathOf(address: string): string | undefined {
+  try {
+    const { pathname } = new URL(address);
+    decodeURIComponent(pathname);
+    return pathname;
+  } catch {
+    return undefined;
+  }
+}
+
+function inJson(value: unknown): Answer {
+  return { type: contentTypeOf("value.json"), body: JSON.stringify(value) };
 }
 
 function inPlainText(status: number, text: string): Answer {

@@ -1,0 +1,23 @@
+// What the tuner's page and the previewed pages tell each other.
+
+// What the tuner has a previewed page show.
+export interface Shown {
+  // The value of each custom property that is changed, on the root element of
+  // the page, or "" for one which is left unset.
+  properties: Record<string, string>;
+  // The label of the component to outline, if any.
+  outlined?: string;
+  // Whether a click selects a component, rather than using the page.
+  picking: boolean;
+  // The parts of the page to show, by their ids.
+  parts: string[];
+}
+
+// The event on its document by which the script of a previewed page, such as
+// the dashboard's, learns what is shown now, once the custom properties are
+// set. Its detail is a Shown.
+export const shownEvent = "theme-tuner-shown";
+
+// What a previewed page tells the tuner: that it is ready to be told what to
+// show, or that a component of it was clicked.
+export type Told = { tell: "ready" } | { tell: "picked"; component: string };

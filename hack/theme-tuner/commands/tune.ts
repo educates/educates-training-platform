@@ -1,8 +1,11 @@
 // `tune <directory>`: opens the tuner on a Theme.
 
 import { once } from "node:events";
+import { resolve } from "node:path";
+import { ownCheckout, requireCheckout } from "../lib/checkout.ts";
 import { exitCodes, parseCommandLine, UsageError } from "../lib/command.ts";
 import { requireThemeDirectory } from "../lib/theme.ts";
+import { requireTools } from "../tuner/previews.ts";
 import { startServer } from "../tuner/server.ts";
 
 const defaultPort = "8766";
@@ -17,6 +20,8 @@ Options:
   --port <port>       The port to serve the page on, or 0 for a free one. By
                       default, ${defaultPort}. The web browser keeps the changes made in
                       the tuner for each address, so another port starts afresh.
+  --checkout <dir>    The Educates checkout to take the pages from. By default,
+                      the one this tool is in.
 
 Exit status: 0 once it is interrupted, 1 when it can't start, 2 when the
 command line is misused.
@@ -26,7 +31,10 @@ export async function run(args: string[]): Promise<number> {
   const { values, positionals } = parseCommandLine({
     args,
     allowPositionals: true,
-    options: { port: { type: "string", default: defaultPort } },
+    options: {
+      port: { type: "string", default: defaultPort },
+      checkout: { type: "string", default: ownCheckout },
+    },
   });
   if (positionals.length !== 1) throw new UsageError("give the directory of one Theme");
   const [directory] = positionals;
@@ -34,9 +42,14 @@ export async function run(args: string[]): Promise<number> {
     throw new UsageError("--port takes the number of a port, such as 8767, or 0 for a free one");
   }
   await requireThemeDirectory(directory);
+  await requireCheckout(values.checkout);
+  await requireTools(values.checkout);
 
   const interrupted = Promise.race([once(process, "SIGINT"), once(process, "SIGTERM")]);
-  const server = await startServer(Number(values.port), directory).catch((error) => {
+  const server = await startServer(Number(values.port), {
+    checkout: resolve(values.checkout),
+    theme: resolve(directory),
+  }).catch((error) => {
     if (error.code !== "EADDRINUSE") throw error;
     throw new Error(`port ${values.port} is in use, perhaps by another tuner: give another one with --port`);
   });

@@ -8,9 +8,12 @@ import { UsageError } from "./command.ts";
 // The checkout holding the tool.
 export const ownCheckout = fileURLToPath(new URL("../../..", import.meta.url));
 
+// The directory of the workshop gateway, which serves the workshop dashboard.
+export const gateway = "workshop-images/base-environment/opt/gateway";
+
 // Each page's own stylesheet, which declares the tokens the page reads.
 export const stylesheets = {
-  dashboard: "workshop-images/base-environment/opt/gateway/src/frontend/styles/educates.css",
+  dashboard: `${gateway}/src/frontend/styles/educates.css`,
   instructions: "workshop-images/base-environment/opt/eduk8s/etc/themes/educates/static/static/styles/educates.css",
   portal: "training-portal/src/project/static/styles/project.css",
 } as const;
@@ -23,7 +26,7 @@ export const bootstrap =
 
 // The list of tokens the dashboard sets its terminals' colours and font size
 // from.
-export const terminalTokens = "workshop-images/base-environment/opt/gateway/src/frontend/scripts/terminal-theme.ts";
+export const terminalTokens = `${gateway}/src/frontend/scripts/terminal-theme.ts`;
 
 // Refuses a directory given as a checkout which has none of the files above.
 export async function requireCheckout(directory: string): Promise<void> {

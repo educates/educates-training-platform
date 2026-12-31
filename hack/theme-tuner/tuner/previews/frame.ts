@@ -1,0 +1,93 @@
+// The script in the head of every previewed page, which is in a frame of the
+// tuner's page, or in a frame of another preview. It holds the page in its
+// mode, shows what the tuner asks for, and tells it which component is clicked.
+
+import { components, type Component, type Page } from "../../lib/components.ts";
+import { shownEvent, type Shown, type Told } from "./messages.ts";
+
+const root = document.documentElement;
+const page = document.currentScript!.dataset.page as Page;
+
+holdMode();
+if (window.top && window.top !== window) join(window.top);
+
+// Holds the page in the mode it was served in. The product's own scripts still
+// set the mode they resolve, and build their menus.
+function holdMode(): void {
+  const attribute = "data-bs-theme";
+  const mode = root.getAttribute(attribute)!;
+  new MutationObserver(() => {
+    if (root.getAttribute(attribute) !== mode) root.setAttribute(attribute, mode);
+  }).observe(root, { attributes: true, attributeFilter: [attribute] });
+}
+
+function join(tuner: Window): void {
+  const tell = (told: Told) => tuner.postMessage(told, location.origin);
+  const sheet = new CSSStyleSheet();
+  document.adoptedStyleSheets.push(sheet);
+  let changed: string[] = [];
+  let picking = false;
+
+  window.addEventListener("message", ({ source, origin, data }) => {
+    if (source === tuner && origin === location.origin && data?.properties) show(data as Shown);
+  });
+
+  function show(shown: Shown): void {
+    // Set on the element itself and as important, a value wins over those of
+    // every stylesheet, as it would once the Theme had it in their place.
+    for (const name of changed) root.style.removeProperty(name);
+    changed = Object.keys(shown.properties);
+    for (const name of changed) root.style.setProperty(name, shown.properties[name] || "initial", "important");
+    picking = shown.picking;
+    sheet.replaceSync(stylesFor(shown));
+    document.dispatchEvent(new CustomEvent<Shown>(shownEvent, { detail: shown }));
+  }
+
+  // While a click selects, the page and its scripts see nothing of the pointer.
+  for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup", "click", "dblclick"]) {
+    window.addEventListener(
+      type,
+      (event) => {
+        if (!picking) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        const component = type === "click" && event.target instanceof Element && componentAt(event.target);
+        if (component) tell({ tell: "picked", component: component.label });
+      },
+      true,
+    );
+  }
+
+  // Every script of the page has run by then, and can take what is shown.
+  document.addEventListener("DOMContentLoaded", () => tell({ tell: "ready" }));
+}
+
+// The component an element is of: that of the closest element around it which
+// one matches.
+function componentAt(element: Element): Component | undefined {
+  for (let around: Element | null = element; around; around = around.parentElement) {
+    const found = components.find(({ selectors }) => selectors[page]?.some((selector) => around!.matches(selector)));
+    if (found) return found;
+  }
+  return undefined;
+}
+
+function stylesFor({ outlined, picking }: Shown): string {
+  const component = components.find(({ label }) => label === outlined);
+  const selector = component && selectorOf(component);
+  return [
+    selector ? `${selector} { outline: 2px dashed #d0006f !important; outline-offset: -2px !important; }` : "",
+    picking ? "*, *::before, *::after { cursor: crosshair !important; }" : "",
+  ].join("\n");
+}
+
+// The elements of a component on this page, those which are taken for a more
+// specific component, one before it, left out.
+function selectorOf(component: Component): string | undefined {
+  const own = component.selectors[page];
+  if (!own) return undefined;
+  const earlier = components
+    .slice(0, components.indexOf(component))
+    .flatMap(({ selectors }) => selectors[page] ?? []);
+  return `:is(${own.join(", ")})${earlier.length > 0 ? `:not(${earlier.join(", ")})` : ""}`;
+}

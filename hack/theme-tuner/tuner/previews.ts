@@ -1,0 +1,78 @@
+// The previews the tuner shows. Each is a module of its own in previews/, which
+// knows one kind of page of Educates, and has its place in the list below.
+
+import type { Mode } from "../lib/color-modes.ts";
+import type { Page } from "../lib/components.ts";
+import { dashboard } from "./previews/dashboard.ts";
+import type { Answer } from "./server.ts";
+
+// In the order the tuner shows them.
+export const previews: Preview[] = [dashboard];
+
+// What the previews are made from.
+export interface Sources {
+  // The directory of the checkout the pages come from.
+  checkout: string;
+  // The directory of the Theme they wear.
+  theme: string;
+}
+
+export interface Preview {
+  // Its name, in the addresses of its pages.
+  name: string;
+  // The kind of page it shows, which tells the components that are on it and
+  // the stylesheet of the Theme it loads.
+  page: Page;
+  // What it needs beyond Node.js and a clone of Educates.
+  tools: Tool[];
+  // The pages it offers.
+  views: View[];
+  // What its pages can show on request.
+  parts(sources: Sources): Promise<Part[]>;
+  // The directories whose files its pages load, by the address, ending in "/",
+  // which the product serves each at. They are paths in the checkout.
+  files: Record<string, string>;
+  // The scripts to bundle for its pages, by the address each is served at.
+  // They are paths in the checkout, or the tuner's own, which are absolute.
+  scripts: Record<string, string>;
+  // Answers for the page at `path`, or for a file beside it, as the product
+  // shows it with the Theme in the given mode. The server adds to a page what
+  // holds it in that mode, and what ties it to the tuner.
+  serve(path: string, mode: Mode, sources: Sources): Promise<Answer | undefined>;
+}
+
+export interface Tool {
+  name: string;
+  // How to get it, to follow "to get it, ".
+  get: string;
+  isThere(checkout: string): Promise<boolean>;
+}
+
+export interface View {
+  label: string;
+  // Its path in the preview, "" or ending in "/". The page is served at
+  // /preview/<mode>/<name of the preview>/<path>.
+  path: string;
+  // The size of the browser window it is shown in, in pixels.
+  width: number;
+  height: number;
+}
+
+// Something of a page which is usually hidden, such as a menu. The page's
+// script shows it while it is among the parts the tuner asks for.
+export interface Part {
+  id: string;
+  label: string;
+  // Only one of the parts of a group shows at a time.
+  group?: string;
+}
+
+// Refuses to go on while a tool of the previews is missing, naming each one.
+export async function requireTools(checkout: string): Promise<void> {
+  const tools = new Map(previews.flatMap((preview) => preview.tools).map((tool) => [tool.name, tool]));
+  const missing: Tool[] = [];
+  for (const tool of tools.values()) if (!(await tool.isThere(checkout))) missing.push(tool);
+  if (missing.length === 0) return;
+  const lines = missing.map(({ name, get }) => `  ${name}: to get it, ${get}`);
+  throw new Error(`nothing was started, since this is missing:\n${lines.join("\n")}`);
+}

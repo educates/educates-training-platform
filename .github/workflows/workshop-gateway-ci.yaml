@@ -5,6 +5,7 @@ on:
     branches: [develop, main]
     paths:
       - 'workshop-images/base-environment/opt/gateway/**'
+      - 'workshop-images/base-environment/opt/eduk8s/etc/themes/educates/static/static/libraries/bootstrap/css/bootstrap.min.css'
       - 'workshop-images/base-environment/opt/eduk8s/etc/themes/educates/static/static/styles/educates.css'
       - 'training-portal/src/project/static/scripts/educates-color-mode.js'
       - 'training-portal/src/project/static/styles/project.css'
@@ -16,6 +17,7 @@ on:
   pull_request:
     paths:
       - 'workshop-images/base-environment/opt/gateway/**'
+      - 'workshop-images/base-environment/opt/eduk8s/etc/themes/educates/static/static/libraries/bootstrap/css/bootstrap.min.css'
       - 'workshop-images/base-environment/opt/eduk8s/etc/themes/educates/static/static/styles/educates.css'
       - 'training-portal/src/project/static/scripts/educates-color-mode.js'
       - 'training-portal/src/project/static/styles/project.css'
@@ -27,7 +29,7 @@ on:
 
 jobs:
   ci:
-    name: Unit tests, portal bundle and role token checks
+    name: Unit tests, portal bundle, role token and theme tuner checks
     runs-on: ubuntu-latest
 
     steps:
@@ -44,9 +46,11 @@ jobs:
       # Single source of truth: `make ci-workshop-gateway` runs exactly the
       # checks this job gates: the gateway's build and unit tests, the check
       # that the training portal's committed colour mode bundle matches a
-      # fresh build, and the check that the role tokens agree across the
-      # dashboard's, the instructions' and the portal's stylesheets. Edit
-      # the Makefile, not this list, so local `make ci` and CI never drift
-      # apart. See developer-docs/build-instructions.md.
+      # fresh build, the check that the role tokens agree across the
+      # dashboard's, the instructions' and the portal's stylesheets, the
+      # theme tuner's tests, and the check that its component map agrees with
+      # the theme tokens. Edit the Makefile, not this list, so local
+      # `make ci` and CI never drift apart. See
+      # developer-docs/build-instructions.md.
       - name: make ci-workshop-gateway
         run: make ci-workshop-gateway

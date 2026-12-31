@@ -4,6 +4,7 @@
 
 import { rootProperties, unreadDeclarations } from "../lib/cascade.ts";
 import { declaredModes, type Mode } from "../lib/color-modes.ts";
+import { readColor } from "../lib/colors.ts";
 import type { Page } from "../lib/components.ts";
 import { readPageStyles } from "../lib/page-styles.ts";
 import type { Declaration } from "../lib/stylesheet.ts";
@@ -31,11 +32,15 @@ export interface CatalogueToken {
   // as --bs-primary-rgb.
   triplet?: string;
   // What each stylesheet of the Theme gives, in a mode in which they differ. A
-  // value is null in one which leaves the token unset.
-  disagreement: Partial<Record<Mode, ({ stylesheet: string } & (Place | { value: null }))[]>>;
+  // value is null in one which leaves the token unset, and a stylesheet whose
+  // page doesn't offer the mode isn't there.
+  disagreement: Partial<Record<Mode, GivenValue[]>>;
   // Where the Theme sets it for part of a page, or for some times alone.
   elsewhere: (Place & { where: string })[];
 }
+
+// What a stylesheet of the Theme gives for a token, or null for nothing.
+export type GivenValue = { stylesheet: string } & (Place | { value: null });
 
 export interface PageCatalogue {
   // The Theme's stylesheet which the page loads.
@@ -80,7 +85,7 @@ export async function readCatalogue({ checkout, theme: directory }: Sources): Pr
       pages: ofKind[kind],
       holds: token.color ? "color" : "other",
       ...(triplet && { triplet }),
-      disagreement: disagreementOn(token.name, ofKind[kind].map((page) => catalogues[page])),
+      disagreement: disagreementOn(token.name, triplet, ofKind[kind].map((page) => catalogues[page])),
       elsewhere: elsewhere(token.name, Object.values(declarations).flat()),
     };
   });
@@ -133,17 +138,27 @@ function placeOf({ value, file, line }: Declaration): Place {
 
 // What the pages which read a token, or whose stylesheet sets it, get for it
 // from the Theme, in each mode in which that isn't the same.
-function disagreementOn(name: string, pages: PageCatalogue[]): CatalogueToken["disagreement"] {
+function disagreementOn(name: string, triplet: string | undefined, pages: PageCatalogue[]): CatalogueToken["disagreement"] {
   const disagreement: CatalogueToken["disagreement"] = {};
   for (const mode of ["light", "dark"] as const) {
-    const given = pages.flatMap(({ stylesheet, values, own }) => {
-      const { by, ...place } = values[mode][name] ?? {};
-      if (by === "theme") return [{ stylesheet, value: place.value!, file: place.file!, line: place.line! }];
-      return name in own[mode] ? [{ stylesheet, value: null }] : [];
+    const offering = pages.filter(({ modes }) => modes.includes(mode));
+    const given = offering.flatMap(({ stylesheet, values, own }): GivenValue[] => {
+      const ofTheme = (name = "") => (values[mode][name]?.by === "theme" ? values[mode][name] : undefined);
+      const direct = ofTheme(name);
+      const place = direct ?? ofTheme(triplet);
+      if (!place) return name in own[mode] ? [{ stylesheet, value: null }] : [];
+      const { file, line } = place;
+      return [{ stylesheet, value: direct ? place.value : `rgb(${place.value})`, file, line }];
     });
-    if (new Set(given.map(({ value }) => value)).size > 1) disagreement[mode] = given;
+    if (new Set(given.map(({ value }) => comparable(value))).size > 1) disagreement[mode] = given;
   }
   return disagreement;
+}
+
+// A value, or the colour it gives, which can be written in several ways.
+function comparable(value: string | null): string | null {
+  const color = value === null ? undefined : readColor(value);
+  return color ? [...color.channels.map(Math.round), color.alpha].join(" ") : value;
 }
 
 function elsewhere(name: string, declarations: Declaration[]): CatalogueToken["elsewhere"] {

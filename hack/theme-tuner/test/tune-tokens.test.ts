@@ -224,3 +224,27 @@ test("the tokens are read again each time, and say which Theme they are of", asy
   await writeFile(join(directory, "workshop-dashboard.css"), ":root { --educates-color-accent: teal; }\n");
   assert.equal((await catalogueOf(tuner)).pages.dashboard.values.light["--educates-color-accent"].value, "teal");
 });
+
+test("files which give a token the same colour, one through its triplet or written another way, don't differ", async (t) => {
+  const catalogue = await open(t, {
+    "workshop-dashboard.css": ":root {\n  --bs-primary-rgb: 160, 82, 45;\n}\n",
+    "workshop-instructions.css": ":root {\n  --educates-color-accent: #A0522D;\n}\n",
+    "training-portal.css": ":root {\n  --educates-color-accent: sienna;\n}\n",
+  });
+  assert.deepEqual(token(catalogue, "--educates-color-accent").disagreement, {});
+});
+
+test("a token which a file sets through its triplet alone differs by that value", async (t) => {
+  const file = "workshop-dashboard.css";
+  const catalogue = await open(t, { ...theme, [file]: ":root {\n  --bs-primary-rgb: 10, 120, 90;\n}\n" });
+  const { light } = token(catalogue, "--educates-color-accent").disagreement;
+  assert.deepEqual(light[0], { stylesheet: file, value: "rgb(10, 120, 90)", file, line: 2 });
+});
+
+test("a token is compared in the files of the pages which offer the mode", async (t) => {
+  const catalogue = await open(t, {
+    ...theme,
+    "training-portal.css": ":root {\n  --educates-color-modes: light;\n  --educates-color-accent: #a0522d;\n}\n",
+  });
+  assert.deepEqual(token(catalogue, "--educates-color-accent").disagreement, {});
+});

@@ -1,6 +1,7 @@
 // `tune <directory>`: opens the tuner on a Theme.
 
 import { once } from "node:events";
+import { realpath } from "node:fs/promises";
 import { resolve } from "node:path";
 import { ownCheckout, requireCheckout } from "../lib/checkout.ts";
 import { exitCodes, parseCommandLine, UsageError } from "../lib/command.ts";
@@ -48,7 +49,7 @@ export async function run(args: string[]): Promise<number> {
   const interrupted = Promise.race([once(process, "SIGINT"), once(process, "SIGTERM")]);
   const server = await startServer(Number(values.port), {
     checkout: resolve(values.checkout),
-    theme: resolve(directory),
+    theme: await realpath(directory),
   }).catch((error) => {
     if (error.code !== "EADDRINUSE") throw error;
     throw new Error(`port ${values.port} is in use, perhaps by another tuner: give another one with --port`);

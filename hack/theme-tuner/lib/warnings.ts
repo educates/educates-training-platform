@@ -6,7 +6,7 @@ import { declaredModes, type Mode } from "./color-modes.ts";
 import { components, type Page, type Pair } from "./components.ts";
 import { contrastOf, readableContrast } from "./contrast.ts";
 import type { Declaration } from "./stylesheet.ts";
-import { pageDeclarations, themeStylesheets, type Theme } from "./theme.ts";
+import { pageDeclarations, stylesheetOf, type Theme } from "./theme.ts";
 
 export type Warning = ContrastWarning | UnreadWarning;
 
@@ -39,12 +39,6 @@ export interface UnreadWarning {
   // The components with a pair which uses it, by their labels.
   components: string[];
 }
-
-const stylesheetOf: Record<Page, (typeof themeStylesheets)[number]> = {
-  dashboard: "workshop-dashboard.css",
-  instructions: "workshop-instructions.css",
-  portal: "training-portal.css",
-};
 
 // The warnings for a Theme, in the order of its files and their lines, with
 // those for Educates' own colours last. `styles` holds what Educates' own

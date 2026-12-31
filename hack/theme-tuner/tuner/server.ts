@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import type { Mode } from "../lib/color-modes.ts";
 import { themeFile } from "../lib/theme.ts";
 import { bundle } from "./bundles.ts";
+import { readCatalogue } from "./catalogue.ts";
 import { contentTypeOf, readFileBelow, readThemeFile } from "./files.ts";
 import { frameScript, previewedPage } from "./previewed-page.ts";
 import { previews, type Preview, type Sources } from "./previews.ts";
@@ -50,6 +51,7 @@ export async function startServer(port: number, sources: Sources): Promise<Tuner
 
   // What answers a request for data, by its method and path.
   const routes: Record<string, () => Promise<Answer>> = {
+    "GET /api/tokens": async () => inJson(await readCatalogue(sources)),
     "GET /api/previews": async () => inJson({ previews: await Promise.all(previews.map(described)) }),
   };
 

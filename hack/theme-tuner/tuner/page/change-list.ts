@@ -28,16 +28,13 @@ export function showChanges(state: State): void {
       ...Object.entries(tokens).flatMap(([name, values]) =>
         (Object.entries(values) as [Mode, string | null][]).map(([mode, value]) => {
           const what = `${name}, ${mode}`;
-          return change(what, `${what}: ${value ?? "Educates' own"}`, () => {
-            const token = state.token(name);
-            if (token) state.change(token, mode, undefined);
-          });
+          return change(what, `${what}: ${value ?? "Educates' own"}`, () => state.undo(name, mode));
         }),
       ),
     ];
     setChildren(byId("changes"), items);
     byId("changes-title").textContent = items.length === 1 ? "1 change" : `${items.length || "No"} changes`;
-    byId("discard").hidden = items.length === 0;
+    for (const id of ["unsaved", "discard"]) byId(id).hidden = items.length === 0;
   }
 
   function change(what: string, text: string, undone: () => void): HTMLElement {

@@ -6,6 +6,7 @@ import { Colors } from "./colors.ts";
 import { showComponents } from "./component-editor.ts";
 import { byId } from "./elements.ts";
 import { showPreviews, type ListedPreview } from "./preview-frames.ts";
+import { showSaving } from "./saving.ts";
 import { State } from "./state.ts";
 
 async function start(): Promise<void> {
@@ -22,12 +23,14 @@ async function start(): Promise<void> {
     state.show({ picking: (event.target as HTMLInputElement).checked });
 
   // The files of the Theme can have changed since the page loaded.
-  byId("reload").onclick = () =>
+  const reload = () =>
     orSayWhy(async () => {
       const { catalogue, previews } = await read();
       state.show({ catalogue });
       showAgain(previews);
     });
+  byId("reload").onclick = reload;
+  showSaving(state, reload);
 }
 
 async function read(): Promise<{ catalogue: Catalogue; previews: ListedPreview[] }> {

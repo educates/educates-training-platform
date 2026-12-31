@@ -18,7 +18,8 @@ export const usage = `Usage: theme-tuner.ts tune [options] <directory>
 
 Opens the tuner on the Theme whose files are in <directory>. It serves a page
 on this machine alone, prints its address, and runs until it is interrupted.
-It writes no file.
+The changes made there are written to the Theme's three stylesheets once you
+have seen their diff and confirmed it.
 
 Options:
   --preview <name>    A preview to open, which can be given more than once. Only

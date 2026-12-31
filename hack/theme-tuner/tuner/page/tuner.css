@@ -282,6 +282,79 @@ input[aria-invalid="true"] {
   border-color: #b3001b;
 }
 
+/* What a save would write. */
+
+dialog {
+  width: min(960px, 92vw);
+  max-height: 88vh;
+  padding: 14px 16px;
+  border: 1px solid #777;
+  border-radius: 4px;
+  color: inherit;
+}
+
+dialog::backdrop {
+  background: rgb(0 0 0 / 0.45);
+}
+
+dialog > * {
+  margin-top: 8px;
+}
+
+dialog pre {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  font: 12px/1.45 ui-monospace, monospace;
+}
+
+#saving-problem:empty,
+#saving-status:empty,
+#saving-notes:empty {
+  display: none;
+}
+
+#saving-notes {
+  padding: 6px 10px;
+  border-left: 3px solid #b26a00;
+  background: #fdf3e1;
+}
+
+#saving-notes li + li {
+  margin-top: 4px;
+}
+
+#saving-diff pre {
+  margin: 4px 0 0;
+  padding: 6px 0;
+  border: 1px solid #ddd;
+}
+
+#saving-diff span {
+  display: block;
+  padding: 0 8px;
+}
+
+#saving-diff .place {
+  color: #555;
+}
+
+#saving-diff .added {
+  background: #e2f4e4;
+}
+
+#saving-diff .removed {
+  background: #fbe5e5;
+}
+
+#saving-buttons {
+  position: sticky;
+  bottom: -14px;
+  display: flex;
+  gap: 8px;
+  padding: 10px 0;
+  background: #fff;
+}
+
 .frames {
   display: flex;
   gap: 10px;

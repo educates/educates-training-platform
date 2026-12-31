@@ -35,10 +35,17 @@ export class State {
   // Gives a token a value in a mode, or null for Educates' own, or undefined to
   // undo a change.
   change(token: CatalogueToken, mode: Mode, value: string | null | undefined): void {
-    const { [mode]: _, ...rest } = this.changes.tokens[token.name] ?? {};
-    const changed = value === undefined || this.#isGiven(token, mode, value) ? rest : { ...rest, [mode]: value };
-    const tokens = { ...this.changes.tokens, [token.name]: changed };
-    if (Object.keys(changed).length === 0) delete tokens[token.name];
+    if (value === undefined || this.#isGiven(token, mode, value)) return this.undo(token.name, mode);
+    const { tokens } = this.changes;
+    this.#store({ ...this.changes, tokens: { ...tokens, [token.name]: { ...tokens[token.name], [mode]: value } } });
+  }
+
+  // Undoes the change of a token in a mode. The token can be one Educates no
+  // longer has.
+  undo(name: string, mode: Mode): void {
+    const { [mode]: _, ...rest } = this.changes.tokens[name] ?? {};
+    const tokens = { ...this.changes.tokens, [name]: rest };
+    if (Object.keys(rest).length === 0) delete tokens[name];
     this.#store({ ...this.changes, tokens });
   }
 
@@ -51,6 +58,19 @@ export class State {
 
   discard(): void {
     this.#store({ tokens: {} });
+  }
+
+  // Drops the changes which were saved, and keeps those made since.
+  dropSaved(saved: Changes): void {
+    const { modes, tokens } = this.changes;
+    const left = Object.entries(tokens).map(([name, values]) => {
+      const since = Object.entries(values).filter(([mode, value]) => saved.tokens[name]?.[mode as Mode] !== value);
+      return [name, Object.fromEntries(since)] as const;
+    });
+    this.#store({
+      ...(modes && modes.join() !== saved.modes?.join() && { modes }),
+      tokens: Object.fromEntries(left.filter(([, values]) => Object.keys(values).length > 0)),
+    });
   }
 
   // Changes what is selected or shown.

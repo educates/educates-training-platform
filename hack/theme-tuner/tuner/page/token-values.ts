@@ -5,7 +5,7 @@ import type { Mode } from "../../lib/color-modes.ts";
 import type { Page } from "../../lib/components.ts";
 import { isTerminalColor, isTerminalFontSize, terminalDefaults } from "../../lib/terminal-values.ts";
 import type { CatalogueToken, Place } from "../catalogue.ts";
-import { changeFor, givenValue, leavesTriplet, offeredModes, valueProblem } from "../values.ts";
+import { changeFor, darkFollowsLight, givenValue, leavesTriplet, offeredModes, valueProblem } from "../values.ts";
 import { hexOf, textOf, type Colors, type Resolved } from "./colors.ts";
 import { element, setChildren } from "./elements.ts";
 import { readMix } from "./mix.ts";
@@ -172,6 +172,11 @@ function sourceOf({ catalogue, changes }: State, token: CatalogueToken, mode: Mo
   const inFiles = `in ${[...new Set(places)].join(", ")}`;
   const before = first ? `The Theme has ${first.value}, ${inFiles}.` : "The Theme leaves it unset.";
   const change = changeFor(catalogue, changes, token, page, mode);
+  const dark = given.find(({ fromLight }) => !fromLight);
+  const isEdited = changes.tokens[token.name]?.[mode] !== undefined || darkFollowsLight(catalogue, changes, token, page);
+  if (typeof change === "string" && dark && !isEdited) {
+    return `The Theme's dark value in ${placeText(dark)}, beside the light value, so that dark mode doesn't keep that one.`;
+  }
   if (typeof change === "string") return `Changed. ${before}`;
   if (change === null && changes.tokens[token.name]?.[mode] === null) return `Educates' own again. ${before}`;
   if (change === null) return "Educates' own, beside the light value, so that dark mode doesn't keep that one.";

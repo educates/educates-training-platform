@@ -695,9 +695,15 @@ class TerminalSession {
         this.reconnectStartTime = 0
         this.reconnectDelay = this.initialReconnectDelay
 
+        // Text drawn on a cell whose background gives it less than 4.5:1
+        // contrast is darkened or lightened until it has 4.5:1, so that
+        // programs drawing one ANSI colour on another, as ls does for
+        // directories others can write to, stay readable with any palette.
+
         this.terminal = new Terminal({
             cursorBlink: true,
-            fontFamily: "SourceCodePro"
+            fontFamily: "SourceCodePro",
+            minimumContrastRatio: 4.5
         })
 
         // The terminal takes its colours and font size from the Theme's

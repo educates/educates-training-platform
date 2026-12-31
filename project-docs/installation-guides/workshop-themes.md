@@ -217,6 +217,8 @@ Be aware that a property the theme sets on ``:root`` alone keeps its value in da
 
 The colours from ``--educates-terminal-black`` to ``--educates-terminal-bright-white`` are the sixteen colours a program in the terminal selects by number, such as for a coloured shell prompt. If you change the background, check each of them against it, and set those which read too faintly.
 
+Educates darkens or lightens text which has less than 4.5 to 1 contrast against the background of its cell, keeping its hue, until it has 4.5 to 1. This keeps text readable where a program draws one of these colours on another, as ``ls`` does for a directory which other users can write to.
+
 Give a colour as a hexadecimal value, such as ``#fdf6e3``, or with ``rgba()`` for one that is partly transparent. A value which xterm.js cannot read as a colour keeps the default. Note that xterm.js draws an opaque selection background at 30 percent opacity, so that the text under it stays readable.
 
 The ``--educates-terminal-font-size`` property gives the font size in pixels, written with its unit, such as ``14px``. A size in another unit, such as ``1rem``, keeps the default. This is because the value of a custom property is read as it is written, and is not converted to pixels.

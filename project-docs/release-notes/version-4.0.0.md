@@ -492,6 +492,12 @@ Features Changed
   gives with its terminal tokens. For more details see [Terminal colours and
   font size](terminal-colours-and-font-size).
 
+* The terminals of the workshop dashboard now darken or lighten text which has
+  less than 4.5 to 1 contrast against the background of its cell, until it has
+  4.5 to 1. Text a program draws on a coloured background, as `ls` does for a
+  directory which other users can write to, now stays readable. For more
+  details see [Terminal colours and font size](terminal-colours-and-font-size).
+
 * Educates' default theme, which a training portal uses when neither it nor
   the install selects a theme, now offers light, dark and system modes, on the
   pages of the training portal and in the workshop dashboard. Its terminals are

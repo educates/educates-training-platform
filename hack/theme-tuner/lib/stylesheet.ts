@@ -86,7 +86,8 @@ export async function readStylesheet(path: string, file: string = path): Promise
 // The pieces a stylesheet is made of, as far as telling its rules and
 // declarations apart needs. An unquoted url() is one piece, since what is in
 // it isn't CSS, and so is a string.
-type PieceKind = "comment" | "space" | "string" | "url" | "word" | "mark";
+const pieceKinds = ["comment", "space", "string", "url", "word", "mark"] as const;
+type PieceKind = (typeof pieceKinds)[number];
 
 interface Piece {
   kind: PieceKind;
@@ -340,7 +341,7 @@ export function valueOf(text: string): string | undefined {
 
 function piecesOf(source: string): Piece[] {
   return [...source.matchAll(pieces)].map((match) => ({
-    kind: Object.entries(match.groups!).find(([, text]) => text !== undefined)![0] as PieceKind,
+    kind: pieceKinds.find((kind) => match.groups![kind] !== undefined)!,
     start: match.index,
     end: match.index + match[0].length,
     text: match[0],

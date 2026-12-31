@@ -352,8 +352,10 @@ PORT ?=
 # The names of the previews to open, or nothing for them all.
 PREVIEWS ?=
 
+# A signal which make alone gets is passed on to the program it runs, and a
+# version manager's node may not pass it further, so this runs the real one.
 theme-tuner: verify-theme-given $(GATEWAY_PACKAGES) ## Open a Theme in the theme tuner (THEME=<directory>, PREVIEWS="<name> ..." for some previews alone, PORT=<port> for another port)
-	node hack/theme-tuner/theme-tuner.ts tune $(PREVIEWS:%=--preview %) $(if $(PORT),--port "$(PORT)") "$(THEME_DIR)"
+	exec "$$(node -p process.execPath)" hack/theme-tuner/theme-tuner.ts tune $(PREVIEWS:%=--preview %) $(if $(PORT),--port "$(PORT)") "$(THEME_DIR)"
 
 verify-theme-given:
 	@[ -n "$(THEME)" ] || { echo "ERROR: give the directory of a Theme, as in 'make theme-tuner THEME=~/themes/sample'."; exit 1; }

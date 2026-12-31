@@ -58,7 +58,7 @@ export async function run(args: string[]): Promise<number> {
   await requireCheckout(values.checkout);
   await requireTools(values.checkout, open);
 
-  const interrupted = Promise.race([once(process, "SIGINT"), once(process, "SIGTERM")]);
+  const interrupted = Promise.race([once(process, "SIGINT"), once(process, "SIGTERM"), makeGone()]);
   const server = await startServer(Number(values.port), {
     checkout: resolve(values.checkout),
     theme: await realpath(directory),
@@ -74,4 +74,20 @@ export async function run(args: string[]): Promise<number> {
   await interrupted;
   await server.close();
   return exitCodes.success;
+}
+
+// Waits until the make which runs the tuner is gone. One which is killed can't
+// stop it, and would leave it running with its port taken. A tuner which make
+// didn't start can outlive who did, so that it can be left in the background.
+function makeGone(): Promise<void> {
+  const { ppid } = process;
+  return new Promise((resolve) => {
+    if (!process.env.MAKELEVEL) return;
+    const timer = setInterval(() => {
+      if (process.ppid === ppid) return;
+      clearInterval(timer);
+      resolve();
+    }, 500);
+    timer.unref();
+  });
 }

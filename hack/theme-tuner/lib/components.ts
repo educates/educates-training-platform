@@ -124,9 +124,11 @@ export const componentGroups: ComponentGroup[] = [
           "--educates-color-line",
         ],
         selectors: { instructions: [".clickable-action__body", ".clickable-action__form"] },
-        pairs: [
-          { text: "--educates-action-body-ink", background: ["--educates-action-body-background", ...instructionsPage] },
-        ],
+        // The labels of a body's sections have the muted text's colour.
+        pairs: ["--educates-action-body-ink", "--educates-color-ink-muted"].map((text) => ({
+          text,
+          background: ["--educates-action-body-background", ...instructionsPage],
+        })),
       },
     ],
   },

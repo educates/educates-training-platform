@@ -30,7 +30,7 @@ function pairs(warnings: Warning[]): string[] {
   );
 }
 
-test("Educates' own palette is below 4.5:1 in two places", async () => {
+test("Educates' own palette is below 4.5:1 in three places", async () => {
   const run = await themeTuner("check", "--json", defaultTheme);
   assert.equal(run.stderr, "");
   assert.equal(run.code, 0);
@@ -40,8 +40,9 @@ test("Educates' own palette is below 4.5:1 in two places", async () => {
   assert.deepEqual(pairs(warnings), [
     "terminal-black on terminal-background, dark: 3",
     "color-accent-strong on page-background, light: 4.27",
+    "color-ink-muted on action-body-background, dark: 4.15",
   ]);
-  const [black, links] = warnings as Warning[];
+  const [black, links, labels] = warnings as Warning[];
   assert.equal(black.rule, "low-contrast");
   assert.equal(black.file, "workshop-dashboard.css");
   assert.equal(black.line, 41);
@@ -50,6 +51,7 @@ test("Educates' own palette is below 4.5:1 in two places", async () => {
   assert.equal(links.file, null);
   assert.equal(links.line, null);
   assert.ok(links.components.includes("Links"));
+  assert.deepEqual(labels.components, ["Action body and form"]);
 });
 
 // Runs `check --json` on a Theme of the files given, and returns the warnings
@@ -76,12 +78,13 @@ async function portalWarnings(t: TestContext, css: string, text: string, backgro
 test("the warnings print as text, a line each with its file and line, and their number", async () => {
   const run = await themeTuner("check", defaultTheme);
   assert.equal(run.code, 0);
-  const [black, links, summary, ...rest] = run.stdout.trimEnd().split("\n");
+  const [black, links, labels, summary, ...rest] = run.stdout.trimEnd().split("\n");
   assert.ok(black.startsWith(`${join(defaultTheme, "workshop-dashboard.css")}:41: warning: `), black);
   assert.match(black, /--educates-terminal-black on --educates-terminal-background\b.* 3\.00:1 in dark mode\b/);
   assert.ok(links.startsWith(`${defaultTheme}: warning: `), links);
   assert.match(links, /--educates-color-accent-strong on --educates-page-background\b.* 4\.27:1 in light mode\b/);
-  assert.equal(summary, "No mistakes found, and 2 warnings.");
+  assert.ok(labels.startsWith(`${defaultTheme}: warning: `), labels);
+  assert.equal(summary, "No mistakes found, and 3 warnings.");
   assert.deepEqual(rest, []);
 });
 
@@ -92,7 +95,7 @@ test("a Theme whose text is readable has no warnings", async (t) => {
     "workshop-dashboard.css": (await read("workshop-dashboard.css")).replace("black: #6a747f", "black: #96a0ab"),
     "workshop-instructions.css": `${await read("workshop-instructions.css")}
 :root { --educates-color-accent-strong: #0a58ca; }
-[data-bs-theme="dark"] { --educates-color-accent-strong: #6ea8fe; }
+[data-bs-theme="dark"] { --educates-color-accent-strong: #6ea8fe; --educates-action-body-background: #161b22; }
 `,
   });
   const run = await themeTuner("check", directory);

@@ -205,9 +205,10 @@ No mistakes found, and 1 warning.
 A warning doesn't make the command fail, so whether to accept it is up to you.
 The file and line are where the theme sets the text, or else the background. A
 warning that names the directory alone is about two colours the theme leaves
-unset. Educates' default theme has two warnings, for links on the instructions'
-page in light mode at 4.27:1 and for the black of the terminals in dark mode at
-3.00:1.
+unset. Educates' default theme has three warnings. They are for links on the
+instructions' page in light mode at 4.27:1, and in dark mode for the black of
+the terminals at 3.00:1 and the labels in the body of a clickable action at
+4.15:1.
 
 The colours are resolved as a web browser does. A `var()` takes the value the
 page has for that property, a `color-mix()` in `srgb` is mixed, and a

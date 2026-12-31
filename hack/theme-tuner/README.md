@@ -593,6 +593,8 @@ You will then need to look at the following yourself, since the tuner doesn't:
 * The files `theme-tokens.mjs` and `color-mode-probes.mjs`, with their tests, in
   `hack/harnesses/session-acceptance/src/`. They hold the text, the borders and
   the dark background that a workshop session is expected to show.
+* `hack/harnesses/session-acceptance/README.md`, which gives the same values of
+  the text and the borders.
 * The tests of the theme tuner, some of which expect the values that Educates
   has.
 * The release notes, since a new default changes what a user sees.

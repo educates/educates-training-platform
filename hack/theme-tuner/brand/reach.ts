@@ -97,6 +97,11 @@ export interface FetchOutcome {
   error?: string;
 }
 
+// What became of an address the page or one of its stylesheets links.
+export interface FetchReport extends FetchOutcome {
+  url: string;
+}
+
 // The outcome of a request that threw `error`: skipped, or failed.
 export function outcomeOfError(error: unknown): FetchOutcome {
   return error instanceof SkippedHost ? { skipped: error.message } : { error: failure(error) };

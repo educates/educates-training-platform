@@ -6,7 +6,7 @@
 import { parseStylesheet, splitSelectorList, subjectOf, type Declaration, type Rule, type StyleRule } from "./css.ts";
 import { attribute, descendants, type MarkupElement } from "./html.ts";
 import { hasRel, resolve } from "./page.ts";
-import { outcomeOfError, succeeded, type FetchOutcome, type Reach } from "./reach.ts";
+import { outcomeOfError, succeeded, type FetchReport, type Reach } from "./reach.ts";
 
 // How deep @import rules are followed.
 const importDepth = 3;
@@ -17,11 +17,6 @@ export interface Sheet {
   rules: Rule[];
 }
 
-// What became of a stylesheet the page links or a stylesheet imports.
-export interface SheetReport extends FetchOutcome {
-  url: string;
-}
-
 // The page's stylesheets, its linked ones read on the hosts `reach` allows,
 // and a report of each it links or imports.
 export async function readStylesheets(
@@ -29,15 +24,15 @@ export async function readStylesheets(
   base: string,
   pageUrl: string,
   reach: Reach,
-): Promise<{ sheets: Sheet[]; reports: SheetReport[] }> {
-  const reports: SheetReport[] = [];
+): Promise<{ sheets: Sheet[]; reports: FetchReport[] }> {
+  const reports: FetchReport[] = [];
   const seen = new Set<string>();
 
   // A sheet, the sheets its imports name before it.
   const load = async (url: string, depth: number): Promise<Sheet[]> => {
     if (seen.has(url)) return [];
     seen.add(url);
-    const report: SheetReport = { url };
+    const report: FetchReport = { url };
     reports.push(report);
     try {
       const fetched = await reach.get(url);

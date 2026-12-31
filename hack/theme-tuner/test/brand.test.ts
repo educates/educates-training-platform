@@ -34,6 +34,14 @@ interface Radius {
   found: Location[];
 }
 
+// What became of an address the page links.
+interface Outcome {
+  url: string;
+  status?: number;
+  skipped?: string;
+  error?: string;
+}
+
 // What `brand` prints.
 interface Brand {
   url: string;
@@ -42,6 +50,8 @@ interface Brand {
   colors: Color[];
   fonts: Font[];
   radii: Radius[];
+  manifest: Outcome | null;
+  stylesheets: Outcome[];
 }
 
 // Runs `brand` on `args`, and returns what it prints, once its exit code is
@@ -245,4 +255,54 @@ test("the corner radii of buttons and cards are listed, each of them one length"
     },
     { use: "cards", value: "12px", count: 1, found: [{ url: css, where: ".card", property: "border-radius" }] },
   ]);
+});
+
+test("what the page links on another host is listed as skipped, and not asked for", async (t) => {
+  const site = await serveSite(t, "other-host");
+  const brand = await brandOf(`${site.origin}/`);
+  const skipped = `host ${new URL(site.otherOrigin).host} not given`;
+  assert.deepEqual(brand.manifest, { url: `${site.otherOrigin}/cdn/site.webmanifest`, skipped });
+  assert.deepEqual(brand.stylesheets, [{ url: `${site.otherOrigin}/cdn/glimmerquay.css`, skipped }]);
+  assert.deepEqual(brand.colors, []);
+  assert.deepEqual(site.requests, [`${site.origin}/`]);
+});
+
+for (const [given, hostOf] of [
+  ["with its port", (origin: string) => new URL(origin).host],
+  ["by its name alone, for every port", (origin: string) => new URL(origin).hostname],
+] as const) {
+  test(`a host given with --host is read, ${given}`, async (t) => {
+    const site = await serveSite(t, "other-host");
+    const brand = await brandOf(`${site.origin}/`, "--host", "cdn.example", "--host", hostOf(site.otherOrigin));
+    assert.deepEqual(brand.manifest, { url: `${site.otherOrigin}/cdn/site.webmanifest`, status: 200 });
+    assert.deepEqual(brand.stylesheets, [{ url: `${site.otherOrigin}/cdn/glimmerquay.css`, status: 200 }]);
+    assert.deepEqual(roles(brand.colors), ["theme-color #1f3a93 1", "link #00857c 1", "header #1f3a93 1"]);
+  });
+}
+
+test("the host the page redirects to counts as its own, and one a stylesheet redirects to doesn't", async (t) => {
+  const moved = await serveSite(t, "corporate", { redirects: { "/": "{{other-origin}}/index.html" } });
+  const page = await brandOf(`${moved.origin}/`);
+  assert.equal(page.url, `${moved.origin}/`);
+  assert.equal(page.page.url, `${moved.otherOrigin}/index.html`);
+  assert.deepEqual(page.stylesheets, [{ url: `${moved.otherOrigin}/css/main.css`, status: 200 }]);
+
+  const site = await serveSite(t, "corporate", { redirects: { "/css/main.css": "{{other-origin}}/css/moved.css" } });
+  const { stylesheets } = await brandOf(`${site.origin}/`);
+  assert.deepEqual(stylesheets, [
+    { url: `${site.origin}/css/main.css`, skipped: `host ${new URL(site.otherOrigin).host} not given` },
+  ]);
+  assert.ok(site.requests.every((url) => url.startsWith(site.origin)), site.requests.join(" "));
+});
+
+test("a stylesheet or a manifest which can't be read is listed with the reason, and the rest is still read", async (t) => {
+  const site = await serveSite(t, "two-modes", { statuses: { "/styles/site.css": 503 } });
+  const failed = await brandOf(`${site.origin}/`);
+  assert.deepEqual(failed.stylesheets, [{ url: `${site.origin}/styles/site.css`, status: 503 }]);
+  assert.equal(failed.manifest, null);
+  assert.deepEqual(roles(failed.colors), ["theme-color #1d4ed8 2", "header #e0e7ff 1"]);
+
+  const looping = await serveSite(t, "corporate", { redirects: { "/site.webmanifest": "/site.webmanifest" } });
+  const { manifest } = await brandOf(`${looping.origin}/`);
+  assert.deepEqual(manifest, { url: `${looping.origin}/site.webmanifest`, error: "more than 5 redirects" });
 });

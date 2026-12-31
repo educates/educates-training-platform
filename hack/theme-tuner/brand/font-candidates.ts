@@ -3,8 +3,9 @@
 
 import { splitSelectorList, subjectOf, type Compound } from "./css.ts";
 import { resolve, selectsRoot } from "./page.ts";
+import type { FetchReport } from "./reach.ts";
 import { Candidates, type Occurrences, type Styles } from "./styles.ts";
-import { customPropertiesUsedIn, type Sheet, type SheetReport } from "./stylesheets.ts";
+import { customPropertiesUsedIn, type Sheet } from "./stylesheets.ts";
 
 // What a font is used for, in the order they are listed.
 const fontUses = ["text", "headings"] as const;
@@ -83,7 +84,7 @@ function fontUseOf(subject: Compound): Font["use"] | undefined {
   return undefined;
 }
 
-export function fontsOf(sheets: Sheet[], reports: SheetReport[], { rules, properties }: Styles): Font[] {
+export function fontsOf(sheets: Sheet[], reports: FetchReport[], { rules, properties }: Styles): Font[] {
   const sources = fontSources(sheets, reports);
   const fonts = new Candidates<Omit<Font, keyof Occurrences>>();
   for (const { sheet, rule } of rules) {
@@ -112,7 +113,7 @@ export function fontsOf(sheets: Sheet[], reports: SheetReport[], { rules, proper
 // How the page loads each font family, by its name in lowercase: the
 // stylesheets whose addresses name families in a family parameter, as Google
 // Fonts' and Bunny Fonts' do, and the files of its @font-face rules.
-function fontSources(sheets: Sheet[], reports: SheetReport[]): Map<string, FontSource[]> {
+function fontSources(sheets: Sheet[], reports: FetchReport[]): Map<string, FontSource[]> {
   const sources = new Map<string, FontSource[]>();
   const add = (family: string, source: FontSource) => {
     const name = family.toLowerCase();

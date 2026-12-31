@@ -1,6 +1,7 @@
 // Which values of the terminal tokens the dashboard's terminals can use. The
-// dashboard hands each value to xterm.js as it is written, and xterm.js keeps
-// its own default, with no error, for one it can't read.
+// dashboard hands each value to xterm.js as it is written, but for its var()
+// references, which the web browser has replaced by then. xterm.js keeps its own
+// default, with no error, for a value it can't read.
 
 import { namedColors } from "./color-names.ts";
 
@@ -39,9 +40,10 @@ const rgbColor = /^rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*(?:,\s*(?:0|1
 // The font size as the dashboard reads it.
 const pixels = /^(\d*\.?\d+)px$/i;
 
-// Whether the terminals can use a colour. xterm.js leaves any colour but the
-// ones above to the browser, and takes it only when it is opaque. A mix or a
-// reference to another property isn't a colour as it is written.
+// Whether the terminals can use a colour, given with every reference in it
+// replaced. xterm.js leaves any colour but the ones above to the browser, and
+// takes it only when it is opaque. Whether it takes a mix depends on the
+// browser, so a mix isn't one they can use.
 export function isTerminalColor(value: string): boolean {
   return hexColor.test(value) || rgbColor.test(value) || isOpaqueColor(value.toLowerCase());
 }

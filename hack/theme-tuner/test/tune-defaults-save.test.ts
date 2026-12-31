@@ -188,7 +188,7 @@ for (const [name, changes, status, reason] of [
   ["an accent which refers to itself", { tokens: { [accent]: { light: "var(--educates-color-header)" } } }, 409, /--educates-color-accent can't be/],
   ["a name which isn't a token", { tokens: { "--educates-color-nothing": { light: "red" } } }, 409, /isn't one of Educates' theme tokens/],
   ["a reference to an unknown token", { tokens: { [line]: { light: "var(--educates-nope)" } } }, 409, /--educates-nope isn't one of/],
-  ["a colour the terminals can't read", { tokens: { "--educates-terminal-red": { light: "var(--educates-color-ink)" } } }, 409, /workshop-dashboard\.css: --educates-terminal-red is var/],
+  ["a colour the terminals can't read", { tokens: { "--educates-terminal-red": { light: "var(--educates-color-accent-soft)" } } }, 409, /workshop-dashboard\.css: --educates-terminal-red is var/],
   ["a value which can't be a colour", { tokens: { [line]: { light: "#d0d0d8#404650" } } }, 400, /--educates-color-line, since it is more than one value/],
   ["an accent which can't be a colour", { tokens: { [accent]: { dark: "blurple" } } }, 400, /--educates-color-accent, since it isn't a colour/],
   ["a mix which can't be a colour", { tokens: { "--bs-link-hover-color": { dark: "color-mix(in srgb, red, 4px)" } } }, 400, /--bs-link-hover-color, since it isn't a colour/],

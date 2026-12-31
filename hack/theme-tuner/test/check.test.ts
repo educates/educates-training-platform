@@ -462,6 +462,7 @@ test("a font, an image or a font stylesheet the Theme refers to isn't stray", as
 .b { background: #fff url( 'quoted.svg#mark' ) no-repeat; }
 .c { background-image: image-set("small.png" 1x, url("/static/theme/large.png") 2x); }
 .d { cursor: url("data:image/svg+xml;utf8,<svg/>"), auto; }
+.e { background-image: url("/workshop/content/static/theme/wide.png"); }
 `,
     "fonts.css": `@font-face {
   font-family: "Example Sans";
@@ -474,6 +475,7 @@ test("a font, an image or a font stylesheet the Theme refers to isn't stray", as
     "quoted.svg": "",
     "small.png": "",
     "large.png": "",
+    "wide.png": "",
     "training-portal.html": '<link rel="icon" href="/static/workshops/theme/favicon.png">\n',
     "favicon.png": "",
     "workshop-dashboard.js": 'const badge = "/static/theme/badge.svg";\n',

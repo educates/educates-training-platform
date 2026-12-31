@@ -37,7 +37,7 @@ export const portal: Preview = {
   tools: [
     {
       name: "uv",
-      get: "see https://docs.astral.sh/uv/getting-started/installation/",
+      get: 'run "brew install uv", or see https://docs.astral.sh/uv/getting-started/installation/',
       isThere: () => runs("uv", "--version"),
     },
   ],

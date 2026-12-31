@@ -115,6 +115,7 @@ function inside(atRule: string, declaration: Declaration): Declaration {
 }
 
 // The address the files of a Theme are served under in a workshop session. The
+// instructions load them under /workshop/content/static/theme/, and the
 // training portal serves them under /static/workshops/theme/.
 const servedAt = new URL("http://localhost/static/theme/");
 
@@ -123,7 +124,7 @@ const servedAt = new URL("http://localhost/static/theme/");
 export function themeFile(address: string): string | undefined {
   if (!URL.canParse(address, servedAt)) return undefined;
   const { origin, pathname } = new URL(address, servedAt);
-  const name = /^\/static\/(?:workshops\/)?theme\/(.+)$/.exec(pathname)?.[1];
+  const name = /^\/(?:static|workshop\/content\/static|static\/workshops)\/theme\/(.+)$/.exec(pathname)?.[1];
   if (origin !== servedAt.origin || name === undefined) return undefined;
   try {
     return decodeURIComponent(name);

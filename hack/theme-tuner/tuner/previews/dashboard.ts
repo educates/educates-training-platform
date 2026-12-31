@@ -5,8 +5,10 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gateway } from "../../lib/checkout.ts";
+import type { Mode } from "../../lib/color-modes.ts";
 import { readThemeFile } from "../files.ts";
 import type { Preview, Sources } from "../previews.ts";
+import { colorModeScript, session } from "./session.ts";
 
 export const dashboard: Preview = {
   name: "dashboard",
@@ -32,12 +34,12 @@ export const dashboard: Preview = {
     "/static/fontawesome/": `${gateway}/node_modules/@fortawesome/fontawesome-free`,
   },
   scripts: {
-    "/static/scripts/educates-color-mode.min.js": `${gateway}/src/frontend/scripts/color-mode-script.ts`,
+    ...colorModeScript,
     // The gateway's own bundle would open a session's websockets.
     "/static/scripts/educates-bundle.min.js": fileURLToPath(new URL("dashboard-page.ts", import.meta.url)),
   },
-  serve: async (path, _mode, sources) =>
-    path === "" ? { type: "text/html; charset=utf-8", body: await render(sources) } : undefined,
+  serve: async (path, mode, sources) =>
+    path === "" ? { type: "text/html; charset=utf-8", body: await render(mode, sources) } : undefined,
 };
 
 // The gateway's configuration, as far as the template reads it, for a workshop
@@ -53,30 +55,19 @@ const config = {
   terminal_layout: "split",
   console_url: "about:blank",
   slides_dir: "/opt/workshop/slides",
-  restart_url: "/",
   dashboards: [
     { id: "editor", name: "Editor", url: "about:blank" },
     { id: "console", name: "Console", url: "about:blank" },
   ],
   dashboard_tabs: "",
-  google_tracking_id: "",
-  clarity_tracking_id: "",
-  amplitude_tracking_id: "",
-  workshop_name: "theme-tuner",
-  workshop_alias: "theme-tuner",
-  session_namespace: "theme-tuner-w01-s001",
-  workshop_namespace: "theme-tuner-w01",
-  training_portal: "theme-tuner",
-  ingress_domain: "127.0.0.1",
-  ingress_protocol: "http",
-  ingress_port_suffix: "",
+  ...session,
 };
 
 // The address in the template which leads to the instructions, once a session
 // has them ready.
 const instructions = 'src="/workshop/.redirect-when-workshop-is-ready"';
 
-async function render(sources: Sources): Promise<string> {
+async function render(mode: Mode, sources: Sources): Promise<string> {
   const directory = join(sources.checkout, gateway);
   const pug = createRequire(join(directory, "package.json"))("pug");
   // What the gateway's dashboard.ts gives the template.
@@ -94,7 +85,14 @@ async function render(sources: Sources): Promise<string> {
     workshop_finished_html: await themeHtml(sources, "workshop-finished.html"),
   });
   if (!html.includes(instructions)) throw new Error(`the dashboard's template no longer has ${instructions}`);
-  return html.replace(instructions, 'src="about:blank"');
+  return html.replace(instructions, `src="${instructionsAddress(mode, sources)}"`);
+}
+
+// Where the preview of the instructions has its page, or a blank one while that
+// preview isn't open.
+function instructionsAddress(mode: Mode, { previews }: Sources): string {
+  const preview = previews.find(({ page }) => page === "instructions");
+  return preview ? `/preview/${mode}/${preview.name}/${preview.views[0].path}` : "about:blank";
 }
 
 // An HTML file of the Theme, or "" when it has none, as the gateway reads it.

@@ -14,8 +14,8 @@ Running the theme tuner
 `theme-tuner.ts` needs Node.js 24, the version the workshop gateway uses.
 Node.js runs its TypeScript as it is, so there is nothing to build. Only the
 `tune` command needs more. This is the installed packages of the workshop
-gateway and, to show the pages of the training portal,
-[uv](https://docs.astral.sh/uv/).
+gateway, and the tools of the previews that "Opening a theme in the tuner" below
+names.
 
 It has a command for each thing it does. To list the commands, and the options
 of one of them, you can run:
@@ -327,11 +327,17 @@ install the packages of the workshop gateway from its lock file. It will then
 print the address of the tuner, `http://127.0.0.1:8766/`, which you can open in
 a web browser. The tuner runs until you stop it with Ctrl+C.
 
-Every preview is open by default. The `portal` preview needs uv, and the tuner
-says so and doesn't start when it is missing. If you want to open only some of
-the previews, you can name them in `PREVIEWS`, separated by spaces, such as
-`PREVIEWS="dashboard"`. A tool that only the other previews need can then be
-missing.
+Some of the previews need another tool, which renders their pages as Educates
+does. The preview of the workshop instructions needs Hugo, which you can install
+as https://gohugo.io/installation/ describes, and ytt, which you can install as
+https://carvel.dev/ytt/docs/latest/install/ describes. The preview of the
+training portal needs uv, which you can install as
+https://docs.astral.sh/uv/getting-started/installation/ describes. When a tool
+is missing, the tuner names it and doesn't start.
+
+Every preview is open by default. If you want to open only some of them, you can
+name them in `PREVIEWS`, separated by spaces, such as `PREVIEWS="dashboard"`.
+A tool that only the other previews need can then be missing.
 
 The port is the same each time, since the web browser keeps your unsaved changes
 by address. When another program has it, the tuner says so and doesn't start.
@@ -348,7 +354,9 @@ hack/theme-tuner/theme-tuner.ts tune <directory>
 Its options are:
 
 * `--preview <name>` - A preview to open. You can give it more than once. By
-  default, every preview is open. The previews are `dashboard` and `portal`.
+  default, every preview is open. They are `dashboard` for the workshop
+  dashboard, `instructions` for the workshop instructions and `portal` for the
+  pages of the training portal.
 * `--port <port>` - The port to listen on, or 0 for any free one. By default, it
   is 8766.
 * `--checkout <dir>` - Take the pages and the theme tokens from another checkout
@@ -356,20 +364,38 @@ Its options are:
   they come from the checkout the tool is in. The packages of the workshop
   gateway have to be installed in it.
 
-The tuner previews the pages of Educates, each in a frame for each mode the
-theme offers, light beside dark. They have the stylesheet, the HTML, the fonts
-and the images of the theme on them.
+Each preview has a frame for each mode the theme offers, light beside dark. The
+pages are those of a workshop session and of the training portal, with the
+stylesheet, the HTML, the scripts, the fonts and the images of the theme on
+them, and example data in place of the session and the workshops.
 
-The `dashboard` preview is the page the workshop gateway serves, with example
-data in place of a workshop session. You can have it show its menu, its dialogs
-and its startup cover, which a workshop user sees only at times.
+The preview of the workshop dashboard is the page the workshop gateway serves.
+You can have it show its menu, its dialogs and its startup cover, which a
+workshop user sees only at times. Its panel has the workshop instructions when
+that preview is open too, and is otherwise blank.
 
 The terminals are drawn by the terminal emulator that a workshop session uses.
 They show the sixteen colours as text and as background, and take each colour
 as they would in a session. A value they can't read counts as unset, so they
 keep their own colour.
 
-The `portal` preview has five pages of the training portal, which are the
+The preview of the workshop instructions is a page with everything a theme
+colours, such as clickable actions, code blocks and admonitions. It shows a
+clickable action before it is run, while it runs and once it has succeeded or
+failed. You can have it show its table of contents and the title of the page in
+its bar. Note that the button to continue is dimmed until you scroll to the end
+of the page, as it is in a session.
+
+The pages which follow it are those of the `dashboard-styling` workshop in
+`hack/harnesses/session-acceptance/fixtures/`. To go to them, turn off "A click
+in a preview selects its component" and use the button to continue or the table
+of contents. Nothing is run when you click on an action.
+
+The workshop instructions are rendered with the configuration and the Hugo theme
+that a workshop session uses. If you change `workshop-instructions.html` in the
+theme, select "Reload the previews" to have them rendered again.
+
+The preview of the training portal has five of its pages, which are the
 catalogue, login, registration, the page shown when a workshop session has
 finished and the cover shown while one starts. They are rendered from the
 templates of the training portal, with no cluster. The catalogue is made up. It
@@ -615,9 +641,11 @@ browser nor a network other than the loopback address, and
 The tests open the tuner with the preview of the dashboard alone, so that they
 need no other tool. A test of a preview that needs one should open that preview
 by name, and be skipped with the reason where the tool is missing. This is
-because the CI job installs none of them. Note that where uv is there, the tests
-of the `portal` preview need a network the first time, as uv then downloads the
-packages.
+because the CI job installs none of them. The tests of the workshop instructions
+are skipped where Hugo or ytt is missing, and those of the training portal where
+uv is, so care should be taken to run them with all three installed when you
+change those previews. Note that the tests of the training portal need a network
+the first time, as uv then downloads its packages.
 
 The web sites that `brand` is tested on are in `test/fixtures/sites/`, and are
 served from the loopback address. The companies and their fonts are made up.
@@ -663,6 +691,11 @@ The tuner adds a script to each page, `tuner/previews/frame.ts`, which sets the
 changed tokens and outlines the selected component. A preview whose own script
 has to follow a change, as the terminals do, can listen for the event named in
 `tuner/previews/messages.ts`.
+
+The page with everything a theme colours in the workshop instructions is
+`tuner/previews/instructions-tour.md`. When you add a component of the workshop
+instructions to the component map, add an element it finds to that page too, so
+that the component can be seen in the tuner.
 
 Note that the packages come from the workshop gateway, and the tool has no
 `package.json` of its own. To try a change in the page or in a preview, restart

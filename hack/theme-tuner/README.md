@@ -13,10 +13,11 @@ Running the theme tuner
 -----------------------
 
 `theme-tuner.ts` needs Node.js 24, the version the workshop gateway uses.
-Node.js runs its TypeScript as it is, so there is nothing to build. Only the
-`tune` command needs more. This is the installed packages of the workshop
-gateway, and the tools of the previews that "Opening a theme in the tuner" below
-names.
+Node.js runs its TypeScript as it is, so there is nothing to build. Only two
+commands need more. The `tune` command needs the installed packages of the
+workshop gateway, and the tools of the previews that "Opening a theme in the
+tuner" below names. The `check-tuner` command needs what "Checking the tuner in
+Chrome" below names too.
 
 It has a command for each thing it does. To list the commands, and the options
 of one of them, you can run:
@@ -801,6 +802,9 @@ It exits 0 when nothing is wrong, and 1 otherwise. The steps are about:
 * The save - The diff is shown before anything is written, and the files then
   have what it says. A file which has changed since the diff isn't written over.
 
+Note that the check opens a theme, so it doesn't go through what is particular
+to tuning Educates' own defaults.
+
 A selector has to match an element on one of the pages it is for. An element
 which the page hides counts, such as a dialog that isn't open, since it is still
 in the page. Note that some elements are only added a while after a page has
@@ -827,6 +831,11 @@ in a temporary directory. When it ends, it stops the tuner and Chrome, and
 removes that directory. It does the same when you interrupt it with Ctrl+C. A
 step which doesn't come to an end is given up, and the whole check stops by
 itself after six minutes.
+
+Note that the check can't clean up when it is killed with `kill -9`. The tuner
+then keeps running, and the directory `theme-tuner-check-*` stays in the
+temporary directory of your machine, so you should stop and remove them
+yourself.
 
 The steps are in `tuner-check/steps/`, and the theme is in
 `tuner-check/theme.ts`. When you add a way to edit or to save to the tuner, add

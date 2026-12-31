@@ -53,7 +53,10 @@ export async function runSteps(chrome: string, report: (result: Result) => void)
 // reported once, by the first.
 async function mistakesOf(step: Step, { browser, address, theme }: Opened, reported: Set<string>): Promise<string[]> {
   const mistakes: string[] = [];
-  const mistake = (text: string) => mistakes.push(text);
+  let isOver = false;
+  const mistake = (text: string) => {
+    if (!isOver) mistakes.push(text);
+  };
   let tuner: TunerPage | undefined;
   try {
     await writeTheme(theme);
@@ -65,14 +68,16 @@ async function mistakesOf(step: Step, { browser, address, theme }: Opened, repor
     try {
       await within(longestStep, work(), `this wasn't done after ${longestStep} seconds`);
     } finally {
-      // It also ends what is left of a step which took too long.
+      // This also ends what is left of a step which took too long, and whose
+      // mistakes from now on are about the page being gone.
+      isOver = true;
       await context.close();
     }
   } catch (error) {
-    mistake((error as Error).message);
+    mistakes.push((error as Error).message);
   }
   for (const problem of new Set(tuner?.problems)) {
-    if (!reported.has(problem)) mistake(problem);
+    if (!reported.has(problem)) mistakes.push(problem);
     reported.add(problem);
   }
   return mistakes;

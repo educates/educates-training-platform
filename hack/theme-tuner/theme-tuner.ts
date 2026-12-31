@@ -11,7 +11,13 @@ const commands: Record<string, { summary: string; load: () => Promise<Command> }
     summary: "Check a Theme for the mistakes that break it.",
     load: () => import("./commands/check.ts"),
   },
+  "check-components": {
+    summary: "Check the component map against Educates' theme tokens.",
+    load: () => import("./commands/check-components.ts"),
+  },
 };
+
+const nameWidth = Math.max(...Object.keys(commands).map((name) => name.length)) + 2;
 
 const usage = `Usage: theme-tuner.ts <command> [options]
 
@@ -19,7 +25,7 @@ Works on an Educates Theme, whose files are in a directory of its own.
 
 Commands:
 ${Object.entries(commands)
-  .map(([name, { summary }]) => `  ${name.padEnd(10)}${summary}`)
+  .map(([name, { summary }]) => `  ${name.padEnd(nameWidth)}${summary}`)
   .join("\n")}
 
 Run a command with --help for its options.

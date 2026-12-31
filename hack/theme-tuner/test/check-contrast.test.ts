@@ -273,6 +273,8 @@ test("of several values, the one a web browser takes is checked", async (t) => {
       ':root[data-bs-theme="light"] { --educates-color-accent: #999; } :root { --educates-color-accent: #000; }',
     "an important one": ":root { --educates-color-accent: #999 !important; --educates-color-accent: #000; }",
     "one for light mode": ":root { --educates-color-accent: #000; } [data-bs-theme=light] { --educates-color-accent: #999; }",
+    "on html, for a property of the Theme's own":
+      "html { --brand: #999; } :root { --educates-color-accent: var(--brand); }",
     "one of several selectors": ".card, :root { --educates-color-accent: #999; }",
   };
   const readable: Record<string, string> = {

@@ -121,6 +121,133 @@ taken before building a theme on it.
 Note that the command exits 0 for a page it could not read too, so a script
 should look at `refusal` rather than the exit code.
 
+Drafting a theme
+----------------
+
+To write a whole theme from the colours of a brand, you can run:
+
+```
+hack/theme-tuner/theme-tuner.ts draft --brand-color "#777777" --header-color "#ffffff" <directory>
+```
+
+with the directory to write the theme to. This will write every file a theme can
+hold, with the HTML and JavaScript files empty, and say what became of each
+colour:
+
+```
+Wrote a Theme with light and dark modes to theme.
+Accent in light mode: #767676, moved from #777777 so that it reads well
+Accent in dark mode: #848484, moved from #777777 so that it reads well
+Header in light mode: #ffffff, as given
+Header in dark mode: Educates' own, since #ffffff needs dark text
+```
+
+The brand colour is the only value you have to give. The theme offers light and
+dark modes, and the same values always give the same files.
+
+The directory has to be new or empty. When it holds anything the command exits 1
+and leaves it as it was, so a draft never replaces a theme you have.
+
+The values you can give are:
+
+* `--brand-color <color>` - The colour of the brand, which the accent takes, as
+  on the primary buttons. Links take it too, darker or lighter where they need
+  to be.
+* `--header-color <color>` - The colour of the header, which is the bar at the
+  top of the instructions and of the pages of the training portal. If you leave
+  it out, the header follows the accent as Educates' own does.
+* `--font <family>` - The font of the text. Educates' own fonts follow it, for
+  a web browser that doesn't have it.
+* `--heading-font <family>` - The font of the headings, when it isn't that of
+  the text.
+* `--card-radius <length>` - The corners of cards, such as `12px`.
+* `--control-radius <length>` - The corners of buttons and other controls.
+
+A colour is written as in CSS, such as `#0f766e`, `teal` or `rgb(15 118 110)`,
+and has to be opaque. Quote one that starts with `#`, as a shell can take it for
+a comment. The values `brand` prints for a web site can be used as they are.
+
+Note that the draft names the font but doesn't add it to the theme. To have the
+theme serve it, run the `font` command on the same directory afterwards, as
+"Adding a font" below describes.
+
+Keeping the values in a file
+----------------------------
+
+If you want to keep the values you chose for a brand, you can write them to a
+JSON file and give that to `draft`:
+
+```
+hack/theme-tuner/theme-tuner.ts draft --from brand.json <directory>
+```
+
+The file can have comments, so that it says why each value was chosen, and a
+comma after the last value:
+
+```
+{
+  "brandColor": "#6b46c1", // The sign up button, rather than the links.
+  "headerColor": "#1f1633",
+  "font": "Open Sans", // The closest open font to the one of the web site.
+  "headingFont": "Source Serif 4",
+  "cardRadius": "12px",
+  "controlRadius": "6px",
+}
+```
+
+Its keys are the options above, and each can be left out. An option you give as
+well as the file wins over the value in the file, so you can try another colour
+without changing it. The brand colour has to come from one of the two.
+
+A key the file doesn't know, or a value which can't be used, is named with its
+line, and nothing is written:
+
+```
+theme-tuner draft: brand.json:2: brandColour isn't one of a brand's keys, which are brandColor, headerColor, font, headingFont, cardRadius and controlRadius
+```
+
+Keep the file beside the directory of the theme and not inside it. This is
+because a secret created from the directory takes every file it holds.
+
+How a draft chooses its colours
+-------------------------------
+
+A draft sets the accent, the strong accent of the links, the text on the accent,
+the header and the text on the header, each with a value for light mode and one
+for dark mode. It keeps a colour as you gave it where white or dark text has a
+contrast of at least 4.5:1 on it. Otherwise the colour is made darker or
+lighter, only as far as that takes, and keeps its hue.
+
+In dark mode the accent is also made lighter until it stands out from the pages
+at 3:1. A header colour which needs dark text is used in light mode alone, and
+in dark mode the header is Educates' own, which mixes the accent into the
+background.
+
+The strong accent is the accent, made darker in light mode and lighter in dark
+mode until links have a contrast of at least 4.5:1 on the pages and in the
+notes, warnings and dangers of the instructions. All of this is measured against
+Educates' own backgrounds, read from its stylesheets.
+
+The accent and the strong accent are set together with Bootstrap's
+`--bs-primary-rgb` and `--bs-link-color-rgb`, so that classes such as
+`bg-primary` in the content of a workshop follow them. The terminals take the
+colours of Educates' default theme in both modes.
+
+The tokens which Educates mixes from the accent, such as the headers of
+clickable actions and the notes, are left unset and follow it. Be aware that
+with a pale or very bright brand colour, such as a yellow, the text of the notes
+can be hard to read in light mode. The `check` command warns when it is, and you
+can then set `--educates-admonition-note-ink` yourself, for each of the modes.
+
+A draft takes two more options:
+
+* `--json` - Print a JSON object in place of the text. Its `tokens` holds the
+  values the draft gave the tokens in `light` and in `dark` mode, except those
+  of the terminals, and `written` the name of every file.
+* `--checkout <dir>` - Take Educates' own colours and its default theme from
+  another checkout of Educates, such as one of the release you install the theme
+  on. By default, they come from the checkout the tool is in.
+
 Adding a font
 -------------
 
@@ -369,9 +496,11 @@ one, name it in the table of `theme-tuner.ts`, with a summary for the usage.
 What the commands share is in `lib/`, and the tests of a command are in
 `test/<command>.test.ts`.
 
-The code that reads a brand and downloads a font is in `brand/`, so that another
-project can copy the directory whole. Nothing in it imports from outside the
-directory, or from an installed package.
+The code that reads a brand, works out the tokens of a draft and downloads a
+font is in `brand/`, so that another project can copy the directory whole.
+Nothing in it imports from outside the directory, or from an installed package.
+It is given the colours of Educates that a brand's are measured against, which
+`lib/educates-look.ts` reads.
 
 A command is loaded only when it is asked for. Care should be taken that one
 which needs installed packages imports them itself, and not through `lib/`, so

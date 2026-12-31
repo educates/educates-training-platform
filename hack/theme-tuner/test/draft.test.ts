@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { contrast, oklch } from "./colors.ts";
 import { checkout, temporaryCheckout, temporaryDirectory, themeTuner } from "./command-line.ts";
+import { startFakeGoogleFonts } from "./fake-google-fonts.ts";
 
 // The files the workshop themes page lists for a Theme.
 const themeFiles = [
@@ -366,6 +367,16 @@ test("the fonts and the corner radii given are set, in all three stylesheets", a
     // Neither changes in dark mode.
     assert.deepEqual(Object.keys(dark).filter((token) => /-(?:font|radius)-/.test(token) && !/terminal/.test(token)), []);
   }
+  const check = await themeTuner("check", directory);
+  assert.match(check.stdout, /^No mistakes found/m);
+});
+
+test("the font a draft names can be added to it, and it still passes the check", async (t) => {
+  const fake = await startFakeGoogleFonts([{ name: "Open Sans", folder: "ofl", weightAxis: [300, 800] }]);
+  t.after(() => fake.stop());
+  const directory = await drafted(t, "--brand-color", "#0f766e", "--font", "Open Sans");
+  const font = await themeTuner("font", ...fake.options, "Open Sans", directory);
+  assert.equal(font.code, 0, font.stderr);
   const check = await themeTuner("check", directory);
   assert.match(check.stdout, /^No mistakes found/m);
 });

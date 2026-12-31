@@ -40,7 +40,7 @@ const radius: Kind = {
     // Educates works out other radii from these with calc(), which doesn't take
     // a 0 without a unit for a length.
     if (/^0?\.?0+$/.test(length)) return "0px";
-    return /^\d*\.?\d+(?:px|r?em|r?ex|r?ch|pt|pc|mm|cm|in|%)$/.test(length) ? length : undefined;
+    return /^\d*\.?\d+(?:px|r?em|r?ex|r?ch|r?lh|v[wh]|vmin|vmax|pt|pc|mm|cm|in|%)$/.test(length) ? length : undefined;
   },
 };
 

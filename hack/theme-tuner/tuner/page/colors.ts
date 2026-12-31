@@ -38,7 +38,7 @@ export class Colors {
         root.removeAttribute("style");
         const values = Object.entries(catalogue.pages[page].values[mode]).map(([name, { value }]) => [name, value]);
         for (const [name, value] of [...values, ...Object.entries(changedProperties(catalogue, changes, page, mode))]) {
-          if (name !== colorModesProperty) root.style.setProperty(name, value || "initial");
+          if (name !== colorModesProperty) root.style.setProperty(propertyFor(name), value || "initial");
         }
       }
     }
@@ -46,10 +46,11 @@ export class Colors {
 
   resolve({ name, kind }: Pick<CatalogueToken, "name" | "kind">, page: Page, mode: Mode): Resolved {
     const { root, shown } = this.#probe(page, mode);
-    const value = getComputedStyle(root).getPropertyValue(name).trim();
+    const property = propertyFor(name);
+    const value = getComputedStyle(root).getPropertyValue(property).trim();
     if (kind === "terminal") return { value, color: terminalColor(value) };
     if (!CSS.supports("color", value)) return { value };
-    shown.style.backgroundColor = `var(${name})`;
+    shown.style.backgroundColor = `var(${property})`;
     return { value, color: colorOf(getComputedStyle(shown).backgroundColor) };
   }
 
@@ -84,6 +85,13 @@ export class Colors {
     }
     return probe;
   }
+}
+
+// The custom property which holds a value here, which is that of the page but for
+// a mix in a rule for part of it, whose name isn't one.
+function propertyFor(name: string): string {
+  if (name.startsWith("--")) return name;
+  return `--theme-tuner-${name.replace(/[^\w-]/g, (character) => `_${character.charCodeAt(0)}_`)}`;
 }
 
 // The colour xterm.js takes for a value, or undefined when it keeps its own.

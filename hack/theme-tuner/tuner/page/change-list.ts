@@ -9,7 +9,8 @@ import type { State } from "./state.ts";
 export function showChanges(state: State): void {
   byId("theme").textContent = state.catalogue.theme;
   byId("discard").onclick = () => {
-    if (confirm("Discard every change made to this Theme in the tuner?")) state.discard();
+    const edited = state.catalogue.opened === "defaults" ? "Educates' own defaults" : "this Theme";
+    if (confirm(`Discard every change made to ${edited} in the tuner?`)) state.discard();
   };
   const switches = [...document.querySelectorAll<HTMLInputElement>("#modes input")];
   for (const input of switches) input.onchange = () => state.changeModes(input.value.split(" ") as Mode[]);

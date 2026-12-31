@@ -313,12 +313,19 @@ dialog pre {
   display: none;
 }
 
+.warning,
 #saving-notes {
   padding: 6px 10px;
   border-left: 3px solid #b26a00;
   background: #fdf3e1;
+  overflow-wrap: anywhere;
 }
 
+.warning {
+  margin: 8px 0;
+}
+
+.warning li,
 #saving-notes li + li {
   margin-top: 4px;
 }

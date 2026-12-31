@@ -1,7 +1,7 @@
-// Saves the changes to the Theme's files: shows what that would write, and has
+// Saves the changes to the files: shows what that would write, and has
 // it written once the person says so.
 
-import type { Diff } from "../saving/saves.ts";
+import type { Diff, Saves } from "../saving/saves.ts";
 import type { Changes } from "../values.ts";
 import { byId, element } from "./elements.ts";
 import type { State } from "./state.ts";
@@ -51,10 +51,12 @@ export function showSaving(state: State, reload: () => Promise<void>): void {
     const { id, changes } = shown;
     write.disabled = true;
     try {
-      const { written } = await post<{ written: string[] }>("/api/save", { id });
+      const { written, followUps } = await post<Awaited<ReturnType<Saves["confirm"]>>>("/api/save", { id });
       state.dropSaved(changes);
       byId("saved").textContent = `Saved to ${new Intl.ListFormat("en-GB").format(written)}.`;
       byId("saved").hidden = false;
+      byId("follow-ups").hidden = followUps.length === 0;
+      byId("follow-ups").querySelector("ul")!.replaceChildren(...items(followUps));
       dialog.close();
       await reload();
     } catch (error) {
@@ -72,12 +74,16 @@ export function showSaving(state: State, reload: () => Promise<void>): void {
   function show(status: string, { files, notes }: Pick<Diff, "files" | "notes"> = { files: [], notes: [] }): void {
     byId("saving-status").textContent = status;
     byId("saving-problem").textContent = "";
-    byId("saving-notes").replaceChildren(...notes.map((textContent) => element("li", { textContent })));
+    byId("saving-notes").replaceChildren(...items(notes));
     byId("saving-diff").replaceChildren(...files.flatMap(diffElements));
     write.hidden = files.length === 0;
     write.disabled = false;
     again.hidden = true;
   }
+}
+
+function items(texts: string[]): HTMLElement[] {
+  return texts.map((textContent) => element("li", { textContent }));
 }
 
 function diffElements({ file, diff }: Diff["files"][number]): HTMLElement[] {

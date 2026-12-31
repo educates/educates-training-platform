@@ -1,6 +1,6 @@
 // What the tuner's page holds: the catalogue of the tokens, the changes made to
 // them, and what is selected. The changes outlive the page, in the browser's
-// storage, apart for each Theme.
+// storage, apart for each Theme and for Educates' own defaults.
 
 import type { Mode } from "../../lib/color-modes.ts";
 import type { Catalogue, CatalogueToken } from "../catalogue.ts";
@@ -79,8 +79,10 @@ export class State {
     this.#tell("selection");
   }
 
-  // Whether every page has the value already, from the files.
+  // Whether every page has the value already, from the files, and for Educates'
+  // own defaults every stylesheet.
   #isGiven(token: CatalogueToken, mode: Mode, value: string | null): boolean {
+    if (token.places) return token.places[mode].length > 0 && token.places[mode].every((place) => place.value === value);
     return token.pages.every((page) => {
       if (value === null) return !givenValue(this.catalogue, token, page, mode);
       const { values, own } = this.catalogue.pages[page];

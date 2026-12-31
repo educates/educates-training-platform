@@ -6,8 +6,10 @@ import { join } from "node:path";
 import { ownCheckout, requireCheckout } from "../lib/checkout.ts";
 import { exitCodes, parseCommandLine, UsageError } from "../lib/command.ts";
 import { mistakesIn, type Mistake } from "../lib/mistakes.ts";
+import { readPageStyles } from "../lib/page-styles.ts";
 import { readTheme } from "../lib/theme.ts";
 import { readTokens } from "../lib/tokens.ts";
+import { warningsIn, type Warning } from "../lib/warnings.ts";
 
 export const usage = `Usage: theme-tuner.ts check [options] <directory>
 
@@ -34,9 +36,13 @@ export async function run(args: string[]): Promise<number> {
   });
   const directory = await themeDirectory(positionals);
   await requireCheckout(values.checkout);
-  const mistakes = mistakesIn(await readTheme(directory), await readTokens(values.checkout));
+  const theme = await readTheme(directory);
+  const mistakes = mistakesIn(theme, await readTokens(values.checkout));
+  const warnings = warningsIn(theme, await readPageStyles(values.checkout));
   const sound = mistakes.length === 0;
-  process.stdout.write(values.json ? `${JSON.stringify({ sound, mistakes }, null, 2)}\n` : asText(directory, mistakes));
+  process.stdout.write(
+    values.json ? `${JSON.stringify({ sound, mistakes, warnings }, null, 2)}\n` : asText(directory, mistakes, warnings),
+  );
   return sound ? exitCodes.success : exitCodes.failure;
 }
 
@@ -48,11 +54,19 @@ async function themeDirectory(positionals: string[]): Promise<string> {
   return directory;
 }
 
-function asText(directory: string, mistakes: Mistake[]): string {
-  const lines = mistakes.map(({ file, line, message }) => {
+function asText(directory: string, mistakes: Mistake[], warnings: Warning[]): string {
+  const line = (label: string, { file, line, message }: Mistake | Warning) => {
     const place = file === null ? directory : join(directory, file);
-    return `${place}${line === null ? "" : `:${line}`}: ${message}\n`;
-  });
-  const count = mistakes.length === 1 ? "1 mistake" : `${mistakes.length || "No"} mistakes`;
-  return `${lines.join("")}${count} found.\n`;
+    return `${place}${line === null ? "" : `:${line}`}: ${label}${message}\n`;
+  };
+  const lines = [
+    ...mistakes.map((mistake) => line("", mistake)),
+    ...warnings.map((warning) => line("warning: ", warning)),
+  ];
+  const and = warnings.length > 0 ? `, and ${count(warnings.length, "warning")}` : "";
+  return `${lines.join("")}${count(mistakes.length, "mistake")} found${and}.\n`;
+}
+
+function count(number: number, name: string): string {
+  return `${number || "No"} ${name}${number === 1 ? "" : "s"}`;
 }

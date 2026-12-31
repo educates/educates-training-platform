@@ -133,6 +133,16 @@ test("only the colours a screen shows in the light scheme are listed, those in t
   ]);
 });
 
+test("a colour given many times is listed once, with its count and the first five places", async (t) => {
+  const site = await serveSite(t, "repeated-colors");
+  const { colors } = await brandOf(`${site.origin}/`);
+  // Two rules set the custom property, which the styles use twice.
+  assert.deepEqual(roles(colors), ["custom-property #c2410c 2", "button #c2410c 7", "link #c2410c 2"]);
+  const [property, button] = colors.map(({ found }) => found.map(({ where }) => where));
+  assert.deepEqual(property, [":root", ".sale"]);
+  assert.deepEqual(button, [".btn-1", ".btn-2", ".btn-3", ".btn-4", ".btn-5"]);
+});
+
 test("a colour is read in any of the ways CSS writes one, and left out when it isn't opaque", async (t) => {
   const site = await serveSite(t, "color-notations");
   const { colors } = await brandOf(`${site.origin}/`);

@@ -1532,11 +1532,11 @@ login and the choice of System:
   tooltips](#the-bar-tooltips) describes. The catalogue has to be light.
 * It chooses Dark from the portal's menu. The tooltip must not show over the
   open menu, the menu has to close and check Dark, and the catalogue has to be
-  dark. Its page, the band behind the workshops, a workshop's card and the menu
-  have to have a dark background, and the page and the card a light text
-  colour. The page has to take Educates' dark background, which the theme
-  leaves unset. The choice has to be stored in the cookie on the ingress
-  domain, as the dashboard stores it.
+  dark. Its page, a workshop's card and the menu have to have a dark
+  background, and the page and the card a light text colour. The page has to
+  take Educates' dark background, which the theme leaves unset. The choice
+  has to be stored in the cookie on the ingress domain, as the dashboard
+  stores it.
 * It loads the fixture's dashboard again, on the walk's page. The dashboard has
   to be dark, with its mode set before its first paint, and its menu has to
   check Dark, so that a mode chosen in the portal holds in the dashboard.

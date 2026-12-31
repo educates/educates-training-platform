@@ -38,8 +38,7 @@ function asExpected() {
       cookie: { value: "dark", domain: ".dss10.10-10-10-1.nip.io", sameSite: "Lax", secure: false },
       colors: [
         { page: "catalogue", element: "page", selector: "body", background: "rgb(13, 17, 23)", text: "rgb(230, 237, 243)" },
-        { page: "catalogue", element: "band behind the workshops", selector: ".jumbotron", background: "rgb(22, 27, 34)" },
-        { page: "catalogue", element: "card of a workshop", selector: ".card", background: "rgb(13, 17, 23)", text: "rgb(230, 237, 243)" },
+        { page: "catalogue", element: "card of a workshop", selector: ".card", background: "rgb(22, 27, 34)", text: "rgb(230, 237, 243)" },
         { page: "catalogue", element: "colour mode menu", selector: "#color-mode-menu .dropdown-menu", background: "rgb(13, 17, 23)" },
       ],
     },
@@ -102,7 +101,6 @@ test("a catalogue staying light once Dark was chosen, with light elements, is a 
   check.dark.mode = "light";
   check.dark.colors = [
     { page: "catalogue", element: "page", selector: "body", background: "rgb(255, 255, 255)", text: "rgb(33, 37, 41)" },
-    { page: "catalogue", element: "band behind the workshops", selector: ".jumbotron", background: "rgb(248, 249, 250)" },
     { page: "catalogue", element: "card of a workshop", selector: ".card", missing: true },
     { page: "catalogue", element: "colour mode menu", selector: "#color-mode-menu .dropdown-menu", background: "rgb(13, 17, 23)" },
   ];
@@ -112,14 +110,13 @@ test("a catalogue staying light once Dark was chosen, with light elements, is a 
     "portal colour modes: the catalogue's page has the background rgb(255, 255, 255) in dark mode, not a dark one",
     "portal colour modes: the catalogue's page has the text colour rgb(33, 37, 41) in dark mode, not a light one",
     "portal colour modes: the catalogue's page has the background rgb(255, 255, 255) in dark mode, not Educates' dark background, rgb(13, 17, 23), which the website theme leaves unset",
-    "portal colour modes: the catalogue's band behind the workshops has the background rgb(248, 249, 250) in dark mode, not a dark one",
     "portal colour modes: the catalogue shows no card of a workshop (.card) to read in dark mode",
   ]);
 });
 
 test("an element of the catalogue with no text colour in dark mode is a problem", () => {
   const check = asExpected();
-  check.dark.colors[2].text = null;
+  check.dark.colors[1].text = null;
 
   assert.deepEqual(portalColorModeProblems(check), ["portal colour modes: the catalogue's card of a workshop has no text colour in dark mode"]);
 });

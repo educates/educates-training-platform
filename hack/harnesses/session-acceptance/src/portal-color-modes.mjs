@@ -32,7 +32,6 @@ import { keyboardTooltip } from "./tooltips.mjs";
 // in either mode, so it is not read.
 const CATALOGUE_DARK_ELEMENTS = [
   { page: "catalogue", element: "page", selector: "body", text: true, exact: EDUCATES_DARK_PAGE },
-  { page: "catalogue", element: "band behind the workshops", selector: ".jumbotron" },
   { page: "catalogue", element: "card of a workshop", selector: ".card", text: true },
   { page: "catalogue", element: "colour mode menu", selector: "#color-mode-menu .dropdown-menu" },
 ];

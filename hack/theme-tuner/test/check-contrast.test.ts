@@ -30,7 +30,7 @@ function pairs(warnings: Warning[]): string[] {
   );
 }
 
-test("Educates' own palette is below 4.5:1 in three places", async () => {
+test("Educates' own palette is below 4.5:1 in six places", async () => {
   const run = await themeTuner("check", "--json", defaultTheme);
   assert.equal(run.stderr, "");
   assert.equal(run.code, 0);
@@ -40,9 +40,12 @@ test("Educates' own palette is below 4.5:1 in three places", async () => {
   assert.deepEqual(pairs(warnings), [
     "terminal-black on terminal-background, dark: 3",
     "color-accent-strong on page-background, light: 4.27",
+    "color-accent-strong on admonition-note-background, light: 3.42",
+    "color-accent-strong on admonition-warning-background, light: 4.3",
+    "color-accent-strong on admonition-danger-background, light: 3.7",
     "color-ink-muted on action-body-background, dark: 4.15",
   ]);
-  const [black, links, labels] = warnings as Warning[];
+  const [black, links, inNote, inWarning, inDanger, labels] = warnings as Warning[];
   assert.equal(black.rule, "low-contrast");
   assert.equal(black.file, "workshop-dashboard.css");
   assert.equal(black.line, 41);
@@ -78,13 +81,16 @@ async function portalWarnings(t: TestContext, css: string, text: string, backgro
 test("the warnings print as text, a line each with its file and line, and their number", async () => {
   const run = await themeTuner("check", defaultTheme);
   assert.equal(run.code, 0);
-  const [black, links, labels, summary, ...rest] = run.stdout.trimEnd().split("\n");
+  const [black, links, inNote, inWarning, inDanger, labels, summary, ...rest] = run.stdout.trimEnd().split("\n");
   assert.ok(black.startsWith(`${join(defaultTheme, "workshop-dashboard.css")}:41: warning: `), black);
   assert.match(black, /--educates-terminal-black on --educates-terminal-background\b.* 3\.00:1 in dark mode\b/);
   assert.ok(links.startsWith(`${defaultTheme}: warning: `), links);
   assert.match(links, /--educates-color-accent-strong on --educates-page-background\b.* 4\.27:1 in light mode\b/);
+  assert.match(inNote, /--educates-admonition-note-background\b.* 3\.42:1 in light mode\b.*\(Note\)$/);
+  assert.match(inWarning, /--educates-admonition-warning-background\b.* 4\.30:1 in light mode\b.*\(Warning\)$/);
+  assert.match(inDanger, /--educates-admonition-danger-background\b.* 3\.70:1 in light mode\b.*\(Danger\)$/);
   assert.ok(labels.startsWith(`${defaultTheme}: warning: `), labels);
-  assert.equal(summary, "No mistakes found, and 3 warnings.");
+  assert.equal(summary, "No mistakes found, and 6 warnings.");
   assert.deepEqual(rest, []);
 });
 

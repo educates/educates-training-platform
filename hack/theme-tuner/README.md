@@ -326,8 +326,15 @@ install the packages of the workshop gateway from its lock file. It will then
 print the address of the tuner, `http://127.0.0.1:8766/`, which you can open in
 a web browser. The tuner runs until you stop it with Ctrl+C.
 
-If another program has that port, or you want to have two themes open, you can
-add `PORT` with another one.
+Every preview is open by default. If you want to open only some of them, you can
+name them in `PREVIEWS`, separated by spaces, such as `PREVIEWS="dashboard"`.
+A tool that only the other previews need can then be missing.
+
+The port is the same each time, since the web browser keeps your unsaved changes
+by address. When another program has it, the tuner says so and doesn't start.
+You can then stop that program, or give another port with `PORT`, as you would
+to have two themes open. Note that your changes from one port don't show at
+another.
 
 Once the packages are installed you can also run the command itself:
 
@@ -337,6 +344,8 @@ hack/theme-tuner/theme-tuner.ts tune <directory>
 
 Its options are:
 
+* `--preview <name>` - A preview to open. You can give it more than once. By
+  default, every preview is open. There is one, `dashboard`.
 * `--port <port>` - The port to listen on, or 0 for any free one. By default, it
   is 8766.
 * `--checkout <dir>` - Take the pages and the theme tokens from another checkout
@@ -368,6 +377,10 @@ components. The previews then outline it, and the tuner shows its theme tokens
 and the contrast of its text. When you want to use the page rather than select
 from it, turn off "A click in a preview selects its component". To see the theme
 tokens of every component, select "Show all tokens".
+
+The components of a page whose preview isn't open are listed apart, by the page
+they are on. You can edit their theme tokens all the same, but won't see the
+change on a page.
 
 Each token says where its value comes from, with the file and line. This is
 either the theme or Educates' own default. It also says so when:
@@ -575,6 +588,11 @@ installed first when they are missing. The tests themselves need neither a web
 browser nor a network other than the loopback address, and
 `make ci-workshop-gateway` runs them too.
 
+The tests open the tuner with the preview of the dashboard alone, so that they
+need no other tool. A test of a preview that needs one should open that preview
+by name, and be skipped with the reason where the tool is missing. This is
+because the CI job installs none of them.
+
 The web sites that `brand` is tested on are in `test/fixtures/sites/`, and are
 served from the loopback address. The companies and their fonts are made up.
 Never save a page of a real company there, since this repository is public. The
@@ -611,7 +629,8 @@ that a page and a server can share it.
 Each kind of preview is a module in `tuner/previews/`, listed in
 `tuner/previews.ts`. It says which page of Educates it shows, the tools it needs
 and how to get them, the views it has, the parts that can be shown on request
-and how each file is served. A preview should take the page from the sources of
+and how each file is served. The tools are only looked for when the preview is
+opened. A preview should take the page from the sources of
 Educates rather than hold a copy, so that it can't differ from the real one.
 
 The tuner adds a script to each page, `tuner/previews/frame.ts`, which sets the

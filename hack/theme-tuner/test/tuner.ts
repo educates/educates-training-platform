@@ -28,8 +28,18 @@ export interface Tuner {
 }
 
 // Runs `tune` with `args` on a free port, and returns once it has printed its
-// address. It is stopped when the test ends.
-export async function openTuner(t: TestContext, ...args: string[]): Promise<Tuner> {
+// address. It is stopped when the test ends. It opens the dashboard alone,
+// unless `args` name other previews, so that a test needs no other tool.
+export function openTuner(t: TestContext, ...args: string[]): Promise<Tuner> {
+  return start(t, args.includes("--preview") ? args : ["--preview", "dashboard", ...args]);
+}
+
+// Runs `tune` as openTuner does, with every preview unless `args` name some.
+export function openWholeTuner(t: TestContext, ...args: string[]): Promise<Tuner> {
+  return start(t, args);
+}
+
+async function start(t: TestContext, args: string[]): Promise<Tuner> {
   const child = spawn(process.execPath, [commandLine, "tune", "--port", "0", ...args]);
   let stdout = "";
   let stderr = "";

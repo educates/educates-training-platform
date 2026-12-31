@@ -1,39 +1,17 @@
 // The preview of the workshop dashboard: the workshop gateway's own template,
 // rendered with stand-in data, and its own styles and libraries.
 
-import { access } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gateway } from "../../lib/checkout.ts";
 import { readThemeFile } from "../files.ts";
-import type { Preview, Sources, Tool } from "../previews.ts";
-
-// What the tuner uses of the packages the gateway installs.
-const packages = [
-  "@fortawesome/fontawesome-free",
-  "@xterm/addon-fit",
-  "@xterm/xterm",
-  "bootstrap",
-  "esbuild",
-  "pug",
-  "split.js",
-];
-
-const gatewayPackages: Tool = {
-  name: "the workshop gateway's packages",
-  get: `run "npm ci --ignore-scripts" in ${gateway} of the checkout`,
-  isThere: (checkout) =>
-    Promise.all(packages.map((name) => access(join(checkout, gateway, "node_modules", name, "package.json")))).then(
-      () => true,
-      () => false,
-    ),
-};
+import type { Preview, Sources } from "../previews.ts";
 
 export const dashboard: Preview = {
   name: "dashboard",
   page: "dashboard",
-  tools: [gatewayPackages],
+  tools: [],
   views: [{ label: "Workshop dashboard", path: "", width: 1440, height: 820 }],
   parts: async (sources) => [
     { id: "menu", label: "Menu" },

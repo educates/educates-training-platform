@@ -6,10 +6,13 @@ import { resolve } from "node:path";
 import { ownCheckout, requireCheckout } from "../lib/checkout.ts";
 import { exitCodes, parseCommandLine, UsageError } from "../lib/command.ts";
 import { requireThemeDirectory } from "../lib/theme.ts";
-import { requireTools } from "../tuner/previews.ts";
+import { previews, requireTools } from "../tuner/previews.ts";
 import { startServer } from "../tuner/server.ts";
 
+// The same one each time, since the web browser keeps the changes by address.
 const defaultPort = "8766";
+
+const names = new Intl.ListFormat("en-GB").format(previews.map(({ name }) => name));
 
 export const usage = `Usage: theme-tuner.ts tune [options] <directory>
 
@@ -18,6 +21,10 @@ on this machine alone, prints its address, and runs until it is interrupted.
 It writes no file.
 
 Options:
+  --preview <name>    A preview to open, which can be given more than once. Only
+                      the tools of those opened are needed. By default, every
+                      preview is open. The name is one of
+                      ${names}.
   --port <port>       The port to serve the page on, or 0 for a free one. By
                       default, ${defaultPort}. The web browser keeps the changes made in
                       the tuner for each address, so another port starts afresh.
@@ -33,6 +40,7 @@ export async function run(args: string[]): Promise<number> {
     args,
     allowPositionals: true,
     options: {
+      preview: { type: "string", multiple: true },
       port: { type: "string", default: defaultPort },
       checkout: { type: "string", default: ownCheckout },
     },
@@ -42,17 +50,24 @@ export async function run(args: string[]): Promise<number> {
   if (!/^\d{1,5}$/.test(values.port) || Number(values.port) > 65535) {
     throw new UsageError("--port takes the number of a port, such as 8767, or 0 for a free one");
   }
+  const unknown = values.preview?.find((name) => !previews.some((preview) => preview.name === name));
+  if (unknown !== undefined) throw new UsageError(`there is no preview ${unknown}, only ${names}`);
+  const open = previews.filter(({ name }) => values.preview?.includes(name) ?? true);
   await requireThemeDirectory(directory);
   await requireCheckout(values.checkout);
-  await requireTools(values.checkout);
+  await requireTools(values.checkout, open);
 
   const interrupted = Promise.race([once(process, "SIGINT"), once(process, "SIGTERM")]);
   const server = await startServer(Number(values.port), {
     checkout: resolve(values.checkout),
     theme: await realpath(directory),
+    previews: open,
   }).catch((error) => {
     if (error.code !== "EADDRINUSE") throw error;
-    throw new Error(`port ${values.port} is in use, perhaps by another tuner: give another one with --port`);
+    throw new Error(
+      `port ${values.port} is in use, perhaps by another tuner: stop that one, or give another port with --port, ` +
+        "where the changes made in the tuner at this one don't show",
+    );
   });
   process.stdout.write(`The tuner is open on ${directory}, at ${server.address}/\nPress Ctrl+C to stop it.\n`);
   await interrupted;

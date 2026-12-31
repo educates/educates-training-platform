@@ -131,6 +131,14 @@ fieldset label,
   color: #fff;
 }
 
+details {
+  margin-top: 8px;
+}
+
+summary {
+  cursor: pointer;
+}
+
 #contrast {
   width: 100%;
   margin-top: 6px;

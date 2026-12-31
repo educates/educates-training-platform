@@ -81,7 +81,7 @@ test("misuse prints the usage and exits 2", async (t) => {
 test("a port which is in use is named, with what to do, and exits 1", async (t) => {
   const directory = await temporaryDirectory(t, {});
   const { port } = new URL((await openTuner(t, directory)).address);
-  const run = await themeTuner("tune", "--port", port, directory);
+  const run = await themeTuner("tune", "--preview", "dashboard", "--port", port, directory);
   assert.equal(run.code, 1);
   assert.match(run.stderr, new RegExp(`${port}.*--port`));
 });

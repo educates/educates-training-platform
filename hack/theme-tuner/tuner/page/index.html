@@ -24,9 +24,14 @@
         <h2 id="components-title">Components</h2>
         <label><input type="checkbox" id="picking" checked>A click in a preview selects its component</label>
         <div id="components"></div>
+        <details id="closed" hidden>
+          <summary id="closed-title"></summary>
+          <div id="closed-components"></div>
+        </details>
       </section>
       <section aria-labelledby="tokens-title">
         <h2><span id="tokens-title"></span> <button id="all-tokens">Show all tokens</button></h2>
+        <p class="note" id="closed-note" hidden></p>
         <table id="contrast"></table>
         <div id="tokens"></div>
       </section>

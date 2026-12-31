@@ -2,14 +2,14 @@
 // contrast of its text, and its tokens. With none selected, it has every token.
 
 import type { Mode } from "../../lib/color-modes.ts";
-import { componentGroups, components, type Page, type Pair } from "../../lib/components.ts";
+import { componentGroups, components, type Component, type Page, type Pair } from "../../lib/components.ts";
 import { contrastOf, readableContrast, type Contrast } from "../../lib/contrast.ts";
 import type { CatalogueToken } from "../catalogue.ts";
 import { offeredModes } from "../values.ts";
 import type { Colors } from "./colors.ts";
 import { byId, element } from "./elements.ts";
 import type { State } from "./state.ts";
-import { tokenEditor, type Editor } from "./token-values.ts";
+import { pageNames, tokenEditor, type Editor } from "./token-values.ts";
 
 const kinds: Record<CatalogueToken["kind"], string> = {
   role: "Role tokens",
@@ -17,9 +17,9 @@ const kinds: Record<CatalogueToken["kind"], string> = {
   terminal: "Terminal tokens",
 };
 
-// Shows the components which are on one of `previewed`, the pages there is a
-// preview of.
-export function showComponents(state: State, colors: Colors, previewed: Page[]): void {
+// Shows the components, with those which are on none of the pages that are
+// open apart from the rest. Their tokens can be edited all the same.
+export function showComponents(state: State, colors: Colors, openPages: Page[]): void {
   let editors: Editor[] = [];
   const selected = () => components.find(({ label }) => label === state.selected);
   byId("all-tokens").onclick = () => state.show({ selected: undefined });
@@ -35,9 +35,12 @@ export function showComponents(state: State, colors: Colors, previewed: Page[]):
 
   function show(): void {
     const component = selected();
-    byId("components").replaceChildren(...componentGroups.map(groupElement).filter((group) => group !== undefined));
+    showList();
     byId("tokens-title").textContent = component ? component.label : "All tokens";
     byId("all-tokens").hidden = !component;
+    const isClosed = component !== undefined && !isOpen(component);
+    byId("closed-note").hidden = !isClosed;
+    if (isClosed) byId("closed-note").textContent = `No page which has it is open here. It is on: ${pagesOf(component)}.`;
     editors = [];
     const editorsOf = (tokens: CatalogueToken[]) =>
       tokens.map((token) => {
@@ -61,16 +64,32 @@ export function showComponents(state: State, colors: Colors, previewed: Page[]):
     showContrast();
   }
 
-  function groupElement({ label, components }: (typeof componentGroups)[number]): HTMLElement | undefined {
-    const shown = components.filter(({ selectors }) => previewed.some((page) => page in selectors));
-    if (shown.length === 0) return undefined;
-    const buttons = shown.map((component) => {
+  function showList(): void {
+    const groups = componentGroups.map(({ label, components }) => groupElement(label, components.filter(isOpen)));
+    byId("components").replaceChildren(...groups.flat());
+    const closed = Map.groupBy(components.filter((component) => !isOpen(component)), pagesOf);
+    const count = [...closed.values()].flat().length;
+    byId("closed").hidden = count === 0;
+    byId("closed-title").textContent = `${count} more on pages that aren't open here`;
+    byId("closed-components").replaceChildren(
+      ...[...closed].flatMap(([pages, components]) => groupElement(`On: ${pages}`, components)),
+    );
+  }
+
+  function isOpen({ selectors }: Component): boolean {
+    return openPages.some((page) => page in selectors);
+  }
+
+  // The group, or nothing when it has no components.
+  function groupElement(label: string, components: Component[]): HTMLElement[] {
+    if (components.length === 0) return [];
+    const buttons = components.map((component) => {
       const isSelected = component.label === state.selected;
       const button = element("button", { textContent: component.label, ariaPressed: String(isSelected) });
       button.onclick = () => state.show({ selected: isSelected ? undefined : component.label });
       return button;
     });
-    return element("div", { className: "group" }, element("h3", { textContent: label }), ...buttons);
+    return [element("div", { className: "group" }, element("h3", { textContent: label }), ...buttons)];
   }
 
   function showContrast(): void {
@@ -112,5 +131,7 @@ export function showComponents(state: State, colors: Colors, previewed: Page[]):
     return element("td", { className: isLow ? "low" : "", textContent: `${text}:1${isLow ? " low" : ""}` });
   }
 }
+
+const pagesOf = ({ selectors }: Component) => (Object.keys(selectors) as Page[]).map((page) => pageNames[page]).join(", ");
 
 const shortened = (token: string) => token.replace(/^--educates-(?:color-|terminal-)?/, "");

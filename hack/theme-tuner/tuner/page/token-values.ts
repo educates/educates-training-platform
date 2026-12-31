@@ -163,7 +163,7 @@ function sourceOf({ catalogue, changes }: State, token: CatalogueToken, mode: Mo
   return place ? `Educates' own, in ${placeText(place)} of the ${pageNames[page]}.` : "";
 }
 
-const pageNames: Record<Page, string> = { dashboard: "dashboard", instructions: "instructions", portal: "training portal" };
+export const pageNames: Record<Page, string> = { dashboard: "dashboard", instructions: "instructions", portal: "training portal" };
 
 function useOf({ name, kind, holds }: CatalogueToken, value: string, { value: read, color }: Resolved): string {
   if (kind !== "terminal") {

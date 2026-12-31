@@ -11,7 +11,7 @@ import { bundle } from "./bundles.ts";
 import { readCatalogue } from "./catalogue.ts";
 import { contentTypeOf, readFileBelow, readThemeFile } from "./files.ts";
 import { frameScript, previewedPage } from "./previewed-page.ts";
-import { previews, type Preview, type Sources } from "./previews.ts";
+import type { Preview, Sources } from "./previews.ts";
 import { refusalOf } from "./refusals.ts";
 
 // What answers a request.
@@ -42,8 +42,9 @@ const pageScripts: Record<string, string> = {
 };
 
 // Starts the server on the loopback address, at `port`, or at a free one for 0,
-// with the previews made from `sources`.
+// with the previews which are open.
 export async function startServer(port: number, sources: Sources): Promise<TunerServer> {
+  const { previews } = sources;
   const scripts = await bundle(
     sources.checkout,
     Object.assign({}, pageScripts, ...previews.map((preview) => preview.scripts)),

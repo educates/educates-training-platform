@@ -3,10 +3,11 @@
 
 import type { Mode } from "../lib/color-modes.ts";
 import type { Page } from "../lib/components.ts";
+import { gatewayPackages } from "./gateway-packages.ts";
 import { dashboard } from "./previews/dashboard.ts";
 import type { Answer } from "./server.ts";
 
-// In the order the tuner shows them.
+// Every preview there is, in the order the tuner shows them.
 export const previews: Preview[] = [dashboard];
 
 // What the previews are made from.
@@ -15,15 +16,18 @@ export interface Sources {
   checkout: string;
   // The directory of the Theme they wear.
   theme: string;
+  // The ones which are open.
+  previews: Preview[];
 }
 
 export interface Preview {
-  // Its name, in the addresses of its pages.
+  // Its name, for --preview and in the addresses of its pages.
   name: string;
   // The kind of page it shows, which tells the components that are on it and
   // the stylesheet of the Theme it loads.
   page: Page;
-  // What it needs beyond Node.js and a clone of Educates.
+  // What it needs beyond a clone of Educates and what the tuner itself needs,
+  // which is Node.js and the workshop gateway's packages.
   tools: Tool[];
   // The pages it offers.
   views: View[];
@@ -67,9 +71,11 @@ export interface Part {
   group?: string;
 }
 
-// Refuses to go on while a tool of the previews is missing, naming each one.
-export async function requireTools(checkout: string): Promise<void> {
-  const tools = new Map(previews.flatMap((preview) => preview.tools).map((tool) => [tool.name, tool]));
+// Refuses to go on while a tool of the tuner's own or of these previews is
+// missing, naming each one.
+export async function requireTools(checkout: string, previews: Preview[]): Promise<void> {
+  const needed = [gatewayPackages, ...previews.flatMap((preview) => preview.tools)];
+  const tools = new Map(needed.map((tool) => [tool.name, tool]));
   const missing: Tool[] = [];
   for (const tool of tools.values()) if (!(await tool.isThere(checkout))) missing.push(tool);
   if (missing.length === 0) return;

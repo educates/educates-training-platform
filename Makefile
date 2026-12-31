@@ -349,9 +349,11 @@ update-training-portal-color-mode: compile-workshop-gateway ## Rebuild the train
 THEME ?=
 THEME_DIR = $(patsubst ~/%,$(HOME)/%,$(THEME))
 PORT ?=
+# The names of the previews to open, or nothing for them all.
+PREVIEWS ?=
 
-theme-tuner: verify-theme-given $(GATEWAY_PACKAGES) ## Open a Theme in the theme tuner (THEME=<directory>, and PORT=<port> for another port)
-	node hack/theme-tuner/theme-tuner.ts tune $(if $(PORT),--port "$(PORT)") "$(THEME_DIR)"
+theme-tuner: verify-theme-given $(GATEWAY_PACKAGES) ## Open a Theme in the theme tuner (THEME=<directory>, PREVIEWS="<name> ..." for some previews alone, PORT=<port> for another port)
+	node hack/theme-tuner/theme-tuner.ts tune $(PREVIEWS:%=--preview %) $(if $(PORT),--port "$(PORT)") "$(THEME_DIR)"
 
 verify-theme-given:
 	@[ -n "$(THEME)" ] || { echo "ERROR: give the directory of a Theme, as in 'make theme-tuner THEME=~/themes/sample'."; exit 1; }

@@ -1,7 +1,7 @@
 // The mistakes which break a Theme, each found by a rule of its own.
 
 import { colorModesProperty, declaredModes, modeOf } from "./color-modes.ts";
-import type { Declaration, Location } from "./stylesheet.ts";
+import type { Declaration, Location, Stylesheet } from "./stylesheet.ts";
 import { isTerminalColor, isTerminalFontSize } from "./terminal-values.ts";
 import { pageDeclarations, secretSize, themeStylesheets, usedFiles, type Theme } from "./theme.ts";
 import type { Tokens } from "./tokens.ts";
@@ -20,8 +20,7 @@ export interface Mistake {
 export function mistakesIn(theme: Theme, tokens: Tokens): Mistake[] {
   const pages = themeStylesheets.map((file) => ({ file, declarations: pageDeclarations(theme, file) }));
   const found = [
-    ...unknownTokens(theme, tokens),
-    ...terminalValues(theme, tokens),
+    ...valueMistakes(theme.stylesheets.values(), tokens),
     ...lateImports(theme),
     ...differingModes(pages),
     ...missingDarkValues(pages, tokens),
@@ -30,6 +29,13 @@ export function mistakesIn(theme: Theme, tokens: Tokens): Mistake[] {
   // A stylesheet that several pages import has its mistakes found for each.
   const distinct = [...new Map(found.map((mistake) => [JSON.stringify(mistake), mistake])).values()];
   return [...distinct.sort(byPlace), ...tooBig(theme)];
+}
+
+// The mistakes in the values which stylesheets give the theme tokens, whether
+// they are a Theme's or Educates' own.
+export function valueMistakes(stylesheets: Iterable<Stylesheet>, tokens: Tokens): Mistake[] {
+  const sheets = [...stylesheets];
+  return [...unknownTokens(sheets, tokens), ...terminalValues(sheets, tokens)];
 }
 
 function byPlace(a: Mistake, b: Mistake): number {
@@ -49,10 +55,10 @@ function at({ file, line }: Location, rule: string, message: string): Mistake {
 
 // A property under Educates' prefix that isn't a token changes nothing, and a
 // rule reading one gets no value.
-function* unknownTokens(theme: Theme, tokens: Tokens): Generator<Mistake> {
+function* unknownTokens(stylesheets: Stylesheet[], tokens: Tokens): Generator<Mistake> {
   const isUnknown = (name: string) =>
     name.startsWith("--educates-") && name !== colorModesProperty && !tokens.has(name);
-  for (const { declarations } of theme.stylesheets.values()) {
+  for (const { declarations } of stylesheets) {
     for (const declaration of declarations) {
       for (const place of [declaration, ...declaration.reads].filter(({ name }) => isUnknown(name))) {
         yield at(place, "unknown-token", `${place.name} isn't one of Educates' theme tokens`);
@@ -63,8 +69,8 @@ function* unknownTokens(theme: Theme, tokens: Tokens): Generator<Mistake> {
 
 // The terminals ignore a value they can't read, and keep their own default. A
 // blank value, or a keyword which clears the property, leaves it unset.
-function* terminalValues(theme: Theme, tokens: Tokens): Generator<Mistake> {
-  for (const { declarations } of theme.stylesheets.values()) {
+function* terminalValues(stylesheets: Stylesheet[], tokens: Tokens): Generator<Mistake> {
+  for (const { declarations } of stylesheets) {
     for (const declaration of declarations) {
       const { name, value } = declaration;
       if (/^(?:initial|inherit|unset|revert|revert-layer)?$/i.test(value)) continue;

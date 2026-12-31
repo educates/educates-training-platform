@@ -16,7 +16,10 @@ export const previews: Preview[] = [dashboard, instructions, portal];
 export interface Sources {
   // The directory of the checkout the pages come from.
   checkout: string;
-  // The directory of the Theme they wear.
+  // What is edited: a Theme, or the defaults of the checkout itself.
+  opened: "theme" | "defaults";
+  // The directory of the Theme they wear: the one which is edited, or Educates'
+  // default Theme, which is part of the defaults.
   theme: string;
   // The ones which are open.
   previews: Preview[];

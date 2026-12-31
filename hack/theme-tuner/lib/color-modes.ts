@@ -14,7 +14,8 @@ export const colorModesProperty = "--educates-color-modes";
 // A rule inside an at-rule applies only at times, so it holds neither.
 export function modeOf(rule: Rule): Mode | undefined {
   if (rule.atRules.length > 0) return undefined;
-  const selectors = rule.selectors.map((selector) => selector.replace(/["' ]/g, ""));
+  // A space outside the brackets makes it a rule for an element of the page.
+  const selectors = rule.selectors.map((selector) => selector.replace(/\[[^\]]*\]/g, (text) => text.replace(/["' ]/g, "")));
   if (selectors.includes(":root")) return "light";
   if (selectors.some((selector) => /^(?::root|html)?\[data-bs-theme=dark\]$/.test(selector))) return "dark";
   return undefined;

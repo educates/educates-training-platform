@@ -336,6 +336,7 @@ test("a rule for part of a page, or for some of the time, gives neither a light 
 @media print { :root { --educates-color-ink: #000; } }
 :root, [data-bs-theme="light"] { --educates-color-line: #ccc; }
 [data-bs-theme="dark"] .navbar { --educates-color-line: #333; }
+:root [data-bs-theme="dark"] { --educates-color-line: #333; }
 @media (prefers-color-scheme: dark) { [data-bs-theme="dark"] { --educates-color-line: #333; } }
 `;
   const mistakes = await mistakesIn(t, { ...soundTheme, "training-portal.css": css });

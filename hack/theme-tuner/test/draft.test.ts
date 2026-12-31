@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readdir, readFile, stat } from "node:fs/promises";
+import { access, readdir, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { contrast, oklch } from "./colors.ts";
@@ -344,4 +344,88 @@ test("a directory is made with those it is in", async (t) => {
   const run = await themeTuner("draft", "--brand-color", "#0f766e", directory);
   assert.equal(run.code, 0, run.stderr);
   assert.deepEqual((await readdir(directory)).sort(), themeFiles);
+});
+
+// Educates' own fonts, which a brand's falls back to.
+const ownFonts =
+  'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", "Noto Sans", "Liberation Sans", Arial, ' +
+  'sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji"';
+
+test("the fonts and the corner radii given are set, in all three stylesheets", async (t) => {
+  const directory = await drafted(
+    t,
+    ...["--brand-color", "#0f766e", "--font", "Open Sans", "--heading-font", "Source Serif 4"],
+    ...["--card-radius", "12px", "--control-radius", "0.5rem"],
+  );
+  for (const name of stylesheets) {
+    const { light, dark } = valuesIn(await readFile(join(directory, name), "utf8"));
+    assert.equal(light["--educates-font-sans"], `"Open Sans", ${ownFonts}`);
+    assert.equal(light["--educates-font-heading"], '"Source Serif 4", var(--educates-font-sans)');
+    assert.equal(light["--educates-radius-card"], "12px");
+    assert.equal(light["--educates-radius-control"], "0.5rem");
+    // Neither changes in dark mode.
+    assert.deepEqual(Object.keys(dark).filter((token) => /-(?:font|radius)-/.test(token) && !/terminal/.test(token)), []);
+  }
+  const check = await themeTuner("check", directory);
+  assert.match(check.stdout, /^No mistakes found/m);
+});
+
+test("the fonts and the corner radii left out are left to Educates", async (t) => {
+  const { light } = await draftedValues(t, "--brand-color", "#0f766e", "--font", "Open Sans", "--card-radius", "4px");
+  assert.equal(light["--educates-font-heading"], undefined);
+  assert.equal(light["--educates-radius-control"], undefined);
+});
+
+test("square corners are given a unit, which the lengths Educates works out from them need", async (t) => {
+  const { light } = await draftedValues(t, "--brand-color", "#0f766e", "--card-radius", "0", "--control-radius", "0");
+  assert.equal(light["--educates-radius-card"], "0px");
+  assert.equal(light["--educates-radius-control"], "0px");
+});
+
+for (const [written, color] of [["#0F766E", "#0f766e"], ["#FC0", "#ffcc00"], ["teal", "#008080"], ["rgb(15 118 110)", "#0f766e"]]) {
+  test(`a colour can be written as ${written}`, async (t) => {
+    const { light } = await draftedValues(t, "--brand-color", written);
+    assert.equal(light["--educates-color-accent"], color);
+  });
+}
+
+// Runs `draft` where it has to fail, sees that it makes no directory, and
+// returns what it says.
+async function refused(t: TestContext, code: number, ...options: string[]): Promise<string> {
+  const directory = join(await temporaryDirectory(t, {}), "theme");
+  const run = await themeTuner("draft", ...options, directory);
+  assert.equal(run.code, code, run.stderr);
+  assert.equal(run.stdout, "");
+  await assert.rejects(access(directory));
+  return run.stderr;
+}
+
+for (const [option, value, needs] of [
+  ["--brand-color", "0f766e", "an opaque colour"],
+  ["--brand-color", "#0f766e80", "an opaque colour"],
+  ["--header-color", "bleu", "an opaque colour"],
+  ["--font", "Open Sans, sans-serif", "the name of one font family"],
+  ["--font", "sans-serif", "the name of one font family"],
+  ["--heading-font", 'Lora"; }', "the name of one font family"],
+  ["--card-radius", "12", "a length"],
+  ["--card-radius", "4px 8px", "a length"],
+  ["--control-radius", "-2px", "a length"],
+]) {
+  test(`${option} ${value} is refused, with what it needs`, async (t) => {
+    const brand = option === "--brand-color" ? [] : ["--brand-color", "#0f766e"];
+    const stderr = await refused(t, 2, ...brand, `${option}=${value}`);
+    assert.ok(stderr.startsWith(`theme-tuner draft: ${option} is "${value.replaceAll('"', '\\"')}", and has to be ${needs}`), stderr);
+  });
+}
+
+test("a draft without a brand colour is misuse", async (t) => {
+  assert.match(await refused(t, 2, "--header-color", "#0f766e"), /--brand-color/);
+});
+
+test("without a directory, or with two, it prints the usage and exits 2", async () => {
+  for (const directories of [[], ["one", "two"]]) {
+    const run = await themeTuner("draft", "--brand-color", "#0f766e", ...directories);
+    assert.equal(run.code, 2);
+    assert.match(run.stderr, /^Usage: theme-tuner\.ts draft/m);
+  }
 });

@@ -4,6 +4,8 @@ import { readFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { fileURLToPath } from "node:url";
+import { themeFile } from "../lib/theme.ts";
+import { contentTypeOf, readThemeFile } from "./files.ts";
 import { refusalOf } from "./refusals.ts";
 
 // What answers a request.
@@ -24,7 +26,8 @@ export interface TunerServer {
 const pageFile = (name: string) => fileURLToPath(new URL(`page/${name}`, import.meta.url));
 
 // Starts the server on the loopback address, at `port`, or at a free one for 0.
-export async function startServer(port: number): Promise<TunerServer> {
+// `theme` is the directory of the Theme it shows.
+export async function startServer(port: number, theme: string): Promise<TunerServer> {
   // What answers each address, by its method and path.
   const routes: Record<string, () => Promise<Answer>> = {
     "GET /": async () => ({ type: "text/html; charset=utf-8", body: await readFile(pageFile("index.html")) }),
@@ -41,11 +44,19 @@ export async function startServer(port: number): Promise<TunerServer> {
     const refusal = refusalOf(request.headers, address);
     if (refusal !== undefined) return inPlainText(403, refusal);
     const method = request.method === "HEAD" ? "GET" : request.method;
-    const { pathname } = new URL(request.url ?? "/", address);
-    const route = routes[`${method} ${pathname}`];
+    const path = URL.parse(address + request.url)?.pathname ?? "";
+    const route = routes[`${method} ${path}`];
     if (route) return route();
-    if (method !== "GET") return inPlainText(405, `${method} isn't a method of ${pathname}`);
-    return inPlainText(404, `There is no ${pathname} here`);
+    if (method !== "GET") return inPlainText(405, `${method} isn't a method of ${path}`);
+    return (await themeFileAt(path)) ?? inPlainText(404, `There is no ${path} here`);
+  }
+
+  // A file of the Theme, where a workshop session or the training portal
+  // serves it.
+  async function themeFileAt(path: string): Promise<Answer | undefined> {
+    const name = themeFile(path);
+    const body = name === undefined ? undefined : await readThemeFile(theme, name);
+    return body && { type: contentTypeOf(name!), body };
   }
 
   async function close(): Promise<void> {

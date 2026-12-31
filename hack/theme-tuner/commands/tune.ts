@@ -36,7 +36,7 @@ export async function run(args: string[]): Promise<number> {
   await requireThemeDirectory(directory);
 
   const interrupted = Promise.race([once(process, "SIGINT"), once(process, "SIGTERM")]);
-  const server = await startServer(Number(values.port)).catch((error) => {
+  const server = await startServer(Number(values.port), directory).catch((error) => {
     if (error.code !== "EADDRINUSE") throw error;
     throw new Error(`port ${values.port} is in use, perhaps by another tuner: give another one with --port`);
   });

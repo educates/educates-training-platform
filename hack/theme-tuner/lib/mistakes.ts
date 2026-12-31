@@ -3,7 +3,7 @@
 import { colorModesProperty, declaredModes, modeOf } from "./color-modes.ts";
 import type { Declaration, Location } from "./stylesheet.ts";
 import { isTerminalColor, isTerminalFontSize } from "./terminal-values.ts";
-import { pageDeclarations, themeStylesheets, usedFiles, type Theme } from "./theme.ts";
+import { pageDeclarations, secretSize, themeStylesheets, usedFiles, type Theme } from "./theme.ts";
 import type { Tokens } from "./tokens.ts";
 
 export interface Mistake {
@@ -149,9 +149,6 @@ function* strayFiles(theme: Theme): Generator<Mistake> {
     yield { rule: "stray-file", file, line: null, message };
   }
 }
-
-// The most bytes the values of a Secret can hold together.
-const secretSize = 1024 * 1024;
 
 function* tooBig(theme: Theme): Generator<Mistake> {
   const size = [...theme.sizes.values()].reduce((sum, size) => sum + size, 0);

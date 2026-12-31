@@ -11,6 +11,10 @@ const commands: Record<string, { summary: string; load: () => Promise<Command> }
     summary: "Check a Theme for the mistakes that break it.",
     load: () => import("./commands/check.ts"),
   },
+  font: {
+    summary: "Add an openly licensed font to a Theme, which then serves it itself.",
+    load: () => import("./commands/font.ts"),
+  },
 };
 
 const usage = `Usage: theme-tuner.ts <command> [options]

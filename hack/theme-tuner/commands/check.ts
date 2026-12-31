@@ -1,12 +1,11 @@
 // `check <directory>`: says whether a Theme is sound, and names the file and
 // line of each mistake which breaks it.
 
-import { stat } from "node:fs/promises";
 import { join } from "node:path";
 import { ownCheckout, requireCheckout } from "../lib/checkout.ts";
 import { exitCodes, parseCommandLine, UsageError } from "../lib/command.ts";
 import { mistakesIn, type Mistake } from "../lib/mistakes.ts";
-import { readTheme } from "../lib/theme.ts";
+import { readTheme, requireThemeDirectory } from "../lib/theme.ts";
 import { readTokens } from "../lib/tokens.ts";
 
 export const usage = `Usage: theme-tuner.ts check [options] <directory>
@@ -43,8 +42,7 @@ export async function run(args: string[]): Promise<number> {
 async function themeDirectory(positionals: string[]): Promise<string> {
   if (positionals.length !== 1) throw new UsageError("give the directory of one Theme");
   const [directory] = positionals;
-  const found = await stat(directory).catch(() => undefined);
-  if (!found?.isDirectory()) throw new UsageError(`${directory} is not a directory`);
+  await requireThemeDirectory(directory);
   return directory;
 }
 

@@ -2,6 +2,7 @@
 
 import { readdir, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
+import { UsageError } from "./command.ts";
 import { readStylesheet, type Declaration, type Stylesheet } from "./stylesheet.ts";
 
 // The stylesheets of a Theme. Each kind of page loads one of them.
@@ -20,6 +21,9 @@ export const themeFiles = [
   "workshop-started.html",
 ];
 
+// The most bytes the values of a Secret can hold together.
+export const secretSize = 1024 * 1024;
+
 export interface Theme {
   // The size in bytes of each file in the directory, by its name.
   sizes: Map<string, number>;
@@ -29,6 +33,12 @@ export interface Theme {
   // Each stylesheet, and the text of each HTML and JavaScript file.
   stylesheets: Map<string, Stylesheet>;
   sources: Map<string, string>;
+}
+
+// Refuses what is given as a Theme's directory and isn't a directory.
+export async function requireThemeDirectory(directory: string): Promise<void> {
+  const found = await stat(directory).catch(() => undefined);
+  if (!found?.isDirectory()) throw new UsageError(`${directory} is not a directory`);
 }
 
 export async function readTheme(directory: string): Promise<Theme> {

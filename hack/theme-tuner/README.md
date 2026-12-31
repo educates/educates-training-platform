@@ -1,18 +1,20 @@
 Theme Tuner
 ===========
 
-This directory holds the theme tuner, a command line for working on a theme for
-the training portal, the workshop dashboard and the workshop instructions. You
-can run it from a checkout of Educates, on a theme kept in a directory of its
-own, as "Providing a theme" on the workshop themes page of the main Educates
+This directory holds the theme tuner, a tool for working on a theme for the
+training portal, the workshop dashboard and the workshop instructions. It has a
+command line and a page in the web browser to edit the theme on. You can run it
+from a checkout of Educates, on a theme kept in a directory of its own, as
+"Providing a theme" on the workshop themes page of the main Educates
 documentation describes.
 
 Running the theme tuner
 -----------------------
 
-`theme-tuner.ts` needs Node.js 24, the version the workshop gateway uses, and
-no installed packages. Node.js runs its TypeScript as it is, so there is nothing
-to build.
+`theme-tuner.ts` needs Node.js 24, the version the workshop gateway uses.
+Node.js runs its TypeScript as it is, so there is nothing to build. Only the
+`tune` command needs installed packages, which are those of the workshop
+gateway.
 
 It has a command for each thing it does. To list the commands, and the options
 of one of them, you can run:
@@ -22,10 +24,10 @@ hack/theme-tuner/theme-tuner.ts --help
 hack/theme-tuner/theme-tuner.ts check --help
 ```
 
-Every command runs to completion without prompting, so an agent or a script can
-drive it. A command exits 0 when it succeeds, 1 when what it checks is not sound
-or it can't do its work, and 2, with its usage, when the command line is
-misused.
+Every command other than `tune`, which runs until you stop it, runs to
+completion without prompting, so an agent or a script can drive it. A command
+exits 0 when it succeeds, 1 when what it checks is not sound or it can't do its
+work, and 2, with its usage, when the command line is misused.
 
 Reading a brand from a web site
 -------------------------------
@@ -310,6 +312,96 @@ The options are:
   of Google Fonts that are read, the catalogue and the CSS2 API which serves the
   files. The tests use them to stand in for both.
 
+Opening a theme in the tuner
+----------------------------
+
+To see a theme on the pages of Educates and edit it there, you can run:
+
+```
+make theme-tuner THEME=<directory>
+```
+
+with the directory that holds the files of the theme. The first time, this will
+install the packages of the workshop gateway from its lock file. It will then
+print the address of the tuner, `http://127.0.0.1:8766/`, which you can open in
+a web browser. The tuner runs until you stop it with Ctrl+C.
+
+If another program has that port, or you want to have two themes open, you can
+add `PORT` with another one.
+
+Once the packages are installed you can also run the command itself:
+
+```
+hack/theme-tuner/theme-tuner.ts tune <directory>
+```
+
+Its options are:
+
+* `--port <port>` - The port to listen on, or 0 for any free one. By default, it
+  is 8766.
+* `--checkout <dir>` - Take the pages and the theme tokens from another checkout
+  of Educates, such as one of the release you install the theme on. By default,
+  they come from the checkout the tool is in. The packages of the workshop
+  gateway have to be installed in it.
+
+The tuner previews the workshop dashboard, in a frame for each mode the theme
+offers, light beside dark. The page is the one the workshop gateway serves,
+with the stylesheet, the HTML, the fonts and the images of the theme on it, and
+example data in place of a workshop session. You can have it show its menu, its
+dialogs and its startup cover, which a workshop user sees only at times.
+
+The terminals are drawn by the terminal emulator that a workshop session uses.
+They show the sixteen colours as text and as background, and take each colour
+as they would in a session. A value they can't read counts as unset, so they
+keep their own colour.
+
+Note that what the tuner serves is there for your own web browser alone. It
+listens on the loopback address, and refuses a request which comes through
+another address or from another web site. Use the address it prints, as it
+refuses `localhost` too.
+
+Editing a theme
+---------------
+
+Click a part of a preview to select its component, or pick it from the list of
+components. The previews then outline it, and the tuner shows its theme tokens
+and the contrast of its text. When you want to use the page rather than select
+from it, turn off "A click in a preview selects its component". To see the theme
+tokens of every component, select "Show all tokens".
+
+Each token says where its value comes from, with the file and line. This is
+either the theme or Educates' own default. It also says so when:
+
+* The stylesheets of the theme give the token different values. A change made in
+  the tuner gives them all the same one.
+* Dark mode has the light value, because the theme sets no dark one.
+* The theme also sets the token in a rule for a part of a page, or in one inside
+  `@media`, which the tuner leaves alone.
+
+A colour can be edited in each mode the theme offers. You can pick it, write it
+as text, or move the slider of its opacity. A `color-mix()` has a slider for the
+share of its first colour instead. The previews and the terminals follow at
+once. Editing the accent or the strong accent moves Bootstrap's
+`--bs-primary-rgb` or `--bs-link-color-rgb` with it.
+
+When you change the light value of a colour in a theme with both modes, and the
+theme has no dark value for it, dark mode is given Educates' own one. This is
+because it would otherwise take the light value.
+
+To take a token out of the theme, select "Back to Educates' own". To take back
+what you did in the tuner, select "Undo" beside a value, or discard every change
+at the end of the editor.
+
+The switch at the top of the editor has the theme offer light and dark, light
+only or dark only. Only the modes it offers are previewed. When the stylesheets
+of the theme don't declare the same modes, none is selected and the tuner says
+what each declares.
+
+Be aware that the tuner doesn't write to the files of the theme. Your changes
+are kept in the web browser, for that theme and port, so they are still there
+after you reload the page or restart the tuner. When you edit the files
+yourself, select "Reload the previews" to see them, with your changes on top.
+
 Checking a theme
 ----------------
 
@@ -478,8 +570,10 @@ make test-theme-tuner
 ```
 
 This will run the command line on small themes and check what it prints and how
-it exits. The tests need neither a web browser nor a network other than the
-loopback address, and `make ci-workshop-gateway` runs them too.
+it exits, and what the tuner serves. The packages of the workshop gateway are
+installed first when they are missing. The tests themselves need neither a web
+browser nor a network other than the loopback address, and
+`make ci-workshop-gateway` runs them too.
 
 The web sites that `brand` is tested on are in `test/fixtures/sites/`, and are
 served from the loopback address. The companies and their fonts are made up.
@@ -505,3 +599,26 @@ It is given the colours of Educates that a brand's are measured against, which
 A command is loaded only when it is asked for. Care should be taken that one
 which needs installed packages imports them itself, and not through `lib/`, so
 that the others keep running with Node.js alone.
+
+Adding a preview
+----------------
+
+The tuner is in `tuner/`, where `server.ts` serves its page, the previews and
+what they load. The page itself is in `tuner/page/`. What it changes in a
+preview is worked out in `tuner/values.ts`, which uses nothing of Node.js, so
+that a page and a server can share it.
+
+Each kind of preview is a module in `tuner/previews/`, listed in
+`tuner/previews.ts`. It says which page of Educates it shows, the tools it needs
+and how to get them, the views it has, the parts that can be shown on request
+and how each file is served. A preview should take the page from the sources of
+Educates rather than hold a copy, so that it can't differ from the real one.
+
+The tuner adds a script to each page, `tuner/previews/frame.ts`, which sets the
+changed tokens and outlines the selected component. A preview whose own script
+has to follow a change, as the terminals do, can listen for the event named in
+`tuner/previews/messages.ts`.
+
+Note that the packages come from the workshop gateway, and the tool has no
+`package.json` of its own. To try a change in the page or in a preview, restart
+the tuner, as it bundles their scripts when it starts.

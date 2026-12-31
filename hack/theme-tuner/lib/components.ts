@@ -63,11 +63,13 @@ function actionHeader(label: string, state: string, result: string): Component {
 
 function admonition(label: string, kind: string, mixed: string[] = []): Component {
   const [ink, background, line] = ["ink", "background", "line"].map((part) => `--educates-admonition-${kind}-${part}`);
+  // A link in it has the colour of every other link.
+  const link = "--educates-color-accent-strong";
   return {
     label,
-    tokens: [ink, background, line, "--educates-radius-card", ...mixed],
+    tokens: [ink, background, line, link, "--educates-radius-card", ...mixed],
     selectors: { instructions: [`.admonition.${kind}`] },
-    pairs: [{ text: ink, background: [background, ...instructionsPage] }],
+    pairs: [ink, link].map((text) => ({ text, background: [background, ...instructionsPage] })),
   };
 }
 

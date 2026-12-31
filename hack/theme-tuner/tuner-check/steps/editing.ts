@@ -163,6 +163,22 @@ async function colorTerminals({ tuner }: Given): Promise<void> {
   await have("the background", background, { light: "rgb(253, 246, 227)", dark: "rgb(27, 31, 36)" });
   await tuner.type(control("Value", terminalBackground, "dark"), "#102030", "Enter");
   await have("the background", background, { light: "rgb(253, 246, 227)", dark: "rgb(16, 32, 48)" });
+  // The tuner says of a reference what the check does of what it resolves to. In
+  // place of one which resolves to nothing, the terminals have their own red.
+  const mix = "color-mix(in srgb, #000000, #ffffff)";
+  for (const [value, shown, note] of [
+    [`var(${accent})`, shared.light[accent], `The terminals take ${shared.light[accent]} from this.`],
+    [mix, mix, "The terminals take #808080 from this, but the check fails it."],
+    ["var(--unset)", "#cc0000", "The terminals can't read this, so it counts as unset"],
+  ]) {
+    await tuner.type(control("Value", terminalRed, "light"), value, "Enter");
+    await have("the red", red, { light: shown, dark: terminal.dark[terminalRed] });
+    await tuner.until(
+      () => tuner.texts("#tokens .note li"),
+      (notes) => notes.some((text) => text.startsWith(note)),
+      () => `the tuner doesn't say of ${terminalRed} as ${value}: ${note}`,
+    );
+  }
 }
 
 async function undoChanges({ tuner }: Given): Promise<void> {

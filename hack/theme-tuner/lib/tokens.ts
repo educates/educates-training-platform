@@ -7,7 +7,9 @@ import { join } from "node:path";
 import * as checkoutFiles from "./checkout.ts";
 import { namedColors } from "./color-names.ts";
 import { colorModesProperty, modeOf, type Mode } from "./color-modes.ts";
-import { readStylesheet, type Declaration } from "./stylesheet.ts";
+import type { Page } from "./components.ts";
+import { readPageStyles } from "./page-styles.ts";
+import type { Declaration } from "./stylesheet.ts";
 
 export interface Token {
   name: string;
@@ -19,21 +21,24 @@ export interface Token {
   declarations: Record<Mode, Declaration[]>;
 }
 
-export type Tokens = Map<string, Token>;
+// The tokens by their names.
+export interface Tokens extends Map<string, Token> {
+  // The declarations each page has before a Theme's, those of Bootstrap that
+  // the tokens take their values from included.
+  styles: Record<Page, Declaration[]>;
+}
 
 export async function readTokens(checkout: string): Promise<Tokens> {
-  const tokens: Tokens = new Map();
+  const styles = await readPageStyles(checkout);
+  const tokens: Tokens = Object.assign(new Map<string, Token>(), { styles });
   const token = (name: string): Token => {
     if (!tokens.has(name)) tokens.set(name, { name, color: false, declarations: { light: [], dark: [] } });
     return tokens.get(name)!;
   };
-  for (const file of Object.values(checkoutFiles.stylesheets)) {
-    const { declarations } = await readStylesheet(join(checkout, file), file);
-    for (const declaration of declarations) {
-      const mode = modeOf(declaration.rule);
-      if (mode && declaration.name.startsWith("--educates-") && declaration.name !== colorModesProperty) {
-        token(declaration.name).declarations[mode].push(declaration);
-      }
+  for (const declaration of Object.values(styles).flat()) {
+    const mode = modeOf(declaration.rule);
+    if (mode && declaration.name.startsWith("--educates-") && declaration.name !== colorModesProperty) {
+      token(declaration.name).declarations[mode].push(declaration);
     }
   }
   for (const [name, terminal] of await readTerminalTokens(checkout)) token(name).terminal = terminal;

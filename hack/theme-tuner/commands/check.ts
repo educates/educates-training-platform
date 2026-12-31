@@ -6,7 +6,6 @@ import { join } from "node:path";
 import { ownCheckout, requireCheckout } from "../lib/checkout.ts";
 import { exitCodes, parseCommandLine, UsageError } from "../lib/command.ts";
 import { mistakesIn, type Mistake } from "../lib/mistakes.ts";
-import { readPageStyles } from "../lib/page-styles.ts";
 import { readTheme, requireThemeDirectory } from "../lib/theme.ts";
 import { readTokens } from "../lib/tokens.ts";
 import { warningsIn, type Warning } from "../lib/warnings.ts";
@@ -38,8 +37,9 @@ export async function run(args: string[]): Promise<number> {
   const directory = await themeDirectory(positionals);
   await requireCheckout(values.checkout);
   const theme = await readTheme(directory);
-  const mistakes = mistakesIn(theme, await readTokens(values.checkout));
-  const warnings = warningsIn(theme, await readPageStyles(values.checkout));
+  const tokens = await readTokens(values.checkout);
+  const mistakes = mistakesIn(theme, tokens);
+  const warnings = warningsIn(theme, tokens.styles);
   const sound = mistakes.length === 0;
   process.stdout.write(
     values.json ? `${JSON.stringify({ sound, mistakes, warnings }, null, 2)}\n` : asText(directory, mistakes, warnings),

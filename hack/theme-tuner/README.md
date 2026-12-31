@@ -13,10 +13,11 @@ Running the theme tuner
 -----------------------
 
 `theme-tuner.ts` needs Node.js 24, the version the workshop gateway uses.
-Node.js runs its TypeScript as it is, so there is nothing to build. Only the
-`tune` command needs more. This is the installed packages of the workshop
-gateway, and the tools of the previews that "Opening a theme in the tuner" below
-names.
+Node.js runs its TypeScript as it is, so there is nothing to build. Only two
+commands need more. The `tune` command needs the installed packages of the
+workshop gateway, and the tools of the previews that "Opening a theme in the
+tuner" below names. The `check-tuner` command needs what "Checking the tuner in
+Chrome" below names too.
 
 It has a command for each thing it does. To list the commands, and the options
 of one of them, you can run:
@@ -770,8 +771,86 @@ because `make ci-workshop-gateway` runs this check, and fails until they agree.
 The declaration of the colour modes, `--educates-color-modes`, needs no
 component, since it colours nothing.
 
-Note that the check doesn't look at the selectors, or at whether a component has
-every token which colours it.
+Note that this doesn't look at the selectors, which "Checking the tuner in
+Chrome" below does, or at whether a component has every token which colours it.
+
+Checking the tuner in Chrome
+----------------------------
+
+When you change the pages of Educates that the tuner previews, the component map
+or the tuner itself, you should check that the tuner still works on those pages.
+To do this, you can run:
+
+```
+make verify-theme-tuner
+```
+
+This will open the tuner in headless Chrome on a theme of its own, with every
+preview. It uses the tuner as a person does, with the mouse and the keyboard,
+and takes about a minute. It prints a line for each step, with what is wrong
+below it:
+
+```
+ok    The previews load in both modes, with the Theme
+WRONG The selectors of every component match an element
+        Tabs: #workarea-nav .nav-tab matches no element on the dashboard in light mode
+...
+1 of 15 steps went wrong.
+```
+
+It exits 0 when nothing is wrong, and 1 otherwise. The steps are about:
+
+* The previews - Each one loads in both modes, with no error on the console of
+  the web browser and no request that fails. Every component of the map is found
+  on the pages it names. A click on a page selects its component, and the page
+  can be used once clicks don't select.
+* The editor - A colour is changed as text, with the sliders and with the colour
+  picker, and shows on the pages and in the terminals of its mode alone. A
+  change can be undone, and stays when the page is loaded again. The switch of
+  the modes has only the previews of those modes shown.
+* The save - The diff is shown before anything is written, and the files then
+  have what it says. A file which has changed since the diff isn't written over.
+
+Note that the check opens a theme, so it doesn't go through what is particular
+to tuning Educates' own defaults.
+
+A selector has to match an element on one of the pages it is for. An element
+which the page hides counts, such as a dialog that isn't open, since it is still
+in the page. Note that some elements are only added a while after a page has
+loaded. The hint to click on an action takes over five seconds, so the check
+waits for up to 15 seconds before it reports a selector.
+
+The check needs the tools of every preview, Google Chrome and Puppeteer.
+Puppeteer comes with the packages of the session acceptance harness, which you
+can install by running `npm ci` in `hack/harnesses/session-acceptance`. When
+something is missing, the check names it and starts nothing. Chrome is expected
+at its usual place. If yours is somewhere else, you can set `CHROME_PATH` to its
+path, or run the command itself with `--chrome`:
+
+```
+hack/theme-tuner/theme-tuner.ts check-tuner --chrome <path>
+```
+
+Note that CI doesn't run this check, as its job has neither Chrome nor the tools
+of the previews. No test looks at the page of the tuner either, so care should
+be taken to run the check yourself before you commit such a change.
+
+The check never writes to the checkout or to a theme of yours, as its theme is
+in a temporary directory. When it ends, it stops the tuner and Chrome, and
+removes that directory. It does the same when you interrupt it with Ctrl+C. A
+step which doesn't come to an end is given up, and the whole check stops by
+itself after six minutes.
+
+Note that the check can't clean up when it is killed with `kill -9`. The tuner
+then keeps running, and the directory `theme-tuner-check-*` stays in the
+temporary directory of your machine, so you should stop and remove them
+yourself.
+
+The steps are in `tuner-check/steps/`, and the theme is in
+`tuner-check/theme.ts`. When you add a way to edit or to save to the tuner, add
+a step for it too. A step should use the mouse and the keyboard, through
+`tuner-check/tuner-page.ts`, as setting a value from a script works even on a
+control that a person can't use.
 
 Running the tests
 -----------------
@@ -850,11 +929,13 @@ has to follow a change, as the terminals do, can listen for the event named in
 The page with everything a theme colours in the workshop instructions is
 `tuner/previews/instructions-tour.md`. When you add a component of the workshop
 instructions to the component map, add an element it finds to that page too, so
-that the component can be seen in the tuner.
+that the component can be seen in the tuner. "Checking the tuner in Chrome"
+above reports a component which has none.
 
 Note that the packages come from the workshop gateway, and the tool has no
 `package.json` of its own. To try a change in the page or in a preview, restart
-the tuner, as it bundles their scripts when it starts.
+the tuner, as it bundles their scripts when it starts. When you are done, check
+the tuner in Chrome, as no test covers the page.
 
 Changing the training portal's pages
 ------------------------------------

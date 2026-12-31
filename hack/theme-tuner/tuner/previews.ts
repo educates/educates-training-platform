@@ -78,10 +78,10 @@ export interface Part {
   view?: string;
 }
 
-// Refuses to go on while a tool of the tuner's own or of these previews is
-// missing, naming each one.
-export async function requireTools(checkout: string, previews: Preview[]): Promise<void> {
-  const needed = [gatewayPackages, ...previews.flatMap((preview) => preview.tools)];
+// Refuses to go on while a tool of the tuner's own, of these previews or of the
+// `others` is missing, naming each one.
+export async function requireTools(checkout: string, previews: Preview[], others: Tool[] = []): Promise<void> {
+  const needed = [...others, gatewayPackages, ...previews.flatMap((preview) => preview.tools)];
   const tools = new Map(needed.map((tool) => [tool.name, tool]));
   const missing: Tool[] = [];
   for (const tool of tools.values()) if (!(await tool.isThere(checkout))) missing.push(tool);

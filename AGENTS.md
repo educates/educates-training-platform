@@ -504,6 +504,15 @@ Educates uses domain-specific terms that have precise meanings:
 - **Training Portal** — a deployed instance of the user-facing UI. Multiple
   training portals can exist on one Educates install, each serving
   different workshops.
+- **Theme**: a Secret holding the CSS, HTML and JavaScript files, fonts and
+  images which the training portal, the workshop dashboard and the workshop
+  instructions load after their own, selected by a training portal or as the
+  install's default. It styles them by setting theme tokens, the
+  `--educates-*` CSS custom properties (ADR 0015).
+- **Theme tuner**: the tool in `hack/theme-tuner/` which drafts, checks and
+  edits a Theme, or Educates' own token defaults, on previews of the real
+  pages, light beside dark. It runs from a checkout, and isn't part of the
+  `educates` CLI.
 - **Portal admin credentials**: the username and password of a training
   portal's administrator account. Each portal has its own, unless its
   definition supplies them.

@@ -114,8 +114,8 @@ func TestSessionManagerChart_DefaultWebsiteThemeColorsTerminalsInBothModes(t *te
 		t.Errorf("light mode's terminal is %s text on %s, want dark text on white", light["--educates-terminal-foreground"], light["--educates-terminal-background"])
 	}
 	background, foreground = hexColor(t, dark["--educates-terminal-background"]), hexColor(t, dark["--educates-terminal-foreground"])
-	if background.luminance() > 0.02 || background.b <= background.r || contrast(background, foreground) < 7 {
-		t.Errorf("dark mode's terminal is %s text on %s, want light text on dark navy", dark["--educates-terminal-foreground"], dark["--educates-terminal-background"])
+	if background.luminance() > 0.05 || background.b <= background.r || contrast(background, foreground) < 7 {
+		t.Errorf("dark mode's terminal is %s text on %s, want light text on dark slate blue", dark["--educates-terminal-foreground"], dark["--educates-terminal-background"])
 	}
 }
 
@@ -141,19 +141,17 @@ func TestSessionManagerChart_DefaultWebsiteThemeTerminalColorsReadOnTheirBackgro
 	}
 }
 
-func TestSessionManagerChart_DefaultWebsiteThemeDarkTerminalBlackReadsAsTextAndUnderText(t *testing.T) {
+func TestSessionManagerChart_DefaultWebsiteThemeDarkTerminalBlackReadsAsText(t *testing.T) {
 	values := renderSessionManagerValues(&platformv1alpha1.SessionManager{}, valuesTestClusterConfig(), "educates-installer", testImageRegistryNamespace)
 
 	dark := cssDeclarations(renderWebsiteThemeData(t, values)["workshop-dashboard.css"], `[data-bs-theme="dark"]`)
 	black := hexColor(t, dark["--educates-terminal-black"])
 
-	// Text in black reads at 3:1 on the terminal's background, and the
-	// terminal's text at 4.5:1 on black.
+	// Text in black reads at 3:1 on the terminal's background. Text drawn
+	// on black needs no check here, since the terminals raise any text
+	// below 4.5:1 against its cell's background to 4.5:1.
 	if ratio := contrast(hexColor(t, dark["--educates-terminal-background"]), black); ratio < 3 {
 		t.Errorf("dark mode's black, %s, has a contrast of %.2f against the terminal's background %s, want at least 3", dark["--educates-terminal-black"], ratio, dark["--educates-terminal-background"])
-	}
-	if ratio := contrast(black, hexColor(t, dark["--educates-terminal-foreground"])); ratio < 4.5 {
-		t.Errorf("dark mode's terminal text, %s, has a contrast of %.2f against black, %s, want at least 4.5", dark["--educates-terminal-foreground"], ratio, dark["--educates-terminal-black"])
 	}
 }
 

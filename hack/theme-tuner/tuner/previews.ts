@@ -5,10 +5,11 @@ import type { Mode } from "../lib/color-modes.ts";
 import type { Page } from "../lib/components.ts";
 import { gatewayPackages } from "./gateway-packages.ts";
 import { dashboard } from "./previews/dashboard.ts";
+import { instructions } from "./previews/instructions.ts";
 import type { Answer } from "./server.ts";
 
 // Every preview there is, in the order the tuner shows them.
-export const previews: Preview[] = [dashboard];
+export const previews: Preview[] = [dashboard, instructions];
 
 // What the previews are made from.
 export interface Sources {

@@ -4,9 +4,10 @@ import { hexOf } from "../brand/color.ts";
 import type { Rgb } from "../brand/contrast.ts";
 import { deriveTokens, type BrandColors, type Educates, type EducatesMode, type TokenValues } from "../brand/derive.ts";
 import { rootProperties } from "./cascade.ts";
-import { colorModesProperty, type Mode } from "./color-modes.ts";
+import { colorModesProperty } from "./color-modes.ts";
 import { backgroundOf } from "./contrast.ts";
 import { readPageStyles } from "./page-styles.ts";
+import type { Declaration } from "./stylesheet.ts";
 import { themeFiles, themeStylesheets } from "./theme.ts";
 
 export type BrandValues = BrandColors;
@@ -29,8 +30,12 @@ export async function draftTheme(values: BrandValues, checkout: string): Promise
   return files;
 }
 
+const accentToken = "--educates-color-accent";
+const headerToken = "--educates-color-header";
+
+// The background of the instructions' page, over that of every page.
+const pageBackgrounds = ["--educates-page-background", "--educates-color-background"];
 // Where links stand: on the pages and in the admonitions.
-const pageBackgrounds = ["--educates-color-background", "--educates-page-background"];
 const linkBackgrounds = [
   ...pageBackgrounds,
   "--educates-admonition-note-background",
@@ -42,20 +47,32 @@ async function readEducates(checkout: string): Promise<Educates> {
   // The instructions' page has every token there is but the terminals', and
   // the other pages give those they share with it the same values.
   const { instructions } = await readPageStyles(checkout);
-  // The colour a token shows on the page in a mode, once the accent is
-  // `accent`, or Educates' own.
-  const colorIn = (mode: Mode, token: string, accent?: string): Rgb => {
-    const properties = rootProperties(instructions, mode);
-    return backgroundOf([token, ...pageBackgrounds.toReversed()], (name) =>
-      name === "--educates-color-accent" && accent ? accent : properties.get(name)?.value,
+  const light = educatesColors(rootProperties(instructions, "light"));
+  const dark = educatesColors(rootProperties(instructions, "dark"));
+  const ink = light.colorOf("--educates-color-ink");
+  return { ink: hexOf(ink.map((channel) => channel / 255)), light: light.mode, dark: dark.mode };
+}
+
+// The colours the root element's `properties` give Educates in a mode, before
+// a Theme changes any but the accent.
+function educatesColors(properties: Map<string, Declaration>): {
+  colorOf: (token: string, accent?: string) => Rgb;
+  mode: EducatesMode;
+} {
+  const valueOf = (token: string) => properties.get(token)?.value;
+  const colorOf = (token: string, accent?: string) =>
+    backgroundOf([token, ...pageBackgrounds], (name) =>
+      name === accentToken && accent !== undefined ? accent : valueOf(name),
     ).channels;
+  return {
+    colorOf,
+    mode: {
+      pages: pageBackgrounds.map((token) => colorOf(token)),
+      linkBackgrounds: (accent) => linkBackgrounds.map((token) => colorOf(token, accent)),
+      header: valueOf(headerToken) ?? "",
+      headerColor: (accent) => colorOf(headerToken, accent),
+    },
   };
-  const inMode = (mode: Mode): EducatesMode => ({
-    pages: pageBackgrounds.map((token) => colorIn(mode, token)),
-    linkBackgrounds: (accent) => linkBackgrounds.map((token) => colorIn(mode, token, accent)),
-  });
-  const ink = colorIn("light", "--educates-color-ink");
-  return { ink: hexOf(ink.map((channel) => channel / 255)), light: inMode("light"), dark: inMode("dark") };
 }
 
 // A stylesheet which gives each group of tokens apart from the next.

@@ -189,3 +189,40 @@ test("the accent and the strong accent have their Bootstrap triplets beside them
   assert.equal(dark["--bs-primary-rgb"], "95, 102, 129");
   assert.equal(dark["--bs-link-color-rgb"], "128, 136, 164");
 });
+
+// Educates' own dark header, which mixes the accent into the page.
+const ownDarkHeader = "color-mix(in srgb, var(--educates-color-accent) 35%, var(--educates-color-background))";
+
+test("a header colour which takes white text is kept in both modes", async (t) => {
+  const { light, dark } = await draftedValues(t, "--brand-color", "#f97316", "--header-color", "#2e1065");
+  for (const values of [light, dark]) {
+    assert.equal(values["--educates-color-header"], "#2e1065");
+    assert.equal(values["--educates-color-on-header"], "#ffffff");
+  }
+});
+
+test("a header colour which needs dark text gives way to Educates' own header in dark mode", async (t) => {
+  const { light, dark } = await draftedValues(t, "--brand-color", "#0f766e", "--header-color", "#facc15");
+  assert.equal(light["--educates-color-header"], "#facc15");
+  assert.equal(light["--educates-color-on-header"], ink);
+  assert.equal(dark["--educates-color-header"], ownDarkHeader);
+  assert.equal(dark["--educates-color-on-header"], "#ffffff");
+});
+
+test("a header colour no text reads well on moves only as far as its text needs", async (t) => {
+  const { light, dark } = await draftedValues(t, "--brand-color", "#0f766e", "--header-color", "#777777");
+  for (const values of [light, dark]) {
+    assert.equal(values["--educates-color-header"], "#767676");
+    assert.equal(values["--educates-color-on-header"], "#ffffff");
+  }
+});
+
+for (const { color, text } of [{ color: "#0f766e", text: "#ffffff" }, { color: "#facc15", text: ink }]) {
+  test(`without a header colour, the header follows an accent of ${color} as Educates' own does`, async (t) => {
+    const { light, dark } = await draftedValues(t, "--brand-color", color);
+    assert.equal(light["--educates-color-header"], "var(--educates-color-accent)");
+    assert.equal(light["--educates-color-on-header"], text);
+    assert.equal(dark["--educates-color-header"], ownDarkHeader);
+    assert.equal(dark["--educates-color-on-header"], "#ffffff");
+  });
+}

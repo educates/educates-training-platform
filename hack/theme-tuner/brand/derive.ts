@@ -7,9 +7,10 @@
 import { contrastRatio, rgbOf, type Rgb } from "./contrast.ts";
 import { shiftLightness } from "./lightness.ts";
 
+// Each as "#rrggbb", in lower case.
 export interface BrandColors {
-  // As "#rrggbb", in lower case.
   brandColor: string;
+  headerColor?: string;
 }
 
 // What the colours of a Theme meet on the pages of Educates.
@@ -20,12 +21,16 @@ export interface Educates {
   dark: EducatesMode;
 }
 
+// Educates mixes the accent into some of its colours, so those are given for
+// an accent, as "#rrggbb".
 export interface EducatesMode {
   // The backgrounds of its pages.
   pages: Rgb[];
-  // The backgrounds links stand on, those of its pages included. Educates
-  // mixes the accent, given as "#rrggbb", into some of them.
+  // The backgrounds links stand on, those of its pages included.
   linkBackgrounds(accent: string): Rgb[];
+  // The value of its header's token, and the colour that gives the header.
+  header: string;
+  headerColor(accent: string): Rgb;
 }
 
 // The value of each token, by its name, in the order to write them.
@@ -40,59 +45,86 @@ const shapeContrast = 3;
 
 const white = "#ffffff";
 
-export function deriveTokens(
-  { brandColor }: BrandColors,
-  educates: Educates,
-): { light: TokenValues; dark: TokenValues } {
-  return { light: lightTokens(brandColor, educates), dark: darkTokens(brandColor, educates) };
+export function deriveTokens(brand: BrandColors, educates: Educates): { light: TokenValues; dark: TokenValues } {
+  return { light: lightTokens(brand, educates), dark: darkTokens(brand, educates) };
 }
 
 // In light mode the text on a button is enough to find it by, so the accent
 // doesn't have to stand out from the pages.
-function lightTokens(brandColor: string, { ink, light }: Educates): TokenValues {
-  const text = clearerText(brandColor, ink);
-  const accent = shiftLightness(brandColor, text === white ? "darker" : "lighter", readableUnder(text));
-  return accentTokens(accent, text, linksFrom(accent, "darker", light));
+function lightTokens({ brandColor, headerColor }: BrandColors, { ink, light }: Educates): TokenValues {
+  const accent = readableBackground(brandColor, ink);
+  const header = headerColor === undefined ? undefined : readableBackground(headerColor, ink);
+  return {
+    ...accentTokens(accent, linksFrom(accent.color, "darker", light)),
+    ...headerTokens(header ?? ownHeader(light, accent.color, ink)),
+  };
 }
 
 // In dark mode the accent only ever lightens, until it stands out from the
-// pages, and then until dark text reads well on it where white doesn't.
-function darkTokens(brandColor: string, { ink, dark }: Educates): TokenValues {
+// pages, and then until dark text reads well on it where white doesn't. A
+// header light enough to need dark text would glare, so Educates' own takes its
+// place.
+function darkTokens({ brandColor, headerColor }: BrandColors, { ink, dark }: Educates): TokenValues {
   const visible = shiftLightness(brandColor, "lighter", (color) =>
-    dark.pages.every((page) => contrastRatio(rgbOf(color), page) >= shapeContrast),
+    dark.pages.every((page) => contrast(color, page) >= shapeContrast),
   );
-  const clearer = clearerText(visible, ink);
-  const text = readableUnder(clearer)(visible) ? clearer : ink;
-  const accent = shiftLightness(visible, "lighter", readableUnder(text));
-  return accentTokens(accent, text, linksFrom(accent, "lighter", dark));
+  const text = contrast(white, visible) >= textContrast ? white : ink;
+  const accent = { color: shiftLightness(visible, "lighter", (color) => contrast(text, color) >= textContrast), text };
+  const header = headerColor === undefined ? undefined : readableBackground(headerColor, ink);
+  return {
+    ...accentTokens(accent, linksFrom(accent.color, "lighter", dark)),
+    ...headerTokens(header?.text === white ? header : ownHeader(dark, accent.color, ink)),
+  };
 }
 
-// Bootstrap's classes read the triplet of a colour, which CSS can't compute
-// from it, so each has its triplet beside it.
-function accentTokens(accent: string, onAccent: string, links: string): TokenValues {
-  return {
-    "--educates-color-accent": accent,
-    "--bs-primary-rgb": rgbOf(accent).join(", "),
-    "--educates-color-accent-strong": links,
-    "--bs-link-color-rgb": rgbOf(links).join(", "),
-    "--educates-color-on-accent": onAccent,
-  };
+// A background, by its colour or its token's value, and the text on it.
+interface Background {
+  color: string;
+  text: string;
+}
+
+// `color` with the text which is clearer on it, darker or lighter where that
+// doesn't read well yet.
+function readableBackground(color: string, ink: string): Background {
+  const text = clearerText(color, ink);
+  const passes = (background: string) => contrast(text, background) >= textContrast;
+  return { color: shiftLightness(color, text === white ? "darker" : "lighter", passes), text };
+}
+
+function ownHeader(mode: EducatesMode, accent: string, ink: string): Background {
+  return { color: mode.header, text: clearerText(mode.headerColor(accent), ink) };
+}
+
+// White or `ink`, whichever has more contrast on a background.
+function clearerText(background: string | Rgb, ink: string): string {
+  return contrast(white, background) >= contrast(ink, background) ? white : ink;
 }
 
 // The accent as text, readable on every background links stand on.
 function linksFrom(accent: string, toward: "darker" | "lighter", mode: EducatesMode): string {
   const backgrounds = mode.linkBackgrounds(accent);
   return shiftLightness(accent, toward, (color) =>
-    backgrounds.every((background) => contrastRatio(rgbOf(color), background) >= textContrast),
+    backgrounds.every((background) => contrast(color, background) >= textContrast),
   );
 }
 
-// White or `ink`, whichever has more contrast on `background`.
-function clearerText(background: string, ink: string): string {
-  const [onWhite, onInk] = [white, ink].map((text) => contrastRatio(rgbOf(text), rgbOf(background)));
-  return onWhite >= onInk ? white : ink;
+// Bootstrap's classes read the triplet of a colour, which CSS can't compute
+// from it, so each has its triplet beside it.
+function accentTokens({ color, text }: Background, links: string): TokenValues {
+  return {
+    "--educates-color-accent": color,
+    "--bs-primary-rgb": rgbOf(color).join(", "),
+    "--educates-color-accent-strong": links,
+    "--bs-link-color-rgb": rgbOf(links).join(", "),
+    "--educates-color-on-accent": text,
+  };
 }
 
-function readableUnder(text: string): (background: string) => boolean {
-  return (background) => contrastRatio(rgbOf(text), rgbOf(background)) >= textContrast;
+function headerTokens({ color, text }: Background): TokenValues {
+  return { "--educates-color-header": color, "--educates-color-on-header": text };
+}
+
+function contrast(a: string | Rgb, b: string | Rgb): number {
+  const [first, second] = [a, b].map((color) => (typeof color === "string" ? rgbOf(color) : color));
+  return contrastRatio(first, second);
 }

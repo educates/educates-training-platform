@@ -25,6 +25,9 @@ const workshop = join(ownCheckout, "hack/harnesses/session-acceptance/fixtures/d
 
 const tour = "00-tour";
 
+// Where the script of the previewed pages is.
+const ownScript = "/tuner/instructions.js";
+
 export const instructions: Preview = {
   name: "instructions",
   page: "instructions",
@@ -41,22 +44,32 @@ export const instructions: Preview = {
     },
   ],
   views: [{ label: "Workshop instructions", path: `${tour}/`, width: 1000, height: 1100 }],
-  parts: async () => [],
+  parts: async () => [
+    { id: "table-of-contents", label: "Table of contents" },
+    { id: "page-title", label: "Page's title in the bar" },
+  ],
   // The files of the Hugo theme, which a session's render copies here.
   files: { "/workshop/content/static/": `${renderer}/themes/educates/static/static` },
-  scripts: { ...colorModeScript },
+  scripts: { ...colorModeScript, [ownScript]: fileURLToPath(new URL("instructions-page.ts", import.meta.url)) },
   serve: async (path, mode, sources) => {
     const pages = await rendered(sources);
     // The pages link to one another without the "/" at the end.
     const page = pages.get(path) ?? pages.get(`${path}/`);
-    return page === undefined ? undefined : { type: "text/html; charset=utf-8", body: inMode(page, mode) };
+    return page === undefined ? undefined : { type: "text/html; charset=utf-8", body: served(page, mode) };
   },
 };
 
 // One render does for both modes, so the addresses of its pages have this in
 // place of the mode.
 const eitherMode = "either-mode";
-const inMode = (page: string, mode: Mode) => page.replaceAll(eitherMode, mode);
+
+// A page as it is served, in a mode and with the tuner's script after its own.
+function served(page: string, mode: Mode): string {
+  const end = page.lastIndexOf("</body>");
+  if (end === -1) throw new Error("the page has no </body> to add the script of the preview before");
+  const withScript = `${page.slice(0, end)}<script src="${ownScript}"></script>${page.slice(end)}`;
+  return withScript.replaceAll(eitherMode, mode);
+}
 
 // The pages of a render, each by its path in the preview.
 type Pages = Map<string, string>;
@@ -92,18 +105,24 @@ async function renderPages(checkout: string, html: string): Promise<Pages> {
     await writeFile(at("workshop-configuration.yaml"), JSON.stringify(await configuration()));
     // As a session's rebuild-content does.
     const { stdout: hugoConfiguration } = await run("ytt", [
-      ...["--file", join(checkout, renderer, "templates/hugo-configuration.yaml")],
-      ...["--data-value", `theme_dir=${at("theme")}`],
-      ...["--file", at("workshop-variables.json"), "--file-mark", "workshop-variables.json:type=data"],
-      ...["--file", at("workshop-configuration.yaml"), "--file-mark", "workshop-configuration.yaml:type=data"],
+      `--file=${join(checkout, renderer, "templates/hugo-configuration.yaml")}`,
+      `--data-value=theme_dir=${at("theme")}`,
+      `--file=${at("workshop-variables.json")}`,
+      "--file-mark=workshop-variables.json:type=data",
+      `--file=${at("workshop-configuration.yaml")}`,
+      "--file-mark=workshop-configuration.yaml:type=data",
     ]);
     await writeFile(at("hugo-configuration.yaml"), hugoConfiguration);
     await run("hugo", [
-      ...["--ignoreCache", "--minify", "--cacheDir", at("cache")],
-      ...["--config", at("hugo-configuration.yaml")],
-      ...["--themesDir", join(checkout, renderer, "themes"), "--theme", "educates"],
-      ...["--baseURL", `http://127.0.0.1/preview/${eitherMode}/instructions/`],
-      ...["--source", site, "--destination", at("public")],
+      "--ignoreCache",
+      "--minify",
+      `--cacheDir=${at("cache")}`,
+      `--config=${at("hugo-configuration.yaml")}`,
+      `--themesDir=${join(checkout, renderer, "themes")}`,
+      "--theme=educates",
+      `--baseURL=http://127.0.0.1/preview/${eitherMode}/instructions/`,
+      `--source=${site}`,
+      `--destination=${at("public")}`,
     ]);
     return await readPages(at("public"));
   } finally {
@@ -114,7 +133,7 @@ async function renderPages(checkout: string, html: string): Promise<Pages> {
 // The workshop's own configuration, whose pathway gives its pages and their
 // order, with the tour first.
 async function configuration() {
-  const { stdout } = await run("ytt", ["--file", join(workshop, "config.yaml"), "--output", "json"]);
+  const { stdout } = await run("ytt", [`--file=${join(workshop, "config.yaml")}`, "--output=json"]);
   const { pathways, ...rest } = JSON.parse(stdout);
   const { [pathways.default]: pathway } = pathways.paths;
   pathway.steps.unshift(tour);
@@ -123,6 +142,7 @@ async function configuration() {
 
 async function readPages(directory: string): Promise<Pages> {
   const files = await readdir(directory, { recursive: true });
+  // Hugo copies the files of the Theme too, below static/.
   const pages = files.filter((file) => file.endsWith(".html") && !file.startsWith("static/"));
   return new Map(
     await Promise.all(

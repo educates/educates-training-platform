@@ -117,7 +117,7 @@ test("each file the instructions load is served, with the type it needs", { skip
   const { text } = await askForShown(tuner, "light");
   const loaded = [...text.matchAll(/<(?:link|script|img)\b[^>]* (?:href|src)="?([^"\s>]+)/g)].map((match) => match[1]);
   // The product's page loads as many, and the tuner's scripts come on top.
-  assert.ok(loaded.length >= 14, loaded.join(" "));
+  assert.ok(loaded.length >= 16, loaded.join(" "));
   const types: Record<string, RegExp> = {
     css: /^text\/css/,
     js: /^text\/javascript/,
@@ -179,4 +179,15 @@ test("the instructions are rendered with the configuration and the Hugo theme of
   const directory = await temporaryDirectory(t, {});
   const tuner = await openTuner(t, "--preview", "instructions", "--checkout", other, directory);
   assert.match((await askForShown(tuner, "light")).text, /<meta name=copyright content="From the template">/);
+});
+
+test("the instructions can show their table of contents and their page's title on request", { skip }, async (t) => {
+  const tuner = await openTuner(t, "--preview", "instructions", await temporaryDirectory(t, {}));
+  const { previews } = JSON.parse((await tuner.ask("/api/previews")).text);
+  const [{ page, parts }] = previews;
+  assert.equal(page, "instructions");
+  assert.deepEqual(
+    parts.map(({ label }: { label: string }) => label),
+    ["Table of contents", "Page's title in the bar"],
+  );
 });

@@ -172,8 +172,8 @@ Done when the check exits 0.
    they are done. **Stop.**
 4. When they are, look at whether the files changed since you opened the
    tuner. When they didn't, ask whether the user meant to save. Then stop the
-   tuner, and see that its address no longer answers, since it can outlive the
-   `make` which started it.
+   tuner: end the background task, or send `make` a SIGTERM. A SIGINT or a
+   SIGHUP to `make` alone leaves the tuner running, with its port taken.
 
 Done when the user said the Theme looks as they want it, and it is saved.
 

@@ -34,17 +34,22 @@ These read, and change nothing:
    `--local-config`.
 2. The secret, in the namespace `themes`, and the test portal, both named for
    the Theme, such as `example-theme` and `example-theme-test`. See with
-   `kubectl get` that neither name is taken by something else.
+   `kubectl get` that neither name is taken by something else, and whether the
+   namespace is there or the plan creates it.
 3. The configuration as it is and as it would be. In a directory of your own,
    `<work>`, which `mktemp -d` makes, write what
    `educates local config view --raw --local-cluster=<name>` prints to
    `before.yaml`, and copy it to `after.yaml`. There, add the entry for the
    secret under `websiteStyling.themeDataRefs`, beside those it has, and leave
-   `defaultTheme` as it is. The `diff -u` of the two goes in the plan.
+   `defaultTheme` as it is.
+4. `educates admin platform deploy --config <work>/after.yaml
+   --local-cluster=<name> --diff` shows what the deploy would change with the
+   Theme: beside what step 1 showed, one entry under `themes` of the
+   `SessionManager`.
 
-Show the user the cluster, the secret, that diff, the deploy and what else it
-would change, the test portal, the workshop to deploy to it, and how each is
-taken back. For the workshop, ask for one of theirs, or offer
+Show the user the cluster, the secret, the `diff -u` of the two files, what the
+deploy would change, the test portal, the workshop to deploy to it, and how
+each is taken back. For the workshop, ask for one of theirs, or offer
 `https://github.com/educates/lab-k8s-fundamentals/releases/latest/download/workshop.yaml`,
 which has clickable actions. Say that the default Theme stays as it is.
 **Stop.** Only a yes to this plan starts the next section, and a plan which
@@ -57,16 +62,26 @@ changes needs another.
 3. Deploy, with `--local-config` and the cluster's name, and see that the
    `SessionManager` lists the Theme under `spec.themes`.
 4. Create the test portal with `--portal` and `--theme-name`, and deploy the
-   workshop to it with the same `--portal`.
+   workshop to it with the same `--portal`. Keep the name of the workshop,
+   which the CLI prints as it loads it.
 5. Open the portal, and give the user the list of what to look at from the
-   themes page, in each mode the Theme offers. **Stop.**
+   themes page, in each mode the Theme offers. The CLI opens it already logged
+   in, so for the login page give them the portal's address to open in a private
+   window, and `educates cluster portal password` for its password. **Stop.**
 
 When they want a change, go back to the tuner, check the Theme, and create the
-secret again, which this yes covers. A new session shows the change.
+secret again, which this yes covers. A new session shows the change, and the
+portal's own pages can take a minute more.
 
-When they are done, offer to take everything back, in this order: the portal,
-the entry in the configuration, a deploy, the secret, and the namespace when
-you created it.
+When they are done, offer to take everything back, in this order:
+
+1. The portal, with `educates cluster portal delete`.
+2. The `Workshop` of the name you kept, with `kubectl delete`, since the CLI
+   leaves it on the cluster.
+3. The entry in the configuration. Write `before.yaml` again from the
+   configuration as it is now, and take out of `after.yaml` only what you added.
+4. A deploy, and see that the `SessionManager` no longer lists the Theme.
+5. The secret, and the namespace when you created it.
 
 ### The configuration
 

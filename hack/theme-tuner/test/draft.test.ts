@@ -3,7 +3,7 @@ import { readdir, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { contrast, oklch } from "./colors.ts";
-import { temporaryDirectory, themeTuner } from "./command-line.ts";
+import { checkout, temporaryCheckout, temporaryDirectory, themeTuner } from "./command-line.ts";
 
 // The files the workshop themes page lists for a Theme.
 const themeFiles = [
@@ -226,3 +226,61 @@ for (const { color, text } of [{ color: "#0f766e", text: "#ffffff" }, { color: "
     assert.equal(dark["--educates-color-on-header"], "#ffffff");
   });
 }
+
+// The terminal tokens among some values.
+function terminal(values: Values): Values {
+  return Object.fromEntries(Object.entries(values).filter(([name]) => name.startsWith("--educates-terminal-")));
+}
+
+test("the terminals wear the palettes of Educates' default Theme in both modes", async (t) => {
+  const values = await draftedValues(t, "--brand-color", "#0f766e");
+  const path = "installer/charts/educates-training-platform/charts/session-manager/files/default-website-theme";
+  const defaultTheme = valuesIn(await readFile(join(checkout, path, "workshop-dashboard.css"), "utf8"));
+  assert.equal(Object.keys(terminal(defaultTheme.light)).length, 21);
+  for (const mode of modes) assert.deepEqual(terminal(values[mode]), terminal(defaultTheme[mode]));
+});
+
+test("the terminals' palettes are read from the checkout given", async (t) => {
+  const other = await temporaryCheckout(t, {
+    defaultTheme: (css) => css.replace("-red: #cf222e", "-red: #a1260d").replace("-red: #e66b62", "-red: #f48771"),
+  });
+  const { light, dark } = await draftedValues(t, "--brand-color", "#0f766e", "--checkout", other);
+  assert.equal(light["--educates-terminal-red"], "#a1260d");
+  assert.equal(dark["--educates-terminal-red"], "#f48771");
+});
+
+test("colours are measured against the backgrounds of the checkout given", async (t) => {
+  const lighterPanels = (css: string) => css.replace("--educates-color-surface: #1c1c1c", "--educates-color-surface: #333333");
+  const other = await temporaryCheckout(t, { instructions: lighterPanels });
+  const { dark } = await draftedValues(t, "--brand-color", "#1a1f36", "--checkout", other);
+  assert.ok(contrast(dark["--educates-color-accent"], "#333333") >= 3, dark["--educates-color-accent"]);
+});
+
+test("only the dashboard's stylesheet has the terminals' colours, and the three agree on the rest", async (t) => {
+  const directory = await drafted(t, "--brand-color", "#0f766e", "--header-color", "#facc15");
+  const sheets = await Promise.all(
+    stylesheets.map(async (name) => valuesIn(await readFile(join(directory, name), "utf8"))),
+  );
+  const [portal, dashboard, instructions] = sheets;
+  assert.deepEqual(portal, instructions);
+  for (const mode of modes) {
+    assert.deepEqual({ ...portal[mode], ...terminal(dashboard[mode]) }, dashboard[mode]);
+  }
+});
+
+test("a Theme sets none of the tokens which Educates mixes from the ones it sets", async (t) => {
+  const values = await draftedValues(t, "--brand-color", "#0f766e", "--header-color", "#facc15");
+  for (const mode of modes) {
+    const names = Object.keys(values[mode]).filter((name) => !name.startsWith("--educates-terminal-"));
+    assert.deepEqual(names, [
+      ...(mode === "light" ? ["--educates-color-modes"] : []),
+      "--educates-color-accent",
+      "--bs-primary-rgb",
+      "--educates-color-accent-strong",
+      "--bs-link-color-rgb",
+      "--educates-color-on-accent",
+      "--educates-color-header",
+      "--educates-color-on-header",
+    ]);
+  }
+});

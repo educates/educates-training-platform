@@ -47,7 +47,8 @@ export async function temporaryDirectory(
   return directory;
 }
 
-// The files of a checkout the tool reads the theme tokens and their values from.
+// The files of a checkout the tool reads the theme tokens and their values from,
+// and the default Theme's terminal colours.
 const tokenFiles = {
   bootstrap:
     "workshop-images/base-environment/opt/eduk8s/etc/themes/educates/static/static/libraries/bootstrap/css/bootstrap.min.css",
@@ -55,6 +56,8 @@ const tokenFiles = {
   terminalTokens: "workshop-images/base-environment/opt/gateway/src/frontend/scripts/terminal-theme.ts",
   instructions: "workshop-images/base-environment/opt/eduk8s/etc/themes/educates/static/static/styles/educates.css",
   portal: "training-portal/src/project/static/styles/project.css",
+  defaultTheme:
+    "installer/charts/educates-training-platform/charts/session-manager/files/default-website-theme/workshop-dashboard.css",
 };
 
 // Copies those files into a temporary directory, for --checkout, each changed

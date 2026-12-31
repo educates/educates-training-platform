@@ -5,10 +5,37 @@ import { join } from "node:path";
 import { readBrandFile, readBrandValue, type BrandValues } from "../lib/brand-values.ts";
 import { defaultDashboardTheme, ownCheckout, requireCheckout } from "../lib/checkout.ts";
 import { exitCodes, parseCommandLine, UsageError } from "../lib/command.ts";
-import { draftTheme } from "../lib/draft.ts";
+import { draftTheme, type Draft } from "../lib/draft.ts";
 import { readEducatesLook } from "../lib/educates-look.ts";
 
 export const usage = `Usage: theme-tuner.ts draft [options] <directory>
+
+Writes a new Theme for a brand into <directory>, which has to be new or empty.
+The Theme offers light and dark modes. Its accent and its header have the
+colours given, moved in lightness where the text on them wouldn't read well, and
+its terminals have those of Educates' default Theme.
+
+Options:
+  --brand-color <color>     The colour of the brand, for the accent. It is the
+                            only value a draft needs.
+  --header-color <color>    The colour of the bars at the top of the pages. By
+                            default, they follow the accent.
+  --font <family>           The font family of the text.
+  --heading-font <family>   The font family of the headings. By default, that of
+                            the text.
+  --card-radius <length>    The corners of cards.
+  --control-radius <length> The corners of buttons and other controls.
+  --from <file>             A JSON file with some of these values, which can
+                            have comments. Its keys are brandColor, headerColor,
+                            font, headingFont, cardRadius and controlRadius. An
+                            option wins over the file.
+  --json                    Print the result as JSON.
+  --checkout <dir>          The Educates checkout to read Educates' own colours
+                            and its default Theme from. By default, the one this
+                            tool is in.
+
+Exit status: 0 when the Theme is written, 1 when the directory holds files or
+the file has a mistake, 2 when the command line is misused.
 `;
 
 // The option which gives each value.
@@ -33,6 +60,7 @@ export async function run(args: string[]): Promise<number> {
       "card-radius": { type: "string" },
       "control-radius": { type: "string" },
       from: { type: "string" },
+      json: { type: "boolean", default: false },
       checkout: { type: "string", default: ownCheckout },
     },
   });
@@ -45,11 +73,15 @@ export async function run(args: string[]): Promise<number> {
   }
   await refuseInUse(directory);
   await requireCheckout(values.checkout, defaultDashboardTheme);
-  const { files } = draftTheme({ brandColor, ...others }, await readEducatesLook(values.checkout));
+  const brand = { brandColor, ...others };
+  const { tokens, files } = draftTheme(brand, await readEducatesLook(values.checkout));
   await mkdir(directory, { recursive: true });
   for (const [name, content] of files) {
     await writeFile(join(directory, name), content, { flag: "wx" });
   }
+  process.stdout.write(
+    values.json ? `${JSON.stringify({ tokens, written: [...files.keys()] }, null, 2)}\n` : asText(directory, brand, tokens),
+  );
   return exitCodes.success;
 }
 
@@ -84,4 +116,23 @@ async function refuseInUse(directory: string): Promise<void> {
   });
   if (held.length === 0) return;
   throw new Error(`${directory} already holds ${held.sort()[0]}, so nothing was written: give a new or empty directory`);
+}
+
+// Says what became of each colour given.
+function asText(directory: string, { brandColor, headerColor }: BrandValues, tokens: Draft["tokens"]): string {
+  const lines = [`Wrote a Theme with light and dark modes to ${directory}.\n`];
+  const report = (label: string, given: string, token: string) => {
+    for (const mode of ["light", "dark"] as const) {
+      lines.push(`${label} in ${mode} mode: ${outcome(given, tokens[mode][token])}\n`);
+    }
+  };
+  report("Accent", brandColor, "--educates-color-accent");
+  if (headerColor !== undefined) report("Header", headerColor, "--educates-color-header");
+  return lines.join("");
+}
+
+function outcome(given: string, used: string): string {
+  if (used === given) return `${used}, as given`;
+  if (used.startsWith("#")) return `${used}, moved from ${given} so that it reads well`;
+  return `Educates' own, since ${given} needs dark text`;
 }

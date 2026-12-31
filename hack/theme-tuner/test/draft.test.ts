@@ -516,3 +516,67 @@ for (const text of ["[]", '"#0f766e"', "null"]) {
 test("a file which doesn't exist is misuse", async (t) => {
   assert.match(await refused(t, 2, "--from", "/nowhere/brand.json"), /there is no file \/nowhere\/brand\.json/);
 });
+
+test("it says which colours it used, and which of those given it had to move", async (t) => {
+  const directory = join(await temporaryDirectory(t, {}), "theme");
+  const run = await themeTuner("draft", "--brand-color", "#777777", "--header-color", "#facc15", directory);
+  assert.equal(
+    run.stdout,
+    `Wrote a Theme with light and dark modes to ${directory}.
+Accent in light mode: #767676, moved from #777777 so that it reads well
+Accent in dark mode: #848484, moved from #777777 so that it reads well
+Header in light mode: #facc15, as given
+Header in dark mode: Educates' own, since #facc15 needs dark text
+`,
+  );
+});
+
+test("without a header colour it says nothing of the header", async (t) => {
+  const directory = join(await temporaryDirectory(t, {}), "theme");
+  const run = await themeTuner("draft", "--brand-color", "#0f766e", directory);
+  assert.match(run.stdout, /^Accent in dark mode: #0f766e, as given$/m);
+  assert.doesNotMatch(run.stdout, /Header/);
+});
+
+test("--json gives the tokens drawn from the brand and the files written", async (t) => {
+  const directory = join(await temporaryDirectory(t, {}), "theme");
+  const run = await themeTuner("draft", "--json", "--brand-color", "#1a1f36", "--card-radius", "4px", directory);
+  assert.equal(run.code, 0);
+  const { tokens, written } = JSON.parse(run.stdout);
+  assert.deepEqual(tokens, {
+    light: {
+      "--educates-color-accent": "#1a1f36",
+      "--bs-primary-rgb": "26, 31, 54",
+      "--educates-color-accent-strong": "#1a1f36",
+      "--bs-link-color-rgb": "26, 31, 54",
+      "--educates-color-on-accent": "#ffffff",
+      "--educates-color-header": "var(--educates-color-accent)",
+      "--educates-color-on-header": "#ffffff",
+      "--educates-radius-card": "4px",
+    },
+    dark: {
+      "--educates-color-accent": "#5f6681",
+      "--bs-primary-rgb": "95, 102, 129",
+      "--educates-color-accent-strong": "#8088a4",
+      "--bs-link-color-rgb": "128, 136, 164",
+      "--educates-color-on-accent": "#ffffff",
+      "--educates-color-header": ownDarkHeader,
+      "--educates-color-on-header": "#ffffff",
+    },
+  });
+  assert.deepEqual(written.toSorted(), themeFiles);
+});
+
+test("a directory which isn't a checkout is misuse", async (t) => {
+  const other = await temporaryDirectory(t, {});
+  const stderr = await refused(t, 2, "--brand-color", "#0f766e", "--checkout", other);
+  assert.match(stderr, /is not a checkout of Educates/);
+});
+
+test("--help prints the usage, which names each option", async () => {
+  const run = await themeTuner("draft", "--help");
+  assert.equal(run.code, 0);
+  assert.match(run.stdout, /^Usage: theme-tuner\.ts draft \[options\] <directory>$/m);
+  const options = ["brand-color", "header-color", "font", "heading-font", "card-radius", "control-radius"];
+  for (const option of [...options, "from", "json", "checkout"]) assert.match(run.stdout, new RegExp(`^  --${option} `, "m"));
+});

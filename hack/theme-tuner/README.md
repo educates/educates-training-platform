@@ -389,13 +389,20 @@ either the theme or Educates' own default. It also says so when:
   the tuner gives them all the same one.
 * Dark mode has the light value, because the theme sets no dark one.
 * The theme also sets the token in a rule for a part of a page, or in one inside
-  `@media`, which the tuner leaves alone.
+  `@media`, which the tuner leaves alone. Where such a rule applies, its value
+  shows in the previews and not your change.
 
 A colour can be edited in each mode the theme offers. You can pick it, write it
 as text, or move the slider of its opacity. A `color-mix()` has a slider for the
 share of its first colour instead. The previews and the terminals follow at
-once. Editing the accent or the strong accent moves Bootstrap's
-`--bs-primary-rgb` or `--bs-link-color-rgb` with it.
+once. Text that can't be the value of a CSS property, such as one with a
+semicolon in it, isn't taken, and the tuner says why beside the field.
+
+Editing the accent or the strong accent moves Bootstrap's `--bs-primary-rgb` or
+`--bs-link-color-rgb` with it. The tuner can't work these out for a colour
+written with `lab()` or `color()`, or for a `color-mix()` in another colour
+space than `srgb`. It then leaves them as they are and says so, with a way to
+write the colour that moves both.
 
 When you change the light value of a colour in a theme with both modes, and the
 theme has no dark value for it, dark mode is given Educates' own one. This is

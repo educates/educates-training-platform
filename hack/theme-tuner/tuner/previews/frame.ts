@@ -35,9 +35,11 @@ function join(tuner: Window): void {
 
   function show(shown: Shown): void {
     // Set on the element itself and as important, a value wins over those of
-    // every stylesheet, as it would once the Theme had it in their place.
+    // every stylesheet, as it would once the Theme had it in their place. It
+    // wouldn't win over one from a rule which is left alone.
     for (const name of changed) root.style.removeProperty(name);
-    changed = Object.keys(shown.properties);
+    const { asRead } = shown;
+    changed = Object.keys(shown.properties).filter((name) => !(name in asRead) || hasValue(name, asRead[name]));
     for (const name of changed) root.style.setProperty(name, shown.properties[name] || "initial", "important");
     picking = shown.picking;
     sheet.replaceSync(stylesFor(shown));
@@ -59,8 +61,23 @@ function join(tuner: Window): void {
     );
   }
 
-  // Every script of the page has run by then, and can take what is shown.
+  // Every script of the page has run by the first, and can take what is shown.
+  // Every stylesheet is there by the second, and tells which value the page has.
   document.addEventListener("DOMContentLoaded", () => tell({ tell: "ready", preview, page, mode }));
+  window.addEventListener("load", () => tell({ tell: "ready", preview, page, mode }));
+}
+
+// Whether the root element has this value for a custom property. The web browser
+// replaces the references in both.
+function hasValue(name: string, value: string): boolean {
+  const compared = "--theme-tuner-compared";
+  root.style.setProperty(compared, value);
+  const style = getComputedStyle(root);
+  const [has, given] = [name, compared].map((name) =>
+    style.getPropertyValue(name).replace(/\/\*[^]*?\*\/|\s+/g, ""),
+  );
+  root.style.removeProperty(compared);
+  return has === given;
 }
 
 // The component an element is of: that of the closest element around it which

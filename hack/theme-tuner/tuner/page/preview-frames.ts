@@ -58,8 +58,15 @@ export function showPreviews(state: State, listed: ListedPreview[]): (listed: Li
 
   function tell(frame: Window, { preview, page, mode }: Ready): void {
     const { catalogue, changes, selected, picking, parts } = state;
+    const properties = changedProperties(catalogue, changes, page, mode);
+    const setElsewhere = catalogue.tokens
+      .filter(({ elsewhere }) => elsewhere.length > 0)
+      .flatMap(({ name, triplet }) => (triplet ? [name, triplet] : [name]))
+      .filter((name) => name in properties);
+    const { [mode]: values } = catalogue.pages[page].values;
     const shown: Shown = {
-      properties: changedProperties(catalogue, changes, page, mode),
+      properties,
+      asRead: Object.fromEntries(setElsewhere.map((name) => [name, values[name]?.value ?? ""])),
       outlined: selected,
       picking,
       parts: parts[preview] ?? [],

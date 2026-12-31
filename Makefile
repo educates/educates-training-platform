@@ -310,11 +310,19 @@ ci-workshop-gateway: test-workshop-gateway test-theme-tuner verify-theme-tuner-c
 # between the dashboard's, the instructions' and the portal's stylesheets.
 
 GATEWAY_DIR := workshop-images/base-environment/opt/gateway
+# npm writes this file once it has installed the packages of the lock file.
+GATEWAY_PACKAGES := $(GATEWAY_DIR)/node_modules/.package-lock.json
 TRAINING_PORTAL_COLOR_MODE_BUILD := $(GATEWAY_DIR)/build/training-portal/educates-color-mode.js
 TRAINING_PORTAL_COLOR_MODE_BUNDLE := training-portal/src/project/static/scripts/educates-color-mode.js
 
-compile-workshop-gateway: ## Install the workshop gateway's dependencies from its lock file, and build it
+$(GATEWAY_PACKAGES): $(GATEWAY_DIR)/package-lock.json | verify-node
 	cd $(GATEWAY_DIR) && npm ci --ignore-scripts --no-audit --no-fund
+
+verify-node:
+	@command -v npm > /dev/null && node -e 'process.exit(parseInt(process.versions.node) < 24 ? 1 : 0)' \
+		|| { echo "ERROR: Node.js 24 or later is needed, with its npm. Get it from https://nodejs.org."; exit 1; }
+
+compile-workshop-gateway: $(GATEWAY_PACKAGES) ## Install the workshop gateway's dependencies from its lock file, and build it
 	cd $(GATEWAY_DIR) && npm run compile
 
 test-workshop-gateway: compile-workshop-gateway ## Run the workshop gateway's unit tests, and check the portal's colour mode bundle and the role tokens
@@ -333,9 +341,23 @@ update-training-portal-color-mode: compile-workshop-gateway ## Rebuild the train
 # dashboard, the instructions and the training portal. It reads the theme
 # tokens from their sources, so its tests run in ci-workshop-gateway, and so
 # does the check that each token has its place in the tool's component map.
-# Node runs its TypeScript as it is.
+# Node runs its TypeScript as it is. The tuner shows the gateway's own pages
+# with the gateway's packages, so it and the tests need those installed.
 
-test-theme-tuner: ## Run the theme tuner's tests
+# The directory of the Theme to open. A shell can leave a ~ after an equals
+# sign as it is.
+THEME ?=
+THEME_DIR = $(patsubst ~/%,$(HOME)/%,$(THEME))
+PORT ?=
+
+theme-tuner: verify-theme-given $(GATEWAY_PACKAGES) ## Open a Theme in the theme tuner (THEME=<directory>, and PORT=<port> for another port)
+	node hack/theme-tuner/theme-tuner.ts tune $(if $(PORT),--port "$(PORT)") "$(THEME_DIR)"
+
+verify-theme-given:
+	@[ -n "$(THEME)" ] || { echo "ERROR: give the directory of a Theme, as in 'make theme-tuner THEME=~/themes/sample'."; exit 1; }
+	@[ -d "$(THEME_DIR)" ] || { echo "ERROR: there is no directory $(THEME_DIR)."; exit 1; }
+
+test-theme-tuner: $(GATEWAY_PACKAGES) ## Run the theme tuner's tests
 	node --test "hack/theme-tuner/test/*.test.ts"
 
 verify-theme-tuner-components: ## Verify the theme tuner's component map against the theme tokens
@@ -500,7 +522,7 @@ help: ## Show available targets
   build-cli build-client-programs client-programs-educates ensure-local-registry \
   stage-renderer-files ci ci-cli ci-operator ci-lookup-service ci-secrets-manager ci-workshop-gateway \
   compile-workshop-gateway test-workshop-gateway update-training-portal-color-mode \
-  test-theme-tuner verify-theme-tuner-components \
+  theme-tuner verify-theme-given test-theme-tuner verify-theme-tuner-components verify-node \
   release-prep \
   build-docker-extension install-docker-extension update-docker-extension \
   restart-training-platform deploy-workshop delete-workshop open-workshop \

@@ -247,6 +247,14 @@ test("a terminal colour given as a var() is sound when it resolves to one the te
     ["var(--unset, #a00)"],
     ["var(--unset, var(--unset-too, var(--educates-color-ink)))"],
     ["var(--broken, #a00)", "--broken: var(--unset);"],
+    // Such as one which leads back to itself, and is referred to from outside
+    // that circle.
+    ["var(--loop, #a00)", "--loop: var(--loop);"],
+    ["var(--red, #a00)", "--red: var(--rouge); --rouge: var(--red, blurple);"],
+    ["var(--red)", "--red: var(--loop, #a00); --loop: var(--loop, blurple);"],
+    ["var(--red, #a00)", "--red: var(--unset, initial);"],
+    // A fallback which isn't used closes no circle.
+    ["var(--red)", "--red: var(--rouge, var(--red)); --rouge: #a00;"],
   ];
   await Promise.all(
     sound.map(async ([value, properties]) => {
@@ -272,7 +280,16 @@ test("a terminal colour given as a var() is a mistake when it resolves to one th
     ["var(--red)", "--red: var(--unset);", "resolves to nothing, since --unset isn't set"],
     ["var(--red)", "--red: initial;", "resolves to nothing, since --red isn't set"],
     ["var(--red)", "--red: ;", "resolves to nothing"],
+    ["var(--unset, initial)", "", "resolves to nothing, since --educates-terminal-red is initial"],
+    // One of a circle of references has none, whatever fallbacks these have.
     ["var(--red)", "--red: var(--rouge); --rouge: var(--red, #a00);", "resolves to nothing, since --red refers to itself"],
+    ["var(--red)", "--red: var(--unset, var(--red, #a00));", "resolves to nothing, since --red refers to itself"],
+    [
+      "var(--red)",
+      "--red: var(--rouge, #a00); --rouge: var(--rosso, #a00); --rosso: rgb(var(--rouge), var(--red));",
+      "resolves to nothing, since --red refers to itself",
+    ],
+    ["var(--loop, blurple)", "--loop: var(--loop);", "resolves to blurple, and that isn't a colour"],
   ];
   await Promise.all(
     broken.map(async ([value, properties, resolved]) => {

@@ -7,6 +7,7 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { checkout, themeTuner } from "./command-line.ts";
 import { copiedCheckout, openDefaults, saveDefaults, themeDashboard, valueIn, withValue } from "./defaults.ts";
+import { stylesheets } from "./generated-theme.ts";
 import { askForDiff, filesIn, save } from "./saving.ts";
 
 const red = "--educates-terminal-red";
@@ -27,6 +28,18 @@ test("a terminal colour which refers to a plain one is saved, and the Theme pass
   assert.match(answer.text, /no longer pass the check:.*workshop-dashboard\.css: --educates-terminal-red is var/s);
   assert.match(answer.text, /in light mode resolves to color-mix\(in srgb, #000, #333\)/);
   assert.deepEqual(await filesIn(directory), after);
+});
+
+test("a terminal colour is saved with the fallback of a reference to a property which refers to itself", async (t) => {
+  const before = ":root {\n  --educates-color-modes: light dark;\n  --loop: var(--loop);\n}\n";
+  const files = Object.fromEntries(stylesheets.map((name) => [name, before]));
+  const { after, tuner, directory } = await save(t, files, { tokens: { [red]: { light: "var(--loop, #a00)", dark: "#f99" } } });
+  assert.equal(valueIn(after["workshop-dashboard.css"], red, "light"), "var(--loop, #a00)");
+  assert.equal((await themeTuner("check", directory)).code, 0);
+
+  const answer = await askForDiff(tuner, { tokens: { [red]: { light: "var(--loop, color-mix(in srgb, red, blue))" } } });
+  assert.equal(answer.status, 409, answer.text);
+  assert.match(answer.text, /in light mode resolves to color-mix\(in srgb, red, blue\)/);
 });
 
 test("a terminal colour which refers to a mix, or to nothing, is refused as the check would fail it", async (t) => {

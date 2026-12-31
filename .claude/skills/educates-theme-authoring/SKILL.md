@@ -3,11 +3,12 @@ name: educates-theme-authoring
 description: >
   Makes a Theme for the Educates training portal, workshop dashboard,
   terminals and workshop instructions: drafts one from a company's website or
-  a brand's values, or takes a 4.0 Theme the user has, hands it to the user in
-  the theme tuner, checks it, and tries it on a local cluster. Use when asked
-  to brand, theme or restyle Educates, or to check, fix or improve a Theme.
-  Not for changing the look Educates ships with.
-argument-hint: "<website address, or the directory of a Theme>"
+  a brand's values, takes a 4.0 Theme the user has, or migrates one written for
+  version 3, then hands it to the user in the theme tuner, checks it, and tries
+  it on a local cluster. Use when asked to brand, theme or restyle Educates, or
+  to check, fix, improve or migrate a Theme. Not for changing the look Educates
+  ships with.
+argument-hint: "<website address, or the directory or Secret manifest of a Theme>"
 allowed-tools: "Read, Write, Edit, Glob, Grep, Bash(hack/theme-tuner/theme-tuner.ts *), Bash(make theme-tuner *)"
 ---
 
@@ -48,6 +49,7 @@ from a directory takes every file in it.
 |---|---|
 | A company's website, or a brand's values | [From a brand](#from-a-brand) |
 | A Theme which sets the theme tokens of 4.0 | [From a 4.0 Theme](#from-a-40-theme) |
+| A Theme written for version 3, as a directory or the manifest of its Secret: it sets no theme token, or still styles `magic-code-block` classes | [version-3.md](version-3.md) |
 
 Each start ends with a Theme in `<theme>`, its directory, and goes on to
 [Tune the Theme](#tune-the-theme).

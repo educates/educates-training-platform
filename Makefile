@@ -365,6 +365,12 @@ test-theme-tuner: $(GATEWAY_PACKAGES) ## Run the theme tuner's tests
 verify-theme-tuner-components: ## Verify the theme tuner's component map against the theme tokens
 	node hack/theme-tuner/theme-tuner.ts check-components
 
+# Not part of ci-workshop-gateway: it needs Chrome, the packages of the session
+# acceptance harness, and the tools of the previews. The command names each one
+# which is missing.
+verify-theme-tuner: $(GATEWAY_PACKAGES) ## Verify the theme tuner in Chrome, by hand (CHROME_PATH=<path> for another Chrome)
+	node hack/theme-tuner/theme-tuner.ts check-tuner
+
 # The always-on localhost:5001 registry must exist before images can be
 # pushed to it. The freshly built CLI deploys it (idempotent, no cluster
 # needed). Skipped when not pushing or when targeting another registry.
@@ -524,7 +530,7 @@ help: ## Show available targets
   build-cli build-client-programs client-programs-educates ensure-local-registry \
   stage-renderer-files ci ci-cli ci-operator ci-lookup-service ci-secrets-manager ci-workshop-gateway \
   compile-workshop-gateway test-workshop-gateway update-training-portal-color-mode \
-  theme-tuner verify-theme-given test-theme-tuner verify-theme-tuner-components verify-node \
+  theme-tuner verify-theme-given test-theme-tuner verify-theme-tuner-components verify-theme-tuner verify-node \
   release-prep \
   build-docker-extension install-docker-extension update-docker-extension \
   restart-training-platform deploy-workshop delete-workshop open-workshop \

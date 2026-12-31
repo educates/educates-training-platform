@@ -1,0 +1,79 @@
+// Goes through the steps of the check, each on a page of its own.
+
+import { once } from "node:events";
+import { withTuner, type Opened } from "./opened.ts";
+import { steps, type Step } from "./steps.ts";
+import { writeTheme } from "./theme.ts";
+import { TunerPage } from "./tuner-page.ts";
+import { within } from "./waiting.ts";
+
+export interface Result {
+  // The name of a step.
+  name: string;
+  // What is wrong, in the order it was found.
+  mistakes: string[];
+}
+
+// The most seconds that a step takes, and all of them together. Both are far
+// more than they need, on a machine which is busy too.
+const longestStep = 90;
+const longest = 360;
+
+// Opens the tuner in the given Chrome, and reports the result of each step once
+// it is known. When it is interrupted, or takes too long, it throws once
+// everything is stopped.
+export async function runSteps(chrome: string, report: (result: Result) => void): Promise<void> {
+  const signals = ["SIGINT", "SIGTERM", "SIGHUP"].map((signal) => once(process, signal));
+  const interrupted = Promise.race(signals).then(() => {
+    throw new Error("interrupted, so the steps which aren't above weren't checked");
+  });
+  interrupted.catch(() => {});
+  await withTuner(chrome, async (opened) => {
+    const reported = new Set<string>();
+    let isOver = false;
+    const all = async () => {
+      for (const step of steps) {
+        const mistakes = await mistakesOf(step, opened, reported);
+        if (isOver) return;
+        report({ name: step.name, mistakes });
+      }
+    };
+    const late = `stopped after ${longest} seconds, so the steps which aren't above weren't checked`;
+    try {
+      await Promise.race([interrupted, within(longest, all(), late)]);
+    } finally {
+      isOver = true;
+    }
+  });
+}
+
+// Each step starts with the Theme as it was at first, and in a browser context
+// of its own, so that it finds no change made by another one. What goes wrong in
+// the web browser while the page opens does so for every step, so each problem is
+// reported once, by the first.
+async function mistakesOf(step: Step, { browser, address, theme }: Opened, reported: Set<string>): Promise<string[]> {
+  const mistakes: string[] = [];
+  const mistake = (text: string) => mistakes.push(text);
+  let tuner: TunerPage | undefined;
+  try {
+    await writeTheme(theme);
+    const context = await browser.createBrowserContext();
+    const work = async () => {
+      tuner = await TunerPage.open(context, address);
+      await step.run({ tuner, theme, mistake });
+    };
+    try {
+      await within(longestStep, work(), `this wasn't done after ${longestStep} seconds`);
+    } finally {
+      // It also ends what is left of a step which took too long.
+      await context.close();
+    }
+  } catch (error) {
+    mistake((error as Error).message);
+  }
+  for (const problem of new Set(tuner?.problems)) {
+    if (!reported.has(problem)) mistake(problem);
+    reported.add(problem);
+  }
+  return mistakes;
+}

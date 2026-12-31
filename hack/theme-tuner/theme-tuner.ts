@@ -19,6 +19,10 @@ const commands: Record<string, { summary: string; load: () => Promise<Command> }
     summary: "Check the component map against Educates' theme tokens.",
     load: () => import("./commands/check-components.ts"),
   },
+  "check-tuner": {
+    summary: "Check the tuner and the component map's selectors in Chrome.",
+    load: () => import("./commands/check-tuner.ts"),
+  },
   draft: {
     summary: "Draft a Theme from the colours, fonts and corner radii of a brand.",
     load: () => import("./commands/draft.ts"),

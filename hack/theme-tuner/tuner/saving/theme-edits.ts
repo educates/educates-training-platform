@@ -47,6 +47,7 @@ export async function themeEdits({ checkout, theme: directory }: Sources, change
     read: new Map(used.map(({ file, bytes }) => [file, bytes])),
     written,
     notes: [...new Set([...notes, ...addedMistakes(theme, edited, tokens)])],
+    followUps: [],
   };
 }
 

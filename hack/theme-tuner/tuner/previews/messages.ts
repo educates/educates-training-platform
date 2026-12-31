@@ -13,6 +13,9 @@ export interface Shown {
   // "", which the other rules give it. Where the page has another value, that
   // rule applies, and its value stays.
   asRead: Record<string, string>;
+  // The values changed in rules for part of the page, for those of Educates'
+  // own.
+  rules: { selector: string; property: string; value: string }[];
   // The label of the component to outline, if any.
   outlined?: string;
   // Whether a click selects a component, rather than using the page.

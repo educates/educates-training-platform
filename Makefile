@@ -348,16 +348,23 @@ update-training-portal-color-mode: compile-workshop-gateway ## Rebuild the train
 # sign as it is.
 THEME ?=
 THEME_DIR = $(patsubst ~/%,$(HOME)/%,$(THEME))
+# Set to true to open Educates' own defaults in place of a Theme, which a save
+# then writes to the stylesheets of this checkout.
+DEFAULTS ?=
 PORT ?=
 # The names of the previews to open, or nothing for them all.
 PREVIEWS ?=
 
-theme-tuner: verify-theme-given $(GATEWAY_PACKAGES) ## Open a Theme in the theme tuner (THEME=<directory>, PREVIEWS="<name> ..." for some previews alone, PORT=<port> for another port)
-	node hack/theme-tuner/theme-tuner.ts tune $(PREVIEWS:%=--preview %) $(if $(PORT),--port "$(PORT)") "$(THEME_DIR)"
+theme-tuner: verify-theme-given $(GATEWAY_PACKAGES) ## Open a Theme in the theme tuner (THEME=<directory>, or DEFAULTS=true for Educates' own defaults, PREVIEWS="<name> ..." for some previews alone, PORT=<port> for another port)
+	node hack/theme-tuner/theme-tuner.ts tune $(PREVIEWS:%=--preview %) $(if $(PORT),--port "$(PORT)") $(if $(filter true,$(DEFAULTS)),--defaults,"$(THEME_DIR)")
 
 verify-theme-given:
-	@[ -n "$(THEME)" ] || { echo "ERROR: give the directory of a Theme, as in 'make theme-tuner THEME=~/themes/sample'."; exit 1; }
+ifeq ($(DEFAULTS),true)
+	@[ -z "$(THEME)" ] || { echo "ERROR: give either THEME or DEFAULTS=true, since the tuner opens a Theme or Educates' own defaults."; exit 1; }
+else
+	@[ -n "$(THEME)" ] || { echo "ERROR: give the directory of a Theme, as in 'make theme-tuner THEME=~/themes/sample'. To edit Educates' own defaults, run 'make theme-tuner DEFAULTS=true'."; exit 1; }
 	@[ -d "$(THEME_DIR)" ] || { echo "ERROR: there is no directory $(THEME_DIR)."; exit 1; }
+endif
 
 test-theme-tuner: $(GATEWAY_PACKAGES) ## Run the theme tuner's tests
 	node --test "hack/theme-tuner/test/*.test.ts"

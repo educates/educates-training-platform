@@ -87,7 +87,14 @@ export function withDeclaration(sheet: Stylesheet, rule: Rule, added: NewDeclara
 // The stylesheet with a new rule for a mode, which holds one declaration. One
 // for light mode goes before every other rule, and one for dark mode after the
 // last rule for light mode among `lightRules`, whose values it has to follow.
-export function withRule(sheet: Stylesheet, mode: Mode, added: NewDeclaration, lightRules: Rule[]): Stylesheet {
+// It is for the page as a whole, or for `selector`.
+export function withRule(
+  sheet: Stylesheet,
+  mode: Mode,
+  added: NewDeclaration,
+  lightRules: Rule[],
+  selector = selectorFor[mode],
+): Stylesheet {
   const source = sourceOf(sheet);
   const lineEnd = lineEndOf(source);
   const isNested = (rule: Rule) => sheet.rules.some(({ start, end }) => start < rule.start && rule.end <= end);
@@ -104,7 +111,7 @@ export function withRule(sheet: Stylesheet, mode: Mode, added: NewDeclaration, l
   const [, followingLine, blankLine] = /^[ \t]*(\r?\n)?([ \t]*(?:\r?\n|$))?/.exec(after)!;
   const isLast = after.trim() === "";
   const trail = lineEnd.repeat(isLast ? (after.includes("\n") ? 0 : 1) : followingLine ? (blankLine !== undefined ? 0 : 1) : 2);
-  const rule = [`${selectorFor[mode]} {`, `${indentOf(sheet)}${textOf(added)};`, "}"].join(lineEnd);
+  const rule = [`${selector} {`, `${indentOf(sheet)}${textOf(added)};`, "}"].join(lineEnd);
   return replaced(sheet, at, at, (isOpen ? ";" : "") + lead + rule + trail);
 }
 

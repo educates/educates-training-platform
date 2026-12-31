@@ -44,6 +44,7 @@ export function changeFor(
   if (!token.pages.includes(page)) return undefined;
   const change = changes.tokens[token.name] ?? {};
   if (mode === "light" || change.dark !== undefined) return change[mode];
+  if (catalogue.opened === "defaults") return darkFollowsLight(catalogue, changes, token, page) ? change.light : undefined;
   const given = givenValue(catalogue, token, page, "dark");
   if (given && !given.fromLight) return undefined;
   if (darkFollowsLight(catalogue, changes, token, page)) return change.light;
@@ -64,13 +65,15 @@ function givenDark(catalogue: Catalogue, token: CatalogueToken): string | undefi
 // Whether the dark mode has the light value of a token which is given no dark
 // one. It doesn't for a colour of a Theme with both modes, which is given a dark
 // value beside the light one: that of the Theme's other stylesheets, or else
-// Educates' own.
+// Educates' own. Educates' own defaults have what their stylesheets say.
 export function darkFollowsLight(catalogue: Catalogue, changes: Changes, token: CatalogueToken, page: Page): boolean {
+  if (catalogue.opened === "defaults") return catalogue.pages[page].values.dark[token.name]?.fromLight === true;
   return token.holds !== "color" || offeredModes(catalogue, changes, page).length === 1;
 }
 
 // The value of each custom property which the changes set on a page's root
-// element in a mode, or "" for one they leave unset.
+// element in a mode, or "" for one they leave unset. A mix in a rule for part
+// of the page is among them, by its name.
 export function changedProperties(
   catalogue: Catalogue,
   changes: Changes,
@@ -89,10 +92,14 @@ export function changedProperties(
     else if (token.triplet) withTriplet.push(token);
   }
   // A triplet follows its token, whose value can refer to other tokens.
+  // Educates' own tokens take their value from it instead, so that there it is
+  // all that changes, and it can't hold an opacity.
+  const isDefaults = catalogue.opened === "defaults";
   const properties = propertiesWith(catalogue, changed, page, mode);
-  for (const { name, triplet } of withTriplet) {
-    const color = tokenColor(name, properties);
-    if (color) changed[triplet!] = color.channels.map(Math.round).join(", ");
+  const colors = withTriplet.map((token) => ({ ...token, color: tokenColor(token.name, properties) }));
+  for (const { name, triplet, color } of colors) {
+    if (isDefaults) delete changed[name];
+    if (color && !(isDefaults && color.alpha < 1)) changed[triplet!] = color.channels.map(Math.round).join(", ");
   }
   return changed;
 }
@@ -100,7 +107,7 @@ export function changedProperties(
 // Whether the triplet of a token stays as it is although the changes give the
 // token a value on a page in a mode. That is so for a colour the tool can't read
 // itself, such as lab(), since a triplet is worked out by the tuner's page and
-// its server alike.
+// its server alike, and in Educates' own defaults for one which isn't opaque.
 export function leavesTriplet(
   catalogue: Catalogue,
   changes: Changes,

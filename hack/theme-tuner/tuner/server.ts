@@ -6,14 +6,16 @@ import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Mode } from "../lib/color-modes.ts";
-import { themeFile } from "../lib/theme.ts";
+import { themeFile, themeFiles } from "../lib/theme.ts";
 import { bundle } from "./bundles.ts";
 import { readCatalogue } from "./catalogue.ts";
+import { defaultsCatalogue, readDefaults } from "./defaults.ts";
 import { contentTypeOf, readFileBelow, readThemeFile } from "./files.ts";
 import { frameScript, previewedPage } from "./previewed-page.ts";
 import type { Preview, Sources } from "./previews.ts";
 import { refusalOf } from "./refusals.ts";
 import { Refused } from "./refused.ts";
+import { defaultsEditor } from "./saving/defaults-edits.ts";
 import { changesIn, idIn, readBody } from "./saving/request.ts";
 import { Saves } from "./saving/saves.ts";
 import { themeEdits } from "./saving/theme-edits.ts";
@@ -54,14 +56,17 @@ export async function startServer(port: number, sources: Sources): Promise<Tuner
     Object.assign({}, pageScripts, ...previews.map((preview) => preview.scripts)),
   );
 
-  const saves = new Saves((changes) => themeEdits(sources, changes));
+  const isDefaults = sources.opened === "defaults";
+  const catalogue = async () =>
+    isDefaults ? defaultsCatalogue(await readDefaults(sources.checkout)) : readCatalogue(sources);
+  const saves = new Saves(isDefaults ? await defaultsEditor(sources) : (changes) => themeEdits(sources, changes));
 
   // What answers a request for data, or to save, by its method and path.
   const routes: Record<string, (request: IncomingMessage) => Promise<Answer>> = {
-    "GET /api/tokens": async () => inJson(await readCatalogue(sources)),
+    "GET /api/tokens": async () => inJson(await catalogue()),
     "GET /api/previews": async () => inJson({ previews: await Promise.all(previews.map(described)) }),
     "POST /api/diff": async (request) => inJson(await saves.show(changesIn(await readBody(request)))),
-    "POST /api/save": async (request) => inJson({ written: await saves.confirm(idIn(await readBody(request))) }),
+    "POST /api/save": async (request) => inJson(await saves.confirm(idIn(await readBody(request)))),
   };
 
   // What a request to read is answered with, the first which has its path.
@@ -114,11 +119,14 @@ export async function startServer(port: number, sources: Sources): Promise<Tuner
   }
 
   // A file of the Theme, where a workshop session or the training portal
-  // serves it.
+  // serves it. The Secret of the default Theme has every file which a page asks
+  // for, and those its directory leaves out are empty.
   async function themeFileAt(path: string): Promise<Answer | undefined> {
     const name = themeFile(path);
-    const body = name === undefined ? undefined : await readThemeFile(sources.theme, name);
-    return body && { type: contentTypeOf(name!), body };
+    if (name === undefined) return undefined;
+    const isEmpty = isDefaults && themeFiles.includes(name);
+    const body = (await readThemeFile(sources.theme, name)) ?? (isEmpty ? "" : undefined);
+    return body === undefined ? undefined : { type: contentTypeOf(name), body };
   }
 
   // A file of the product's which a preview loads, where the product serves it.

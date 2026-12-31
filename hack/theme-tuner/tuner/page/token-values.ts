@@ -7,6 +7,7 @@ import { isTerminalColor, isTerminalFontSize, terminalDefaults } from "../../lib
 import type { CatalogueToken, Place } from "../catalogue.ts";
 import { changeFor, darkFollowsLight, givenValue, leavesTriplet, offeredModes, valueProblem } from "../values.ts";
 import { hexOf, textOf, type Colors, type Resolved } from "./colors.ts";
+import { defaultsDisagreement, defaultsSource, pageNames } from "./defaults-notes.ts";
 import { element, setChildren } from "./elements.ts";
 import { readMix } from "./mix.ts";
 import type { State } from "./state.ts";
@@ -28,7 +29,8 @@ export function tokenEditor(state: State, colors: Colors, token: CatalogueToken)
   const elsewhere = element("div", { className: "note" });
   if (token.elsewhere.length > 0) {
     const places = token.elsewhere.map((place) => item(place.value, ` for ${place.where}, in `, placeText(place)));
-    elsewhere.append("The Theme also sets it elsewhere, which the tuner leaves alone:", element("ul", {}, ...places));
+    const owner = isDefaults(state) ? "Educates" : "The Theme";
+    elsewhere.append(`${owner} also sets it elsewhere, which the tuner leaves alone:`, element("ul", {}, ...places));
   }
 
   const update = () => {
@@ -40,38 +42,46 @@ export function tokenEditor(state: State, colors: Colors, token: CatalogueToken)
     for (const mode of modes) editors.get(mode)!.update();
     const change = state.changes.tokens[token.name];
     made.classList.toggle("changed", change !== undefined);
-    // Only what the Theme gives, or a change would, can be taken back.
-    back.hidden = !modes.some((mode) => {
+    // Only what a Theme gives, or a change to it would, can be taken back.
+    const canGoBack = modes.some((mode) => {
       const changed = change?.[mode];
       if (changed !== undefined) return changed !== null;
       return token.pages.some((page) => givenValue(state.catalogue, token, page, mode));
     });
+    back.hidden = isDefaults(state) || !canGoBack;
   };
   return { element: made, update };
 }
 
+const isDefaults = ({ catalogue }: State) => catalogue.opened === "defaults";
+
 // The modes a token has a value to edit in. One which isn't a colour has the
-// same value in both, unless the Theme gives it a dark one.
+// same value in both, unless the Theme gives it a dark one, or Educates does
+// where its own defaults are edited.
 function modesOf({ catalogue, changes }: State, token: CatalogueToken): Mode[] {
   if (token.holds === "color") {
     return (["light", "dark"] as const).filter((mode) =>
       token.pages.some((page) => offeredModes(catalogue, changes, page).includes(mode)),
     );
   }
-  const hasDark = token.pages.some((page) => {
+  const givesDark = token.pages.some((page) => {
     const given = givenValue(catalogue, token, page, "dark");
     return given && !given.fromLight;
   });
+  const hasDark = token.places ? token.places.dark.length > 0 : givesDark;
   return hasDark ? ["light", "dark"] : ["light"];
 }
 
 function valueEditor(state: State, colors: Colors, token: CatalogueToken, mode: Mode): Editor {
   const isColor = token.holds === "color";
+  // The triplet which an accent of Educates' own is saved as has no opacity.
+  const hasOpacity = isColor && !(isDefaults(state) && token.triplet);
+  const isUnset = token.places !== undefined && Object.values(token.places).flat().length === 0;
   const label = isColor || mode === "dark" ? { light: "Light", dark: "Dark" }[mode] : "Value";
   const named = (what: string) => `${what} of ${token.name}${isColor ? ` in ${mode} mode` : ""}`;
   const picker = element("input", { type: "color", ariaLabel: named("Colour"), title: "Pick a colour" });
   const swatch = element("label", { className: "swatch", hidden: !isColor }, picker);
-  const text = element("input", { type: "text", spellcheck: false, ariaLabel: named("Value") });
+  const text = element("input", { type: "text", spellcheck: false, ariaLabel: named("Value"), disabled: isUnset });
   const undo = element("button", { textContent: "Undo", title: "Undo the change" });
   const opacity = slider("Opacity", named("Opacity"));
   const share = slider("", named("Share of the first colour"));
@@ -99,7 +109,7 @@ function valueEditor(state: State, colors: Colors, token: CatalogueToken, mode: 
   undo.onclick = () => change(undefined);
   picker.oninput = () => {
     const { channels } = pickedColor(picker.value);
-    change(textOf({ channels, alpha: color?.alpha ?? 1 }));
+    change(textOf({ channels, alpha: hasOpacity ? (color?.alpha ?? 1) : 1 }));
   };
   opacity.listen((percent) => color && change(textOf({ ...color, alpha: percent / 100 })));
   share.listen((percent) => mix && change(mix.withShare(percent)));
@@ -121,7 +131,7 @@ function valueEditor(state: State, colors: Colors, token: CatalogueToken, mode: 
     const shown = color ?? terminalDefault(token);
     swatch.style.setProperty("--color", shown ? textOf(shown) : "transparent");
     if (shown) picker.value = hexOf(shown);
-    opacity.show(isColor && !mix && color ? color.alpha * 100 : undefined);
+    opacity.show(hasOpacity && !mix && color ? color.alpha * 100 : undefined);
     share.show(mix?.share, mix && `${shortened(mix.first)} in ${shortened(mix.second)}`);
     notes.replaceChildren(...notesOn(state, token, mode, current, resolved).map((note) => item(note)));
   };
@@ -147,6 +157,7 @@ function currentValue({ catalogue, changes }: State, token: CatalogueToken, mode
 // of it, and how the Theme's files differ on it.
 function notesOn(state: State, token: CatalogueToken, mode: Mode, current: CurrentValue, resolved: Resolved): string[] {
   const { catalogue, changes } = state;
+  if (isDefaults(state)) return defaultsNotesOn(state, token, mode, current, resolved);
   const notes = [sourceOf(state, token, mode, current.page), useOf(token, current.value, resolved)];
   if (resolved.color && leavesTriplet(catalogue, changes, token, current.page, mode)) {
     const kept = catalogue.pages[current.page].values[mode][token.triplet!]?.value;
@@ -159,6 +170,20 @@ function notesOn(state: State, token: CatalogueToken, mode: Mode, current: Curre
   if (files && changeFor(state.catalogue, state.changes, token, current.page, mode) === undefined) {
     const given = files.map(({ stylesheet, value }) => `${value ?? "unset"} in ${stylesheet}`);
     notes.push(`The Theme's files differ: ${given.join(", ")}. A change gives them all one value.`);
+  }
+  return notes.filter((note) => note !== "");
+}
+
+// The same for a value of Educates' own defaults.
+function defaultsNotesOn(state: State, token: CatalogueToken, mode: Mode, current: CurrentValue, resolved: Resolved): string[] {
+  const { catalogue, changes } = state;
+  const notes = [defaultsSource(state, token, mode), useOf(token, current.value, resolved)];
+  if (leavesTriplet(catalogue, changes, token, current.page, mode)) {
+    const instead = resolved.color ? ` Write it as ${hexOf(resolved.color)}.` : "";
+    notes.push(`It can't be saved, since ${token.triplet} takes an opaque colour which the tuner can read.${instead}`);
+  }
+  if (changeFor(catalogue, changes, token, current.page, mode) === undefined) {
+    notes.push(defaultsDisagreement(catalogue, token, mode));
   }
   return notes.filter((note) => note !== "");
 }
@@ -189,8 +214,6 @@ function sourceOf({ catalogue, changes }: State, token: CatalogueToken, mode: Mo
   const { [token.name]: place } = own[mode];
   return place ? `Educates' own, in ${placeText(place)} of the ${pageNames[page]}.` : "";
 }
-
-export const pageNames: Record<Page, string> = { dashboard: "dashboard", instructions: "instructions", portal: "training portal" };
 
 function useOf({ name, kind, holds }: CatalogueToken, value: string, { value: read, color }: Resolved): string {
   if (kind !== "terminal") {

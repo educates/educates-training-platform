@@ -84,7 +84,7 @@ test("it says which files it wrote, and writes those alone", async (t) => {
   const diff = await diffOf(tuner, { tokens: { "--educates-code-background": { light: "#fffbe6" } } });
   assert.deepEqual(diff.files.map(({ file }) => file), [dashboard, instructions]);
   const answer = await confirm(tuner, diff);
-  assert.deepEqual(JSON.parse(answer.text), { written: [dashboard, instructions] });
+  assert.deepEqual(JSON.parse(answer.text), { written: [dashboard, instructions], followUps: [] });
   assert.equal(await times(), before);
   assert.deepEqual(Object.keys(await filesIn(directory)), Object.keys(files).sort());
 });

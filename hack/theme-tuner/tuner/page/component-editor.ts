@@ -5,16 +5,19 @@ import type { Mode } from "../../lib/color-modes.ts";
 import { componentGroups, components, type Component, type Page, type Pair } from "../../lib/components.ts";
 import { contrastOf, readableContrast, type Contrast } from "../../lib/contrast.ts";
 import type { CatalogueToken } from "../catalogue.ts";
+import type { Mix } from "../mixes.ts";
 import { offeredModes } from "../values.ts";
 import type { Colors } from "./colors.ts";
+import { pageNames } from "./defaults-notes.ts";
 import { byId, element } from "./elements.ts";
 import type { State } from "./state.ts";
-import { pageNames, tokenEditor, type Editor } from "./token-values.ts";
+import { tokenEditor, type Editor } from "./token-values.ts";
 
 const kinds: Record<CatalogueToken["kind"], string> = {
   role: "Role tokens",
   component: "Component tokens",
   terminal: "Terminal tokens",
+  mix: "Mixes of the tokens in other rules",
 };
 
 // Shows the components, with those which are on none of the pages that are
@@ -52,11 +55,14 @@ export function showComponents(state: State, colors: Colors, openPages: Page[]):
       });
     byId("tokens").replaceChildren(
       ...(component
-        ? editorsOf(component.tokens.map((name) => state.token(name)).filter((token) => token !== undefined))
-        : Object.entries(kinds).flatMap(([kind, title]) => [
-            element("h3", { textContent: title }),
-            ...editorsOf(state.catalogue.tokens.filter((token) => token.kind === kind)),
-          ])),
+        ? editorsOf([
+            ...component.tokens.map((name) => state.token(name)).filter((token) => token !== undefined),
+            ...state.catalogue.tokens.filter(({ mix }) => mix && isMixOf(component, mix)),
+          ])
+        : Object.entries(kinds).flatMap(([kind, title]) => {
+            const tokens = state.catalogue.tokens.filter((token) => token.kind === kind);
+            return tokens.length > 0 ? [element("h3", { textContent: title }), ...editorsOf(tokens)] : [];
+          })),
     );
     update();
   }
@@ -133,6 +139,14 @@ export function showComponents(state: State, colors: Colors, openPages: Page[]):
     const text = (isLow ? Math.min(ratio, readableContrast - 0.01) : ratio).toFixed(2);
     return element("td", { className: isLow ? "low" : "", textContent: `${text}:1${isLow ? " low" : ""}` });
   }
+}
+
+// Whether a mix is one of a component: it is in the rules for its elements, or,
+// where those rules aren't for a component, mixed from its tokens.
+function isMixOf(component: Component, { selector, reads }: Mix): boolean {
+  const holds = ({ selectors }: Component) => Object.values(selectors).flat().some((own) => own === selector);
+  if (components.some(holds)) return holds(component);
+  return reads.length > 0 && reads.every((name) => component.tokens.includes(name));
 }
 
 const pagesOf = ({ selectors }: Component) => (Object.keys(selectors) as Page[]).map((page) => pageNames[page]).join(", ");

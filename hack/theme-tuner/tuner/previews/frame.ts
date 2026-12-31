@@ -2,11 +2,14 @@
 // tuner's page, or in a frame of another preview. It holds the page in its
 // mode, shows what the tuner asks for, and tells it which component is clicked.
 
+import type { Mode } from "../../lib/color-modes.ts";
 import { components, type Component, type Page } from "../../lib/components.ts";
 import { shownEvent, type Shown, type Told } from "./messages.ts";
 
 const root = document.documentElement;
-const page = document.currentScript!.dataset.page as Page;
+const modeAttribute = "data-bs-theme";
+const mode = root.getAttribute(modeAttribute) as Mode;
+const { preview, page } = document.currentScript!.dataset as { preview: string; page: Page };
 
 holdMode();
 if (window.top && window.top !== window) join(window.top);
@@ -14,11 +17,9 @@ if (window.top && window.top !== window) join(window.top);
 // Holds the page in the mode it was served in. The product's own scripts still
 // set the mode they resolve, and build their menus.
 function holdMode(): void {
-  const attribute = "data-bs-theme";
-  const mode = root.getAttribute(attribute)!;
   new MutationObserver(() => {
-    if (root.getAttribute(attribute) !== mode) root.setAttribute(attribute, mode);
-  }).observe(root, { attributes: true, attributeFilter: [attribute] });
+    if (root.getAttribute(modeAttribute) !== mode) root.setAttribute(modeAttribute, mode);
+  }).observe(root, { attributes: true, attributeFilter: [modeAttribute] });
 }
 
 function join(tuner: Window): void {
@@ -59,7 +60,7 @@ function join(tuner: Window): void {
   }
 
   // Every script of the page has run by then, and can take what is shown.
-  document.addEventListener("DOMContentLoaded", () => tell({ tell: "ready" }));
+  document.addEventListener("DOMContentLoaded", () => tell({ tell: "ready", preview, page, mode }));
 }
 
 // The component an element is of: that of the closest element around it which

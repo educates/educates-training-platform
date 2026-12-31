@@ -30,6 +30,16 @@ export function contrastOf(pair: Pair, properties: Properties): Contrast {
   }
 }
 
+// The colour a page gives a token, or undefined when it can't be told.
+export function tokenColor(token: string, properties: Properties): Color | undefined {
+  try {
+    return colorOf(token, properties);
+  } catch (error) {
+    if (error instanceof UnknownColor) return undefined;
+    throw error;
+  }
+}
+
 class UnknownColor extends Error {}
 
 function backgroundOf([token, ...under]: string[], properties: Properties): Color {

@@ -1,0 +1,295 @@
+/* The tuner's own page. It is a neutral grey, which leaves the colours of the
+   previews to be judged by themselves. */
+
+* {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  display: flex;
+  height: 100vh;
+  margin: 0;
+  background: #e4e4e4;
+  color: #1f1f1f;
+  font: 13px/1.4 system-ui, sans-serif;
+}
+
+aside {
+  flex: none;
+  width: 440px;
+  overflow-y: auto;
+  background: #fff;
+  border-right: 1px solid #bbb;
+}
+
+aside > * {
+  padding: 10px 12px;
+  border-bottom: 1px solid #ddd;
+}
+
+main {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  padding: 10px 12px;
+}
+
+h1,
+h2,
+h3,
+p,
+ul {
+  margin: 0;
+}
+
+h1 {
+  font-size: 17px;
+}
+
+h2 {
+  font-size: 14px;
+}
+
+h2 button {
+  font-size: 13px;
+  font-weight: 400;
+}
+
+h3 {
+  margin-top: 6px;
+  font-size: 12px;
+}
+
+ul {
+  padding: 0;
+  list-style: none;
+}
+
+button,
+input[type="text"],
+input[type="number"] {
+  padding: 2px 6px;
+  border: 1px solid #999;
+  border-radius: 3px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:hover {
+  background: #eee;
+}
+
+:focus-visible {
+  outline: 2px solid #1f1f1f;
+  outline-offset: 1px;
+}
+
+code,
+input[type="text"] {
+  font-family: ui-monospace, monospace;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+#theme {
+  overflow-wrap: anywhere;
+}
+
+fieldset {
+  margin: 8px 0 0;
+  padding: 2px 8px 6px;
+  border: 1px solid #bbb;
+}
+
+fieldset label,
+.parts label {
+  margin-right: 12px;
+  white-space: nowrap;
+}
+
+.note {
+  color: #555;
+  font-size: 12px;
+}
+
+.group button {
+  margin: 0 4px 4px 0;
+}
+
+.group button[aria-pressed="true"] {
+  border-color: #1f1f1f;
+  background: #1f1f1f;
+  color: #fff;
+}
+
+#contrast {
+  width: 100%;
+  margin-top: 6px;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+#contrast th,
+#contrast td {
+  padding: 2px 6px 2px 0;
+  border-bottom: 1px solid #ddd;
+  text-align: left;
+}
+
+#contrast .low {
+  white-space: nowrap;
+  color: #b3001b;
+  font-weight: 600;
+}
+
+.token {
+  margin-top: 8px;
+  padding: 6px 8px;
+  border: 1px solid #ddd;
+  border-left: 3px solid #ddd;
+}
+
+.token.changed {
+  border-left-color: #1f1f1f;
+}
+
+.token h3 {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+}
+
+.token h3 button {
+  flex: none;
+  font-weight: 400;
+}
+
+.value {
+  margin-top: 6px;
+}
+
+.value .line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.value .line > span {
+  width: 36px;
+}
+
+.value input[type="text"] {
+  flex: 1;
+  min-width: 0;
+}
+
+/* A colour over a chequered background, which shows through a transparent
+   one. A click anywhere on it opens the colour picker. */
+
+.swatch {
+  position: relative;
+  width: 34px;
+  height: 22px;
+  border: 1px solid #777;
+  border-radius: 3px;
+  background:
+    linear-gradient(var(--color), var(--color)),
+    repeating-conic-gradient(#bbb 0 25%, #fff 0 50%) 0 0 / 10px 10px;
+}
+
+.swatch input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.swatch:focus-within {
+  outline: 2px solid #1f1f1f;
+  outline-offset: 1px;
+}
+
+.slider {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0 0 42px;
+  font-size: 12px;
+}
+
+.slider span {
+  width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.slider input[type="range"] {
+  flex: 1;
+  min-width: 0;
+  accent-color: #1f1f1f;
+}
+
+.slider input[type="number"] {
+  width: 56px;
+}
+
+.value .note {
+  margin: 2px 0 0 42px;
+}
+
+#changes li {
+  margin-top: 4px;
+}
+
+#previews section {
+  margin-top: 12px;
+}
+
+#problem {
+  white-space: pre-wrap;
+  color: #b3001b;
+}
+
+.frames {
+  display: flex;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.frame {
+  position: relative;
+  flex: none;
+  overflow: hidden;
+  background: #fff;
+}
+
+.frame iframe {
+  border: 0;
+  transform-origin: 0 0;
+}
+
+.frame span {
+  position: absolute;
+  z-index: 1;
+  right: 0;
+  bottom: 0;
+  padding: 0 6px;
+  background: rgb(0 0 0 / 0.65);
+  color: #fff;
+  font-size: 11px;
+  pointer-events: none;
+}

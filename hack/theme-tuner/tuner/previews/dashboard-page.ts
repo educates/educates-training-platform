@@ -10,7 +10,7 @@ import { ColorModeMenu } from "gateway/color-mode-menu";
 import { terminal_appearance } from "gateway/terminal-theme";
 import Split from "split.js";
 import { shownEvent, type Shown } from "./messages.ts";
-import { terminalContents } from "./terminal-contents.ts";
+import { terminalContents, type TerminalContents } from "./terminal-contents.ts";
 
 const byId = (id: string) => document.getElementById(id)!;
 
@@ -54,8 +54,10 @@ Promise.allSettled([400, 700].map((weight) => document.fonts.load(`${weight} 15p
     terminal.open(element);
     fit.fit();
     new ResizeObserver(() => fit.fit()).observe(element);
-    const { text, selected } = terminalContents[index % terminalContents.length];
-    terminal.write(text.join("\r\n"), () => select(terminal, selected));
+    const contents = terminalContents[index % terminalContents.length];
+    draw(terminal, contents);
+    // Other columns, as with a larger font, move the text from under the selection.
+    terminal.onResize(() => draw(terminal, contents));
   }
 });
 
@@ -71,7 +73,12 @@ function takeAppearance({ terminal, fit }: { terminal: Terminal; fit: FitAddon }
   if (terminal.element) fit.fit();
 }
 
-// Selects the line which holds the text given.
+function draw(terminal: Terminal, { text, selected }: TerminalContents): void {
+  terminal.reset();
+  terminal.write(text.join("\r\n"), () => select(terminal, selected));
+}
+
+// Selects the text given, on the first line which holds it.
 function select(terminal: Terminal, text: string): void {
   const { active } = terminal.buffer;
   for (let row = 0; row < active.length; row += 1) {

@@ -1,5 +1,8 @@
 // What the tuner's page and the previewed pages tell each other.
 
+import type { Mode } from "../../lib/color-modes.ts";
+import type { Page } from "../../lib/components.ts";
+
 // What the tuner has a previewed page show.
 export interface Shown {
   // The value of each custom property that is changed, on the root element of
@@ -19,5 +22,8 @@ export interface Shown {
 export const shownEvent = "theme-tuner-shown";
 
 // What a previewed page tells the tuner: that it is ready to be told what to
-// show, or that a component of it was clicked.
-export type Told = { tell: "ready" } | { tell: "picked"; component: string };
+// show, with the name of its preview, or that a component of it was clicked,
+// by the component's label.
+export type Told =
+  | { tell: "ready"; preview: string; page: Page; mode: Mode }
+  | { tell: "picked"; component: string };

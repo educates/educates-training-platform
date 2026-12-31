@@ -101,7 +101,7 @@ export async function startServer(port: number, sources: Sources): Promise<Tuner
     const preview = previews.find((preview) => preview.name === name);
     const answer = await preview?.serve(decodeURIComponent(rest), mode as Mode, sources);
     if (!answer?.type.startsWith("text/html")) return answer;
-    return { ...answer, body: previewedPage(answer.body.toString(), preview!.page, mode as Mode) };
+    return { ...answer, body: previewedPage(answer.body.toString(), preview!, mode as Mode) };
   }
 
   // A file of the Theme, where a workshop session or the training portal

@@ -3,9 +3,43 @@
   <head>
     <meta charset="utf-8">
     <title>Theme tuner</title>
+    <link rel="icon" href="data:,">
     <link rel="stylesheet" href="/tuner/tuner.css">
     <script src="/tuner/tuner.js" defer></script>
   </head>
   <body>
+    <aside aria-label="Editor">
+      <header>
+        <h1>Theme tuner</h1>
+        <p id="theme"></p>
+        <fieldset id="modes">
+          <legend>Modes the Theme offers</legend>
+          <label><input type="radio" name="modes" value="light dark">Light and dark</label>
+          <label><input type="radio" name="modes" value="light">Light only</label>
+          <label><input type="radio" name="modes" value="dark">Dark only</label>
+          <p class="note" id="modes-note" hidden></p>
+        </fieldset>
+      </header>
+      <section aria-labelledby="components-title">
+        <h2 id="components-title">Components</h2>
+        <label><input type="checkbox" id="picking" checked>A click in a preview selects its component</label>
+        <div id="components"></div>
+      </section>
+      <section aria-labelledby="tokens-title">
+        <h2><span id="tokens-title"></span> <button id="all-tokens">Show all tokens</button></h2>
+        <table id="contrast"></table>
+        <div id="tokens"></div>
+      </section>
+      <section aria-labelledby="changes-title">
+        <h2><span id="changes-title"></span> <button id="discard">Discard them all</button></h2>
+        <p class="note">They are kept in this web browser, and aren't in the files of the Theme.</p>
+        <ul id="changes"></ul>
+      </section>
+    </aside>
+    <main aria-label="Previews">
+      <button id="reload">Reload the previews</button>
+      <pre id="problem" role="alert" hidden></pre>
+      <div id="previews"></div>
+    </main>
   </body>
 </html>

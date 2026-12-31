@@ -1,0 +1,92 @@
+// What the pages have once the changes made in the tuner are counted in. It
+// uses nothing of Node's, so that the tuner's page and its server agree on it.
+
+import { colorModesProperty, type Mode } from "../lib/color-modes.ts";
+import type { Page } from "../lib/components.ts";
+import { tokenColor, type Properties } from "../lib/contrast.ts";
+import type { Catalogue, CatalogueToken, PageValue } from "./catalogue.ts";
+
+// The changes made to a Theme which its files don't have yet.
+export interface Changes {
+  // The modes it offers, when they are changed.
+  modes?: Mode[];
+  // The new value of a token in each mode, by the token's name. Null puts it
+  // back to Educates' own. A token which isn't a colour has one value for both
+  // modes, under light, unless the Theme gives it a dark one of its own.
+  tokens: Record<string, Partial<Record<Mode, string | null>>>;
+}
+
+export function offeredModes(catalogue: Catalogue, changes: Changes, page: Page): Mode[] {
+  return changes.modes ?? catalogue.pages[page].modes;
+}
+
+// What the Theme gives a page for a token in a mode, or for the triplet which
+// Educates' own value of the token follows, or undefined when it gives neither.
+export function givenValue(
+  catalogue: Catalogue,
+  { name, triplet }: CatalogueToken,
+  page: Page,
+  mode: Mode,
+): PageValue | undefined {
+  const values = catalogue.pages[page].values[mode];
+  return [values[name], triplet && values[triplet]].find((value) => value && value.by === "theme") || undefined;
+}
+
+// The value which the changes give a page's token in a mode, null for Educates'
+// own, or undefined when they leave the page as it is.
+export function changeFor(
+  catalogue: Catalogue,
+  changes: Changes,
+  token: CatalogueToken,
+  page: Page,
+  mode: Mode,
+): string | null | undefined {
+  if (!token.pages.includes(page)) return undefined;
+  const change = changes.tokens[token.name] ?? {};
+  if (mode === "light" || change.dark !== undefined) return change[mode];
+  const given = givenValue(catalogue, token, page, "dark");
+  if (given && !given.fromLight) return undefined;
+  // Without a dark value of its own, the dark mode has the light one, unless
+  // Educates' own dark value is written beside that, as it is for a colour of a
+  // Theme with both modes.
+  if (token.holds !== "color" || offeredModes(catalogue, changes, page).length === 1) return change.light;
+  return change.light !== undefined || (changes.modes && given) ? null : undefined;
+}
+
+// The value of each custom property which the changes set on a page's root
+// element in a mode, or "" for one they leave unset.
+export function changedProperties(
+  catalogue: Catalogue,
+  changes: Changes,
+  page: Page,
+  mode: Mode,
+): Record<string, string> {
+  const { own } = catalogue.pages[page];
+  const changed: Record<string, string> = {};
+  if (changes.modes) changed[colorModesProperty] = changes.modes.join(" ");
+  const withTriplet: CatalogueToken[] = [];
+  for (const token of catalogue.tokens) {
+    const change = changeFor(catalogue, changes, token, page, mode);
+    if (change === undefined) continue;
+    changed[token.name] = change ?? own[mode][token.name]?.value ?? "";
+    if (token.triplet && change === null) changed[token.triplet] = own[mode][token.triplet]?.value ?? "";
+    else if (token.triplet) withTriplet.push(token);
+  }
+  // A triplet follows its token, whose value can refer to other tokens.
+  const properties = propertiesWith(catalogue, changed, page, mode);
+  for (const { name, triplet } of withTriplet) {
+    const color = tokenColor(name, properties);
+    if (color) changed[triplet!] = color.channels.map(Math.round).join(", ");
+  }
+  return changed;
+}
+
+// The custom properties of a page's root element in a mode, with the changes.
+export function propertiesOf(catalogue: Catalogue, changes: Changes, page: Page, mode: Mode): Properties {
+  return propertiesWith(catalogue, changedProperties(catalogue, changes, page, mode), page, mode);
+}
+
+function propertiesWith(catalogue: Catalogue, changed: Record<string, string>, page: Page, mode: Mode): Properties {
+  const { [mode]: values } = catalogue.pages[page].values;
+  return (name) => (name in changed ? changed[name] || undefined : values[name]?.value);
+}

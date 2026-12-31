@@ -1,0 +1,50 @@
+// Which values of the terminal tokens the dashboard's terminals can use. The
+// dashboard hands each value to xterm.js as it is written, and xterm.js keeps
+// its own default, with no error, for one it can't read.
+
+import { namedColors } from "./color-names.ts";
+
+// The colours xterm.js reads by itself, transparent ones included.
+const hexColor = /^#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i;
+const rgbColor = /^rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*(?:,\s*(?:0|1|\d?\.\d+)\s*)?\)$/;
+
+// The font size as the dashboard reads it.
+const pixels = /^(\d*\.?\d+)px$/i;
+
+// Whether the terminals can use a colour. xterm.js leaves any colour but the
+// ones above to the browser, and takes it only when it is opaque. A mix or a
+// reference to another property isn't a colour as it is written.
+export function isTerminalColor(value: string): boolean {
+  return hexColor.test(value) || rgbColor.test(value) || isOpaqueColor(value.toLowerCase());
+}
+
+export function isTerminalFontSize(value: string): boolean {
+  const size = pixels.exec(value);
+  return size !== null && parseFloat(size[1]) > 0;
+}
+
+// Whether a value, in lower case, is a named colour, or a colour function of
+// three channels, after its colour space for color(), with no transparency.
+function isOpaqueColor(value: string): boolean {
+  if (namedColors.has(value)) return true;
+  const call = /^(?:(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\(|color\([a-z][\w-]* )([^()]*)\)$/.exec(value);
+  if (!call) return false;
+  const [channels, alpha = "1", ...rest] = call[1].includes(",")
+    ? splitLegacy(call[1])
+    : call[1].split("/").map((part) => part.trim());
+  const numbers = channels.split(" ").filter(Boolean);
+  return (
+    rest.length === 0 &&
+    numbers.length === 3 &&
+    numbers.every((number) => number === "none" || /^[-+]?\d*\.?\d+(?:%|deg|rad|grad|turn)?$/.test(number)) &&
+    /^\d*\.?\d+%?$/.test(alpha) &&
+    parseFloat(alpha) / (alpha.endsWith("%") ? 100 : 1) >= 1
+  );
+}
+
+// The channels and the transparency of a colour function whose arguments are
+// separated by commas.
+function splitLegacy(args: string): string[] {
+  const parts = args.split(",").map((part) => part.trim());
+  return [parts.slice(0, 3).join(" "), ...parts.slice(3)];
+}

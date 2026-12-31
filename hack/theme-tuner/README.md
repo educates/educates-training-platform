@@ -13,8 +13,9 @@ Running the theme tuner
 
 `theme-tuner.ts` needs Node.js 24, the version the workshop gateway uses.
 Node.js runs its TypeScript as it is, so there is nothing to build. Only the
-`tune` command needs installed packages, which are those of the workshop
-gateway.
+`tune` command needs more. This is the installed packages of the workshop
+gateway and, to show the pages of the training portal,
+[uv](https://docs.astral.sh/uv/).
 
 It has a command for each thing it does. To list the commands, and the options
 of one of them, you can run:
@@ -326,9 +327,11 @@ install the packages of the workshop gateway from its lock file. It will then
 print the address of the tuner, `http://127.0.0.1:8766/`, which you can open in
 a web browser. The tuner runs until you stop it with Ctrl+C.
 
-Every preview is open by default. If you want to open only some of them, you can
-name them in `PREVIEWS`, separated by spaces, such as `PREVIEWS="dashboard"`.
-A tool that only the other previews need can then be missing.
+Every preview is open by default. The `portal` preview needs uv, and the tuner
+says so and doesn't start when it is missing. If you want to open only some of
+the previews, you can name them in `PREVIEWS`, separated by spaces, such as
+`PREVIEWS="dashboard"`. A tool that only the other previews need can then be
+missing.
 
 The port is the same each time, since the web browser keeps your unsaved changes
 by address. When another program has it, the tuner says so and doesn't start.
@@ -345,7 +348,7 @@ hack/theme-tuner/theme-tuner.ts tune <directory>
 Its options are:
 
 * `--preview <name>` - A preview to open. You can give it more than once. By
-  default, every preview is open. There is one, `dashboard`.
+  default, every preview is open. The previews are `dashboard` and `portal`.
 * `--port <port>` - The port to listen on, or 0 for any free one. By default, it
   is 8766.
 * `--checkout <dir>` - Take the pages and the theme tokens from another checkout
@@ -353,16 +356,37 @@ Its options are:
   they come from the checkout the tool is in. The packages of the workshop
   gateway have to be installed in it.
 
-The tuner previews the workshop dashboard, in a frame for each mode the theme
-offers, light beside dark. The page is the one the workshop gateway serves,
-with the stylesheet, the HTML, the fonts and the images of the theme on it, and
-example data in place of a workshop session. You can have it show its menu, its
-dialogs and its startup cover, which a workshop user sees only at times.
+The tuner previews the pages of Educates, each in a frame for each mode the
+theme offers, light beside dark. They have the stylesheet, the HTML, the fonts
+and the images of the theme on them.
+
+The `dashboard` preview is the page the workshop gateway serves, with example
+data in place of a workshop session. You can have it show its menu, its dialogs
+and its startup cover, which a workshop user sees only at times.
 
 The terminals are drawn by the terminal emulator that a workshop session uses.
 They show the sixteen colours as text and as background, and take each colour
 as they would in a session. A value they can't read counts as unset, so they
 keep their own colour.
+
+The `portal` preview has five pages of the training portal, which are the
+catalogue, login, registration, the page shown when a workshop session has
+finished and the cover shown while one starts. They are rendered from the
+templates of the training portal, with no cluster. The catalogue is made up. It
+has a workshop the visitor has a session of, one with room for more and one that
+is full. You can have the catalogue and the finished page show each of their
+notices, such as the one for a session that was deleted.
+
+uv downloads the packages which render the templates the first time, at the
+versions the training portal uses, so the pages take longer to show then and
+need a network. When they can't be rendered, the reason is shown in place of the
+page.
+
+Note that the training portal adds the HTML of a theme to the catalogue and the
+cover, but not to the login, registration and finished pages, and the preview
+does the same. The training portal also only lets a page use styles, scripts
+and fonts which it serves itself. A `<style>` element in `training-portal.html`,
+or a font from another web site, therefore has no effect in the preview either.
 
 Note that what the tuner serves is there for your own web browser alone. It
 listens on the loopback address, and refuses a request which comes through
@@ -591,7 +615,9 @@ browser nor a network other than the loopback address, and
 The tests open the tuner with the preview of the dashboard alone, so that they
 need no other tool. A test of a preview that needs one should open that preview
 by name, and be skipped with the reason where the tool is missing. This is
-because the CI job installs none of them.
+because the CI job installs none of them. Note that where uv is there, the tests
+of the `portal` preview need a network the first time, as uv then downloads the
+packages.
 
 The web sites that `brand` is tested on are in `test/fixtures/sites/`, and are
 served from the loopback address. The companies and their fonts are made up.
@@ -641,3 +667,26 @@ has to follow a change, as the terminals do, can listen for the event named in
 Note that the packages come from the workshop gateway, and the tool has no
 `package.json` of its own. To try a change in the page or in a preview, restart
 the tuner, as it bundles their scripts when it starts.
+
+Changing the training portal's pages
+------------------------------------
+
+The pages of the `portal` preview are rendered by
+`tuner/previews/portal-render.py`, which uv runs. It reads the templates and the
+settings of the training portal each time. The versions of the packages are
+those in the `uv.lock` of the training portal. A change to a template, a notice
+added to one or an upgrade of Django therefore shows with no change to the
+tuner.
+
+The views of the training portal need its database, so the script has views of
+its own, which give the templates the same values. When a template comes to use
+a value or an address which the script doesn't give it, the page is replaced by
+an error with the template, the line and what it lacks:
+
+```
+training-portal/src/project/templates/registration/login.html:9: the value support_address
+```
+
+You will then need to add it to the view of the page or to the addresses in the
+script. This is so even where the template only tests the value with `if`, since
+the page would otherwise show without what depends on it.

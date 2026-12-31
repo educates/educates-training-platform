@@ -113,6 +113,9 @@ test("a colour is resolved as a web browser does, however it is written", async 
     "RGB(60% 153 60% / 100%)",
     "hsl(200, 0%, 60%)",
     "hsl(0.5turn 0% 60%)",
+    "hwb(200 60% 40%)",
+    "oklch(0.6829 0 0)",
+    "oklab(68.29% 0 0)",
     "color-mix(in srgb, black 40%, white)",
     "color-mix(in srgb, 40% black, white)",
     "color-mix(in srgb, white, black 40%)",
@@ -172,7 +175,8 @@ test("a contrast just below 4.5:1 isn't shown as 4.5:1", async (t) => {
 
 test("a colour which can't be resolved is said to be so, with the reason", async (t) => {
   const unresolved: Record<string, RegExp> = {
-    "oklch(0.6 0.2 250)": /--educates-color-accent is oklch\(0\.6 0\.2 250\)/,
+    "lch(50% 20 250)": /--educates-color-accent is lch\(50% 20 250\)/,
+    "oklch(0.6 0.2 250 / 50%)": /--educates-color-accent is oklch\(0\.6 0\.2 250 \/ 50%\)/,
     tomatoe: /--educates-color-accent is tomatoe\b/,
     "": /--educates-color-accent is blank/,
     initial: /--educates-color-accent isn't set/,

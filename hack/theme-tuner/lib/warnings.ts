@@ -39,11 +39,12 @@ export function warningsIn(theme: Theme, styles: Record<Page, Declaration[]>): W
   const warnings = new Map<string, Warning>();
   for (const [page, file] of Object.entries(stylesheetOf) as [Page, string][]) {
     const own = pageDeclarations(theme, file);
+    const fromTheme = new Set(own);
     for (const mode of declaredModes(own)?.modes ?? ["light"]) {
       const properties = rootProperties([...styles[page], ...own], mode);
       for (const { label, pairs } of components.filter(({ selectors }) => page in selectors)) {
         for (const pair of pairs.filter((pair) => (pair.page ?? page) === page)) {
-          const warning = warningFor(pair, mode, properties, new Set(own));
+          const warning = warningFor(pair, mode, properties, fromTheme);
           if (!warning) continue;
           // The same pair is seen in several components, and on several pages
           // when its colours are Educates' own.
@@ -61,12 +62,12 @@ export function warningsIn(theme: Theme, styles: Record<Page, Declaration[]>): W
 }
 
 // The warning for a pair, with no components yet, or undefined when its text
-// is readable. `own` holds the Theme's declarations.
+// is readable. `fromTheme` holds the Theme's declarations.
 function warningFor(
   pair: Pair,
   mode: Mode,
   properties: Map<string, Declaration>,
-  own: Set<Declaration>,
+  fromTheme: Set<Declaration>,
 ): Warning | undefined {
   const used: Declaration[] = [];
   const contrast = contrastOf(pair, (name) => {
@@ -75,7 +76,7 @@ function warningFor(
     return declaration?.value;
   });
   if ("ratio" in contrast && contrast.ratio >= readableContrast) return undefined;
-  const place = used.find((declaration) => own.has(declaration));
+  const place = used.find((declaration) => fromTheme.has(declaration));
   const [background] = pair.background;
   const names = `${pair.text} on ${background}`;
   const found = { file: place?.file ?? null, line: place?.line ?? null, text: pair.text, background, mode };

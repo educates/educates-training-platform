@@ -1,6 +1,7 @@
 // Colours, read from their values as a web browser reads them, and the contrast
 // between two of them. It uses nothing of Node's, so a page can load it too.
 
+import { parseColor } from "../brand/color.ts";
 import { namedColors } from "./color-names.ts";
 
 export interface Color {
@@ -12,8 +13,8 @@ export interface Color {
 
 // The colour a value gives, or undefined for one which isn't a colour or is
 // written in a way not read here. It reads hexadecimal values, names, rgb(),
-// hsl() and color-mix() in sRGB, with any reference to a custom property
-// already replaced by its value.
+// hsl(), color-mix() in sRGB, and opaque hwb(), oklab() and oklch(), with any
+// reference to a custom property already replaced by its value.
 export function readColor(value: string): Color | undefined {
   const text = value.trim().replace(/\s+/g, " ").toLowerCase();
   if (text === "transparent") return { channels: [0, 0, 0], alpha: 0 };
@@ -23,7 +24,8 @@ export function readColor(value: string): Color | undefined {
   if (name === "rgb" || name === "rgba") return readRgb(args);
   if (name === "hsl" || name === "hsla") return readHsl(args);
   if (name === "color-mix") return readMix(args);
-  return undefined;
+  const opaque = name === "hwb" || name === "oklab" || name === "oklch" ? parseColor(text) : undefined;
+  return opaque === undefined ? undefined : readHex(opaque.slice(1));
 }
 
 // A colour laid over another, as the page shows it.

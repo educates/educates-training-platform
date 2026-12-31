@@ -216,9 +216,9 @@ accent follow Bootstrap's `--bs-primary-rgb` and `--bs-link-color-rgb`, whether
 the theme sets them or not. The rules counted are those for the root element of
 a page, outside of any at-rule.
 
-When a colour can't be resolved, such as one written with `oklch()`, the
-command warns that the contrast can't be told and gives the reason. You will
-then need to check that pair yourself.
+When a colour can't be resolved, such as one written with `lch()`, the command
+warns that the contrast can't be told and gives the reason. You will then need
+to check that pair yourself.
 
 Note that a terminal colour which the theme leaves unset in light mode is the
 terminal's own default, made for a black background. Some of those defaults are

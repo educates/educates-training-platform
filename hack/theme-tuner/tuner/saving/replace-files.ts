@@ -40,15 +40,18 @@ export async function replaceFiles({ directory, read, written }: Edits): Promise
 async function requireUnchanged(directory: string, read: Edits["read"], written: Edits["written"]): Promise<void> {
   for (const name of new Set([...read.keys(), ...written.keys()])) {
     const path = join(directory, name);
-    // A directory above the file which became a symbolic link leads elsewhere.
-    if ((await realpath(dirname(path)).catch(() => undefined)) !== dirname(path)) {
-      throw new Refused(`${dirname(path)} isn't the directory it was when the diff was made. Nothing was written.`);
-    }
     const found = await lstat(path).catch(() => undefined);
     const before = read.get(name);
     const isSame = before ? found?.isFile() && before.equals(await readFile(path)) : found === undefined;
     if (!isSame) throw new Refused(`${name} has changed since the diff was made. Nothing was written.`);
-    if (!before || !written.has(name)) continue;
+    if (!written.has(name)) continue;
+    // Else a directory above the file which became a symbolic link leads the
+    // write elsewhere.
+    if ((await realpath(dirname(path)).catch(() => undefined)) !== dirname(path)) {
+      const reason = "was moved, or is reached through a symbolic link now";
+      throw new Refused(`The directory ${dirname(path)} ${reason}. Nothing was written.`);
+    }
+    if (!before) continue;
     await access(path, constants.W_OK).catch(() => {
       throw new Refused(`${name} is read-only. Nothing was written.`);
     });

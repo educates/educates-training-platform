@@ -10,12 +10,7 @@ import { parseStylesheet, type Declaration, type Rule, type Stylesheet } from ".
 import { withDeclaration, withoutDeclaration, withRule, withValue } from "../../lib/stylesheet-edits.ts";
 import { pageDeclarations, type Theme } from "../../lib/theme.ts";
 import { Refused } from "../refused.ts";
-
-// A value as a save writes it. A triplet which is there already can have other
-// spaces.
-function asSaved(value: string): string {
-  return /^[\d.]+(?:\s*,\s*[\d.]+){2}$/.test(value) ? value.split(/\s*,\s*/).join(", ") : value;
-}
+import { asSaved } from "../values.ts";
 
 export class ThemePage {
   // The name of the stylesheet.

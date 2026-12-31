@@ -1,4 +1,4 @@
-// The previews: each page the server offers, in a frame for each mode the Theme
+// The previews: each page the server offers, in a frame for each mode it
 // offers, light beside dark, and what ties the frames to the tuner.
 
 import type { Mode } from "../../lib/color-modes.ts";
@@ -59,6 +59,12 @@ export function showPreviews(state: State, listed: ListedPreview[]): (listed: Li
   function tell(frame: Window, { preview, page, mode }: Ready): void {
     const { catalogue, changes, selected, picking, parts } = state;
     const properties = changedProperties(catalogue, changes, page, mode);
+    const rules = catalogue.tokens.flatMap(({ name, mix }) => {
+      if (mix?.selector === undefined || !(name in properties)) return [];
+      const { [name]: value } = properties;
+      delete properties[name];
+      return [{ selector: mix.selector, property: mix.property, value }];
+    });
     const setElsewhere = catalogue.tokens
       .filter(({ elsewhere }) => elsewhere.length > 0)
       .flatMap(({ name, triplet }) => (triplet ? [name, triplet] : [name]))
@@ -67,6 +73,7 @@ export function showPreviews(state: State, listed: ListedPreview[]): (listed: Li
     const shown: Shown = {
       properties,
       asRead: Object.fromEntries(setElsewhere.map((name) => [name, values[name]?.value ?? ""])),
+      rules,
       outlined: selected,
       picking,
       parts: parts[preview] ?? [],

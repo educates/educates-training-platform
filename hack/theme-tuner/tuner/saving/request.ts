@@ -4,8 +4,9 @@
 import type { IncomingMessage } from "node:http";
 import type { Mode } from "../../lib/color-modes.ts";
 import { valueOf } from "../../lib/stylesheet.ts";
+import type { Catalogue } from "../catalogue.ts";
 import { Refused } from "../refused.ts";
-import { valueProblem, type Changes } from "../values.ts";
+import { tokenValueProblem, valueProblem, type Changes } from "../values.ts";
 
 // More than the changes to every token come to.
 const mostBytes = 1024 * 1024;
@@ -56,8 +57,23 @@ function tokenValue(name: string, given: unknown): string | null {
   if (typeof given !== "string") throw malformed();
   const value = valueOf(given);
   const problem = valueProblem(given) ?? (value === undefined ? "it doesn't stay one value there" : undefined);
-  if (problem) throw new Refused(`${JSON.stringify(given)} can't be the value of ${name}, since ${problem}.`, 400);
+  if (problem) throw unfit(name, given, problem);
   return value!;
+}
+
+// Refuses changes which give a colour a value that can't be one.
+export function requireColors({ tokens }: Catalogue, { tokens: changed }: Changes): void {
+  for (const { name, holds } of tokens) {
+    if (!Object.hasOwn(changed, name)) continue;
+    for (const value of Object.values(changed[name])) {
+      const problem = value === null ? undefined : tokenValueProblem(value, holds);
+      if (problem) throw unfit(name, value!, problem);
+    }
+  }
+}
+
+function unfit(name: string, value: string, problem: string): Refused {
+  return new Refused(`${JSON.stringify(value)} can't be the value of ${name}, since ${problem}.`, 400);
 }
 
 // The fields of an object, which has none but those named, when they are.

@@ -90,10 +90,11 @@ function componentAt(element: Element): Component | undefined {
   return undefined;
 }
 
-function stylesFor({ outlined, picking }: Shown): string {
+function stylesFor({ rules, outlined, picking }: Shown): string {
   const component = components.find(({ label }) => label === outlined);
   const selector = component && selectorOf(component);
   return [
+    ...rules.map(({ selector, property, value }) => `${selector} { ${property}: ${value} !important; }`),
     selector ? `${selector} { outline: 2px dashed #d0006f !important; outline-offset: -2px !important; }` : "",
     picking ? "*, *::before, *::after { cursor: crosshair !important; }" : "",
   ].join("\n");

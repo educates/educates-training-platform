@@ -11,6 +11,7 @@ import { State } from "./state.ts";
 
 async function start(): Promise<void> {
   const { catalogue, previews } = await read();
+  if (catalogue.opened === "defaults") tellDefaults();
   const state = new State(catalogue);
   const colors = new Colors(state);
   // It listens first, so that what follows has the colours as they are by then.
@@ -22,7 +23,7 @@ async function start(): Promise<void> {
   byId<HTMLInputElement>("picking").onchange = (event) =>
     state.show({ picking: (event.target as HTMLInputElement).checked });
 
-  // The files of the Theme can have changed since the page loaded.
+  // The files can have changed since the page loaded.
   const reload = () =>
     orSayWhy(async () => {
       const { catalogue, previews } = await read();
@@ -31,6 +32,16 @@ async function start(): Promise<void> {
     });
   byId("reload").onclick = reload;
   showSaving(state, reload);
+}
+
+// Has the page say that it edits Educates' own defaults, where it speaks of a
+// Theme.
+function tellDefaults(): void {
+  for (const element of document.querySelectorAll<HTMLElement>("[data-defaults]")) {
+    element.textContent = element.dataset.defaults!;
+  }
+  byId("defaults").hidden = false;
+  byId("modes").hidden = true;
 }
 
 async function read(): Promise<{ catalogue: Catalogue; previews: ListedPreview[] }> {
@@ -51,7 +62,7 @@ async function orSayWhy(work: () => Promise<void>): Promise<void> {
     await work();
     problem.hidden = true;
   } catch (error) {
-    problem.textContent = `The tuner couldn't read the Theme: ${(error as Error).message}`;
+    problem.textContent = `The tuner couldn't read the files: ${(error as Error).message}`;
     problem.hidden = false;
   }
 }

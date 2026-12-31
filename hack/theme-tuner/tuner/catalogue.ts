@@ -10,11 +10,15 @@ import { readPageStyles } from "../lib/page-styles.ts";
 import type { Declaration } from "../lib/stylesheet.ts";
 import { pageDeclarations, readTheme, stylesheetOf, type Theme } from "../lib/theme.ts";
 import { readTokens, type Token, type Tokens } from "../lib/tokens.ts";
+import type { Mix } from "./mixes.ts";
 import type { Sources } from "./previews.ts";
 import { whereOf } from "./saving/notes.ts";
 
 export interface Catalogue {
-  // The Theme's directory, which tells one Theme from another.
+  // What is edited: a Theme, or Educates' own defaults.
+  opened: "theme" | "defaults";
+  // The Theme's directory, which tells one Theme from another, or for Educates'
+  // own defaults a name which no directory has.
   theme: string;
   tokens: CatalogueToken[];
   pages: Record<Page, PageCatalogue>;
@@ -23,8 +27,9 @@ export interface Catalogue {
 export interface CatalogueToken {
   name: string;
   // A role token is read by every page, a component token by the parts of a
-  // workshop session, and a terminal token by the dashboard's terminals.
-  kind: "role" | "component" | "terminal";
+  // workshop session, and a terminal token by the dashboard's terminals. A mix
+  // is no token, but a colour mixed from them for a property of its own.
+  kind: "role" | "component" | "terminal" | "mix";
   // The pages whose stylesheets a Theme sets it in, first the one which reads
   // it, for a token that isn't read by all of them.
   pages: Page[];
@@ -38,6 +43,11 @@ export interface CatalogueToken {
   disagreement: Partial<Record<Mode, GivenValue[]>>;
   // Where the Theme sets it for part of a page, or for some times alone.
   elsewhere: (Place & { where: string })[];
+  // Every place where Educates' stylesheets give its value for the page in each
+  // mode, when their defaults are what is edited.
+  places?: Record<Mode, Place[]>;
+  // What a mix is of.
+  mix?: Mix;
 }
 
 // What a stylesheet of the Theme gives for a token, or null for nothing.
@@ -49,7 +59,8 @@ export interface PageCatalogue {
   // The modes the page offers, and where the Theme declares them.
   modes: Mode[];
   modesPlace: Place | null;
-  // The value of each custom property of the root element, by its name.
+  // The value of each custom property of the root element, by its name, and of
+  // each mix.
   values: Record<Mode, Record<string, PageValue>>;
   // The values it has without the Theme.
   own: Record<Mode, Record<string, Place>>;
@@ -94,7 +105,7 @@ export function catalogueOf(
   const tokens = [...educatesTokens.values()].map((token): CatalogueToken => {
     const kind = token.terminal ? "terminal" : isRole(token, catalogues) ? "role" : "component";
     const ofKind = { role: pages, component: ["instructions", "dashboard"] as Page[], terminal: ["dashboard"] as Page[] };
-    const triplet = /^rgb\(var\((--bs-[\w-]+-rgb)\)\)$/.exec(token.declarations.light[0]?.value ?? "")?.[1];
+    const triplet = tripletOf(token);
     return {
       name: token.name,
       kind,
@@ -105,10 +116,15 @@ export function catalogueOf(
       elsewhere: elsewhere(token.name, Object.values(declarations).flat()),
     };
   });
-  return { theme: directory, tokens, pages: catalogues };
+  return { opened: "theme", theme: directory, tokens, pages: catalogues };
 }
 
-function byPage<T>(of: (page: Page) => T): Record<Page, T> {
+// Bootstrap's triplet which Educates' own value of a token is taken from.
+export function tripletOf({ declarations }: Token): string | undefined {
+  return /^rgb\(var\((--bs-[\w-]+-rgb)\)\)$/.exec(declarations.light[0]?.value ?? "")?.[1];
+}
+
+export function byPage<T>(of: (page: Page) => T): Record<Page, T> {
   return Object.fromEntries(pages.map((page) => [page, of(page)])) as Record<Page, T>;
 }
 
@@ -149,14 +165,14 @@ function pageCatalogue(page: Page, styles: Declaration[], theme: Declaration[]):
   };
 }
 
-function mapped<T>(
+export function mapped<T>(
   properties: Map<string, Declaration>,
   of: (declaration: Declaration, name: string) => T,
 ): Record<string, T> {
   return Object.fromEntries([...properties].map(([name, declaration]) => [name, of(declaration, name)]));
 }
 
-function placeOf({ value, file, line }: Declaration): Place {
+export function placeOf({ value, file, line }: Declaration): Place {
   return { value, file, line };
 }
 
@@ -180,12 +196,12 @@ function disagreementOn(name: string, triplet: string | undefined, pages: PageCa
 }
 
 // A value, or the colour it gives, which can be written in several ways.
-function comparable(value: string | null): string | null {
+export function comparable(value: string | null): string | null {
   const color = value === null ? undefined : readColor(value);
   return color ? [...color.channels.map(Math.round), color.alpha].join(" ") : value;
 }
 
-function elsewhere(name: string, declarations: Declaration[]): CatalogueToken["elsewhere"] {
+export function elsewhere(name: string, declarations: Declaration[]): CatalogueToken["elsewhere"] {
   // A rule which is for the page as well as a part of it holds the page's value.
   const found = unreadDeclarations(declarations)
     .filter((declaration) => declaration.name === name && modeOf(declaration.rule) === undefined)

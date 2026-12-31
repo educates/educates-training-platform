@@ -20,6 +20,8 @@ export interface Edits {
   written: Map<string, Buffer>;
   // What there is to say about them beside the diff.
   notes: string[];
+  // What there is left to change by hand once they are written.
+  followUps: string[];
 }
 
 // The diff as the page shows it.
@@ -51,12 +53,12 @@ export class Saves {
   }
 
   // Writes the edits of a diff, which can be done once. It gives the names of
-  // the files it wrote.
-  async confirm(id: string): Promise<string[]> {
+  // the files it wrote, and what there is left to do.
+  async confirm(id: string): Promise<{ written: string[]; followUps: string[] }> {
     const shown = this.#shown;
     if (shown?.id !== id) throw new Refused("This diff isn't the last one that was shown. Nothing was written.");
     this.#shown = undefined;
     await replaceFiles(shown.edits);
-    return [...shown.edits.written.keys()];
+    return { written: [...shown.edits.written.keys()], followUps: shown.edits.followUps };
   }
 }

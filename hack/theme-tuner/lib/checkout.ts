@@ -28,9 +28,23 @@ export const bootstrap =
 // from.
 export const terminalTokens = `${gateway}/src/frontend/scripts/terminal-theme.ts`;
 
-// The stylesheet with which Educates' default Theme colours the terminals.
-export const defaultDashboardTheme =
-  "installer/charts/educates-training-platform/charts/session-manager/files/default-website-theme/workshop-dashboard.css";
+// The directory of Educates' default Theme, which the session-manager chart
+// makes a Secret of, with an empty value for each file that isn't there.
+export const defaultTheme =
+  "installer/charts/educates-training-platform/charts/session-manager/files/default-website-theme";
+
+// The stylesheet with which it colours the terminals, and all it has.
+export const defaultDashboardTheme = `${defaultTheme}/workshop-dashboard.css`;
+export const defaultThemeStylesheets = [
+  defaultDashboardTheme,
+  `${defaultTheme}/workshop-instructions.css`,
+  `${defaultTheme}/training-portal.css`,
+];
+
+// What repeats the values of these stylesheets: the page of the user docs on
+// themes, and the operator's test of the default Theme.
+export const themesPage = "project-docs/installation-guides/workshop-themes.md";
+export const operatorThemeTest = "installer/operator/internal/controller/platform/website_theme_test.go";
 
 // Refuses a directory given as a checkout which lacks one of the files the
 // theme tokens are read from, or of the `others` a command needs.

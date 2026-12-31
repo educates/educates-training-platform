@@ -194,8 +194,9 @@ with its pair, its mode, its ratio and the parts of the pages it is seen in:
 - Put those with one cause together, such as a terminal background set without
   the terminal's other colours, and offer to write the values which settle them
   all.
-- A contrast which can't be told can hide a value which isn't a colour, such as
-  a slip made while typing. Look at the value before you pass the warning on.
+- A contrast which can't be told comes with the reason. When that is a value
+  which isn't a colour, fix it as a mistake, though the check exits 0 for it.
+  For any other reason, look at the pair in the tuner with the user.
 
 To change a colour, go back to the tuner.
 

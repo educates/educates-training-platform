@@ -121,6 +121,68 @@ taken before building a theme on it.
 Note that the command exits 0 for a page it could not read too, so a script
 should look at `refusal` rather than the exit code.
 
+Adding a font
+-------------
+
+To have a theme serve a font itself, so that its pages ask no other host for it,
+you can run:
+
+```
+hack/theme-tuner/theme-tuner.ts font "Open Sans" <directory>
+```
+
+with the name of the font family and the directory that holds the files of the
+theme. This will print the licence of the font and each file it writes:
+
+```
+Open Sans is openly licensed, under the SIL Open Font License 1.1.
+Wrote theme/open-sans.woff2, weight 400 to 700
+Wrote theme/fonts.css
+Wrote theme/workshop-dashboard.css
+Wrote theme/workshop-instructions.css
+Wrote theme/training-portal.css
+```
+
+The `fonts.css` file holds the `@font-face` rules that load the font, and each
+of the three stylesheets imports it. The rest of each stylesheet stays as it is,
+and one that the theme leaves out is created. The font tokens are not set, so to
+use the font you need to name it in `--educates-font-sans` or
+`--educates-font-heading`.
+
+Only a family in the catalogue of Google Fonts can be added. This is because the
+catalogue files each family under its licence and holds only openly licensed
+ones. For any other family the command says so and exits 1. You can then pick
+the closest family the catalogue holds, or add the files yourself where their
+licence allows it.
+
+The files hold the latin characters of the font alone, in `woff2`. A variable
+font is one file, which covers the weights you ask for and those between them.
+Any other font has a file for each weight, and a weight the font lacks is left
+out.
+
+Running the command again for the same family changes nothing, and another
+family is added beside the first. If you ask for a weight the theme does not
+serve yet, it is added to those it does.
+
+Nothing is written when the font can't be added. Besides a family outside the
+catalogue, this is the case when a download fails, when the theme would hold
+more than the 1 MiB a secret can, or when the theme has a file of its own with
+the name of one to write.
+
+The options are:
+
+* `--weight <weight>` - A weight to download, from 1 to 1000. You can give it
+  more than once. By default, the weights are 400, 500, 600 and 700, which are
+  those the pages use.
+* `--json` - Print a JSON object in place of the text. Its `inCatalogue` is
+  false for a family outside the catalogue. Otherwise it has the `family` as the
+  catalogue spells it, the code of its `licence`, such as `OFL`, the `fonts`
+  added, each with its `file`, `weight` and `bytes`, and the name of every file
+  `written`.
+* `--catalogue <url>` and `--css2-api <url>` - The addresses of the two services
+  of Google Fonts that are read, the catalogue and the CSS2 API which serves the
+  files. The tests use them to stand in for both.
+
 Checking a theme
 ----------------
 
@@ -199,7 +261,9 @@ loopback address, and `make ci-workshop-gateway` runs them too.
 
 The web sites that `brand` is tested on are in `test/fixtures/sites/`, and are
 served from the loopback address. The companies and their fonts are made up.
-Never save a page of a real company there, since this repository is public.
+Never save a page of a real company there, since this repository is public. The
+tests of `font` run against a stand-in for Google Fonts, in
+`test/fake-google-fonts.ts`.
 
 Adding a command
 ----------------
@@ -210,9 +274,9 @@ one, name it in the table of `theme-tuner.ts`, with a summary for the usage.
 What the commands share is in `lib/`, and the tests of a command are in
 `test/<command>.test.ts`.
 
-The code that reads a brand is in `brand/`, so that another project can copy the
-directory whole. Nothing in it imports from outside the directory, or from an
-installed package.
+The code that reads a brand and downloads a font is in `brand/`, so that another
+project can copy the directory whole. Nothing in it imports from outside the
+directory, or from an installed package.
 
 A command is loaded only when it is asked for. Care should be taken that one
 which needs installed packages imports them itself, and not through `lib/`, so

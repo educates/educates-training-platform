@@ -5,7 +5,7 @@ import type { Mode } from "../../lib/color-modes.ts";
 import type { Page } from "../../lib/components.ts";
 import { isTerminalColor, isTerminalFontSize, terminalDefaults } from "../../lib/terminal-values.ts";
 import type { CatalogueToken, Place } from "../catalogue.ts";
-import { changeFor, darkFollowsLight, givenValue, leavesTriplet, offeredModes, valueProblem } from "../values.ts";
+import { changeFor, darkFollowsLight, givenValue, leavesTriplet, offeredModes, tokenValueProblem } from "../values.ts";
 import { hexOf, textOf, type Colors, type Resolved } from "./colors.ts";
 import { element, setChildren } from "./elements.ts";
 import { readMix } from "./mix.ts";
@@ -92,7 +92,7 @@ function valueEditor(state: State, colors: Colors, token: CatalogueToken, mode: 
 
   text.onchange = () => {
     const typed = text.value.trim();
-    if (typed === "" || valueProblem(typed) === undefined) return change(typed || undefined);
+    if (typed === "" || tokenValueProblem(typed, token.holds) === undefined) return change(typed || undefined);
     refused = { text: typed, kept: currentValue(state, token, mode).value };
     update();
   };
@@ -110,7 +110,7 @@ function valueEditor(state: State, colors: Colors, token: CatalogueToken, mode: 
     ({ color } = resolved);
     mix = isColor ? readMix(current.value) : undefined;
     if (refused?.kept !== current.value) refused = undefined;
-    const problem = refused && `Not taken, since ${valueProblem(refused.text)}.`;
+    const problem = refused && `Not taken, since ${tokenValueProblem(refused.text, token.holds)}.`;
     refusal.hidden = !problem;
     if (refusal.textContent !== (problem ?? "")) refusal.textContent = problem ?? "";
     text.ariaInvalid = String(refused !== undefined);

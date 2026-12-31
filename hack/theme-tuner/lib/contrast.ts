@@ -1,6 +1,7 @@
 // The contrast of a pair of the component map, from the values a page gives its
 // theme tokens. It uses nothing of Node's, so a page can load it too.
 
+import { colorProblem } from "./color-syntax.ts";
 import { contrastRatio, over, readColor, splitAtCommas, type Color } from "./colors.ts";
 import type { Pair } from "./components.ts";
 import { isTerminalColor, terminalDefaults } from "./terminal-values.ts";
@@ -58,9 +59,9 @@ function colorOf(token: string, properties: Properties): Color {
     : withoutReferences(`var(${token})`, properties);
   const color = readColor(value);
   if (!color) {
-    throw new UnknownColor(
-      value.trim() === "" ? `${token} is blank` : `${token} is ${value}, which isn't a colour the theme tuner can read`,
-    );
+    if (value.trim() === "") throw new UnknownColor(`${token} is blank`);
+    const isWritten = colorProblem(value) === undefined;
+    throw new UnknownColor(`${token} is ${value}, which isn't a colour${isWritten ? " the theme tuner can read" : ""}`);
   }
   return color;
 }

@@ -209,6 +209,25 @@ test("a colour which can't be resolved is said to be so, with the reason", async
   );
 });
 
+test("a value which isn't a colour is told from one the tool can't read", async (t) => {
+  const reasons: Record<string, string> = {
+    "#4985ff#9dbcff": "isn't a colour",
+    tomatoe: "isn't a colour",
+    "rgb(1 2)": "isn't a colour",
+    "lch(50% 20 250)": "isn't a colour the theme tuner can read",
+    "color-mix(in oklab, black, white)": "isn't a colour the theme tuner can read",
+    "rgb(calc(1 + 1) 2 3)": "isn't a colour the theme tuner can read",
+  };
+  await Promise.all(
+    Object.entries(reasons).map(async ([value, reason]) => {
+      const [warning] = await portalWarnings(t, `:root { --educates-color-accent: ${value}; }`, "on-accent", "accent");
+      assert.equal(warning?.rule, "unknown-contrast", value);
+      const said = `can't be told, since --educates-color-accent is ${value}, which ${reason} (`;
+      assert.ok(warning.message.includes(said), warning.message);
+    }),
+  );
+});
+
 test("a transparent colour is laid over what is under it", async (t) => {
   const warnings = await warningsIn(t, {
     "workshop-instructions.css": `:root {

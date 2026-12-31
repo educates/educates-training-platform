@@ -2,6 +2,7 @@
 // uses nothing of Node's, so that the tuner's page and its server agree on it.
 
 import { colorModesProperty, type Mode } from "../lib/color-modes.ts";
+import { colorProblem } from "../lib/color-syntax.ts";
 import type { Page } from "../lib/components.ts";
 import { tokenColor, type Properties } from "../lib/contrast.ts";
 import type { Catalogue, CatalogueToken, PageValue } from "./catalogue.ts";
@@ -163,6 +164,11 @@ export function valueProblem(value: string): string | undefined {
     else if (/^url\([^)]*$/i.test(piece)) return "it has a url() which isn't closed, or needs quotes";
   }
   return open.length > 0 ? `it has a ${open.at(-1)} which isn't closed` : undefined;
+}
+
+// Why a text can't be the value of a token, in the same way.
+export function tokenValueProblem(value: string, holds: CatalogueToken["holds"]): string | undefined {
+  return valueProblem(value) ?? (holds === "color" ? colorProblem(value) : undefined);
 }
 
 // The custom properties of a page's root element in a mode, with the changes.

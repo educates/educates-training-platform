@@ -61,6 +61,42 @@ test("a value which holds such characters in a string, or matched brackets, is t
   assert.ok((await diffOf(tuner, { tokens: { [accent]: { light: mix } } })).files[0].diff.includes(mix));
 });
 
+test("a colour token is only given a value which can be a colour", async (t) => {
+  const { directory, tuner } = await open(t);
+  const ask = (name: string, value: string) => askForDiff(tuner, { tokens: { [name]: { dark: value } } });
+  for (const value of [
+    "#4985ff#9dbcff", "#4985ff #9dbcff", "red, blue", "#12345", "#ggg", "4985ff", "blurple", "none", "14px", '"red"', "(red)",
+    "url(a.png)", "linear-gradient(red, blue)", "calc(1px + 2px)", "rgb(1 2)", "rgb(1, 2, 3%)", "rgb(1 2 3, 0.5)", "rgb()",
+    "hsl(120, 50, 40)", "hwb(120, 10%, 20%)", "lab(40deg 1 2)", "color(srgb 1 0)", "color(1 0 0)", "color(mine 1 0 0)",
+    "color-mix(in srgb red, blue)", "color-mix(in srgb, red 120%, blue)", "color-mix(in mine, red, blue)",
+    "color-mix(in srgb, red, blurple)", "light-dark(red)", "rgb(from blurple r g b)",
+  ]) {
+    for (const name of [accent, "--educates-terminal-red"]) {
+      const answer = await ask(name, value);
+      assert.equal(answer.status, 400, `${value}: ${answer.text}`);
+      assert.match(answer.text, new RegExp(`the value of ${name}, since it (isn't a colour|is more than one value)`));
+    }
+  }
+  assert.deepEqual(await filesIn(directory), files);
+
+  // Those the tool can't read itself are colours all the same.
+  for (const value of [
+    "#abc", "#ABCD", "#a0522d", "#a0522d80", "RebeccaPurple", "transparent", "currentColor", "CanvasText", "initial",
+    "rgb(1 2 3)", "rgb(1, 2, 3, 50%)", "rgba(1 2 3 / none)", "RGB(+1 -2.5 1e2)", "hsl(0.5turn 50% 40%)", "hsl(120, 50%, 40%)",
+    "hwb(120 10% 20%)", "lab(40% 56.6 39)", "lch(40 50 120deg)", "oklab(0.4 0.1 0.1 / 0.5)", "oklch(40% none 120)",
+    "color(display-p3 100% 0 0 / 0.5)", "color(xyz-d50 1 0 0)", "rgb(calc(1 + 2) max(1, 2) 3)", "light-dark(red, #fff)",
+    "color-mix(in srgb, red, blue)", "color-mix(in oklch longer hue, red 20%, 30% blue)", "contrast-color(red)",
+    "color-mix(in lab, color-mix(in srgb, red, blue) calc(10% + 2%), oklch(40% 0.1 120))", "rgb(from red r calc(g + 1) b / alpha)",
+    "color(from red srgb r g b)", "var(--mine)", "var(--mine, red)", "rgb(var(--bs-primary-rgb))", "env(mine, red)",
+    "color-mix(in srgb, var(--educates-color-accent) 20%, black)", "r\\65 d",
+  ]) {
+    const answer = await ask(accent, value);
+    assert.equal(answer.status, 200, `${value}: ${answer.text}`);
+  }
+  // A token which holds something else is given anything.
+  assert.equal((await ask("--educates-radius-card", "4px 8px")).status, 200);
+});
+
 test("a request to save which isn't of the form the page sends is refused", async (t) => {
   const { directory, tuner } = await open(t);
   for (const body of [

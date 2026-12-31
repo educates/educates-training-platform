@@ -11,7 +11,15 @@ import { readTokens, type Tokens } from "../../lib/tokens.ts";
 import { catalogueOf, type Catalogue } from "../catalogue.ts";
 import type { Sources } from "../previews.ts";
 import { Refused } from "../refused.ts";
-import { changedProperties, changeFor, darkFollowsLight, leavesTriplet, offeredModes, type Changes } from "../values.ts";
+import {
+  changedProperties,
+  changeFor,
+  darkFollowsLight,
+  leavesTriplet,
+  offeredModes,
+  tokenValueProblem,
+  type Changes,
+} from "../values.ts";
 import { notesOn } from "./notes.ts";
 import type { Edits } from "./saves.ts";
 import { ThemePage } from "./theme-page.ts";
@@ -29,7 +37,7 @@ interface Read {
 
 export async function themeEdits({ checkout, theme: directory }: Sources, changes: Changes): Promise<Edits> {
   const [theme, styles, tokens] = [await readTheme(directory), await readPageStyles(checkout), await readTokens(checkout)];
-  requireKnown(changes, tokens);
+  requireFitting(changes, tokens);
   const read = { theme, styles, tokens, catalogue: catalogueOf(directory, theme, styles, tokens) };
   const { edited, notes } = editedTheme(read, changes);
 
@@ -183,9 +191,16 @@ function ownValue({ pages }: Catalogue, page: Page, name: string, mode: Mode): s
   return [pages[page], ...Object.values(pages)].map(({ own }) => own[mode][name]).find((place) => place)?.value;
 }
 
-function requireKnown({ tokens: changed }: Changes, tokens: Tokens): void {
-  const unknown = Object.keys(changed).find((name) => !tokens.has(name));
-  if (unknown !== undefined) throw new Refused(`${unknown} isn't one of Educates' theme tokens, so undo its change.`);
+// Refuses what isn't a token, and a value which the token can't have.
+function requireFitting({ tokens: changed }: Changes, tokens: Tokens): void {
+  for (const [name, values] of Object.entries(changed)) {
+    const token = tokens.get(name);
+    if (!token) throw new Refused(`${name} isn't one of Educates' theme tokens, so undo its change.`);
+    for (const value of Object.values(values)) {
+      const problem = value === null ? undefined : tokenValueProblem(value, token.color ? "color" : "other");
+      if (problem) throw new Refused(`${value} can't be the value of ${name}, since ${problem}.`, 400);
+    }
+  }
 }
 
 // Refuses to put a stylesheet where the Theme has something else.

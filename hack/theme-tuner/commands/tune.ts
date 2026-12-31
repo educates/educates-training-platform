@@ -1,0 +1,47 @@
+// `tune <directory>`: opens the tuner on a Theme.
+
+import { once } from "node:events";
+import { exitCodes, parseCommandLine, UsageError } from "../lib/command.ts";
+import { requireThemeDirectory } from "../lib/theme.ts";
+import { startServer } from "../tuner/server.ts";
+
+const defaultPort = "8766";
+
+export const usage = `Usage: theme-tuner.ts tune [options] <directory>
+
+Opens the tuner on the Theme whose files are in <directory>. It serves a page
+on this machine alone, prints its address, and runs until it is interrupted.
+It writes no file.
+
+Options:
+  --port <port>       The port to serve the page on, or 0 for a free one. By
+                      default, ${defaultPort}. The web browser keeps the changes made in
+                      the tuner for each address, so another port starts afresh.
+
+Exit status: 0 once it is interrupted, 1 when it can't start, 2 when the
+command line is misused.
+`;
+
+export async function run(args: string[]): Promise<number> {
+  const { values, positionals } = parseCommandLine({
+    args,
+    allowPositionals: true,
+    options: { port: { type: "string", default: defaultPort } },
+  });
+  if (positionals.length !== 1) throw new UsageError("give the directory of one Theme");
+  const [directory] = positionals;
+  if (!/^\d{1,5}$/.test(values.port) || Number(values.port) > 65535) {
+    throw new UsageError("--port takes the number of a port, such as 8767, or 0 for a free one");
+  }
+  await requireThemeDirectory(directory);
+
+  const interrupted = Promise.race([once(process, "SIGINT"), once(process, "SIGTERM")]);
+  const server = await startServer(Number(values.port)).catch((error) => {
+    if (error.code !== "EADDRINUSE") throw error;
+    throw new Error(`port ${values.port} is in use, perhaps by another tuner: give another one with --port`);
+  });
+  process.stdout.write(`The tuner is open on ${directory}, at ${server.address}/\nPress Ctrl+C to stop it.\n`);
+  await interrupted;
+  await server.close();
+  return exitCodes.success;
+}

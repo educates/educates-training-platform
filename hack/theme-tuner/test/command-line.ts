@@ -8,7 +8,7 @@ import { dirname, join } from "node:path";
 import type { TestContext } from "node:test";
 import { fileURLToPath } from "node:url";
 
-const commandLine = fileURLToPath(new URL("../theme-tuner.ts", import.meta.url));
+export const commandLine = fileURLToPath(new URL("../theme-tuner.ts", import.meta.url));
 
 // The checkout holding the tool, whose stylesheets it reads the tokens from.
 export const checkout = fileURLToPath(new URL("../../..", import.meta.url));

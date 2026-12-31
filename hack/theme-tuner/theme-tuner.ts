@@ -23,6 +23,10 @@ const commands: Record<string, { summary: string; load: () => Promise<Command> }
     summary: "Add an openly licensed font to a Theme, which then serves it itself.",
     load: () => import("./commands/font.ts"),
   },
+  tune: {
+    summary: "Open a Theme in the tuner, to edit it on the pages of Educates.",
+    load: () => import("./commands/tune.ts"),
+  },
 };
 
 const nameWidth = Math.max(...Object.keys(commands).map((name) => name.length)) + 2;

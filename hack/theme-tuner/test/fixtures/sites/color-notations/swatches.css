@@ -1,0 +1,23 @@
+.btn-hex-3 { background: #09f; }
+.btn-hex-4 { background: #09FF; }
+.btn-hex-6 { background: #0099ff; }
+.btn-hex-8 { background: #0099ffff; }
+.btn-name { background: RebeccaPurple; }
+.btn-rgb-commas { background: rgb(46, 139, 87); }
+.btn-rgb-spaces { background: rgb(46 139 87 / 100%); }
+.btn-rgb-percentages { background: rgb(100% 0% 20%); }
+.btn-hsl-commas { background: hsl(120, 100%, 25.1%); }
+.btn-hsl-degrees { background: hsl(270deg 50% 40%); }
+.btn-hsl-gradians { background: hsl(200grad 100% 50%); }
+.btn-hsl-radians { background: hsl(3.14159265rad 100% 50%); }
+.btn-hsl-turns { background: hsl(0.5turn 100% 50%); }
+.btn-hwb { background: hwb(0 20% 40%); }
+.btn-oklab { background: oklab(51.975% -0.1403 0.10768); }
+.btn-oklch { background: oklch(51.975% 0.17686 142.495); }
+
+.btn-see-through-hex { background: #0099ff80; }
+.btn-see-through-rgb { background: rgba(46, 139, 87, 0.5); }
+.btn-see-through-hsl { background: hsl(120 100% 25% / 50%); }
+.btn-transparent { background: transparent; }
+.btn-current { border-color: currentColor; }
+.btn-image { background: url("red.png") no-repeat; }

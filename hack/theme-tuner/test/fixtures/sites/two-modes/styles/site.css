@@ -1,0 +1,37 @@
+:root {
+  --brand: #1d4ed8;
+}
+
+[data-theme="dark"] {
+  --brand: #030303;
+}
+
+.dark a {
+  color: #040404;
+}
+
+a {
+  color: var(--link-color, var(--brand));
+}
+
+@media print {
+  a {
+    color: #050505;
+  }
+}
+
+@media screen and (min-width: 40rem) {
+  body {
+    background: white;
+
+    & > header {
+      background: #f1f5f9;
+    }
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  a {
+    color: #060606;
+  }
+}

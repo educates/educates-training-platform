@@ -1,5 +1,6 @@
 // What the check goes through, in this order.
 
+import { editing } from "./steps/editing.ts";
 import { pages } from "./steps/pages.ts";
 import type { TunerPage } from "./tuner-page.ts";
 
@@ -20,4 +21,4 @@ export interface Given {
   mistake(text: string): void;
 }
 
-export const steps: Step[] = [...pages];
+export const steps: Step[] = [...pages, ...editing];

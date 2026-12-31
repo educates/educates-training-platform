@@ -81,6 +81,14 @@ for (const { color, text, reads } of [
   });
 }
 
+// The backgrounds of Educates' pages and of its warnings and dangers, in each
+// mode. A note's is the page's with a fifth of the accent in it.
+const backgrounds = {
+  light: { page: "#ffffff", panel: "#f8f9fa", warning: "#fffae5", danger: "#fde3e3" },
+  dark: { page: "#0d1117", panel: "#1c1c1c", warning: "#2a2111", danger: "#2c1416" },
+};
+const modes = ["light", "dark"] as const;
+
 // The accents are those another implementation of OKLCH gives.
 for (const { color, accent, text } of [
   { color: "#777777", accent: "#767676", text: "#ffffff" },
@@ -103,4 +111,81 @@ test("a brand colour which has to move keeps its hue", async (t) => {
   assert.ok(Math.abs(used.hue - given.hue) < 1, `${used.hue} against ${given.hue}`);
   assert.ok(used.lightness > given.lightness);
   assert.ok(used.chroma <= given.chroma);
+});
+
+test("in dark mode a brand colour is kept where it stands out from the pages", async (t) => {
+  const { dark } = await draftedValues(t, "--brand-color", "#0f766e");
+  assert.equal(dark["--educates-color-accent"], "#0f766e");
+  assert.equal(dark["--educates-color-on-accent"], "#ffffff");
+});
+
+test("in dark mode a dark brand colour lightens until it stands out from the pages at 3:1", async (t) => {
+  const { light, dark } = await draftedValues(t, "--brand-color", "#1a1f36");
+  assert.equal(light["--educates-color-accent"], "#1a1f36");
+  assert.equal(dark["--educates-color-accent"], "#5f6681");
+  assert.equal(dark["--educates-color-on-accent"], "#ffffff");
+  for (const background of [backgrounds.dark.page, backgrounds.dark.panel]) {
+    assert.ok(contrast("#5f6681", background) >= 3);
+  }
+  assert.ok(contrast("#5f6681", backgrounds.dark.panel) < 3.1);
+});
+
+test("in dark mode a brand colour no text reads well on lightens, and takes dark text", async (t) => {
+  const { dark } = await draftedValues(t, "--brand-color", "#777777");
+  assert.equal(dark["--educates-color-accent"], "#848484");
+  assert.equal(dark["--educates-color-on-accent"], ink);
+});
+
+for (const { color, light, dark } of [
+  { color: "#1a1f36", light: "#1a1f36", dark: "#8088a4" },
+  { color: "#7a7f87", light: "#636870", dark: "#888f97" },
+  { color: "#ffffff", light: "#696969", dark: "#ffffff" },
+]) {
+  test(`links in a brand colour of ${color} are ${light} in light mode and ${dark} in dark mode`, async (t) => {
+    const values = await draftedValues(t, "--brand-color", color);
+    assert.equal(values.light["--educates-color-accent-strong"], light);
+    assert.equal(values.dark["--educates-color-accent-strong"], dark);
+  });
+}
+
+// `share` of a colour mixed into another in sRGB, as "#rrggbb".
+function mixed(color: string, share: number, into: string): string {
+  const channel = (start: number) => {
+    const [top, under] = [color, into].map((hex) => parseInt(hex.slice(start, start + 2), 16));
+    return Math.round(top * share + under * (1 - share)).toString(16).padStart(2, "0");
+  };
+  return `#${channel(1)}${channel(3)}${channel(5)}`;
+}
+
+// Light, dark, bright and neutral.
+const brandColors = [
+  "#0f766e", "#1a1f36", "#6b46c1", "#a0522d", "#f97316", "#facc15", "#ffff00", "#00ffff", "#00ff00", "#ff0000",
+  "#ff00ff", "#0000ff", "#e11d48", "#fce7f3", "#ffffff", "#c0c0c0", "#808080", "#777777", "#333333", "#000000",
+];
+
+for (const color of brandColors) {
+  test(`the text of a Theme drafted from ${color} reads well in both modes`, async (t) => {
+    const values = await draftedValues(t, "--brand-color", color);
+    for (const mode of modes) {
+      const accent = values[mode]["--educates-color-accent"];
+      const links = values[mode]["--educates-color-accent-strong"];
+      assert.ok(contrast(values[mode]["--educates-color-on-accent"], accent) >= 4.5, `text on ${accent}, ${mode}`);
+      const { page, panel, warning, danger } = backgrounds[mode];
+      for (const background of [page, panel, warning, danger, mixed(accent, 0.2, page)]) {
+        // The mix is rounded to a whole number for each channel here.
+        assert.ok(contrast(links, background) >= 4.48, `${links} on ${background}, ${mode}`);
+      }
+    }
+    for (const background of [backgrounds.dark.page, backgrounds.dark.panel]) {
+      assert.ok(contrast(values.dark["--educates-color-accent"], background) >= 3, `the accent on ${background}`);
+    }
+  });
+}
+
+test("the accent and the strong accent have their Bootstrap triplets beside them, in both modes", async (t) => {
+  const { light, dark } = await draftedValues(t, "--brand-color", "#1a1f36");
+  assert.equal(light["--bs-primary-rgb"], "26, 31, 54");
+  assert.equal(light["--bs-link-color-rgb"], "26, 31, 54");
+  assert.equal(dark["--bs-primary-rgb"], "95, 102, 129");
+  assert.equal(dark["--bs-link-color-rgb"], "128, 136, 164");
 });

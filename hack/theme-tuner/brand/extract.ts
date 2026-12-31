@@ -6,9 +6,11 @@
 // host it lists as skipped, unread.
 
 import { colorsOf, type Color } from "./color-candidates.ts";
+import { fontsOf, type Font } from "./font-candidates.ts";
 import { parseHtml } from "./html.ts";
 import { readManifest } from "./manifest.ts";
 import { baseUrl } from "./page.ts";
+import { radiiOf, type Radius } from "./radius-candidates.ts";
 import { Reach } from "./reach.ts";
 import { stylesOf } from "./styles.ts";
 import { readStylesheets, type SheetReport } from "./stylesheets.ts";
@@ -20,6 +22,8 @@ export interface Brand {
   page: { url: string; status: number };
   refusal: null;
   colors: Color[];
+  fonts: Font[];
+  radii: Radius[];
   // What became of each stylesheet the page links or a stylesheet imports.
   stylesheets: SheetReport[];
 }
@@ -43,6 +47,8 @@ export async function extractBrand(address: string, hosts: string[]): Promise<Br
     page: { url: page.url, status: page.status },
     refusal: null,
     colors: colorsOf(document, manifest, styles),
+    fonts: fontsOf(sheets, reports, styles),
+    radii: radiiOf(styles),
     stylesheets: reports,
   };
 }

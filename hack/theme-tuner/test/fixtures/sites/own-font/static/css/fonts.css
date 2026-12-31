@@ -1,0 +1,17 @@
+@font-face {
+  font-family: "Brackwell";
+  src:
+    url(../fonts/Brackwell-Regular.woff2) format("woff2"),
+    url(../fonts/Brackwell-Regular.woff) format("woff");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Brackwell";
+  src: url("../fonts/Brackwell-Semibold.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}

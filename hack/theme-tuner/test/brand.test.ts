@@ -18,12 +18,30 @@ interface Color {
   found: Location[];
 }
 
+interface Font {
+  use: string;
+  family: string;
+  stack: string[];
+  count: number;
+  found: Location[];
+  sources: { kind: string; url: string; declaredIn?: string; weight?: string; style?: string }[];
+}
+
+interface Radius {
+  use: string;
+  value: string;
+  count: number;
+  found: Location[];
+}
+
 // What `brand` prints.
 interface Brand {
   url: string;
   page: { url: string; status?: number; textLength?: number };
   refusal: { kind: string; reason: string } | null;
   colors: Color[];
+  fonts: Font[];
+  radii: Radius[];
 }
 
 // Runs `brand` on `args`, and returns what it prints, once its exit code is
@@ -127,4 +145,104 @@ test("a colour is read in any of the ways CSS writes one, and left out when it i
     ".btn-rgb-percentages": "#ff0033",
     ".btn-rgb-spaces": "#2e8b57",
   });
+});
+
+test("the fonts of the text and the headings are listed, with no source when the site loads none", async (t) => {
+  const site = await serveSite(t, "corporate");
+  const { fonts } = await brandOf(`${site.origin}/`);
+  const css = `${site.origin}/css/main.css`;
+  assert.deepEqual(fonts, [
+    {
+      use: "text",
+      family: "Helvetica Neue",
+      stack: ["Helvetica Neue", "Arial", "sans-serif"],
+      count: 1,
+      found: [{ url: css, where: "body", property: "font-family", via: "--font-body" }],
+      sources: [],
+    },
+    {
+      use: "headings",
+      family: "Georgia",
+      stack: ["Georgia", "Times New Roman", "serif"],
+      count: 3,
+      found: ["h1", "h2", "h3"].map((where) => ({ url: css, where, property: "font-family" })),
+      sources: [],
+    },
+  ]);
+});
+
+test("a font from a font service is known by the address of the service's stylesheet, which isn't read", async (t) => {
+  const site = await serveSite(t, "open-font");
+  const { fonts } = await brandOf(`${site.origin}/`);
+  const css = `${site.origin}/assets/inkpellow.css`;
+  const service = {
+    kind: "stylesheet",
+    url: "https://fonts.example/css2?family=Inter:wght@400;600;700&family=Merriweather:ital,wght@0,700;1,700&display=swap",
+  };
+  assert.deepEqual(fonts, [
+    {
+      use: "text",
+      family: "Inter",
+      stack: ["Inter", "system-ui", "sans-serif"],
+      count: 1,
+      found: [{ url: css, where: "body", property: "font", via: "--ink-font" }],
+      sources: [service],
+    },
+    {
+      use: "headings",
+      family: "Merriweather",
+      stack: ["Merriweather", "Georgia", "serif"],
+      count: 2,
+      found: ["h1", "h2"].map((where) => ({ url: css, where, property: "font-family" })),
+      sources: [service],
+    },
+  ]);
+});
+
+test("a font the site serves itself comes with the files its @font-face rules load, which aren't read", async (t) => {
+  const site = await serveSite(t, "own-font");
+  const { fonts } = await brandOf(`${site.origin}/`);
+  const css = `${site.origin}/static/css`;
+  const file = (name: string, weight: string) => ({
+    kind: "font-face",
+    url: `${site.origin}/static/fonts/${name}`,
+    declaredIn: `${css}/fonts.css`,
+    weight,
+    style: "normal",
+  });
+  const [text, headings, ...others] = fonts;
+  assert.deepEqual(text, {
+    use: "text",
+    family: "Brackwell",
+    stack: ["Brackwell", "Helvetica Neue", "Arial", "sans-serif"],
+    count: 1,
+    found: [{ url: `${css}/dapplewick.min.css`, where: "body", property: "font-family" }],
+    sources: [
+      file("Brackwell-Regular.woff2", "400"),
+      file("Brackwell-Regular.woff", "400"),
+      file("Brackwell-Semibold.woff2", "600"),
+    ],
+  });
+  // The headings' font comes from a host which wasn't given.
+  assert.equal(headings.family, "osmantine-display");
+  assert.equal(headings.count, 3);
+  assert.deepEqual(headings.sources, []);
+  assert.deepEqual(others, []);
+  assert.deepEqual(site.requests, ["/", "/static/css/dapplewick.min.css", "/static/css/fonts.css"].map((path) => site.origin + path));
+});
+
+test("the corner radii of buttons and cards are listed, each of them one length", async (t) => {
+  const site = await serveSite(t, "corporate");
+  const { radii } = await brandOf(`${site.origin}/`);
+  const css = `${site.origin}/css/main.css`;
+  // The header of a card is a part of one, and rounds two corners alone.
+  assert.deepEqual(radii, [
+    {
+      use: "buttons",
+      value: "6px",
+      count: 1,
+      found: [{ url: css, where: ".btn", property: "border-radius", via: "--radius" }],
+    },
+    { use: "cards", value: "12px", count: 1, found: [{ url: css, where: ".card", property: "border-radius" }] },
+  ]);
 });

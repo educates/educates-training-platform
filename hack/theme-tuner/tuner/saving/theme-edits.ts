@@ -81,7 +81,9 @@ function editedTheme(read: Read, changes: Changes, writtenOut = new Set<string>(
     for (const goal of goals) {
       for (const mode of reach(goal, catalogue, page, themePage)) found.add(placeOf(page, goal.name, mode));
     }
-    if (offeredModes(catalogue, changes, page).length === 2) giveDarkValues(catalogue, changes, page, themePage, goals);
+    if (offeredModes(catalogue, changes, page).length === 2) {
+      for (const name of giveDarkValues(catalogue, changes, page, themePage, goals)) found.add(placeOf(page, name, "dark"));
+    }
   }
   if (found.size > writtenOut.size) return editedTheme(read, changes, found);
   const notes = pages.flatMap(({ page, themePage, goals }) => {
@@ -113,6 +115,13 @@ interface Goal {
 
 function goalsFor(catalogue: Catalogue, changes: Changes, page: Page, themePage: ThemePage): Goal[] {
   const changed = inEachMode((mode) => changedProperties(catalogue, changes, page, mode));
+  const offersDark = offeredModes(catalogue, changes, page).includes("dark");
+  // One value can't be for both modes where the page is to have two, as for a
+  // reference to a token which has two.
+  const goalFor = (goal: Goal): Goal => {
+    const [light, dark] = modes.map((mode) => writtenFor(goal, catalogue, page, mode));
+    return { ...goal, darkFollows: goal.darkFollows && (light === dark || !offersDark) };
+  };
   return catalogue.tokens.flatMap((token): Goal[] => {
     const to = inEachMode((mode) => changeFor(catalogue, changes, token, page, mode));
     if (to.light === undefined && to.dark === undefined) return [];
@@ -121,9 +130,9 @@ function goalsFor(catalogue: Catalogue, changes: Changes, page: Page, themePage:
       changes.tokens[name]?.dark === undefined && to.dark !== undefined && darkFollowsLight(catalogue, changes, token, page);
     const nowOf = (name: string) => inEachMode((mode) => themePage.value(name, mode));
     const goal = { name, to, now: nowOf(name), darkFollows };
-    if (!triplet) return [goal];
+    if (!triplet) return [goalFor(goal)];
     const toTriplet = inEachMode((mode) => (typeof to[mode] === "string" ? changed[mode][triplet] : to[mode]));
-    return [goal, { name: triplet, to: toTriplet, now: nowOf(triplet), darkFollows, after: name }];
+    return [goalFor(goal), goalFor({ name: triplet, to: toTriplet, now: nowOf(triplet), darkFollows, after: name })];
   });
 }
 
@@ -132,6 +141,12 @@ function wantedBy({ name, to, now }: Goal, catalogue: Catalogue, page: Page, mod
   const { [mode]: value } = to;
   if (value === undefined) return now[mode];
   return value ?? catalogue.pages[page].own[mode][name]?.value;
+}
+
+// The same as it is written into a stylesheet. Educates' own value can then be
+// that of another page.
+function writtenFor(goal: Goal, catalogue: Catalogue, page: Page, mode: Mode): string | undefined {
+  return goal.to[mode] === null ? ownValue(catalogue, page, goal.name, mode) : wantedBy(goal, catalogue, page, mode);
 }
 
 // Gives a page what it is to have for a property. It returns the modes in which
@@ -146,8 +161,7 @@ function reach(goal: Goal, catalogue: Catalogue, page: Page, themePage: ThemePag
     // which isn't to be changed, or is to be Educates' own, another value than
     // that. It is then written out.
     if (typeof to[mode] !== "string" && themePage.value(name, mode) === wanted) continue;
-    const written = to[mode] === null ? ownValue(catalogue, page, name, mode) : wanted;
-    themePage.set(name, mode, written ?? "initial", after);
+    themePage.set(name, mode, writtenFor(goal, catalogue, page, mode) ?? "initial", after);
     if (to[mode] === null) writtenOut.push(mode);
   }
   return writtenOut;
@@ -168,16 +182,27 @@ function leftTriplets(catalogue: Catalogue, changes: Changes, page: Page, offere
 }
 
 // Gives a dark value to each colour that is saved and has a light one alone, or
-// to every such colour when the modes change. The check asks for it, even where
-// it changes nothing or the page doesn't read the token.
-function giveDarkValues(catalogue: Catalogue, changes: Changes, page: Page, themePage: ThemePage, goals: Goal[]): void {
-  for (const { name } of catalogue.tokens.filter(({ holds }) => holds === "color")) {
+// to every such colour when the modes change, and returns their names. The check
+// asks for it, even where it changes nothing or the page doesn't read the token.
+function giveDarkValues(
+  catalogue: Catalogue,
+  changes: Changes,
+  page: Page,
+  themePage: ThemePage,
+  goals: Goal[],
+): string[] {
+  const names: string[] = [];
+  for (const { name, pages } of catalogue.tokens.filter(({ holds }) => holds === "color")) {
     const isReached = goals.some((goal) => goal.name === name);
     const given = themePage.given(name).map(({ rule }) => modeOf(rule));
     if (!(isReached || changes.modes) || !given.includes("light") || given.includes("dark")) continue;
-    const value = isReached ? themePage.value(name, "dark") : ownValue(catalogue, page, name, "dark");
+    // One which isn't saved keeps what the page has for it.
+    const kept = pages.includes(page) ? catalogue.pages[page].values.dark[name]?.value : undefined;
+    const value = isReached ? themePage.value(name, "dark") : (kept ?? ownValue(catalogue, page, name, "dark"));
     themePage.set(name, "dark", value ?? "initial");
+    names.push(name);
   }
+  return names;
 }
 
 // Educates' own value of a property on a page, or that of the page which reads

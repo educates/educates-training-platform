@@ -197,6 +197,62 @@ test("a triplet with other spaces keeps them, and a font which differs in its sp
   assert.equal(after[portal], theme("#a0522d", '"One,Two"')[portal]);
 });
 
+test("a Theme for dark mode alone has Educates' own dark value for an imported token which is put back", async (t) => {
+  const files = {
+    [dashboard]: '@import url("tokens.css");\n:root {\n  --educates-color-modes: dark;\n}\n',
+    "tokens.css": ":root { --educates-color-surface: teal; }\n",
+  };
+  const { after } = await save(t, files, { tokens: { "--educates-color-surface": { light: null } } });
+  assert.equal(
+    after[dashboard],
+    '@import url("tokens.css");\n:root {\n  --educates-color-modes: dark;\n  --educates-color-surface: #f8f9fa;\n}\n\n[data-bs-theme="dark"] {\n  --educates-color-surface: #1c1c1c;\n}\n',
+  );
+});
+
+test("so it does in a stylesheet whose page has no value of its own for the token", async (t) => {
+  const imported = '@import url("tokens.css");\n';
+  const files = {
+    [dashboard]: `${imported}${sheet(["--educates-color-modes: dark"])}`,
+    "tokens.css": ":root { --educates-code-background: teal; }\n",
+  };
+  const { after } = await save(t, files, { tokens: { "--educates-code-background": { light: null } } });
+  const mix = (tint: string) => `--educates-code-background: color-mix(in srgb, var(--educates-color-background), ${tint})`;
+  assert.equal(after[dashboard], `${imported}${sheet(["--educates-color-modes: dark", mix("yellow 12%")], [mix("#d29922 14%")])}`);
+});
+
+test("the triplet of an accent which refers to another token has the colour of each mode", async (t) => {
+  const accent = "--educates-color-accent: var(--educates-color-ink)";
+  const changes = { tokens: { "--educates-color-accent": { light: "var(--educates-color-ink)" } } };
+  const ink = ["--educates-color-ink: #010203"];
+  const dark = await save(t, everywhere(sheet(["--educates-color-modes: dark", ...ink], ["--educates-color-ink: #a0b0c0"])), changes);
+  assert.equal(
+    dark.after[portal],
+    sheet(["--educates-color-modes: dark", ...ink, accent, "--bs-primary-rgb: 1, 2, 3"], ["--educates-color-ink: #a0b0c0", "--bs-primary-rgb: 160, 176, 192"]),
+  );
+  // A mode which the Theme doesn't offer is given nothing.
+  const light = await save(t, everywhere(sheet(["--educates-color-modes: light", ...ink])), changes);
+  assert.equal(light.after[portal], sheet(["--educates-color-modes: light", ...ink, accent, "--bs-primary-rgb: 1, 2, 3"]));
+});
+
+test("a Theme which goes to both modes keeps what a rule that is left alone gives dark mode", async (t) => {
+  const theme = (modes: string) =>
+    `html:root {\n  --educates-color-surface: navy;\n}\n\n:root {\n  --educates-color-modes: ${modes};\n  --educates-color-surface: #eee;\n}\n`;
+  const { after } = await save(t, everywhere(theme("light")), { modes: ["light", "dark"] });
+  // The rule for dark mode has to have a value, and would win over html:root.
+  const dark = '[data-bs-theme="dark"] {\n  --educates-color-surface: navy;\n}\n';
+  assert.equal(after[portal], `${theme("light dark")}\n${dark}`);
+});
+
+test("an accent which has to be written out as Educates' own stays where it is", async (t) => {
+  const own = "--educates-color-accent: rgb(var(--bs-primary-rgb))";
+  const files = {
+    [dashboard]: `@import url("tokens.css");\n${sheet([both, own, "--mine: 1px"], [own, "--mine: 2px"])}`,
+    "tokens.css": ":root { --educates-color-accent: teal; }\n",
+  };
+  const { after } = await save(t, files, { tokens: { "--educates-color-accent": { light: null, dark: null } } });
+  assert.deepEqual(after, files);
+});
+
 test("a token which only a light value is put back for keeps its dark one", async (t) => {
   const files = everywhere(sheet([both, "--educates-color-background: #fdf6e3"], ["--educates-color-background: #002b36"]));
   const { after } = await save(t, files, { tokens: { "--educates-color-background": { light: null } } });

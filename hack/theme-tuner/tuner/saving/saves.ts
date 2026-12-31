@@ -10,7 +10,8 @@ import { unifiedDiff } from "./unified-diff.ts";
 // What saving changes would do. Which files that is about is for the mode the
 // tuner is open in to say.
 export interface Edits {
-  // The directory which the names below are in.
+  // The directory which the names below are in, with no symbolic link in its
+  // path.
   directory: string;
   // The content of each file the edits were worked out from, by its name.
   read: Map<string, Buffer>;

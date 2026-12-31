@@ -153,6 +153,30 @@ test("a stylesheet which became a symbolic link since the diff isn't written thr
   assert.equal(await readFile(join(directory, dashboard), "utf8"), sheet);
 });
 
+test("a Theme's directory which became a symbolic link since the diff isn't written through", async (t) => {
+  // What it leads to can hold the same stylesheets, or none where none are read.
+  for (const contents of [files, {}]) {
+    const { directory: around, tuner } = await openWithin(t, contents);
+    const diff = await diffOf(tuner, changes);
+    await rename(join(around, "theme"), join(around, "moved"));
+    await symlink(join(around, "copy"), join(around, "theme"));
+    const answer = await confirm(tuner, diff);
+    assert.equal(answer.status, 409, answer.text);
+    assert.match(answer.text, /directory.*Nothing was written/);
+    for (const name of ["copy", "moved"]) assert.deepEqual(await filesIn(join(around, name)), contents, name);
+  }
+});
+
+// Opens a Theme which is in a directory with a copy of it.
+async function openWithin(t: TestContext, contents: Record<string, string>) {
+  const directory = await temporaryDirectory(t, {});
+  for (const name of ["theme", "copy"]) {
+    await mkdir(join(directory, name));
+    for (const [file, css] of Object.entries(contents)) await writeFile(join(directory, name, file), css);
+  }
+  return { directory, tuner: await openTuner(t, join(directory, "theme")) };
+}
+
 test("a directory in the place of a stylesheet is named", async (t) => {
   const { [portal]: _, ...rest } = files;
   const { directory, tuner } = await open(t, rest);

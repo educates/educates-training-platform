@@ -2,7 +2,7 @@
 
 import { randomUUID } from "node:crypto";
 import { constants } from "node:fs";
-import { access, lstat, open, readFile, rename, rm } from "node:fs/promises";
+import { access, lstat, open, readFile, realpath, rename, rm } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { Refused } from "../refused.ts";
 import type { Edits } from "./saves.ts";
@@ -10,7 +10,8 @@ import type { Edits } from "./saves.ts";
 // Writes the new content of each file, once every file is found to be as it was
 // when the edits were worked out. A file is replaced in one step, by a new one
 // which was written beside it, so that nobody reads half of it, and a symbolic
-// link is never followed. When something is in the way nothing is written.
+// link is never followed: `directory` is given without any in its path. When
+// something is in the way nothing is written.
 export async function replaceFiles({ directory, read, written }: Edits): Promise<void> {
   const staged: { name: string; path: string; beside: string }[] = [];
   const done: string[] = [];
@@ -39,6 +40,10 @@ export async function replaceFiles({ directory, read, written }: Edits): Promise
 async function requireUnchanged(directory: string, read: Edits["read"], written: Edits["written"]): Promise<void> {
   for (const name of new Set([...read.keys(), ...written.keys()])) {
     const path = join(directory, name);
+    // A directory above the file which became a symbolic link leads elsewhere.
+    if ((await realpath(dirname(path)).catch(() => undefined)) !== dirname(path)) {
+      throw new Refused(`${dirname(path)} isn't the directory it was when the diff was made. Nothing was written.`);
+    }
     const found = await lstat(path).catch(() => undefined);
     const before = read.get(name);
     const isSame = before ? found?.isFile() && before.equals(await readFile(path)) : found === undefined;

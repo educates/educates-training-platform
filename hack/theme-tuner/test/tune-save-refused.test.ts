@@ -1,0 +1,135 @@
+import assert from "node:assert/strict";
+import { test, type TestContext } from "node:test";
+import { temporaryDirectory } from "./command-line.ts";
+import { askForDiff, confirm, diffOf, filesIn, post } from "./saving.ts";
+import { openTuner } from "./tuner.ts";
+
+const accent = "--educates-color-accent";
+const files = {
+  "workshop-dashboard.css": `:root {\n  ${accent}: #a0522d;\n}\n`,
+  "workshop-instructions.css": `:root {\n  ${accent}: #a0522d;\n}\n`,
+  "training-portal.css": `:root {\n  ${accent}: #a0522d;\n}\n`,
+};
+const changes = { tokens: { [accent]: { light: "#2f4f4f" } } };
+
+async function open(t: TestContext) {
+  const directory = await temporaryDirectory(t, files);
+  return { directory, tuner: await openTuner(t, directory) };
+}
+
+for (const [what, value] of [
+  ["a semicolon", "#0a7a5a;"],
+  ["a declaration after it", "red; --educates-color-header: red"],
+  ["the end of its rule", "red } .card { color: red"],
+  ["a brace alone", "}"],
+  ["a block", "{ color: red }"],
+  ["a comment", "red /* mine */"],
+  ["a comment without its end", "red /*"],
+  ["a string without its end", '"Open Sans'],
+  ["a string whose end is escaped", '"Open Sans\\"'],
+  ["a bracket without its end", "rgb(1, 2, 3"],
+  ["an address without its end", "url(a.png"],
+  ["a bracket which closes none", "rgb(1, 2, 3))"],
+  ["brackets which cross", "rgb([1, 2, 3)]"],
+  ["a new line", "red\nblue"],
+  ["a carriage return", "red\rblue"],
+  ["an escape of what follows it", "red\\"],
+  ["!important", "red !important"],
+  ["nothing", ""],
+  ["white space alone", "  "],
+  ["a null character", "red\0"],
+  ["half a character", "\ud83d"],
+]) {
+  test(`a value with ${what} is refused before there is a diff`, async (t) => {
+    const { directory, tuner } = await open(t);
+    for (const mode of ["light", "dark"]) {
+      const answer = await askForDiff(tuner, { tokens: { [accent]: { [mode]: value } } });
+      assert.equal(answer.status, 400, answer.text);
+      assert.ok(answer.text.includes(accent), answer.text);
+    }
+    assert.deepEqual(await filesIn(directory), files);
+  });
+}
+
+test("a value which holds such characters in a string, or matched brackets, is taken", async (t) => {
+  const { tuner } = await open(t);
+  for (const value of ['"A; } /* font */", sans-serif', "'It\\'s', serif", "Ünica, serif"]) {
+    const { files } = await diffOf(tuner, { tokens: { "--educates-font-sans": { light: value } } });
+    assert.ok(files[0].diff.includes(`+  --educates-font-sans: ${value};`), files[0].diff);
+  }
+  const mix = "color-mix(in srgb, var(--educates-color-header) 20%, rgb(0 0 0 / 0.5))";
+  assert.ok((await diffOf(tuner, { tokens: { [accent]: { light: mix } } })).files[0].diff.includes(mix));
+});
+
+test("a request to save which isn't of the form the page sends is refused", async (t) => {
+  const { directory, tuner } = await open(t);
+  for (const body of [
+    null,
+    [],
+    "changes",
+    {},
+    { tokens: [] },
+    { tokens: { [accent]: "red" } },
+    { tokens: { [accent]: { light: 1 } } },
+    { tokens: { [accent]: { print: "red" } } },
+    { tokens: {}, modes: "light" },
+    { tokens: {}, modes: [] },
+    { tokens: {}, modes: ["light", "sepia"] },
+    { tokens: {}, modes: ["light", "light"] },
+    { tokens: {}, file: "../workshop-dashboard.css" },
+  ]) {
+    const answer = await post(tuner, "/api/diff", body);
+    assert.equal(answer.status, 400, JSON.stringify(body));
+  }
+  for (const body of [null, {}, { id: 1 }, { id: ["1"] }]) {
+    assert.equal((await post(tuner, "/api/save", body)).status, 400, JSON.stringify(body));
+  }
+  const headers = { "content-type": "application/json" };
+  assert.equal((await tuner.ask("/api/diff", { method: "POST", headers, body: "{" })).status, 400);
+  assert.equal((await tuner.ask("/api/diff", { method: "POST", headers })).status, 400);
+  const tooLong = JSON.stringify({ tokens: { [accent]: { light: " ".repeat(2 ** 21) } } });
+  assert.equal((await tuner.ask("/api/diff", { method: "POST", headers, body: tooLong })).status, 413);
+  assert.deepEqual(await filesIn(directory), files);
+});
+
+test("a property which isn't a theme token is named, and not saved", async (t) => {
+  const { tuner } = await open(t);
+  for (const name of ["--educates-color-acent", "--bs-primary-rgb", "--educates-color-modes", "__proto__"]) {
+    const body = `{"tokens": {${JSON.stringify(name)}: {"light": "red"}}}`;
+    const headers = { "content-type": "application/json" };
+    const answer = await tuner.ask("/api/diff", { method: "POST", headers, body });
+    assert.equal(answer.status, 409, answer.text);
+    assert.ok(answer.text.includes(name), answer.text);
+  }
+});
+
+test("nothing but the tuner's own page can have it save", async (t) => {
+  const { directory, tuner } = await open(t);
+  const { id } = await diffOf(tuner, changes);
+  const json = { "content-type": "application/json" };
+  const { port } = new URL(tuner.address);
+  for (const headers of [
+    { ...json, origin: "https://www.example.com" },
+    { ...json, origin: "null" },
+    { ...json, host: `tuner.example.com:${port}` },
+    { ...json, "sec-fetch-site": "cross-site", "sec-fetch-mode": "cors", "sec-fetch-dest": "empty" },
+  ]) {
+    for (const [path, body] of [["/api/diff", { tokens: {} }], ["/api/save", { id }]] as const) {
+      const answer = await tuner.ask(path, { method: "POST", headers, body: JSON.stringify(body) });
+      assert.equal(answer.status, 403, JSON.stringify(headers));
+    }
+  }
+  // A form of another web site can send these, and no JSON.
+  for (const type of ["text/plain", "application/x-www-form-urlencoded", undefined]) {
+    const headers: Record<string, string> = {
+      ...(type && { "content-type": type }),
+      "sec-fetch-site": "cross-site",
+      "sec-fetch-mode": "navigate",
+      "sec-fetch-dest": "document",
+    };
+    const answer = await tuner.ask("/api/save", { method: "POST", headers, body: JSON.stringify({ id }) });
+    assert.equal(answer.status, 415, type);
+  }
+  assert.deepEqual(await filesIn(directory), files);
+  assert.equal((await confirm(tuner, { id, files: [], notes: [] })).status, 200);
+});

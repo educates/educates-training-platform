@@ -13,6 +13,10 @@ import { contentTypeOf, readFileBelow, readThemeFile } from "./files.ts";
 import { frameScript, previewedPage } from "./previewed-page.ts";
 import type { Preview, Sources } from "./previews.ts";
 import { refusalOf } from "./refusals.ts";
+import { Refused } from "./refused.ts";
+import { changesIn, idIn, readBody } from "./saving/request.ts";
+import { Saves } from "./saving/saves.ts";
+import { themeEdits } from "./saving/theme-edits.ts";
 
 // What answers a request.
 export interface Answer {
@@ -50,17 +54,21 @@ export async function startServer(port: number, sources: Sources): Promise<Tuner
     Object.assign({}, pageScripts, ...previews.map((preview) => preview.scripts)),
   );
 
-  // What answers a request for data, by its method and path.
-  const routes: Record<string, () => Promise<Answer>> = {
+  const saves = new Saves((changes) => themeEdits(sources, changes));
+
+  // What answers a request for data, or to save, by its method and path.
+  const routes: Record<string, (request: IncomingMessage) => Promise<Answer>> = {
     "GET /api/tokens": async () => inJson(await readCatalogue(sources)),
     "GET /api/previews": async () => inJson({ previews: await Promise.all(previews.map(described)) }),
+    "POST /api/diff": async (request) => inJson(await saves.show(changesIn(await readBody(request)))),
+    "POST /api/save": async (request) => inJson({ written: await saves.confirm(idIn(await readBody(request))) }),
   };
 
   // What a request to read is answered with, the first which has its path.
   const readers = [ownFile, previewPage, themeFileAt, checkoutFile];
 
   const server = createServer(async (request, response) => {
-    send(response, await answerTo(request).catch((error) => inPlainText(500, String(error?.stack ?? error))));
+    send(response, await answerTo(request).catch(answerToError));
   });
   await new Promise<void>((resolve, reject) => {
     server.once("error", reject).listen(port, "127.0.0.1", resolve);
@@ -75,7 +83,7 @@ export async function startServer(port: number, sources: Sources): Promise<Tuner
     const path = pathOf(address + request.url);
     if (path === undefined) return inPlainText(404, `There is no ${request.url} here`);
     const route = routes[`${method} ${path}`];
-    if (route) return route();
+    if (route) return route(request);
     if (method !== "GET") return inPlainText(405, `${method} isn't a method of ${path}`);
     for (const read of readers) {
       const answer = await read(path);
@@ -138,6 +146,11 @@ function pathOf(address: string): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+function answerToError(error: unknown): Answer {
+  if (error instanceof Refused) return inPlainText(error.status, error.message);
+  return inPlainText(500, error instanceof Error ? String(error.stack) : String(error));
 }
 
 function inJson(value: unknown): Answer {

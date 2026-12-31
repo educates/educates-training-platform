@@ -16,6 +16,7 @@ export interface Answer {
 export interface AskOptions {
   method?: string;
   headers?: Record<string, string>;
+  body?: string;
 }
 
 export interface Tuner {
@@ -63,7 +64,8 @@ async function start(t: TestContext, args: string[]): Promise<Tuner> {
   return { address, ask: (path, options) => ask(address, path, options), stop };
 }
 
-export function ask(address: string, path: string, { method = "GET", headers = {} }: AskOptions = {}): Promise<Answer> {
+export function ask(address: string, path: string, options: AskOptions = {}): Promise<Answer> {
+  const { method = "GET", headers = {}, body } = options;
   const { hostname, port } = new URL(address);
   return new Promise((resolve, reject) => {
     request({ hostname, port, path, method, headers }, (response) => {
@@ -76,6 +78,6 @@ export function ask(address: string, path: string, { method = "GET", headers = {
       response.on("error", reject);
     })
       .on("error", reject)
-      .end();
+      .end(body);
   });
 }

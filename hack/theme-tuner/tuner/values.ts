@@ -46,11 +46,27 @@ export function changeFor(
   if (mode === "light" || change.dark !== undefined) return change[mode];
   const given = givenValue(catalogue, token, page, "dark");
   if (given && !given.fromLight) return undefined;
-  // Without a dark value of its own, the dark mode has the light one, unless
-  // Educates' own dark value is written beside that, as it is for a colour of a
-  // Theme with both modes.
-  if (token.holds !== "color" || offeredModes(catalogue, changes, page).length === 1) return change.light;
-  return change.light !== undefined || (changes.modes && given) ? null : undefined;
+  if (darkFollowsLight(catalogue, changes, token, page)) return change.light;
+  if (change.light === undefined && !(changes.modes && given)) return undefined;
+  return givenDark(catalogue, token) ?? null;
+}
+
+// The dark value which one of the Theme's stylesheets gives a token.
+function givenDark(catalogue: Catalogue, token: CatalogueToken): string | undefined {
+  for (const page of token.pages) {
+    const given = givenValue(catalogue, token, page, "dark");
+    if (!given || given.fromLight) continue;
+    return given === catalogue.pages[page].values.dark[token.name] ? given.value : `rgb(${given.value})`;
+  }
+  return undefined;
+}
+
+// Whether the dark mode has the light value of a token which is given no dark
+// one. It doesn't for a colour of a Theme with both modes, which is given a dark
+// value beside the light one: that of the Theme's other stylesheets, or else
+// Educates' own.
+export function darkFollowsLight(catalogue: Catalogue, changes: Changes, token: CatalogueToken, page: Page): boolean {
+  return token.holds !== "color" || offeredModes(catalogue, changes, page).length === 1;
 }
 
 // The value of each custom property which the changes set on a page's root

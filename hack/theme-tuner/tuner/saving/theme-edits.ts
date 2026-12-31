@@ -1,0 +1,185 @@
+// What saves the changes to a Theme: which of its three stylesheets have to say
+// what for its pages to get what the previews show.
+
+import { modeOf, type Mode } from "../../lib/color-modes.ts";
+import type { Page } from "../../lib/components.ts";
+import { mistakesIn, type Mistake } from "../../lib/mistakes.ts";
+import { readPageStyles } from "../../lib/page-styles.ts";
+import type { Declaration } from "../../lib/stylesheet.ts";
+import { readTheme, stylesheetOf, themeStylesheets, usedFiles, type Theme } from "../../lib/theme.ts";
+import { readTokens, type Tokens } from "../../lib/tokens.ts";
+import { catalogueOf, type Catalogue } from "../catalogue.ts";
+import type { Sources } from "../previews.ts";
+import { Refused } from "../refused.ts";
+import { changedProperties, changeFor, darkFollowsLight, offeredModes, type Changes } from "../values.ts";
+import { notesOn } from "./notes.ts";
+import type { Edits } from "./saves.ts";
+import { ThemePage } from "./theme-page.ts";
+
+const modes = ["light", "dark"] as const;
+
+// What is read to work the edits out: the Theme's files, and what Educates
+// gives each page.
+interface Read {
+  theme: Theme;
+  styles: Record<Page, Declaration[]>;
+  tokens: Tokens;
+  catalogue: Catalogue;
+}
+
+export async function themeEdits({ checkout, theme: directory }: Sources, changes: Changes): Promise<Edits> {
+  const [theme, styles, tokens] = [await readTheme(directory), await readPageStyles(checkout), await readTokens(checkout)];
+  requireKnown(changes, tokens);
+  const read = { theme, styles, tokens, catalogue: catalogueOf(directory, theme, styles, tokens) };
+  const { edited, notes } = editedTheme(read, changes);
+
+  const written = new Map<string, Buffer>();
+  for (const name of themeStylesheets) {
+    const { bytes } = edited.stylesheets.get(name) ?? {};
+    if (!bytes || bytes.equals(theme.stylesheets.get(name)?.bytes ?? Buffer.alloc(0))) continue;
+    requireWritable(theme, name);
+    written.set(name, bytes);
+    edited.sizes.set(name, bytes.length);
+  }
+  const used = [...usedFiles(theme)].map((name) => theme.stylesheets.get(name)).filter((sheet) => sheet !== undefined);
+  return {
+    directory,
+    read: new Map(used.map(({ file, bytes }) => [file, bytes])),
+    written,
+    notes: [...new Set([...notes, ...addedMistakes(theme, edited, tokens)])],
+  };
+}
+
+// The Theme with the changes in its stylesheets, and the notes on them.
+function editedTheme({ theme, styles, catalogue }: Read, changes: Changes): { edited: Theme; notes: string[] } {
+  const edited: Theme = { ...theme, stylesheets: new Map(theme.stylesheets), sizes: new Map(theme.sizes) };
+  const pages = (Object.keys(stylesheetOf) as Page[]).map((page) => {
+    const themePage = new ThemePage(edited, stylesheetOf[page], styles[page]);
+    return { page, themePage, goals: goalsFor(catalogue, changes, page, themePage) };
+  });
+  // What goes back to Educates' own is taken out of every stylesheet first,
+  // since one can import another.
+  for (const { themePage, goals } of pages) {
+    for (const { name, to } of goals) {
+      for (const mode of modes) if (to[mode] === null) themePage.remove(name, mode);
+    }
+  }
+  for (const { page, themePage, goals } of pages) {
+    if (changes.modes) themePage.declareModes(changes.modes);
+    for (const goal of goals) reach(goal, catalogue, page, themePage);
+    if (offeredModes(catalogue, changes, page).length === 2) giveDarkValues(catalogue, changes, page, themePage, goals);
+  }
+  const notes = pages.flatMap(({ page, themePage, goals }) => {
+    const offered = offeredModes(catalogue, changes, page);
+    const saved = goals.map((goal) => ({
+      name: goal.name,
+      wanted: Object.fromEntries(offered.map((mode) => [mode, wantedBy(goal, catalogue, page, mode)])),
+    }));
+    return notesOn(saved, themePage.file, styles[page], { before: theme, after: edited });
+  });
+  return { edited, notes };
+}
+
+// What a page is to have for a property, in each mode: the value, null for
+// Educates' own, or undefined for what it has now.
+interface Goal {
+  name: string;
+  to: Record<Mode, string | null | undefined>;
+  now: Record<Mode, string | undefined>;
+  // Whether dark mode is to have the light value, with none of its own.
+  darkFollows: boolean;
+  // The token, where the property is its triplet.
+  after?: string;
+}
+
+function goalsFor(catalogue: Catalogue, changes: Changes, page: Page, themePage: ThemePage): Goal[] {
+  const changed = inEachMode((mode) => changedProperties(catalogue, changes, page, mode));
+  return catalogue.tokens.flatMap((token): Goal[] => {
+    const to = inEachMode((mode) => changeFor(catalogue, changes, token, page, mode));
+    if (to.light === undefined && to.dark === undefined) return [];
+    const { name, triplet } = token;
+    const darkFollows =
+      changes.tokens[name]?.dark === undefined && to.dark !== undefined && darkFollowsLight(catalogue, changes, token, page);
+    const nowOf = (name: string) => inEachMode((mode) => themePage.value(name, mode));
+    const goal = { name, to, now: nowOf(name), darkFollows };
+    if (!triplet) return [goal];
+    const toTriplet = inEachMode((mode) => (typeof to[mode] === "string" ? changed[mode][triplet] : to[mode]));
+    return [goal, { name: triplet, to: toTriplet, now: nowOf(triplet), darkFollows, after: name }];
+  });
+}
+
+// The value a page is to have for a property in a mode, or undefined for none.
+function wantedBy({ name, to, now }: Goal, catalogue: Catalogue, page: Page, mode: Mode): string | undefined {
+  const { [mode]: value } = to;
+  if (value === undefined) return now[mode];
+  return value ?? catalogue.pages[page].own[mode][name]?.value;
+}
+
+function reach(goal: Goal, catalogue: Catalogue, page: Page, themePage: ThemePage): void {
+  const { name, to, darkFollows, after } = goal;
+  for (const mode of modes) {
+    if (mode === "dark" && darkFollows) continue;
+    const wanted = wantedBy(goal, catalogue, page, mode);
+    // The Theme's light value, or a stylesheet it imports, can give a property
+    // which isn't to be changed, or is to be Educates' own, another value than
+    // that. It is then written out.
+    if (typeof to[mode] !== "string" && themePage.value(name, mode) === wanted) continue;
+    const written = to[mode] === null ? ownValue(catalogue, page, name, mode) : wanted;
+    themePage.set(name, mode, written ?? "initial", after);
+  }
+}
+
+// Gives a dark value to each colour that is saved and has a light one alone, or
+// to every such colour when the modes change. The check asks for it, even where
+// it changes nothing or the page doesn't read the token.
+function giveDarkValues(catalogue: Catalogue, changes: Changes, page: Page, themePage: ThemePage, goals: Goal[]): void {
+  for (const { name } of catalogue.tokens.filter(({ holds }) => holds === "color")) {
+    const isReached = goals.some((goal) => goal.name === name);
+    const given = themePage.given(name).map(({ rule }) => modeOf(rule));
+    if (!(isReached || changes.modes) || !given.includes("light") || given.includes("dark")) continue;
+    const value = isReached ? themePage.value(name, "dark") : ownValue(catalogue, page, name, "dark");
+    themePage.set(name, "dark", value ?? "initial");
+  }
+}
+
+// Educates' own value of a property on a page, or that of the page which reads
+// it.
+function ownValue({ pages }: Catalogue, page: Page, name: string, mode: Mode): string | undefined {
+  return [pages[page], ...Object.values(pages)].map(({ own }) => own[mode][name]).find((place) => place)?.value;
+}
+
+function requireKnown({ tokens: changed }: Changes, tokens: Tokens): void {
+  const unknown = Object.keys(changed).find((name) => !tokens.has(name));
+  if (unknown !== undefined) throw new Refused(`${unknown} isn't one of Educates' theme tokens, so undo its change.`);
+}
+
+// Refuses to put a stylesheet where the Theme has something else.
+function requireWritable(theme: Theme, name: string): void {
+  const sheet = theme.stylesheets.get(name);
+  if (sheet && /^(?:\xff\xfe|\xfe\xff)/.test(sheet.bytes.toString("latin1", 0, 2))) {
+    throw new Refused(`${name} is written in UTF-16, which the tuner doesn't write. Convert it to UTF-8 first.`);
+  }
+  if (sheet) return;
+  if (theme.leftOut.includes(name)) {
+    throw new Refused(`${name} isn't a regular file, but a directory or a symbolic link, so the tuner doesn't write to it.`);
+  }
+  // Some file systems take names which differ in case alone for the same.
+  const present = [...theme.sizes.keys(), ...theme.leftOut].find((other) => other.toLowerCase() === name);
+  if (present !== undefined) throw new Refused(`The Theme has ${present}, which ${name} would replace. Rename it first.`);
+}
+
+// The mistakes which the check would find after a save and doesn't find now. It
+// refuses a save that has any when the Theme passes the check.
+function addedMistakes(theme: Theme, edited: Theme, tokens: Tokens): string[] {
+  const textOf = ({ file, message }: Mistake) => `${file === null ? "" : `${file}: `}${message}`;
+  const known = mistakesIn(theme, tokens).map(textOf);
+  const added = [...new Set(mistakesIn(edited, tokens).map(textOf))].filter((text) => !known.includes(text));
+  if (added.length > 0 && known.length === 0) {
+    throw new Refused(`With these changes the Theme would no longer pass the check:\n${added.join("\n")}`);
+  }
+  return added;
+}
+
+function inEachMode<T>(of: (mode: Mode) => T): Record<Mode, T> {
+  return { light: of("light"), dark: of("dark") };
+}

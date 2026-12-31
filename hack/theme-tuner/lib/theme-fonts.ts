@@ -3,6 +3,7 @@
 
 import { fontFaceOf } from "../brand/font.ts";
 import { parseStylesheet, type Rule, type Stylesheet } from "./stylesheet.ts";
+import { lineEndOf, openingEnd } from "./stylesheet-edits.ts";
 import { secretSize, themeFile, themeStylesheets, type Theme } from "./theme.ts";
 
 // The stylesheet which holds the rules.
@@ -136,29 +137,14 @@ function importsFonts({ imports }: Stylesheet): boolean {
   );
 }
 
-// What an import can't go before: a byte order mark and a @charset, which only
-// count at the start of the file. A comment on the file as a whole, which a
-// blank line or the end of the file follows, keeps its place there too.
-const opening = new RegExp(
-  [
-    String.raw`^(?:\xef\xbb\xbf)?`,
-    String.raw`(?:@charset "[^"]*";(?:[ \t]*\r?\n)?)?`,
-    String.raw`(?:\s*/\*[^*]*\*+(?:[^/*][^*]*\*+)*/[ \t]*(?:\r?\n[ \t]*\r?\n|\s*$))*`,
-  ].join(""),
-);
-
 // The stylesheet with the import on a line of its own, before every rule.
 function withFontImport({ bytes }: Stylesheet): Buffer {
   const source = bytes.toString("latin1");
   const lineEnd = lineEndOf(source);
-  const [before] = opening.exec(source)!;
+  const before = source.slice(0, openingEnd(source));
   const after = source.slice(before.length);
   const startsLine = /^(?:\xef\xbb\xbf)?$|\n$/.test(before);
   const isApart = /^(?:\s*$|\s*\n|@import\b)/.test(after);
   const line = `${startsLine ? "" : lineEnd}@import url("${fontStylesheet}");${lineEnd}${isApart ? "" : lineEnd}`;
   return Buffer.from(before + line + after, "latin1");
-}
-
-function lineEndOf(source: string): string {
-  return source.includes("\r\n") ? "\r\n" : "\n";
 }

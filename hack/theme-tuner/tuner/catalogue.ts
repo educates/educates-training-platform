@@ -3,14 +3,15 @@
 // as they are at the time.
 
 import { rootProperties, unreadDeclarations } from "../lib/cascade.ts";
-import { declaredModes, type Mode } from "../lib/color-modes.ts";
+import { declaredModes, modeOf, type Mode } from "../lib/color-modes.ts";
 import { readColor } from "../lib/colors.ts";
 import type { Page } from "../lib/components.ts";
 import { readPageStyles } from "../lib/page-styles.ts";
 import type { Declaration } from "../lib/stylesheet.ts";
-import { pageDeclarations, readTheme, stylesheetOf } from "../lib/theme.ts";
-import { readTokens, type Token } from "../lib/tokens.ts";
+import { pageDeclarations, readTheme, stylesheetOf, type Theme } from "../lib/theme.ts";
+import { readTokens, type Token, type Tokens } from "../lib/tokens.ts";
 import type { Sources } from "./previews.ts";
+import { whereOf } from "./saving/notes.ts";
 
 export interface Catalogue {
   // The Theme's directory, which tells one Theme from another.
@@ -71,11 +72,20 @@ export interface PageValue extends Place {
 const pages = Object.keys(stylesheetOf) as Page[];
 
 export async function readCatalogue({ checkout, theme: directory }: Sources): Promise<Catalogue> {
-  const theme = await readTheme(directory);
-  const styles = await readPageStyles(checkout);
+  return catalogueOf(directory, await readTheme(directory), await readPageStyles(checkout), await readTokens(checkout));
+}
+
+// The same, from the files as they were read: the Theme's, the styles Educates
+// gives each page, and its theme tokens.
+export function catalogueOf(
+  directory: string,
+  theme: Theme,
+  styles: Record<Page, Declaration[]>,
+  educatesTokens: Tokens,
+): Catalogue {
   const declarations = byPage((page) => pageDeclarations(theme, stylesheetOf[page]));
   const catalogues = byPage((page) => pageCatalogue(page, styles[page], declarations[page]));
-  const tokens = [...(await readTokens(checkout)).values()].map((token): CatalogueToken => {
+  const tokens = [...educatesTokens.values()].map((token): CatalogueToken => {
     const kind = token.terminal ? "terminal" : isRole(token, catalogues) ? "role" : "component";
     const ofKind = { role: pages, component: ["instructions", "dashboard"] as Page[], terminal: ["dashboard"] as Page[] };
     const triplet = /^rgb\(var\((--bs-[\w-]+-rgb)\)\)$/.exec(token.declarations.light[0]?.value ?? "")?.[1];
@@ -162,12 +172,10 @@ function comparable(value: string | null): string | null {
 }
 
 function elsewhere(name: string, declarations: Declaration[]): CatalogueToken["elsewhere"] {
-  const found = unreadDeclarations(declarations.filter((declaration) => declaration.name === name)).map(
-    (declaration) => ({
-      ...placeOf(declaration),
-      where: [...declaration.rule.atRules, declaration.rule.selectors.join(", ")].filter(Boolean).join(" "),
-    }),
-  );
+  // A rule which is for the page as well as a part of it holds the page's value.
+  const found = unreadDeclarations(declarations)
+    .filter((declaration) => declaration.name === name && modeOf(declaration.rule) === undefined)
+    .map((declaration) => ({ ...placeOf(declaration), where: whereOf(declaration.rule) }));
   // A stylesheet which several pages import has each of them once for a page.
   return [...new Map(found.map((place) => [`${place.file}:${place.line}`, place])).values()];
 }

@@ -206,6 +206,13 @@ test("a token set in a rule for part of the page, or for some times, is listed a
   assert.equal(catalogue.pages.dashboard.values.light["--educates-color-accent"].value, "#a0522d");
 });
 
+test("a token set for the page and for a part of it in one rule isn't listed as set elsewhere", async (t) => {
+  const css = `:root, .card {\n  --educates-color-accent: teal;\n}\n`;
+  const catalogue = await open(t, { ...theme, "workshop-dashboard.css": css });
+  assert.deepEqual(token(catalogue, "--educates-color-accent").elsewhere, []);
+  assert.equal(catalogue.pages.dashboard.values.light["--educates-color-accent"].value, "teal");
+});
+
 test("tokens which the stylesheets import from one file are placed in it", async (t) => {
   const imported = { "tokens.css": ":root {\n  --educates-color-accent: teal;\n}\n" };
   const sheets = Object.fromEntries(Object.keys(theme).map((name) => [name, '@import url("tokens.css");\n']));

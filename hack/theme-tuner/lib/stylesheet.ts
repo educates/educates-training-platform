@@ -36,7 +36,7 @@ export interface Rule extends Location {
 
 export interface Declaration extends Location {
   // In lower case, except a custom property's name, which keeps its case. Its
-  // `end` is after its semicolon, where it has one.
+  // `end` is after its semicolon, or where it has none, after its last word.
   name: string;
   // The value, with its comments and !important left out and its white space
   // collapsed.
@@ -74,6 +74,9 @@ export interface Stylesheet {
   rules: Rule[];
   declarations: Declaration[];
   imports: Import[];
+  // The offset after the last statement which every rule has to follow, such as
+  // an @import or the @charset, or 0 when there is none.
+  headEnd: number;
 }
 
 export async function readStylesheet(path: string, file: string = path): Promise<Stylesheet> {
@@ -119,16 +122,13 @@ interface Context {
 // when it is taken out.
 export function parseStylesheet(file: string, bytes: Buffer): Stylesheet {
   const source = bytes.toString("latin1");
-  const all: Piece[] = [...source.matchAll(pieces)].map((match) => ({
-    kind: Object.entries(match.groups!).find(([, text]) => text !== undefined)![0] as PieceKind,
-    start: match.index,
-    end: match.index + match[0].length,
-    text: match[0],
-  }));
+  const all = piecesOf(source);
   const lineStarts = [0, ...[...source.matchAll(/\n/g)].map((match) => match.index + 1)];
-  const sheet: Stylesheet = { file, bytes, rules: [], declarations: [], imports: [] };
-  // Whether a rule which an @import can't follow has been read.
+  const sheet: Stylesheet = { file, bytes, rules: [], declarations: [], imports: [], headEnd: 0 };
+  // Whether a rule which an @import can't follow has been read, and whether one
+  // with a block has.
   let importsClosed = false;
+  let headClosed = false;
   let at = 0;
 
   readContents({ selectors: [], atRules: [] }, undefined);
@@ -157,6 +157,7 @@ export function parseStylesheet(file: string, bytes: Buffer): Stylesheet {
       if (all[at]?.text === ";") at += 1;
       if (name === "import") readImport(first, preludeEnd, inBlock || importsClosed);
       else if (name !== "charset" && name !== "layer") importsClosed = true;
+      if (!headClosed && /^(?:charset|import|layer|namespace)$/.test(name)) sheet.headEnd = all[at - 1].end;
       return;
     }
     importsClosed = true;
@@ -177,6 +178,7 @@ export function parseStylesheet(file: string, bytes: Buffer): Stylesheet {
   // declarations of its own.
   function readBlock(first: number, context: Context): void {
     const open = at;
+    headClosed = true;
     const rule: Rule = { ...locate(first, first), ...context, bodyStart: all[open].end, bodyEnd: all[open].end };
     let listed = false;
     const list = () => {
@@ -217,7 +219,7 @@ export function parseStylesheet(file: string, bytes: Buffer): Stylesheet {
     const valueFrom = Math.min(skipBlank(colon + 1), valueTo);
     const name = decode(all[first].text);
     sheet.declarations.push({
-      ...locate(first, at),
+      ...locate(first, all[stop]?.text === ";" ? at : skipBlankBack(stop, colon + 1)),
       name: name.startsWith("--") ? name : name.toLowerCase(),
       value: textOf(valueFrom, valueTo),
       important,
@@ -322,6 +324,37 @@ export function parseStylesheet(file: string, bytes: Buffer): Stylesheet {
     const { start } = all[from];
     return { file, line: lineAt(lineStarts, start), start, end: to > from ? all[to - 1].end : start };
   }
+}
+
+// The value a custom property has when `text` is written as its value, or
+// undefined for a text which can't be written there: one which would end the
+// declaration, its rule or a string, open a comment, or run on into what follows
+// it. A block, or anything marked with "!", is no value of a theme token either.
+export function valueOf(text: string): string | undefined {
+  if (/[^\P{Cc}\t]/u.test(text) || !text.isWellFormed()) return undefined;
+  const all = piecesOf(Buffer.from(text).toString("latin1"));
+  const open: string[] = [];
+  for (const { kind, text } of all) {
+    if (kind === "comment") return undefined;
+    if (kind === "string" && !/^(["'])(?:[^\\]|\\[^])*\1$/.test(text)) return undefined;
+    if (kind === "url" && !/^url\((?:[^\\]|\\[^])*\)$/i.test(text)) return undefined;
+    if (kind !== "mark") continue;
+    if ("\\;!{}".includes(text)) return undefined;
+    if (text in closers) open.push(closers[text]);
+    else if (")]".includes(text) && open.pop() !== text) return undefined;
+  }
+  if (open.length > 0) return undefined;
+  const { declarations } = parseStylesheet("", Buffer.from(`:root{--value:${text};--next:1}`));
+  return declarations.length === 2 && declarations[0].value !== "" ? declarations[0].value : undefined;
+}
+
+function piecesOf(source: string): Piece[] {
+  return [...source.matchAll(pieces)].map((match) => ({
+    kind: Object.entries(match.groups!).find(([, text]) => text !== undefined)![0] as PieceKind,
+    start: match.index,
+    end: match.index + match[0].length,
+    text: match[0],
+  }));
 }
 
 function isBlank(piece: Piece): boolean {

@@ -2,7 +2,7 @@
 // Node's, so a page can load it too.
 
 import type { Mode } from "./color-modes.ts";
-import type { Declaration } from "./stylesheet.ts";
+import type { Declaration, Rule } from "./stylesheet.ts";
 
 // The declaration a web browser takes for each custom property of the root
 // element, in the mode the page shows, from those of its stylesheets in the
@@ -11,6 +11,11 @@ import type { Declaration } from "./stylesheet.ts";
 //
 // `unreadDeclarations` gives those which aren't counted.
 export function rootProperties(declarations: Declaration[], mode: Mode): Map<string, Declaration> {
+  return new Map([...rootDeclarations(declarations, mode)].filter(([, { value }]) => !isUnsetting(value)));
+}
+
+// The same, with the properties which are given such a keyword.
+export function rootDeclarations(declarations: Declaration[], mode: Mode): Map<string, Declaration> {
   const taken = new Map<string, { declaration: Declaration; weight: number }>();
   for (const declaration of declarations) {
     const { name, rule, important } = declaration;
@@ -20,11 +25,12 @@ export function rootProperties(declarations: Declaration[], mode: Mode): Map<str
     const weight = Math.max(...matching) + (important ? importantWeight : 0);
     if (weight >= (taken.get(name)?.weight ?? 0)) taken.set(name, { declaration, weight });
   }
-  return new Map(
-    [...taken]
-      .filter(([, { declaration }]) => !/^(?:initial|inherit|unset|revert|revert-layer)$/i.test(declaration.value))
-      .map(([name, { declaration }]) => [name, declaration]),
-  );
+  return new Map([...taken].map(([name, { declaration }]) => [name, declaration]));
+}
+
+// Whether a value is a keyword which leaves the root element's property unset.
+export function isUnsetting(value: string): boolean {
+  return /^(?:initial|inherit|unset|revert|revert-layer)$/i.test(value);
 }
 
 // The declarations of custom properties which `rootProperties` doesn't count,
@@ -33,11 +39,12 @@ export function rootProperties(declarations: Declaration[], mode: Mode): Map<str
 // isn't read here. An element they apply to can have another value than the
 // root element.
 export function unreadDeclarations(declarations: Declaration[]): Declaration[] {
-  return declarations.filter(
-    ({ name, rule }) =>
-      name.startsWith("--") &&
-      (rule.atRules.length > 0 || rule.selectors.some((selector) => rootSpecificity(selector, "light") === undefined)),
-  );
+  return declarations.filter(({ name, rule }) => name.startsWith("--") && !isRootRule(rule));
+}
+
+// Whether a rule is for the root element alone, at all times.
+export function isRootRule({ atRules, selectors }: Rule): boolean {
+  return atRules.length === 0 && selectors.every((selector) => rootSpecificity(selector, "light") !== undefined);
 }
 
 // More than the specificity of any selector for the root element.

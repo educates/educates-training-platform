@@ -47,8 +47,20 @@ export function changeFor(
   const given = givenValue(catalogue, token, page, "dark");
   if (given && !given.fromLight) return undefined;
   if (darkFollowsLight(catalogue, changes, token, page)) return change.light;
-  if (change.light === undefined && !(changes.modes && given)) return undefined;
-  return givenDark(catalogue, token) ?? null;
+  const { [token.name]: direct, [token.triplet ?? ""]: triplet } = catalogue.pages[page].values.dark;
+  // Other modes ask for a dark value only where the files have none.
+  const isKept = given?.leftAlone || direct?.hidden !== undefined || triplet?.hidden !== undefined;
+  if (change.light === undefined && (!changes.modes || !given || isKept)) return undefined;
+  const ofOthers = change.light === null ? undefined : givenDark(catalogue, token);
+  return ruleValue(direct, triplet) ?? ofOthers ?? null;
+}
+
+// The value of a stylesheet's own rules for dark mode, for a token whose light
+// value wins over it.
+function ruleValue(direct?: PageValue, triplet?: PageValue): string | undefined {
+  if (direct?.hidden !== undefined) return direct.hidden;
+  const channels = triplet?.by === "theme" && !triplet.fromLight ? triplet.value : triplet?.hidden;
+  return channels && `rgb(${channels})`;
 }
 
 // The dark value which one of the Theme's stylesheets gives a token.
@@ -63,8 +75,8 @@ function givenDark(catalogue: Catalogue, token: CatalogueToken): string | undefi
 
 // Whether the dark mode has the light value of a token which is given no dark
 // one. It doesn't for a colour of a Theme with both modes, which is given a dark
-// value beside the light one: that of the Theme's other stylesheets, or else
-// Educates' own.
+// value beside the light one: that of a rule for dark mode which didn't show,
+// that of the Theme's other stylesheets, or else Educates' own.
 export function darkFollowsLight(catalogue: Catalogue, changes: Changes, token: CatalogueToken, page: Page): boolean {
   return token.holds !== "color" || offeredModes(catalogue, changes, page).length === 1;
 }

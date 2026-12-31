@@ -51,7 +51,12 @@ export async function themeEdits({ checkout, theme: directory }: Sources, change
 }
 
 // The Theme with the changes in its stylesheets, and the notes on them.
-function editedTheme({ theme, styles, catalogue }: Read, changes: Changes): { edited: Theme; notes: string[] } {
+//
+// Educates' own value is had by taking the Theme's out, except where the page
+// would then get another. Which those are only shows once all is done, and
+// `writtenOut` names them from then on: they are changed where they stand.
+function editedTheme(read: Read, changes: Changes, writtenOut = new Set<string>()): { edited: Theme; notes: string[] } {
+  const { theme, styles, catalogue } = read;
   const edited: Theme = { ...theme, stylesheets: new Map(theme.stylesheets), sizes: new Map(theme.sizes) };
   const pages = (Object.keys(stylesheetOf) as Page[]).map((page) => {
     const themePage = new ThemePage(edited, stylesheetOf[page], styles[page]);
@@ -59,22 +64,32 @@ function editedTheme({ theme, styles, catalogue }: Read, changes: Changes): { ed
   });
   // What goes back to Educates' own is taken out of every stylesheet first,
   // since one can import another.
-  for (const { themePage, goals } of pages) {
+  const placeOf = (page: Page, name: string, mode: Mode) => `${page} ${name} ${mode}`;
+  for (const { page, themePage, goals } of pages) {
     for (const { name, to } of goals) {
-      for (const mode of modes) if (to[mode] === null) themePage.remove(name, mode);
+      for (const mode of modes) {
+        if (to[mode] === null && !writtenOut.has(placeOf(page, name, mode))) themePage.remove(name, mode);
+      }
     }
   }
+  const found = new Set(writtenOut);
   for (const { page, themePage, goals } of pages) {
     if (changes.modes) themePage.declareModes(changes.modes);
-    for (const goal of goals) reach(goal, catalogue, page, themePage);
+    for (const goal of goals) {
+      for (const mode of reach(goal, catalogue, page, themePage)) found.add(placeOf(page, goal.name, mode));
+    }
     if (offeredModes(catalogue, changes, page).length === 2) giveDarkValues(catalogue, changes, page, themePage, goals);
   }
+  if (found.size > writtenOut.size) return editedTheme(read, changes, found);
   const notes = pages.flatMap(({ page, themePage, goals }) => {
     const offered = offeredModes(catalogue, changes, page);
-    const saved = goals.map((goal) => ({
-      name: goal.name,
-      wanted: Object.fromEntries(offered.map((mode) => [mode, wantedBy(goal, catalogue, page, mode)])),
-    }));
+    const saved = goals.map((goal) => {
+      const savedModes = offered.filter((mode) => goal.to[mode] !== undefined);
+      return {
+        name: goal.name,
+        wanted: Object.fromEntries(savedModes.map((mode) => [mode, wantedBy(goal, catalogue, page, mode)])),
+      };
+    });
     const hidden = notesOn(saved, themePage.file, styles[page], { before: theme, after: edited });
     return [...hidden, ...leftTriplets(catalogue, changes, page, offered)];
   });
@@ -116,8 +131,11 @@ function wantedBy({ name, to, now }: Goal, catalogue: Catalogue, page: Page, mod
   return value ?? catalogue.pages[page].own[mode][name]?.value;
 }
 
-function reach(goal: Goal, catalogue: Catalogue, page: Page, themePage: ThemePage): void {
+// Gives a page what it is to have for a property. It returns the modes in which
+// it had to write Educates' own value.
+function reach(goal: Goal, catalogue: Catalogue, page: Page, themePage: ThemePage): Mode[] {
   const { name, to, darkFollows, after } = goal;
+  const writtenOut: Mode[] = [];
   for (const mode of modes) {
     if (mode === "dark" && darkFollows) continue;
     const wanted = wantedBy(goal, catalogue, page, mode);
@@ -127,7 +145,9 @@ function reach(goal: Goal, catalogue: Catalogue, page: Page, themePage: ThemePag
     if (typeof to[mode] !== "string" && themePage.value(name, mode) === wanted) continue;
     const written = to[mode] === null ? ownValue(catalogue, page, name, mode) : wanted;
     themePage.set(name, mode, written ?? "initial", after);
+    if (to[mode] === null) writtenOut.push(mode);
   }
+  return writtenOut;
 }
 
 // The notes on the triplets which can't follow the tokens that are saved.

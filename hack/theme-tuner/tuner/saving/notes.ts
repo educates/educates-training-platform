@@ -6,8 +6,8 @@ import { modeOf, type Mode } from "../../lib/color-modes.ts";
 import type { Declaration, Rule } from "../../lib/stylesheet.ts";
 import { pageDeclarations, type Theme } from "../../lib/theme.ts";
 
-// A property which is saved, and what the page is to have for it in each of the
-// modes it offers, undefined for nothing.
+// A property which is saved, and what the page is to have for it in each mode it
+// is saved for, undefined for nothing.
 export interface SavedProperty {
   name: string;
   wanted: Partial<Record<Mode, string | undefined>>;

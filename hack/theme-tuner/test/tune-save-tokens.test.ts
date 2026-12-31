@@ -148,6 +148,55 @@ test("a dark value put back is Educates' own, which is written out beside a ligh
   );
 });
 
+test("a dark value put back beside a light one is changed where it stands", async (t) => {
+  const theme = (dark: string) =>
+    `:root {\n  ${both};\n  --educates-color-surface: #fff;\n}\n\n[data-bs-theme="dark"] {\n  /* Surface. */\n  --educates-color-surface: ${dark};\n  /* Mine. */\n  --mine: 1px;\n}\n`;
+  const changes = { tokens: { "--educates-color-surface": { dark: null } } };
+  const { tuner, directory, after } = await save(t, everywhere(theme("navy")), changes);
+  assert.equal(after[portal], theme("#1c1c1c"));
+  // It is Educates' own already, so there is nothing to write.
+  assert.deepEqual((await saveTo(tuner, directory, changes)).diff.files, []);
+  const { after: again } = await saveTo(tuner, directory, {
+    tokens: { "--educates-color-surface": { light: "#eee", dark: null } },
+  });
+  assert.equal(again[portal], theme("#1c1c1c").replace("#fff", "#eee"));
+});
+
+test("a light value put back gives no stylesheet the dark one of another", async (t) => {
+  const files = {
+    ...everywhere(sheet([both])),
+    [dashboard]: sheet([both, "--educates-color-surface: #eee"], ["--educates-color-surface: navy"]),
+  };
+  const { after } = await save(t, files, { tokens: { "--educates-color-surface": { light: null } } });
+  assert.equal(after[portal], files[portal]);
+  assert.equal(after[dashboard], sheet([both], ["--educates-color-surface: navy"]));
+});
+
+test("a dark value which a later light one hides is the Theme's own", async (t) => {
+  // Of two rules which are as specific, the later one wins.
+  const rules = (light: string) =>
+    `[data-bs-theme="dark"] {\n  --educates-color-surface: navy;\n}\n\n:root {\n  ${light}\n}\n`;
+  const one = rules("--educates-color-modes: light; --educates-color-surface: #eee;");
+  const switched = await save(t, everywhere(one), { modes: ["light", "dark"] });
+  assert.equal(switched.after[portal], one.replace("light;", "light dark;"));
+  const { after } = await save(t, everywhere(rules(`${both}; --educates-color-surface: #eee;`)), {
+    tokens: { "--educates-color-surface": { light: "#ddd" } },
+  });
+  assert.equal(
+    after[portal],
+    `${rules(`${both}; --educates-color-surface: #ddd;`)}\n[data-bs-theme="dark"] {\n  --educates-color-surface: navy;\n}\n`,
+  );
+});
+
+test("a triplet with other spaces keeps them, and a font which differs in its spaces is saved", async (t) => {
+  const theme = (accent: string, font: string) =>
+    everywhere(sheet([`--educates-color-accent: ${accent}`, "--bs-primary-rgb: 160,82,45", `--educates-font-sans: ${font}`]));
+  const { after } = await save(t, theme("rgb(160 82 45)", '"One, Two"'), {
+    tokens: { "--educates-color-accent": { light: "#a0522d" }, "--educates-font-sans": { light: '"One,Two"' } },
+  });
+  assert.equal(after[portal], theme("#a0522d", '"One,Two"')[portal]);
+});
+
 test("a token which only a light value is put back for keeps its dark one", async (t) => {
   const files = everywhere(sheet([both, "--educates-color-background: #fdf6e3"], ["--educates-color-background: #002b36"]));
   const { after } = await save(t, files, { tokens: { "--educates-color-background": { light: null } } });

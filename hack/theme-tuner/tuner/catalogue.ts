@@ -67,6 +67,12 @@ export interface PageValue extends Place {
   // Whether a value of the dark mode is the Theme's light one, which holds
   // there too.
   fromLight?: true;
+  // The value of the Theme's rules for dark mode, where the light one wins over
+  // it.
+  hidden?: string;
+  // Whether a value of the Theme's is from a rule which the tuner leaves alone,
+  // such as one for `html:root`.
+  leftAlone?: true;
 }
 
 const pages = Object.keys(stylesheetOf) as Page[];
@@ -118,7 +124,18 @@ function pageCatalogue(page: Page, styles: Declaration[], theme: Declaration[]):
   const valueOf = (declaration: Declaration): PageValue => ({
     ...placeOf(declaration),
     by: fromTheme.has(declaration) ? "theme" : "educates",
+    ...(fromTheme.has(declaration) && modeOf(declaration.rule) === undefined && { leftAlone: true as const }),
   });
+  const ofDarkRules = rootProperties(theme.filter(({ rule }) => modeOf(rule) === "dark"), "dark");
+  // A dark value which is the same as the light one is the Theme's own too.
+  const darkValueOf = (declaration: Declaration, name: string): PageValue => {
+    const ofDarkRule = ofDarkRules.get(name);
+    const isLight = fromTheme.has(declaration) && light.get(name) === declaration;
+    if (!isLight) return valueOf(declaration);
+    const value = valueOf(declaration);
+    if (ofDarkRule?.value === value.value && !value.leftAlone) return valueOf(ofDarkRule);
+    return { ...value, fromLight: true, ...(ofDarkRule && { hidden: ofDarkRule.value }) };
+  };
   const declared = declaredModes(theme);
   return {
     stylesheet: stylesheetOf[page],
@@ -126,10 +143,7 @@ function pageCatalogue(page: Page, styles: Declaration[], theme: Declaration[]):
     modesPlace: declared ? placeOf(declared.declaration) : null,
     values: {
       light: mapped(light, valueOf),
-      dark: mapped(dark, (declaration, name) => ({
-        ...valueOf(declaration),
-        ...(fromTheme.has(declaration) && light.get(name) === declaration && { fromLight: true as const }),
-      })),
+      dark: mapped(dark, darkValueOf),
     },
     own: { light: mapped(rootProperties(styles, "light"), placeOf), dark: mapped(rootProperties(styles, "dark"), placeOf) },
   };

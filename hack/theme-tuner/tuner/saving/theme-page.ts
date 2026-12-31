@@ -11,6 +11,12 @@ import { withDeclaration, withoutDeclaration, withRule, withValue } from "../../
 import { pageDeclarations, type Theme } from "../../lib/theme.ts";
 import { Refused } from "../refused.ts";
 
+// A value as a save writes it. A triplet which is there already can have other
+// spaces.
+function asSaved(value: string): string {
+  return /^[\d.]+(?:\s*,\s*[\d.]+){2}$/.test(value) ? value.split(/\s*,\s*/).join(", ") : value;
+}
+
 export class ThemePage {
   // The name of the stylesheet.
   readonly file: string;
@@ -66,7 +72,9 @@ export class ThemePage {
   // Which edit does that depends on what else the stylesheet and those it
   // imports declare, so each one that could is tried, from the least to the
   // most it adds, and what the page then has is looked at.
-  set(name: string, mode: Mode, value: string, after?: string): void {
+  set(name: string, mode: Mode, wanted: string, after?: string): void {
+    const written = rootDeclarations(this.#own(this.#sheet, name, mode), mode).get(name)?.value;
+    const value = written !== undefined && asSaved(written) === wanted ? written : wanted;
     const taken = this.#taken(name, mode);
     const isGiven = taken !== undefined && this.given(name).includes(taken);
     if (isGiven && modeOf(taken.rule) === mode && taken.value === value) return;

@@ -7,6 +7,10 @@
 import { exitCodes, UsageError, type Command } from "./lib/command.ts";
 
 const commands: Record<string, { summary: string; load: () => Promise<Command> }> = {
+  brand: {
+    summary: "Read a brand's colours, fonts and corner radii from a website.",
+    load: () => import("./commands/brand.ts"),
+  },
   check: {
     summary: "Check a Theme for the mistakes that break it.",
     load: () => import("./commands/check.ts"),

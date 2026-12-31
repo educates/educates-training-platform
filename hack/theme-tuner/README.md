@@ -27,6 +27,100 @@ drive it. A command exits 0 when it succeeds, 1 when what it checks is not sound
 or it can't do its work, and 2, with its usage, when the command line is
 misused.
 
+Reading a brand from a web site
+-------------------------------
+
+To find the colours, fonts and corner radii of a company's web site, you can
+run:
+
+```
+hack/theme-tuner/theme-tuner.ts brand <address>
+```
+
+with the `http` or `https` address of one of its pages, usually the home page.
+This will read the page as the web site serves it, with the stylesheets and the
+web app manifest it links, and print the candidates it finds as JSON. It
+chooses none of them, as which colour is the brand's is for you to judge.
+
+```
+{
+  "url": "https://www.example.com/",
+  "page": { "url": "https://www.example.com/", "status": 200, "textLength": 2310 },
+  "refusal": null,
+  "colors": [
+    {
+      "role": "button",
+      "value": "#0f766e",
+      "count": 2,
+      "found": [
+        {
+          "url": "https://www.example.com/css/main.css",
+          "where": ".btn-primary",
+          "property": "background-color",
+          "via": "--teal-700"
+        },
+        ...
+      ]
+    },
+    ...
+  ],
+  "fonts": [ ... ],
+  "radii": [ ... ],
+  "manifest": null,
+  "stylesheets": [ { "url": "https://www.example.com/css/main.css", "status": 200 } ]
+}
+```
+
+The keys of the JSON are:
+
+* `url` - The address you gave.
+* `page` - The address the page came from after any redirects, the HTTP
+  `status` it answered with and, as `textLength`, how many characters of text
+  it shows.
+* `refusal` - Null when the page could be read and judged. Otherwise its `kind`
+  is `refused` or `thin`, and its `reason` says why.
+* `colors` - Each colour, as a hexadecimal `value`, for each `role` it plays.
+  The roles are `theme-color` for the page's metadata and manifest,
+  `custom-property`, `button`, `link`, `header` and `background`.
+* `fonts` - The `family` that the text and the headings `use`, the whole
+  `stack` it comes from, and the `sources` the web site loads it from. A source
+  is a `font-face` with the address of a font file, or a `stylesheet` of a font
+  service. There are none when the web site relies on a font the reader has.
+* `radii` - The corner radii that `buttons` and `cards` `use`, where one length
+  rounds all four corners.
+* `manifest` - What became of the web app manifest, or null when the page links
+  none.
+* `stylesheets` - What became of each stylesheet that the page links or another
+  stylesheet imports.
+
+Each colour, font and radius has a `count` of how often the page gives it, and
+under `found` the first five places it does. A place has the `url` of the file
+and, as `where`, the place in it, such as a selector. One in a style also has
+the `property` set there and, as `via`, the first custom property its value
+comes through. The `count` of a custom property is how often the styles use it.
+Only opaque colours are listed, and only those a screen shows in the light
+scheme.
+
+The page's own host, and the one its redirects end on, are the only hosts read.
+A stylesheet or manifest on another host is listed with the reason it was
+`skipped`, and one that can't be read has its `status` or an `error`. If the
+styles of the web site are on another host, such as its CDN, you can add it with
+`--host`, once for each host:
+
+```
+hack/theme-tuner/theme-tuner.ts brand https://www.example.com/ --host cdn.example.com
+```
+
+A page is `refused` when it can't be reached, answers with an error or isn't
+HTML, as when a web site turns away anything other than a web browser. It is
+`thin` when it shows fewer than 200 characters of text, as when a script draws
+the page in the web browser, or when its styles give no colour other than a
+background. What was found on a thin page is still listed, but care should be
+taken before building a theme on it.
+
+Note that the command exits 0 for a page it could not read too, so a script
+should look at `refusal` rather than the exit code.
+
 Checking a theme
 ----------------
 
@@ -175,8 +269,12 @@ make test-theme-tuner
 ```
 
 This will run the command line on small themes and check what it prints and how
-it exits. The tests need neither a web browser nor a network, and
-`make ci-workshop-gateway` runs them too.
+it exits. The tests need neither a web browser nor a network other than the
+loopback address, and `make ci-workshop-gateway` runs them too.
+
+The web sites that `brand` is tested on are in `test/fixtures/sites/`, and are
+served from the loopback address. The companies and their fonts are made up.
+Never save a page of a real company there, since this repository is public.
 
 Adding a command
 ----------------
@@ -186,6 +284,10 @@ and a `run` function that takes its arguments and returns its exit code. To add
 one, name it in the table of `theme-tuner.ts`, with a summary for the usage.
 What the commands share is in `lib/`, and the tests of a command are in
 `test/<command>.test.ts`.
+
+The code that reads a brand is in `brand/`, so that another project can copy the
+directory whole. Nothing in it imports from outside the directory, or from an
+installed package.
 
 A command is loaded only when it is asked for. Care should be taken that one
 which needs installed packages imports them itself, and not through `lib/`, so

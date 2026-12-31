@@ -1,0 +1,39 @@
+<!doctype html>
+<!-- A corporate site, served whole: a theme colour, a web app manifest, and
+     buttons, links and cards coloured through custom properties. It loads no
+     font. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Orvelund Cloud</title>
+    <meta name="theme-color" content="#0F766E" />
+    <link rel="icon" href="/favicon.ico" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <link rel="stylesheet" href="/css/main.css" />
+    <style>
+      .announcement {
+        background: #ccfbf1;
+      }
+    </style>
+    <script src="/js/menu.js" defer></script>
+  </head>
+  <body>
+    <p class="announcement">The spring release is out.</p>
+    <header class="site-header">
+      <a href="/"><img src="/images/logo.png" alt="Orvelund Cloud" /></a>
+      <a href="/platform/">Platform</a>
+      <a class="btn btn-primary" href="/contact/">Contact us</a>
+    </header>
+    <main>
+      <h1>Cloud platforms for careful people</h1>
+      <p>
+        Orvelund Cloud runs private platforms for teams who would rather not run their own. Each one is built, patched
+        and backed up by the people who answer the phone when you call.
+      </p>
+      <div class="card">
+        <div class="card-header">Patched every week</div>
+        <p>Updates land on a copy of your platform first, and on yours once its tests pass.</p>
+      </div>
+    </main>
+  </body>
+</html>

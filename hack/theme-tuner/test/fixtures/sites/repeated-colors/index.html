@@ -1,0 +1,23 @@
+<!doctype html>
+<!-- A site which gives one colour many times over: to seven buttons, and to
+     one custom property in two rules, which two links use. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Orange buttons</title>
+    <style>
+      :root { --orange: #c2410c; }
+      .sale { --orange: #c2410c; }
+      a { color: var(--orange); }
+      .footnote a { color: var(--orange); }
+      .btn-1, .btn-2, .btn-3, .btn-4, .btn-5, .btn-6, .btn-7 { background: #c2410c; }
+    </style>
+  </head>
+  <body>
+    <h1>Orange buttons</h1>
+    <p>
+      There are seven buttons in this box, and all of them are orange. Nobody asked for seven, and nobody has said which
+      of them should go, so they stay where they are, one after another, in the order in which they were delivered.
+    </p>
+  </body>
+</html>

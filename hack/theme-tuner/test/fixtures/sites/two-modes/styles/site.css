@@ -6,6 +6,11 @@
   --brand: #030303;
 }
 
+:root[data-theme="dark"],
+html.dark {
+  --brand: #070707;
+}
+
 .dark a {
   color: #040404;
 }

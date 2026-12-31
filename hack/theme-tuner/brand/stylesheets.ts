@@ -103,18 +103,19 @@ export function customPropertiesUsedIn(value: string): string[] {
   return [...value.matchAll(/var\(\s*(--[\w-]+)/g)].map((match) => match[1]);
 }
 
-// The page's custom properties: the value each resolves var() with, and how
-// often the styles use each.
+// The page's custom properties: the value each resolves var() with in the light
+// scheme, and how often the styles use each.
 export class CustomProperties {
   private readonly values = new Map<string, string>();
   private readonly uses = new Map<string, number>();
 
-  // Takes each custom property's value from `rules`: a root's, the last one
-  // there, or else the first that any rule gives.
+  // Takes each custom property's value from `rules`, leaving out those of a dark
+  // mode: a root's, the last one there, or else the first that any rule gives.
   constructor(rules: StyleRule[], extraValues: string[]) {
     const rootValues = new Map<string, string>();
     for (const rule of rules) {
-      const atRoot = splitSelectorList(rule.selector).some((selector) => {
+      const selectors = splitSelectorList(rule.selector).filter((selector) => !selectsDarkMode(selector));
+      const atRoot = selectors.some((selector) => {
         const subject = subjectOf(selector);
         return (
           ["html", "body", "*"].includes(subject.type) ||
@@ -122,7 +123,7 @@ export class CustomProperties {
         );
       });
       for (const { property, value } of rule.declarations) {
-        if (property.startsWith("--")) {
+        if (property.startsWith("--") && selectors.length > 0) {
           if (atRoot) rootValues.set(property, value);
           else if (!this.values.has(property)) this.values.set(property, value);
         }

@@ -32,14 +32,25 @@ export async function run(args: string[]): Promise<number> {
   const { values } = parseCommandLine({ args, options: { chrome: { type: "string", default: defaultChrome() } } });
   await requireTools(ownCheckout, previews, [puppeteer, chromeAt(values.chrome)]);
   const results = { ok: 0, WRONG: 0 };
-  await runSteps(values.chrome, ({ name, mistakes }) => {
-    const result = mistakes.length === 0 ? "ok" : "WRONG";
-    results[result] += 1;
-    process.stdout.write(`${result.padEnd(5)} ${name}\n${mistakes.map(indented).join("")}`);
-  });
+  try {
+    await runSteps(values.chrome, ({ name, mistakes }) => {
+      const result = mistakes.length === 0 ? "ok" : "WRONG";
+      results[result] += 1;
+      process.stdout.write(`${result.padEnd(5)} ${name}\n${mistakes.map(indented).join("")}`);
+    });
+  } finally {
+    endSoon();
+  }
   const { ok, WRONG: wrong } = results;
   process.stdout.write(wrong === 0 ? `Nothing is wrong, in ${ok} steps.\n` : `${wrong} of ${ok + wrong} steps went wrong.\n`);
   return wrong === 0 ? exitCodes.success : exitCodes.failure;
+}
+
+// Has the process end with its exit status a second from now, unless it does so
+// by itself. Something which Chrome started can still hold the pipes Chrome was
+// given, and Node.js would wait for that to end.
+function endSoon(): void {
+  setTimeout(() => process.exit(), 1000).unref();
 }
 
 const indented = (mistake: string) => `${mistake.trimEnd().replace(/^/gm, "        ")}\n`;

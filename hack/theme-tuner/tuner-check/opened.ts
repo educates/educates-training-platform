@@ -25,8 +25,12 @@ const commandLine = fileURLToPath(new URL("../theme-tuner.ts", import.meta.url))
 
 // Opens the tuner on a Theme of its own and a web browser to see it in, and does
 // `work` with them. Whatever becomes of it, both are stopped by the end, and what
-// they wrote is removed.
-export async function withTuner<Result>(chrome: string, work: (opened: Opened) => Promise<Result>): Promise<Result> {
+// they wrote is removed. Chrome is killed as soon as `interruption` is aborted.
+export async function withTuner<Result>(
+  chrome: string,
+  interruption: AbortSignal,
+  work: (opened: Opened) => Promise<Result>,
+): Promise<Result> {
   const directory = await mkdtemp(join(tmpdir(), "theme-tuner-check-"));
   const [theme, profile, temporary] = ["theme", "profile", "temporary"].map((name) => join(directory, name));
   try {
@@ -34,21 +38,7 @@ export async function withTuner<Result>(chrome: string, work: (opened: Opened) =
     await writeTheme(theme);
     const tuner = await openTuner(theme, temporary);
     try {
-      const browser = await loadPuppeteer(ownCheckout).launch({
-        executablePath: chrome,
-        userDataDir: profile,
-        args: ["--no-first-run", "--no-default-browser-check"],
-        defaultViewport: { width: 1900, height: 1200 },
-        // Chrome ends by itself once nothing holds the pipe, should this process
-        // be killed.
-        pipe: true,
-        // Its own handlers of signals would end this process before the tuner is
-        // stopped.
-        handleSIGINT: false,
-        handleSIGTERM: false,
-        handleSIGHUP: false,
-        protocolTimeout: 30_000,
-      });
+      const browser = await openChrome(chrome, profile, interruption);
       try {
         return await work({ browser, address: tuner.address, theme });
       } finally {
@@ -61,6 +51,36 @@ export async function withTuner<Result>(chrome: string, work: (opened: Opened) =
     }
   } finally {
     await rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  }
+}
+
+async function openChrome(chrome: string, profile: string, interruption: AbortSignal): Promise<Browser> {
+  // Puppeteer gives up on a Chrome which doesn't answer, but leaves it running
+  // until it is told to stop.
+  const failed = new AbortController();
+  try {
+    return await loadPuppeteer(ownCheckout).launch({
+      executablePath: chrome,
+      userDataDir: profile,
+      // Without the last one Chrome starts its updater after 19 seconds, which goes
+      // on once Chrome has ended.
+      args: ["--no-first-run", "--no-default-browser-check", "--disable-updater-scheduler"],
+      defaultViewport: { width: 1900, height: 1200 },
+      // Chrome ends by itself once nothing holds the pipe, should this process be
+      // killed.
+      pipe: true,
+      // Its own handlers of signals would end this process before the tuner is
+      // stopped.
+      handleSIGINT: false,
+      handleSIGTERM: false,
+      handleSIGHUP: false,
+      signal: AbortSignal.any([interruption, failed.signal]),
+      protocolTimeout: 30_000,
+    });
+  } catch (error) {
+    failed.abort();
+    interruption.throwIfAborted();
+    throw new Error(`Google Chrome at ${chrome} didn't open: ${(error as Error).message}`);
   }
 }
 

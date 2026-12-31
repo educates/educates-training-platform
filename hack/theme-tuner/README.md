@@ -239,10 +239,17 @@ The accent and the strong accent are set together with Bootstrap's
 colours of Educates' default theme in both modes.
 
 The tokens which Educates mixes from the accent, such as the headers of
-clickable actions and the notes, are left unset and follow it. Be aware that
-with a pale or very bright brand colour, such as a yellow, the text of the notes
-can be hard to read in light mode. The `check` command warns when it is, and you
-can then set `--educates-admonition-note-ink` yourself, for each of the modes.
+clickable actions and the notes, are left unset and follow it. The exception is
+the text of the notes, `--educates-admonition-note-ink`. With a pale or very
+bright brand colour, such as a yellow, Educates' own mix is hard to read in
+light mode. The draft then sets the token to that mix made darker, until it has
+a contrast of 4.5:1 on the background of the notes. It also writes out Educates'
+own mix for dark mode, where that reads well. This is because dark mode would
+otherwise keep the light value.
+
+Note that a text which the draft set for the notes no longer follows the accent.
+If you change the accent in the tuner afterwards, select "Back to Educates' own"
+for the token, and look at whether its contrast is still low.
 
 A draft takes two more options:
 
@@ -641,8 +648,9 @@ Most of these mistakes show no error in the web browser. Each has a name, which
 * `unknown-token` - A property whose name starts with `--educates-` that is
   not a theme token, where a stylesheet sets it or reads it with `var()`.
 * `terminal-value` - A terminal colour that is not written as the terminals need
-  it, such as a `color-mix()`, a `var()` or a transparent colour other than a
-  hexadecimal value or `rgba()`, or a terminal font size that is not in pixels.
+  it, such as a `color-mix()` or a transparent colour other than a hexadecimal
+  value or `rgba()`, or a terminal font size that is not in pixels. One given as
+  a `var()` is judged by what that resolves to, as described below.
 * `missing-dark` - A colour token which a stylesheet sets on `:root` with no
   dark value under `[data-bs-theme="dark"]`, in a theme that offers both
   modes. Fonts, corner radii and the font size of the terminals need no dark
@@ -661,6 +669,22 @@ A theme can leave out any of its files, or leave them empty. Note that once one
 of the three stylesheets declares the modes, one that is left out or empty is
 reported as `color-modes`. This is because the pages which load it stay light
 only.
+
+The terminals read the value of a token once the web browser has replaced each
+`var()` in it. A terminal colour can therefore be a reference which resolves to
+a plain colour in each mode the theme offers, through as many other references
+as there are. For example, `var(--educates-color-ink)` can be used even when the
+theme doesn't set that token, as Educates' own value is a plain colour. When a
+value resolves to a `color-mix()`, or to nothing, the mistake says so:
+
+```
+theme/workshop-dashboard.css:4: --educates-terminal-red is var(--educates-color-accent-soft), which in light mode resolves to color-mix(in srgb, rgb(13,110,253) 20%, #fff), and that isn't a colour written as the terminals need it, such as #fdf6e3 or rgba(9, 105, 218, 0.2)
+```
+
+Note that a reference is resolved with the values of the workshop dashboard,
+since that is the page with the terminals. It has no value of its own for the
+tokens of the workshop instructions, such as `--educates-code-ink`, so set those
+in `workshop-dashboard.css` too if a terminal colour refers to them.
 
 What a stylesheet of the theme imports counts as its own, so tokens which the
 three stylesheets share can sit in a file which each of them imports.
@@ -699,10 +723,10 @@ No mistakes found, and 1 warning.
 A warning doesn't make the command fail, so whether to accept it is up to you.
 The file and line are where the theme sets the text, or else the background. A
 warning that names the directory alone is about two colours the theme leaves
-unset. Educates' default theme has three warnings. They are for links on the
-instructions' page in light mode at 4.27:1, and in dark mode for the black of
-the terminals at 3.00:1 and the labels in the body of a clickable action at
-4.15:1.
+unset. Educates' default theme has six warnings. In light mode they are for
+links, which have 4.27:1 on the instructions' page, 3.42:1 in a note, 4.30:1 in
+a warning and 3.70:1 in a danger. In dark mode they are for the black of the
+terminals at 3.00:1 and the labels in the body of a clickable action at 4.15:1.
 
 The colours are resolved as a web browser does. A `var()` takes the value the
 page has for that property, a `color-mix()` in `srgb` is mixed, and a
@@ -839,7 +863,7 @@ The check never writes to the checkout or to a theme of yours, as its theme is
 in a temporary directory. When it ends, it stops the tuner and Chrome, and
 removes that directory. It does the same when you interrupt it with Ctrl+C. A
 step which doesn't come to an end is given up, and the whole check stops by
-itself after six minutes.
+itself after about six minutes.
 
 Note that the check can't clean up when it is killed with `kill -9`. The tuner
 then keeps running, and the directory `theme-tuner-check-*` stays in the

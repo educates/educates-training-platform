@@ -4,6 +4,7 @@
 //
 // What a colour is measured against is Educates' own, which the caller gives.
 
+import { hexOf } from "./color.ts";
 import { contrastRatio, rgbOf, type Rgb } from "./contrast.ts";
 import { shiftLightness } from "./lightness.ts";
 
@@ -31,6 +32,10 @@ export interface EducatesMode {
   // The value of its header's token, and the colour that gives the header.
   header: string;
   headerColor(accent: string): Rgb;
+  // The same of the token for the text of its notes, and their background.
+  noteInk: string;
+  noteInkColor(accent: string): Rgb;
+  noteBackground(accent: string): Rgb;
 }
 
 // The value of each token, by its name, in the order to write them.
@@ -45,8 +50,17 @@ const shapeContrast = 3;
 
 const white = "#ffffff";
 
+const accentToken = "--educates-color-accent";
+const noteInkToken = "--educates-admonition-note-ink";
+
 export function deriveTokens(brand: BrandColors, educates: Educates): { light: TokenValues; dark: TokenValues } {
-  return { light: lightTokens(brand, educates), dark: darkTokens(brand, educates) };
+  const [light, dark] = [lightTokens(brand, educates), darkTokens(brand, educates)];
+  const lightInk = noteInk(light[accentToken], "darker", educates.light);
+  const darkInk = noteInk(dark[accentToken], "lighter", educates.dark);
+  if (lightInk === educates.light.noteInk && darkInk === educates.dark.noteInk) return { light, dark };
+  // Dark mode would keep a light value set alone, so each mode has one, which is
+  // Educates' own where that reads well.
+  return { light: { ...light, [noteInkToken]: lightInk }, dark: { ...dark, [noteInkToken]: darkInk } };
 }
 
 // In light mode the text on a button is enough to find it by, so the accent
@@ -108,11 +122,20 @@ function linksFrom(accent: string, toward: "darker" | "lighter", mode: EducatesM
   );
 }
 
+// The text of a note, which Educates mixes from the accent: the value of its
+// token where that reads well, or else its colour, darker or lighter.
+function noteInk(accent: string, toward: "darker" | "lighter", mode: EducatesMode): string {
+  const background = mode.noteBackground(accent);
+  const passes = (color: string | Rgb) => contrast(color, background) >= textContrast;
+  const own = mode.noteInkColor(accent);
+  return passes(own) ? mode.noteInk : shiftLightness(hexOf(own.map((channel) => channel / 255)), toward, passes);
+}
+
 // Bootstrap's classes read the triplet of a colour, which CSS can't compute
 // from it, so each has its triplet beside it.
 function accentTokens({ color, text }: Background, links: string): TokenValues {
   return {
-    "--educates-color-accent": color,
+    [accentToken]: color,
     "--bs-primary-rgb": rgbOf(color).join(", "),
     "--educates-color-accent-strong": links,
     "--bs-link-color-rgb": rgbOf(links).join(", "),

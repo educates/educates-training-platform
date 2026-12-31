@@ -38,10 +38,12 @@ export async function readEducatesLook(checkout: string): Promise<EducatesLook> 
 
 // The background of the instructions' page, over that of every page.
 const pageBackgrounds = ["--educates-page-background", "--educates-color-background"];
+const noteBackground = "--educates-admonition-note-background";
+const noteInk = "--educates-admonition-note-ink";
 // Links stand on the pages and in the admonitions.
 const linkBackgrounds = [
   ...pageBackgrounds,
-  "--educates-admonition-note-background",
+  noteBackground,
   "--educates-admonition-warning-background",
   "--educates-admonition-danger-background",
 ];
@@ -57,6 +59,9 @@ function colorsIn(properties: Properties): EducatesMode {
     linkBackgrounds: (accent) => linkBackgrounds.map((token) => colorOf(token, withAccent(accent))),
     header: valueOf(header, properties),
     headerColor: (accent) => colorOf(header, withAccent(accent)),
+    noteInk: valueOf(noteInk, properties),
+    noteInkColor: (accent) => backgroundOf([noteInk, noteBackground, ...pageBackgrounds], withAccent(accent)).channels,
+    noteBackground: (accent) => colorOf(noteBackground, withAccent(accent)),
   };
 }
 

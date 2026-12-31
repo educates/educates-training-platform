@@ -23,12 +23,14 @@ const longest = 360;
 // it is known. When it is interrupted, or takes too long, it throws once
 // everything is stopped.
 export async function runSteps(chrome: string, report: (result: Result) => void): Promise<void> {
-  const signals = ["SIGINT", "SIGTERM", "SIGHUP"].map((signal) => once(process, signal));
-  const interrupted = Promise.race(signals).then(() => {
-    throw new Error("interrupted, so the steps which aren't above weren't checked");
+  const interruption = new AbortController();
+  const reason = new Error("interrupted, so the steps which aren't above weren't checked");
+  for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) process.once(signal, () => interruption.abort(reason));
+  const interrupted = once(interruption.signal, "abort").then(() => {
+    throw reason;
   });
   interrupted.catch(() => {});
-  await withTuner(chrome, async (opened) => {
+  await withTuner(chrome, interruption.signal, async (opened) => {
     const reported = new Set<string>();
     let isOver = false;
     const all = async () => {

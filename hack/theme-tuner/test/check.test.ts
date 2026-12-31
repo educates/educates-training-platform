@@ -172,8 +172,6 @@ function withDashboardTokens(light: string[], dark: string[] = light): Record<st
 test("a terminal colour the terminal can't read is a mistake", async (t) => {
   const unreadable = [
     "color-mix(in srgb, red 50%, white)",
-    "var(--educates-color-ink)",
-    "rgb(var(--bs-primary-rgb))",
     "blurple",
     "#12345",
     "#12345g",
@@ -226,6 +224,142 @@ test("a terminal colour the terminal reads, or one left unset, is sound", async 
   );
 });
 
+// The sound Theme with a value for the terminals' red, and with properties of the
+// Theme's own, in both modes.
+function withRed(value: string, properties = ""): Record<string, string> {
+  return withDashboardTokens([`--educates-terminal-red: ${value}; ${properties}`]);
+}
+
+test("a terminal colour given as a var() is sound when it resolves to one the terminal reads", async (t) => {
+  const sound: [value: string, properties?: string][] = [
+    // Educates' own, and those of Bootstrap, which are written with commas.
+    ["var(--educates-color-ink)"],
+    ["rgb(var(--bs-primary-rgb))"],
+    ["rgba(var(--bs-primary-rgb), 0.5)"],
+    // The Theme's own.
+    ["var( --educates-color-accent )"],
+    ["VAR(--red)", "--red: #a00;"],
+    ["var(--red)", "--red: rgba(1, 2, 3, 0.2);"],
+    // Through several, one of them Educates' own, rgb(var(--bs-link-color-rgb)).
+    ["var(--one)", "--one: var(--two); --two: var(--three); --three: #a00;"],
+    ["var(--educates-color-accent-strong)", "--bs-link-color-rgb: 1, 2, 3;"],
+    // The fallback, where the property has no value.
+    ["var(--unset, #a00)"],
+    ["var(--unset, var(--unset-too, var(--educates-color-ink)))"],
+    ["var(--broken, #a00)", "--broken: var(--unset);"],
+  ];
+  await Promise.all(
+    sound.map(async ([value, properties]) => {
+      assert.deepEqual(await mistakesIn(t, withRed(value, properties)), [], value);
+    }),
+  );
+});
+
+test("a terminal colour given as a var() is a mistake when it resolves to one the terminal can't read", async (t) => {
+  const broken: [value: string, properties: string, resolved: string][] = [
+    [
+      "var(--mix)",
+      "--mix: var(--educates-color-accent-soft); --educates-color-accent-soft: color-mix(in srgb, #fff 20%, #000);",
+      "resolves to color-mix(in srgb, #fff 20%, #000), and that isn't a colour",
+    ],
+    ["color-mix(in srgb, var(--red) 50%, #fff)", "--red: #a00;", "resolves to color-mix(in srgb, #a00 50%, #fff), and that isn't a colour"],
+    ["var(--red)", "--red: rgb(1 2 3 / 50%);", "resolves to rgb(1 2 3 / 50%), and that isn't a colour"],
+    ["rgb(var(--red))", "--red: 1, 2;", "resolves to rgb(1, 2), and that isn't a colour"],
+    ["var(--unset, blurple)", "", "resolves to blurple, and that isn't a colour"],
+    // The mark makes it no reference.
+    ["#var(--red)", "--red: a00;", "resolves to #var(--red), and that isn't a colour"],
+    ["var(--unset)", "", "resolves to nothing, since --unset isn't set"],
+    ["var(--red)", "--red: var(--unset);", "resolves to nothing, since --unset isn't set"],
+    ["var(--red)", "--red: initial;", "resolves to nothing, since --red isn't set"],
+    ["var(--red)", "--red: ;", "resolves to nothing"],
+    ["var(--red)", "--red: var(--rouge); --rouge: var(--red, #a00);", "resolves to nothing, since --red refers to itself"],
+  ];
+  await Promise.all(
+    broken.map(async ([value, properties, resolved]) => {
+      const mistakes = await mistakesIn(t, withRed(value, properties));
+      assert.deepEqual(
+        mistakes.map(({ message }) => message.replace(/, such as .*/, "").replace(" written as the terminals need it", "")),
+        ["light", "dark"].map((mode) => `--educates-terminal-red is ${value}, which in ${mode} mode ${resolved}`),
+        value,
+      );
+      assert.deepEqual(places(mistakes), ["terminal-value workshop-dashboard.css:7", "terminal-value workshop-dashboard.css:13"]);
+    }),
+  );
+});
+
+test("a var() is judged in each mode the Theme offers, by the value the page has in it", async (t) => {
+  const red = "--educates-terminal-red: var(--red);";
+  const mix = "--red: color-mix(in srgb, red, white);";
+  // The files with these declarations for the dashboard, in a Theme of the modes.
+  const found = async (modes: string, light: string, dark: string) => {
+    const files = withDashboardTokens([light], [dark]);
+    const declared = Object.entries(files).map(([name, css]) => [name, css.replace("light dark", modes)]);
+    const mistakes = await mistakesIn(t, Object.fromEntries(declared));
+    return mistakes.map(({ rule, line, message }) => `${rule} ${line} ${/in ([a-z ]+) mode/.exec(message)?.[1] ?? ""}`);
+  };
+  // The dark value of the token takes the place of the light one.
+  assert.deepEqual(await found("light dark", `${red} --red: #a00;`, "--educates-terminal-red: #f99;"), []);
+  assert.deepEqual(await found("light dark", `${red} --red: #a00;`, `${mix} --educates-terminal-red: #f99;`), []);
+  assert.deepEqual(await found("light dark", `${red} --red: #a00;`, `${red} ${mix}`), ["terminal-value 13 dark"]);
+  assert.deepEqual(await found("light dark", `${red} ${mix}`, `${red} --red: #f99;`), ["terminal-value 7 light"]);
+  assert.deepEqual(await found("light", `${red} --red: #a00;`, mix), []);
+  assert.deepEqual(await found("light", `${red} --red: #a00;`, `${red} ${mix}`), []);
+  assert.deepEqual(await found("dark", `${red} ${mix}`, "--red: #f99;"), []);
+  assert.deepEqual(await found("dark", `${red} --red: #a00;`, mix), ["terminal-value 7 dark"]);
+  // The font size needs no dark value, so one declaration can hold in both.
+  assert.deepEqual(await found("light dark", "--educates-terminal-font-size: var(--size);", ""), [
+    "terminal-value 7 light and dark",
+  ]);
+});
+
+test("a var() in a rule which applies at times, or to a part of the page, is judged where it applies", async (t) => {
+  const dashboard = async (css: string) =>
+    places(await mistakesIn(t, { ...withModes(undefined), "workshop-dashboard.css": css }));
+  const red = "--educates-terminal-red: var(--red);";
+  for (const sound of [
+    `@media (min-width: 60em) { :root { --red: #a00; } :root { ${red} } }`,
+    `@supports (color: red) { :root { --red: #a00; } @media print { :root { ${red} } } }`,
+    `:root { --red: #a00; } @media print { :root { ${red} } }`,
+    `.terminal { --red: #a00; ${red} }`,
+    // It holds for no part of the page.
+    `:root { ${red} --educates-terminal-red: #a00; }`,
+  ]) {
+    assert.deepEqual(await dashboard(sound), [], sound);
+  }
+  for (const broken of [
+    `:root { ${red} } @media print { :root { --red: #a00; } }`,
+    `@media print { :root { ${red} } } @media screen { :root { --red: #a00; } }`,
+    `:root { --red: #a00; } @media print { :root { ${red} --red: color-mix(in srgb, red, white); } }`,
+    `.terminal { ${red} } .card { --red: #a00; }`,
+  ]) {
+    assert.deepEqual(await dashboard(broken), ["terminal-value workshop-dashboard.css:1"], broken);
+  }
+});
+
+test("a var() is judged by what the dashboard has, whichever stylesheet it is in", async (t) => {
+  const own = ":root { --blue: #00a; }\n";
+  const shared = '@import "tokens.css";\n';
+  const files = (dashboard: string, others: string) => ({
+    "training-portal.css": others,
+    "workshop-dashboard.css": dashboard,
+    "workshop-instructions.css": others,
+    "tokens.css": ":root {\n  --educates-terminal-blue: var(--blue); }\n",
+  });
+  assert.deepEqual(await mistakesIn(t, files(shared + own, shared)), []);
+  assert.deepEqual(places(await mistakesIn(t, files(shared, shared + own))), ["terminal-value tokens.css:2"]);
+  // Only the instructions have this one of Educates' own.
+  const code = { ...withModes(undefined), "workshop-dashboard.css": ":root { --educates-terminal-blue: var(--educates-code-ink); }" };
+  const [mistake, ...rest] = await mistakesIn(t, code);
+  assert.match(mistake.message, /resolves to nothing, since --educates-code-ink isn't set/);
+  assert.deepEqual(rest, []);
+  // A stylesheet the dashboard doesn't load can hold what its own values need.
+  const portal = (css: string) => mistakesIn(t, { ...withModes(undefined), "training-portal.css": css });
+  assert.deepEqual(await portal(":root { --educates-terminal-blue: var(--blue); --blue: #00a; }"), []);
+  assert.deepEqual(places(await portal(":root { --educates-terminal-blue: var(--blue); }")), [
+    "terminal-value training-portal.css:1",
+  ]);
+});
+
 test("a terminal font size which isn't in pixels is a mistake", async (t) => {
   const mistakes = await mistakesIn(
     t,
@@ -243,6 +377,15 @@ test("a terminal font size which isn't in pixels is a mistake", async (t) => {
     "terminal-value workshop-dashboard.css:10",
   ]);
   assert.match(mistakes[0].message, /--educates-terminal-font-size\b.*1rem.*14px/);
+});
+
+test("a terminal font size given as a var() is judged by what it resolves to", async (t) => {
+  const size = (value: string) =>
+    mistakesIn(t, withDashboardTokens([`--educates-terminal-font-size: var(--size); --size: ${value};`], []));
+  assert.deepEqual(await size("14px"), []);
+  const [mistake, ...rest] = await size("1rem");
+  assert.match(mistake.message, /--educates-terminal-font-size is var\(--size\), which .* resolves to 1rem, .*14px/);
+  assert.deepEqual(rest, []);
 });
 
 // The sound Theme with the modes it declares, in each of its stylesheets,

@@ -23,12 +23,12 @@ test("the run's theme leaves the ink and line role tokens unset in the portal's 
   }
 });
 
-test("the harness checks on the catalogue that the button starting a workshop takes the theme's accent, the bar the theme's rule, and the theme's rules reading ink and line Educates' #212529 and #dee2e6", () => {
+test("the harness checks on the catalogue that the button starting a workshop takes the theme's accent, the bar the theme's rule, and the theme's rules reading ink and line Educates' #1c1c1c and #dee2e6", () => {
   const checks = PORTAL_TOKEN_CHECKS.map(({ page, selector, property, expected, probe }) => ({ page, selector, property, expected, probe: !!probe }));
   assert.deepEqual(checks, [
     { page: "catalogue", selector: ".start-workshop", property: "background-color", expected: "rgb(160, 82, 45)", probe: false },
     { page: "catalogue", selector: "nav.navbar", property: "background-color", expected: "rgb(47, 79, 79)", probe: false },
-    { page: "catalogue", selector: ".session-acceptance-reads-color-ink", property: "background-color", expected: "rgb(33, 37, 41)", probe: true },
+    { page: "catalogue", selector: ".session-acceptance-reads-color-ink", property: "background-color", expected: "rgb(28, 28, 28)", probe: true },
     { page: "catalogue", selector: ".session-acceptance-reads-color-line", property: "background-color", expected: "rgb(222, 226, 230)", probe: true },
   ]);
 });

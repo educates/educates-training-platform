@@ -112,8 +112,8 @@ Each role token below gives its value in Educates in light mode and says what fo
 
 * ``--educates-color-background`` - The background of the pages and of images in the instructions, ``#fff``, which sets ``--bs-body-bg``. Code and code blocks take it mixed with yellow, through their component tokens.
 * ``--educates-color-surface`` - The background of panels, ``#f8f9fa``, which sets ``--bs-tertiary-bg``. The cards of the training portal's catalogue and the steps of the table of contents follow it, and the instructions' page through its component token. It is also the background of the row under the pointer in the table of contents and of the item under the pointer in a dropdown menu, which show only while it differs from ``--educates-color-background``.
-* ``--educates-color-ink`` - The text, ``#212529``, which sets ``--bs-body-color``. It is also the text of the instructions' page and its headings, and of inline code and the headers of clickable actions, through their component tokens.
-* ``--educates-color-ink-muted`` - Secondary text, ``rgba(33, 37, 41, 0.75)``, which sets ``--bs-secondary-color``. The table of contents and blockquotes follow it, as do the step count and the table of contents button in the bottom bar of the instructions. It is also the text of code blocks and of the bodies of clickable actions in light mode, through their component tokens.
+* ``--educates-color-ink`` - The text, ``#1c1c1c``, which sets ``--bs-body-color``. It is also the text of the instructions' page and its headings, and of inline code and the headers of clickable actions, through their component tokens.
+* ``--educates-color-ink-muted`` - Secondary text, ``rgba(65, 84, 104, 0.81)``, which sets ``--bs-secondary-color``. The table of contents and blockquotes follow it, as do the step count and the table of contents button in the bottom bar of the instructions. It is also the text of code blocks and of the bodies of clickable actions in light mode, through their component tokens.
 * ``--educates-color-line`` - Borders, ``#dee2e6``, which sets ``--bs-border-color``. The borders of the instructions' page, images, blockquotes, the terminals, the table of contents button, the fields of forms and the cards of the training portal's catalogue follow it.
 * ``--educates-color-accent`` - The brand colour, which sets ``--bs-primary``, and whose value is the colour of ``--bs-primary-rgb``, ``#0d6efd``. The primary buttons, the selected tab of the dashboard, the selected item of a dropdown menu and the focus ring of the fields of the training portal's forms follow it, as do the current page, the step ring and the pulse around the next clickable action in the instructions. The headers of clickable actions and the borders and text of notes take it mixed with the background or the text, through their component tokens.
 * ``--educates-color-accent-strong`` - Links and other text in the brand colour, such as the hint shown on the first clickable action. It sets ``--bs-link-color`` to its value and ``--bs-link-hover-color`` to its value mixed with 20 percent of black. Its value is the colour of ``--bs-link-color-rgb``, ``#0d6efd``.
@@ -265,8 +265,8 @@ Be aware that a token which a theme sets on ``:root`` alone keeps that value in 
 The role tokens take these values in dark mode, on the training portal's pages as on the workshop dashboard and the workshop instructions:
 
 * ``--educates-color-background`` - ``#0d1117``.
-* ``--educates-color-surface`` - ``#161b22``.
-* ``--educates-color-ink`` - ``#e6edf3``.
+* ``--educates-color-surface`` - ``#1c1c1c``.
+* ``--educates-color-ink`` - ``#f5f5f5``.
 * ``--educates-color-ink-muted`` - ``#9198a1``.
 * ``--educates-color-line`` - ``#30363d``.
 * ``--educates-color-accent`` - The colour of ``--bs-primary-rgb``, as in light mode.
@@ -280,7 +280,8 @@ The soft accent and the header mix the accent into the background, so a theme wh
 
 The component tokens which have a colour of their own, and the text of code blocks, take these values in dark mode, and the others follow their role tokens:
 
-* ``--educates-code-background`` - ``--educates-color-background`` mixed with 14 percent of amber, ``#d29922``, which ``--educates-code-block-background`` follows.
+* ``--educates-code-background`` - ``--educates-color-background`` mixed with 14 percent of amber, ``#d29922``.
+* ``--educates-code-block-background`` - ``#363636``, which ``--educates-action-body-background`` follows.
 * ``--educates-code-block-ink`` - ``--educates-color-ink``, since the muted text reads too dimly on the dark code blocks.
 * ``--educates-action-success-background`` - ``#3d5a1a``.
 * ``--educates-action-running-background`` - ``#7a4a00``.
@@ -293,20 +294,20 @@ The terminal tokens take these values in dark mode, in place of the defaults of 
 ```text
 | Custom property                          | Dark value              |
 |------------------------------------------|-------------------------|
-| --educates-terminal-background           | #0d1117                 |
+| --educates-terminal-background           | #202b3c                 |
 | --educates-terminal-foreground           | #e6edf3                 |
 | --educates-terminal-cursor               | #58a6ff                 |
 | --educates-terminal-cursor-accent        | #0d1117                 |
 | --educates-terminal-selection-background | rgba(56, 139, 253, 0.4) |
-| --educates-terminal-black                | #5a626c                 |
-| --educates-terminal-red                  | #ff7b72                 |
-| --educates-terminal-green                | #3fb950                 |
-| --educates-terminal-yellow               | #d29922                 |
+| --educates-terminal-black                | #6a747f                 |
+| --educates-terminal-red                  | #e66b62                 |
+| --educates-terminal-green                | #30ab41                 |
+| --educates-terminal-yellow               | #bb8818                 |
 | --educates-terminal-blue                 | #58a6ff                 |
 | --educates-terminal-magenta              | #bc8cff                 |
 | --educates-terminal-cyan                 | #39c5cf                 |
 | --educates-terminal-white                | #b1bac4                 |
-| --educates-terminal-bright-black         | #7d8590                 |
+| --educates-terminal-bright-black         | #8a929c                 |
 | --educates-terminal-bright-red           | #ffa198                 |
 | --educates-terminal-bright-green         | #56d364                 |
 | --educates-terminal-bright-yellow        | #e3b341                 |
@@ -417,7 +418,7 @@ Educates' default theme
 
 Educates' default theme offers light, dark and system modes, so a training portal using it shows the workshop user the menu of modes in the bar of its own pages and of the workshop dashboard. Its pages keep Educates' own values for the theme tokens in each mode.
 
-Its terminals are dark text on white in light mode. In dark mode they take the dark navy of Educates' dark pages, the dark values of the terminal tokens which [Light and dark modes](workshop-theme-color-modes) lists, so that a terminal matches the page around it.
+Its terminals are dark text on ivory in light mode. In dark mode they take the dark values of the terminal tokens which [Light and dark modes](workshop-theme-color-modes) lists, light text on a slate blue a shade lighter than Educates' dark pages.
 
 Each of the sixteen colours of its terminals has a contrast of at least 4.5 to 1 against the background of the terminal, in both modes, except for black in dark mode. Black stays dark, since programs draw it as text on the other colours, such as ``ls`` does for some directories.
 
@@ -426,7 +427,7 @@ The terminal tokens of Educates' default theme take these values in light mode. 
 ```text
 | Custom property                          | Light value             |
 |------------------------------------------|-------------------------|
-| --educates-terminal-background           | #ffffff                 |
+| --educates-terminal-background           | #fffff5                 |
 | --educates-terminal-foreground           | #1f2328                 |
 | --educates-terminal-cursor               | #0969da                 |
 | --educates-terminal-cursor-accent        | #ffffff                 |
@@ -434,7 +435,7 @@ The terminal tokens of Educates' default theme take these values in light mode. 
 | --educates-terminal-black                | #1f2328                 |
 | --educates-terminal-red                  | #cf222e                 |
 | --educates-terminal-green                | #116329                 |
-| --educates-terminal-yellow               | #4d2d00                 |
+| --educates-terminal-yellow               | #7d7900                 |
 | --educates-terminal-blue                 | #0969da                 |
 | --educates-terminal-magenta              | #8250df                 |
 | --educates-terminal-cyan                 | #1b7c83                 |

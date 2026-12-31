@@ -33,12 +33,12 @@ test("the run's theme leaves the ink and line role tokens unset, and has a rule 
   }
 });
 
-test("the harness checks in the dashboard and the instructions that the theme's rules reading ink and line get Educates' values, #212529 and #dee2e6", () => {
+test("the harness checks in the dashboard and the instructions that the theme's rules reading ink and line get Educates' values, #1c1c1c and #dee2e6", () => {
   const read = THEME_TOKEN_CHECKS.filter((c) => c.probe).map(({ page, selector, property, expected }) => ({ page, selector, property, expected }));
   assert.deepEqual(read, [
-    { page: "dashboard", selector: ".session-acceptance-reads-color-ink", property: "background-color", expected: "rgb(33, 37, 41)" },
+    { page: "dashboard", selector: ".session-acceptance-reads-color-ink", property: "background-color", expected: "rgb(28, 28, 28)" },
     { page: "dashboard", selector: ".session-acceptance-reads-color-line", property: "background-color", expected: "rgb(222, 226, 230)" },
-    { page: "instructions", selector: ".session-acceptance-reads-color-ink", property: "background-color", expected: "rgb(33, 37, 41)" },
+    { page: "instructions", selector: ".session-acceptance-reads-color-ink", property: "background-color", expected: "rgb(28, 28, 28)" },
     { page: "instructions", selector: ".session-acceptance-reads-color-line", property: "background-color", expected: "rgb(222, 226, 230)" },
   ]);
 });
@@ -46,7 +46,7 @@ test("the harness checks in the dashboard and the instructions that the theme's 
 test("a theme's rule reading a role token Educates leaves undeclared, which shows no colour, is a problem naming the token and Educates' value", () => {
   const ink = THEME_TOKEN_CHECKS.find((c) => c.probe && c.page === "dashboard" && c.selector.endsWith("-ink"));
   assert.deepEqual(themeTokenProblems([{ ...ink, actual: "rgba(0, 0, 0, 0)" }]), [
-    "theme tokens: the dashboard's element the theme's rule colours with --educates-color-ink (.session-acceptance-reads-color-ink) does not follow Educates' value of the role token --educates-color-ink, which the theme leaves unset: its background-color is rgba(0, 0, 0, 0), not rgb(33, 37, 41)",
+    "theme tokens: the dashboard's element the theme's rule colours with --educates-color-ink (.session-acceptance-reads-color-ink) does not follow Educates' value of the role token --educates-color-ink, which the theme leaves unset: its background-color is rgba(0, 0, 0, 0), not rgb(28, 28, 28)",
   ]);
 });
 

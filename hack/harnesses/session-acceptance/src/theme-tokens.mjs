@@ -26,7 +26,7 @@ const PAGE_SEEN = "rgb(240, 255, 240)";
 // The role tokens the theme leaves unset and reads in a rule of its own, with
 // the value Educates declares for each in light mode.
 export const UNSET_ROLES = [
-  { role: "ink", declared: "rgb(33, 37, 41)" },
+  { role: "ink", declared: "rgb(28, 28, 28)" },
   { role: "line", declared: "rgb(222, 226, 230)" },
 ];
 

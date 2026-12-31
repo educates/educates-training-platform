@@ -37,14 +37,14 @@ const LIGHT_TERMINAL = {
 // Educates' dark palette, for the keys the website theme leaves to it.
 const EDUCATES_DARK = {
   cursorAccent: "#0d1117",
-  black: "#5a626c",
-  green: "#3fb950",
-  yellow: "#d29922",
+  black: "#6a747f",
+  green: "#30ab41",
+  yellow: "#bb8818",
   blue: "#58a6ff",
   magenta: "#bc8cff",
   cyan: "#39c5cf",
   white: "#b1bac4",
-  brightBlack: "#7d8590",
+  brightBlack: "#8a929c",
   brightRed: "#ffa198",
   brightGreen: "#56d364",
   brightYellow: "#e3b341",
@@ -212,17 +212,17 @@ test("in dark mode, an element light where the website theme sets no colour, or 
 test("a terminal in dark mode losing the website theme's dark values, its values set on :root alone, or Educates' for the rest is a problem", () => {
   const check = asExpected();
   const lost = structuredClone(DARK_TERMINAL);
-  lost.theme.background = "#0d1117";
-  lost.theme.red = "#ff7b72";
+  lost.theme.background = "#202b3c";
+  lost.theme.red = "#e66b62";
   delete lost.theme.green;
-  lost.background = "rgb(13, 17, 23)";
+  lost.background = "rgb(32, 43, 60)";
   check.dark.terminals = [{ id: "1", ...DARK_TERMINAL }, { id: "2", ...lost }];
 
   assert.deepEqual(colorModeProblems(check), [
-    "colour modes: terminal 2 once Dark was chosen has the background #0d1117, not the website theme's dark #002b36",
-    "colour modes: terminal 2 once Dark was chosen has the red #ff7b72, not #dc322f, which the website theme sets on :root alone",
+    "colour modes: terminal 2 once Dark was chosen has the background #202b3c, not the website theme's dark #002b36",
+    "colour modes: terminal 2 once Dark was chosen has the red #e66b62, not #dc322f, which the website theme sets on :root alone",
     "colour modes: terminal 2 once Dark was chosen has no green, which Educates' dark values give",
-    "colour modes: terminal 2 once Dark was chosen draws its background rgb(13, 17, 23), not the website theme's dark rgb(0, 43, 54)",
+    "colour modes: terminal 2 once Dark was chosen draws its background rgb(32, 43, 60), not the website theme's dark rgb(0, 43, 54)",
   ]);
 });
 

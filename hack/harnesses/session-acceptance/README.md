@@ -620,7 +620,7 @@ it is the one the theme gives:
   with the role tokens `--educates-color-ink` and `--educates-color-line`,
   which the theme leaves unset. The harness adds an element with each class to
   the dashboard and to the instructions, and checks it shows the value Educates
-  gives the token, `#212529` or `#dee2e6`.
+  gives the token, `#1c1c1c` or `#dee2e6`.
 
 The theme's style sheet for the portal sets the role token
 `--educates-color-accent` too, styles the portal's bar with a rule on

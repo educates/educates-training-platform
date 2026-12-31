@@ -25,8 +25,8 @@
 :root {
   --educates-color-background: #fff;
   --educates-color-surface: #f8f9fa;
-  --educates-color-ink: #212529;
-  --educates-color-ink-muted: rgba(33, 37, 41, 0.75);
+  --educates-color-ink: #1c1c1c;
+  --educates-color-ink-muted: rgba(65, 84, 104, 0.81);
   --educates-color-line: #dee2e6;
   --educates-color-accent: rgb(var(--bs-primary-rgb));
   --educates-color-accent-strong: rgb(var(--bs-link-color-rgb));
@@ -63,11 +63,12 @@
 }
 
 /* Educates' dark values, which a page takes in place of the light ones when
-   its data-bs-theme is dark, the same as the workshop dashboard's. They are a
-   dark navy family. Bootstrap's own dark values give the accent and the
-   strong accent, through the triplets they follow, and the soft accent and
-   the header mix the accent into the background, so that a theme setting the
-   accent alone colours them too. Links lighten on hover.
+   its data-bs-theme is dark, the same as the workshop dashboard's. The
+   background is a dark navy, and the panels and the text neutral greys.
+   Bootstrap's own dark values give the accent and the strong accent, through
+   the triplets they follow, and the soft accent and the header mix the
+   accent into the background, so that a theme setting the accent alone
+   colours them too. Links lighten on hover.
 
    A theme's own rules under [data-bs-theme="dark"] come after these and win
    over them. A theme's rule on :root comes after them too, so a token a
@@ -75,8 +76,8 @@
 
 [data-bs-theme="dark"] {
   --educates-color-background: #0d1117;
-  --educates-color-surface: #161b22;
-  --educates-color-ink: #e6edf3;
+  --educates-color-surface: #1c1c1c;
+  --educates-color-ink: #f5f5f5;
   --educates-color-ink-muted: #9198a1;
   --educates-color-line: #30363d;
   --educates-color-accent: rgb(var(--bs-primary-rgb));

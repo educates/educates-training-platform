@@ -310,7 +310,7 @@ New Features
 * It is now possible for a theme to set the colours and font size of the
   terminals of a workshop session, with `--educates-terminal-*` custom
   properties in its `workshop-dashboard.css`. A theme which sets none keeps
-  terminals white text on black in light mode, and has Educates' dark navy
+  terminals white text on black in light mode, and has Educates' slate blue
   terminals in dark mode if it offers one. For more details see [Terminal
   colours and font size](terminal-colours-and-font-size).
 
@@ -495,8 +495,8 @@ Features Changed
 * Educates' default theme, which a training portal uses when neither it nor
   the install selects a theme, now offers light, dark and system modes, on the
   pages of the training portal and in the workshop dashboard. Its terminals are
-  now dark text on white in light mode, which System gives a workshop user
-  whose operating system is set to light, and dark navy in dark mode. For more
+  now dark text on ivory in light mode, which System gives a workshop user
+  whose operating system is set to light, and slate blue in dark mode. For more
   details see [Educates' default theme](educates-default-theme).
 
 * The body of the `editor:replace-matching-text` clickable action now shows the

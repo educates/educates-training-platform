@@ -633,8 +633,9 @@ Most of these mistakes show no error in the web browser. Each has a name, which
 * `unknown-token` - A property whose name starts with `--educates-` that is
   not a theme token, where a stylesheet sets it or reads it with `var()`.
 * `terminal-value` - A terminal colour that is not written as the terminals need
-  it, such as a `color-mix()`, a `var()` or a transparent colour other than a
-  hexadecimal value or `rgba()`, or a terminal font size that is not in pixels.
+  it, such as a `color-mix()` or a transparent colour other than a hexadecimal
+  value or `rgba()`, or a terminal font size that is not in pixels. One given as
+  a `var()` is judged by what that resolves to, as described below.
 * `missing-dark` - A colour token which a stylesheet sets on `:root` with no
   dark value under `[data-bs-theme="dark"]`, in a theme that offers both
   modes. Fonts, corner radii and the font size of the terminals need no dark
@@ -653,6 +654,22 @@ A theme can leave out any of its files, or leave them empty. Note that once one
 of the three stylesheets declares the modes, one that is left out or empty is
 reported as `color-modes`. This is because the pages which load it stay light
 only.
+
+The terminals read the value of a token once the web browser has replaced each
+`var()` in it. A terminal colour can therefore be a reference which resolves to
+a plain colour in each mode the theme offers, through as many other references
+as there are. For example, `var(--educates-color-ink)` can be used even when the
+theme doesn't set that token, as Educates' own value is a plain colour. When a
+value resolves to a `color-mix()`, or to nothing, the mistake says so:
+
+```
+theme/workshop-dashboard.css:4: --educates-terminal-red is var(--educates-color-accent-soft), which in light mode resolves to color-mix(in srgb, rgb(13,110,253) 20%, #fff), and that isn't a colour written as the terminals need it, such as #fdf6e3 or rgba(9, 105, 218, 0.2)
+```
+
+Note that a reference is resolved with the values of the workshop dashboard,
+since that is the page with the terminals. It has no value of its own for the
+tokens of the workshop instructions, such as `--educates-code-ink`, so set those
+in `workshop-dashboard.css` too if a terminal colour refers to them.
 
 What a stylesheet of the theme imports counts as its own, so tokens which the
 three stylesheets share can sit in a file which each of them imports.

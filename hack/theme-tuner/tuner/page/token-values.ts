@@ -225,9 +225,12 @@ function useOf({ name, kind, holds }: CatalogueToken, value: string, { value: re
   const kept = `the terminals keep their own ${isColor ? terminalDefaults.get(name) : "size, 15px"}`;
   if (value === "") return `Unset, so ${kept}.`;
   if (isColor ? !color : !isTerminalFontSize(read)) return `The terminals can't read this, so it counts as unset and ${kept}.`;
-  if (isColor ? isTerminalColor(value) : isTerminalFontSize(value)) return "";
   const taken = `The terminals take ${isColor ? textOf(color!) : read} from this`;
-  return `${taken}, but the check fails it. Write it out, as ${isColor ? "#fdf6e3 or rgba(9, 105, 218, 0.2) is" : "14px is"}.`;
+  // The check judges what the value resolves to too, but takes no mix.
+  if (isColor && !isTerminalColor(read)) {
+    return `${taken}, but the check fails it. Write it out, as #fdf6e3 or rgba(9, 105, 218, 0.2) is.`;
+  }
+  return /var\(/i.test(value) ? `${taken}.` : "";
 }
 
 const placeText = ({ file, line }: Place) => `${file.split("/").at(-1)}:${line}`;

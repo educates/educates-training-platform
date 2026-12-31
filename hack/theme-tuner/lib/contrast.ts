@@ -40,7 +40,22 @@ export function tokenColor(token: string, properties: Properties): Color | undef
   }
 }
 
+// The value a web browser has for a custom property of the page, which is what
+// its scripts read, or why it has none.
+export function resolvedValue(name: string, properties: Properties): { value: string } | { unset: string } {
+  try {
+    return { value: withoutReferences(`var(${name})`, properties).trim() };
+  } catch (error) {
+    if (error instanceof UnknownColor) return { unset: error.message };
+    throw error;
+  }
+}
+
 class UnknownColor extends Error {}
+
+// A property whose value leads back to it, which has none, whatever fallback a
+// reference on the way has.
+class Circular extends UnknownColor {}
 
 // The colour of the first of these backgrounds, laid over the next where it is
 // transparent, and so on. It throws when it can't be told.
@@ -65,31 +80,41 @@ function colorOf(token: string, properties: Properties): Color {
   return color;
 }
 
-// The terminals take a colour as it is written, and keep their own where none
-// is given.
+// The terminals take a colour as it is written, once its references are
+// replaced, and keep their own where none is given.
 function terminalValue(token: string, terminalDefault: string, properties: Properties): string {
-  const value = properties(token)?.trim() || terminalDefault;
+  const given = properties(token) === undefined ? "" : withoutReferences(`var(${token})`, properties);
+  const value = given.trim() || terminalDefault;
   if (!isTerminalColor(value)) throw new UnknownColor(`${token} is ${value}, which the terminals can't read`);
   return value;
 }
 
 // A value with each var() in it replaced by the value of the property it names,
-// or by its fallback when that isn't set. `within` names the properties whose
+// or by its fallback when that has none. `within` names the properties whose
 // values are being replaced.
 function withoutReferences(value: string, properties: Properties, within: string[] = []): string {
-  const start = /(?<![\w-])var\(/i.exec(value);
+  const start = /(?<![\w#@-])var\(/i.exec(value);
   if (!start) return value;
   const from = start.index + start[0].length;
   const to = closingBracket(value, from);
   const [name, ...fallback] = splitAtCommas(value.slice(from, to));
-  if (within.includes(name)) throw new UnknownColor(`${name} refers to itself`);
-  const own = properties(name);
-  if (own === undefined && fallback.length === 0) throw new UnknownColor(`${name} isn't set`);
-  const replaced =
-    own === undefined
-      ? withoutReferences(fallback.join(", "), properties, within)
-      : withoutReferences(own, properties, [...within, name]);
+  let replaced: string;
+  try {
+    replaced = valueWithoutReferences(name, properties, within);
+  } catch (error) {
+    const hasNone = error instanceof UnknownColor && !(error instanceof Circular);
+    if (!hasNone || fallback.length === 0) throw error;
+    replaced = withoutReferences(fallback.join(", "), properties, within);
+  }
   return value.slice(0, start.index) + replaced + withoutReferences(value.slice(to + 1), properties, within);
+}
+
+// A property has no value either when a reference in its own can't be replaced.
+function valueWithoutReferences(name: string, properties: Properties, within: string[]): string {
+  if (within.includes(name)) throw new Circular(`${name} refers to itself`);
+  const own = properties(name);
+  if (own === undefined) throw new UnknownColor(`${name} isn't set`);
+  return withoutReferences(own, properties, [...within, name]);
 }
 
 // The index of the bracket which closes the one before `from`, or the end of

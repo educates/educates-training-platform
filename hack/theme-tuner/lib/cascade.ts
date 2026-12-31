@@ -9,18 +9,24 @@ import type { Declaration, Rule } from "./stylesheet.ts";
 // order the page loads them. A property which is only given a keyword such as
 // `initial`, which leaves it unset, is left out.
 //
-// `unreadDeclarations` gives those which aren't counted.
-export function rootProperties(declarations: Declaration[], mode: Mode): Map<string, Declaration> {
-  return new Map([...rootDeclarations(declarations, mode)].filter(([, { value }]) => !isUnsetting(value)));
+// `unreadDeclarations` gives those which aren't counted. With `where`, those
+// which apply wherever that rule does are counted too, so that one which isn't
+// read can be looked into: those inside no at-rule but the ones it is inside,
+// and those for the same part of the page.
+export function rootProperties(declarations: Declaration[], mode: Mode, where?: Rule): Map<string, Declaration> {
+  return new Map([...rootDeclarations(declarations, mode, where)].filter(([, { value }]) => !isUnsetting(value)));
 }
 
 // The same, with the properties which are given such a keyword.
-export function rootDeclarations(declarations: Declaration[], mode: Mode): Map<string, Declaration> {
+export function rootDeclarations(declarations: Declaration[], mode: Mode, where?: Rule): Map<string, Declaration> {
   const taken = new Map<string, { declaration: Declaration; weight: number }>();
   for (const declaration of declarations) {
     const { name, rule, important } = declaration;
-    if (!name.startsWith("--") || rule.atRules.length > 0) continue;
-    const matching = rule.selectors.map((selector) => rootSpecificity(selector, mode)).filter(isNumber);
+    if (!name.startsWith("--") || rule.atRules.some((atRule, index) => atRule !== where?.atRules[index])) continue;
+    const specificities = rule.selectors.map((selector) => rootSpecificity(selector, mode));
+    const isForPart = specificities.every((specificity) => specificity === undefined);
+    if (isForPart && where && String(rule.selectors) === String(where.selectors)) specificities.push(partSpecificity);
+    const matching = specificities.filter(isNumber);
     if (matching.length === 0) continue;
     const weight = Math.max(...matching) + (important ? importantWeight : 0);
     if (weight >= (taken.get(name)?.weight ?? 0)) taken.set(name, { declaration, weight });
@@ -47,7 +53,9 @@ export function isRootRule({ atRules, selectors }: Rule): boolean {
   return atRules.length === 0 && selectors.every((selector) => rootSpecificity(selector, "light") !== undefined);
 }
 
-// More than the specificity of any selector for the root element.
+// More than the specificity of any selector for the root element. A part of the
+// page has the root element's value only where it is given none.
+const partSpecificity = 500;
 const importantWeight = 1000;
 
 // The attribute which holds the mode, with or without a mode it has to be.

@@ -1,9 +1,12 @@
 // The mistakes which break a Theme, each found by a rule of its own.
 
-import { colorModesProperty, declaredModes, modeOf } from "./color-modes.ts";
+import { rootProperties } from "./cascade.ts";
+import { bootstrap, defaultDashboardTheme, stylesheets as ownStylesheets } from "./checkout.ts";
+import { colorModesProperty, declaredModes, modeOf, type Mode } from "./color-modes.ts";
+import { resolvedValue } from "./contrast.ts";
 import type { Declaration, Location, Stylesheet } from "./stylesheet.ts";
 import { isTerminalColor, isTerminalFontSize } from "./terminal-values.ts";
-import { pageDeclarations, secretSize, themeStylesheets, usedFiles, type Theme } from "./theme.ts";
+import { pageDeclarations, secretSize, stylesheetOf, themeStylesheets, usedFiles, type Theme } from "./theme.ts";
 import type { Tokens } from "./tokens.ts";
 
 export interface Mistake {
@@ -19,8 +22,13 @@ export interface Mistake {
 // those of the Theme as a whole last.
 export function mistakesIn(theme: Theme, tokens: Tokens): Mistake[] {
   const pages = themeStylesheets.map((file) => ({ file, declarations: pageDeclarations(theme, file) }));
+  const dashboard = [...tokens.styles.dashboard, ...pageDeclarations(theme, stylesheetOf.dashboard)];
+  const modes = offeredModes(pages);
   const found = [
-    ...valueMistakes(theme.stylesheets.values(), tokens),
+    ...unknownTokens(theme.stylesheets.values(), tokens),
+    ...[...theme.stylesheets.keys()].flatMap((file) => [
+      ...terminalValues(file, dashboard, pageDeclarations(theme, file), modes, tokens),
+    ]),
     ...lateImports(theme),
     ...differingModes(pages),
     ...missingDarkValues(pages, tokens),
@@ -31,11 +39,19 @@ export function mistakesIn(theme: Theme, tokens: Tokens): Mistake[] {
   return [...distinct.sort(byPlace), ...tooBig(theme)];
 }
 
-// The mistakes in the values which stylesheets give the theme tokens, whether
-// they are a Theme's or Educates' own.
+// The mistakes in the values which Educates' own stylesheets give the theme
+// tokens. Each stylesheet is named by its path in the checkout.
 export function valueMistakes(stylesheets: Iterable<Stylesheet>, tokens: Tokens): Mistake[] {
   const sheets = [...stylesheets];
-  return [...unknownTokens(sheets, tokens), ...terminalValues(sheets, tokens)];
+  const dashboard = [bootstrap, ownStylesheets.dashboard, defaultDashboardTheme].flatMap(
+    (path) => sheets.find(({ file }) => file === path)?.declarations ?? [],
+  );
+  return [
+    ...unknownTokens(sheets, tokens),
+    ...sheets.flatMap(({ file, declarations }) => [
+      ...terminalValues(file, dashboard, declarations, ["light", "dark"], tokens),
+    ]),
+  ];
 }
 
 function byPlace(a: Mistake, b: Mistake): number {
@@ -55,7 +71,7 @@ function at({ file, line }: Location, rule: string, message: string): Mistake {
 
 // A property under Educates' prefix that isn't a token changes nothing, and a
 // rule reading one gets no value.
-function* unknownTokens(stylesheets: Stylesheet[], tokens: Tokens): Generator<Mistake> {
+function* unknownTokens(stylesheets: Iterable<Stylesheet>, tokens: Tokens): Generator<Mistake> {
   const isUnknown = (name: string) =>
     name.startsWith("--educates-") && name !== colorModesProperty && !tokens.has(name);
   for (const { declarations } of stylesheets) {
@@ -67,22 +83,61 @@ function* unknownTokens(stylesheets: Stylesheet[], tokens: Tokens): Generator<Mi
   }
 }
 
+// What each terminal token takes, and which values are that.
+const terminalKinds = {
+  color: {
+    isRead: isTerminalColor,
+    wanted: "a colour written as the terminals need it, such as #fdf6e3 or rgba(9, 105, 218, 0.2)",
+  },
+  "font-size": { isRead: isTerminalFontSize, wanted: "a size in pixels, such as 14px" },
+};
+
 // The terminals ignore a value they can't read, and keep their own default. A
 // blank value, or a keyword which clears the property, leaves it unset.
-function* terminalValues(stylesheets: Stylesheet[], tokens: Tokens): Generator<Mistake> {
-  for (const { declarations } of stylesheets) {
-    for (const declaration of declarations) {
-      const { name, value } = declaration;
-      if (/^(?:initial|inherit|unset|revert|revert-layer)?$/i.test(value)) continue;
-      const { terminal } = tokens.get(name) ?? {};
-      if (terminal === "color" && !isTerminalColor(value)) {
-        const wanted = "a colour written as the terminals need it, such as #fdf6e3 or rgba(9, 105, 218, 0.2)";
-        yield at(declaration, "terminal-value", `${name} is ${value}, which isn't ${wanted}`);
-      } else if (terminal === "font-size" && !isTerminalFontSize(value)) {
-        yield at(declaration, "terminal-value", `${name} is ${value}, which isn't a size in pixels, such as 14px`);
-      }
+//
+// They get a value once the web browser has replaced each var() in it, so one is
+// judged by what it resolves to, in each of the modes in which the page has it.
+// The terminals are on the dashboard alone, so that page's declarations resolve
+// it, followed by the file's own where the dashboard doesn't load the file.
+function* terminalValues(
+  file: string,
+  dashboard: Declaration[],
+  declarations: Declaration[],
+  modes: Mode[],
+  tokens: Tokens,
+): Generator<Mistake> {
+  const isLoaded = dashboard.some((declaration) => declaration.file === file);
+  const page = isLoaded ? dashboard : [...dashboard, ...declarations];
+  for (const declaration of page.filter((declaration) => declaration.file === file)) {
+    const { name, value, reads } = declaration;
+    const { terminal } = tokens.get(name) ?? {};
+    if (!terminal || /^(?:initial|inherit|unset|revert|revert-layer)?$/i.test(value)) continue;
+    const { isRead, wanted } = terminalKinds[terminal];
+    if (reads.length === 0) {
+      if (!isRead(value)) yield at(declaration, "terminal-value", `${name} is ${value}, which isn't ${wanted}`);
+      continue;
+    }
+    const failing = Map.groupBy(modes, (mode) => {
+      const properties = rootProperties(page, mode, declaration.rule);
+      // The page has another value for the token in this mode.
+      if (properties.get(name) !== declaration) return undefined;
+      const resolved = resolvedValue(name, (name) => properties.get(name)?.value);
+      if ("unset" in resolved) return `nothing, since ${resolved.unset}`;
+      if (resolved.value === "") return "nothing";
+      return isRead(resolved.value) ? undefined : `${resolved.value}, and that isn't ${wanted}`;
+    });
+    for (const [result, inModes] of failing) {
+      if (result === undefined) continue;
+      const message = `${name} is ${value}, which in ${inModes.join(" and ")} mode resolves to ${result}`;
+      yield at(declaration, "terminal-value", message);
     }
   }
+}
+
+// The modes which any page of the Theme offers.
+function offeredModes(pages: Page[]): Mode[] {
+  const declared = pages.flatMap(({ declarations }) => declaredModes(declarations)?.modes ?? []);
+  return declared.length === 0 ? ["light"] : (["light", "dark"] as const).filter((mode) => declared.includes(mode));
 }
 
 // A rule of the Theme on :root comes after Educates' dark values, so a colour

@@ -187,7 +187,7 @@ for (const [name, changes, status, reason] of [
   ["an accent which refers to itself", { tokens: { [accent]: { light: "var(--educates-color-header)" } } }, 409, /--educates-color-accent can't be/],
   ["a name which isn't a token", { tokens: { "--educates-color-nothing": { light: "red" } } }, 409, /isn't one of Educates' theme tokens/],
   ["a reference to an unknown token", { tokens: { [line]: { light: "var(--educates-nope)" } } }, 409, /--educates-nope isn't one of/],
-  ["a colour the terminals can't read", { tokens: { "--educates-terminal-red": { light: "var(--educates-color-ink)" } } }, 409, /workshop-dashboard\.css: --educates-terminal-red is var/],
+  ["a colour the terminals can't read", { tokens: { "--educates-terminal-red": { light: "var(--educates-color-accent-soft)" } } }, 409, /workshop-dashboard\.css: --educates-terminal-red is var/],
   ["a token no stylesheet declares", { tokens: { "--educates-terminal-font-size": { light: "14px" } } }, 409, /No stylesheet of Educates gives/],
   ["the modes", { modes: ["light"] }, 400, /Only a Theme/],
   ["a value to put back", { tokens: { [line]: { light: null } } }, 400, /Only a Theme/],

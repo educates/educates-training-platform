@@ -54,6 +54,10 @@ test("Educates' own palette is below 4.5:1 in six places", async () => {
   assert.equal(links.file, null);
   assert.equal(links.line, null);
   assert.ok(links.components.includes("Links"));
+  assert.deepEqual(
+    [inNote, inWarning, inDanger].map(({ components }) => components),
+    [["Note"], ["Warning"], ["Danger"]],
+  );
   assert.deepEqual(labels.components, ["Action body and form"]);
 });
 
@@ -338,7 +342,7 @@ test("a terminal colour left unset in light mode is the terminal's own", async (
 test("a terminal colour the terminal can't read fails the check, and its contrast can't be told", async (t) => {
   const css = `:root {
   --educates-terminal-background: #fff;
-  --educates-terminal-red: var(--educates-color-ink);
+  --educates-terminal-red: var(--educates-color-accent-soft);
   --educates-terminal-green: color-mix(in srgb, black, white);
 }
 `;
@@ -355,6 +359,27 @@ test("a terminal colour the terminal can't read fails the check, and its contras
     assert.equal(warning.line, line);
     assert.match(warning.message, /which the terminals can't read/);
   }
+});
+
+test("a terminal colour given as a var() has the contrast of what it resolves to", async (t) => {
+  const warnings = await warningsIn(t, {
+    "workshop-dashboard.css": `:root {
+  --educates-terminal-background: var(--educates-color-background);
+  --educates-terminal-red: var(--grey);
+  --educates-terminal-green: rgb(var(--grey-rgb));
+  --educates-terminal-blue: var(--educates-color-ink);
+  --grey: #999;
+  --grey-rgb: 153, 153, 153;
+}
+`,
+  });
+  const found = (name: string) => {
+    const warning = warnings.find(({ text }) => text === `--educates-terminal-${name}`);
+    return warning && `${warning.line} ${warning.ratio}`;
+  };
+  assert.equal(found("red"), "3 2.85");
+  assert.equal(found("green"), "4 2.85");
+  assert.equal(found("blue"), undefined);
 });
 
 // The tokens a warning says are set where they aren't read, each with its file

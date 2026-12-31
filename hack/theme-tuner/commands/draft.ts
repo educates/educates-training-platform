@@ -2,6 +2,7 @@
 
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { ownCheckout } from "../lib/checkout.ts";
 import { exitCodes, parseCommandLine, UsageError } from "../lib/command.ts";
 import { draftTheme } from "../lib/draft.ts";
 
@@ -16,7 +17,7 @@ export async function run(args: string[]): Promise<number> {
   });
   if (positionals.length !== 1) throw new UsageError("give the directory to write one Theme to");
   const [directory] = positionals;
-  const files = draftTheme({ brandColor: values["brand-color"]! });
+  const files = await draftTheme({ brandColor: values["brand-color"]! }, ownCheckout);
   await mkdir(directory, { recursive: true });
   for (const [name, content] of files) await writeFile(join(directory, name), content);
   return exitCodes.success;

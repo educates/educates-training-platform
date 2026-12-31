@@ -32,7 +32,9 @@ export function contrastOf(pair: Pair, properties: Properties): Contrast {
 
 class UnknownColor extends Error {}
 
-function backgroundOf([token, ...under]: string[], properties: Properties): Color {
+// The colour of the first of these backgrounds, laid over the next where it is
+// transparent, and so on. It throws when it can't be told.
+export function backgroundOf([token, ...under]: string[], properties: Properties): Color {
   const color = colorOf(token, properties);
   if (color.alpha === 1) return color;
   if (under.length === 0) throw new UnknownColor(`${token} is transparent, and what is under it isn't the page's`);

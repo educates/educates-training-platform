@@ -15,13 +15,19 @@ export const stylesheets = {
   portal: "training-portal/src/project/static/styles/project.css",
 } as const;
 
+// Bootstrap's stylesheet, which each page loads before its own. Educates keeps
+// a copy for the instructions and one for the portal at the release of
+// Bootstrap the dashboard installs, so this one stands for all three.
+export const bootstrap =
+  "workshop-images/base-environment/opt/eduk8s/etc/themes/educates/static/static/libraries/bootstrap/css/bootstrap.min.css";
+
 // The list of tokens the dashboard sets its terminals' colours and font size
 // from.
 export const terminalTokens = "workshop-images/base-environment/opt/gateway/src/frontend/scripts/terminal-theme.ts";
 
 // Refuses a directory given as a checkout which has none of the files above.
 export async function requireCheckout(directory: string): Promise<void> {
-  for (const file of [...Object.values(stylesheets), terminalTokens]) {
+  for (const file of [...Object.values(stylesheets), bootstrap, terminalTokens]) {
     await access(join(directory, file)).catch(() => {
       throw new UsageError(`${directory} is not a checkout of Educates 4.0 or later, since it has no ${file}`);
     });

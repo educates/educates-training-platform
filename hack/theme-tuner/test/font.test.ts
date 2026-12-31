@@ -62,7 +62,7 @@ async function refused(directory: string, family: string, ...options: string[]):
 
 async function assertSound(directory: string, message?: string): Promise<void> {
   const run = await themeTuner("check", directory);
-  assert.equal(run.stdout + run.stderr, "No mistakes found.\n", message);
+  assert.match(run.stdout + run.stderr, /^No mistakes found\b/m, message);
 }
 
 test("a Theme serves the font itself, from one variable file", async (t) => {

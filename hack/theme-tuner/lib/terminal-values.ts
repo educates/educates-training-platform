@@ -4,6 +4,34 @@
 
 import { namedColors } from "./color-names.ts";
 
+// The colours of xterm.js itself, which the terminals keep for each token left
+// unset or blank, as version 5.5 has them in its ThemeService.ts.
+export const terminalDefaults: ReadonlyMap<string, string> = new Map(
+  Object.entries({
+    background: "#000000",
+    foreground: "#ffffff",
+    cursor: "#ffffff",
+    "cursor-accent": "#000000",
+    "selection-background": "rgba(255, 255, 255, 0.3)",
+    black: "#2e3436",
+    red: "#cc0000",
+    green: "#4e9a06",
+    yellow: "#c4a000",
+    blue: "#3465a4",
+    magenta: "#75507b",
+    cyan: "#06989a",
+    white: "#d3d7cf",
+    "bright-black": "#555753",
+    "bright-red": "#ef2929",
+    "bright-green": "#8ae234",
+    "bright-yellow": "#fce94f",
+    "bright-blue": "#729fcf",
+    "bright-magenta": "#ad7fa8",
+    "bright-cyan": "#34e2e2",
+    "bright-white": "#eeeeec",
+  }).map(([name, color]) => [`--educates-terminal-${name}`, color]),
+);
+
 // The colours xterm.js reads by itself, transparent ones included.
 const hexColor = /^#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i;
 const rgbColor = /^rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*(?:,\s*(?:0|1|\d?\.\d+)\s*)?\)$/;

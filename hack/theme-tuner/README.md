@@ -194,7 +194,9 @@ hack/theme-tuner/theme-tuner.ts check <directory>
 
 with the directory that holds the files of the theme. This will print a line for
 each mistake it finds, with the file and the line the mistake is on, then the
-number of mistakes. It exits 0 when it finds none, and 1 otherwise.
+number of mistakes. It exits 0 when it finds none, and 1 otherwise. It also
+prints a line for each warning about contrast, which "Contrast warnings" below
+describes, and which leaves the exit status as it is.
 
 ```
 theme/workshop-dashboard.css:9: --educates-color-acent isn't one of Educates' theme tokens
@@ -236,7 +238,7 @@ The options are:
 * `--json` - Print a JSON object in place of the text. Its `sound` is true when
   there are no mistakes, and its `mistakes` lists each with its `rule`, `file`,
   `line` and `message`. The `file` and `line` are null where the mistake has
-  none.
+  none. Its `warnings` lists each warning about contrast.
 * `--checkout <dir>` - Take the theme tokens from another checkout of Educates,
   such as one of the release you install the theme on. By default, they come
   from the checkout the tool is in.
@@ -245,6 +247,80 @@ The tokens are read from the stylesheets of the workshop dashboard, the workshop
 instructions and the training portal, and from the list of terminal tokens in
 the source of the workshop dashboard, each time the command runs. A token added
 to Educates is therefore known with no change to the tool.
+
+Contrast warnings
+-----------------
+
+The `check` command also warns about text that is hard to read. It takes each
+pair of text and background on the pages, such as links on the instructions'
+page, and works out its contrast in each mode the theme offers. A colour the
+theme leaves unset counts with the value Educates gives it. The command warns
+about each pair with less than 4.5:1, the least the Web Content Accessibility
+Guidelines ask for, and names the pair, the mode, the ratio and the parts of
+the pages it is seen in:
+
+```
+theme/workshop-instructions.css:3: warning: --educates-color-on-accent on --educates-color-accent has a contrast of 2.85:1 in light mode, below 4.5:1 (Continue button, Table of contents, Primary buttons)
+No mistakes found, and 1 warning.
+```
+
+A warning doesn't make the command fail, so whether to accept it is up to you.
+The file and line are where the theme sets the text, or else the background. A
+warning that names the directory alone is about two colours the theme leaves
+unset. Educates' default theme has three warnings. They are for links on the
+instructions' page in light mode at 4.27:1, and in dark mode for the black of
+the terminals at 3.00:1 and the labels in the body of a clickable action at
+4.15:1.
+
+The colours are resolved as a web browser does. A `var()` takes the value the
+page has for that property, a `color-mix()` in `srgb` is mixed, and a
+transparent colour is laid over what is under it. The accent and the strong
+accent follow Bootstrap's `--bs-primary-rgb` and `--bs-link-color-rgb`, whether
+the theme sets them or not. The rules counted are those for the root element of
+a page, outside of any at-rule.
+
+When a colour can't be resolved, such as one written with `lch()`, the command
+warns that the contrast can't be told and gives the reason. You will then need
+to check that pair yourself.
+
+Note that a terminal colour which the theme leaves unset in light mode is the
+terminal's own default, made for a black background. Some of those defaults are
+below 4.5:1 even there, so a theme which sets no terminal colours is warned
+about them. Care should be taken to set all of the terminal colours when you
+change the background.
+
+With `--json`, each warning has the `rule`, `file`, `line` and `message` of a
+mistake. Its `rule` is `low-contrast`, or `unknown-contrast` when the contrast
+can't be told. It also has the tokens of its `text` and `background`, its
+`mode`, its `ratio`, which is null when it can't be told, and in `components`
+the parts of the pages it is seen in.
+
+Checking the component map
+--------------------------
+
+The component map, in `lib/components.ts`, names the parts of the pages. For
+each one, such as the tabs of the dashboard, it lists the theme tokens which
+colour it, the selectors that find it on each page and its pairs of text and
+background. The contrast warnings are worked out from it.
+
+To check that the map agrees with the theme tokens, you can run:
+
+```
+hack/theme-tuner/theme-tuner.ts check-components
+```
+
+This will print a line for each theme token that belongs to no component, with
+the file and line which declares it, and for each component with a token that
+does not exist. It exits 0 when there are none, and 1 otherwise. To read the
+theme tokens from another checkout of Educates, set `--checkout`.
+
+When you add, rename or remove a theme token, change the map as well. This is
+because `make ci-workshop-gateway` runs this check, and fails until they agree.
+The declaration of the colour modes, `--educates-color-modes`, needs no
+component, since it colours nothing.
+
+Note that the check doesn't look at the selectors, or at whether a component has
+every token which colours it.
 
 Running the tests
 -----------------

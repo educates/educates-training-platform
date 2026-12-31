@@ -2,7 +2,7 @@
 {{ $current_module := (index $modules (trim (substr (.Page.RelPermalink) (len (relURL ""))) "/")) }}
 
 <div class="header page-navbar sticky-top bg-primary">
-    <div class="row row-no-gutters">
+    <div class="row g-0">
         <div class="col-sm-12">
             <div class="btn-group btn-group-sm" role="group">
                 <form action='{{ relURL "" }}'>

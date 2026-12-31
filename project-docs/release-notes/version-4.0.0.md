@@ -481,6 +481,10 @@ Features Changed
   it. A theme which sets the position of the bar, or the padding of the
   `jumbotron` element holding the content, keeps its own.
 
+* The file field of the `files:upload-file` and `files:upload-files`
+  clickable actions in the workshop instructions now has the look of the
+  other fields of a form, with a button to choose the file.
+
 * When the workshop user goes in or out of full screen in the workshop
   dashboard, the colours of the terminals now stay as they are, so colours
   which a program in a terminal sets survive it. A Shift click on the full

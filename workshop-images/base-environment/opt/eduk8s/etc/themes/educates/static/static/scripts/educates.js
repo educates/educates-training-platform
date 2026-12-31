@@ -4391,7 +4391,7 @@ const educates = (function () {
             form_element.innerHTML = `
                 <div class="form-group">
                     <input type="hidden" name="path" value="${args.path || ''}">
-                    <input type="file" class="form-control-file" name="file" id="file" required>
+                    <input type="file" class="form-control" name="file" id="file" required>
                 </div>
                 <div class="form-group my-2">
                     <input type="submit" class="btn btn-primary" id="form-action-submit" value="Upload">
@@ -4476,7 +4476,7 @@ const educates = (function () {
             form_element.innerHTML = `
                 <div class="form-group">
                     <input type="hidden" name="directory" value="${args.directory || ''}">
-                    <input type="file" class="form-control-file" name="files" id="files" multiple required>
+                    <input type="file" class="form-control" name="files" id="files" multiple required>
                 </div>
                 <div class="form-group my-2">
                     <input type="submit" class="btn btn-primary" id="form-action-submit" value="Upload">

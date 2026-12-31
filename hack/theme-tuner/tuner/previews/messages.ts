@@ -8,6 +8,11 @@ export interface Shown {
   // The value of each custom property that is changed, on the root element of
   // the page, or "" for one which is left unset.
   properties: Record<string, string>;
+  // Of those, the ones which the Theme may also set on the root element in a rule
+  // the tuner leaves alone, such as one inside @media, each with the value, or
+  // "", which the other rules give it. Where the page has another value, that
+  // rule applies, and its value stays.
+  asRead: Record<string, string>;
   // The label of the component to outline, if any.
   outlined?: string;
   // Whether a click selects a component, rather than using the page.

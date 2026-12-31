@@ -148,7 +148,7 @@ export const componentGroups: ComponentGroup[] = [
       {
         label: "Inline code",
         tokens: ["--educates-code-ink", "--educates-code-background", "--educates-color-background"],
-        selectors: { instructions: [".page-content code"] },
+        selectors: { instructions: [".page-content :not(pre) > code"] },
         pairs: [{ text: "--educates-code-ink", background: ["--educates-code-background", ...instructionsPage] }],
       },
     ],
@@ -360,10 +360,12 @@ export const componentGroups: ComponentGroup[] = [
           "--educates-color-accent",
           "--educates-color-background",
           "--educates-color-ink",
+          "--educates-color-ink-muted",
           "--educates-radius-control",
         ],
-        selectors: { portal: [".form-control"] },
-        pairs: [inkOnPage],
+        selectors: { instructions: [".form-control"], portal: [".form-control", ".form-text"] },
+        // The help below a field has the muted text's colour.
+        pairs: [inkOnPage, { ...mutedOnPage, page: "portal" }],
       },
       {
         label: "Links",
@@ -393,10 +395,11 @@ export const componentGroups: ComponentGroup[] = [
       },
       {
         label: "Headings",
-        tokens: ["--educates-color-ink", "--educates-font-heading"],
+        // The number of a page's step has the accent's colour.
+        tokens: ["--educates-color-ink", "--educates-font-heading", "--educates-color-accent"],
         selectors: {
           instructions: [".page-content h1", ".page-content h2", ".page-content h3", ".page-content h4"],
-          portal: ["h1", "h5"],
+          portal: ["h1", ".card-title"],
         },
         pairs: [
           { text: "--educates-color-ink", background: instructionsPage, page: "instructions" },

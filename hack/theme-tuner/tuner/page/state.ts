@@ -35,13 +35,11 @@ export class State {
   // Gives a token a value in a mode, or null for Educates' own, or undefined to
   // undo a change.
   change(token: CatalogueToken, mode: Mode, value: string | null | undefined): void {
-    const { [token.name]: change = {}, ...others } = this.changes.tokens;
-    const { [mode]: _, ...rest } = change;
+    const { [mode]: _, ...rest } = this.changes.tokens[token.name] ?? {};
     const changed = value === undefined || this.#isGiven(token, mode, value) ? rest : { ...rest, [mode]: value };
-    this.#store({
-      ...this.changes,
-      tokens: Object.keys(changed).length > 0 ? { ...others, [token.name]: changed } : others,
-    });
+    const tokens = { ...this.changes.tokens, [token.name]: changed };
+    if (Object.keys(changed).length === 0) delete tokens[token.name];
+    this.#store({ ...this.changes, tokens });
   }
 
   // Has the Theme offer these modes, or those its files declare for undefined.

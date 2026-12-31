@@ -267,9 +267,19 @@ summary {
   margin-top: 12px;
 }
 
-#problem {
+#problem,
+.problem {
   white-space: pre-wrap;
   color: #b3001b;
+}
+
+.value .problem {
+  margin: 2px 0 0 42px;
+  font-size: 12px;
+}
+
+input[aria-invalid="true"] {
+  border-color: #b3001b;
 }
 
 .frames {

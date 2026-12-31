@@ -23,6 +23,8 @@ export function showComponents(state: State, colors: Colors, openPages: Page[]):
   let editors: Editor[] = [];
   const selected = () => components.find(({ label }) => label === state.selected);
   byId("all-tokens").onclick = () => state.show({ selected: undefined });
+  const buttons = new Map(components.map((component) => [component, componentButton(component)]));
+  listComponents();
 
   let shown = state.selected;
   state.listen((what) => {
@@ -35,7 +37,7 @@ export function showComponents(state: State, colors: Colors, openPages: Page[]):
 
   function show(): void {
     const component = selected();
-    showList();
+    for (const [{ label }, button] of buttons) button.ariaPressed = String(label === state.selected);
     byId("tokens-title").textContent = component ? component.label : "All tokens";
     byId("all-tokens").hidden = !component;
     const isClosed = component !== undefined && !isOpen(component);
@@ -64,7 +66,7 @@ export function showComponents(state: State, colors: Colors, openPages: Page[]):
     showContrast();
   }
 
-  function showList(): void {
+  function listComponents(): void {
     const groups = componentGroups.map(({ label, components }) => groupElement(label, components.filter(isOpen)));
     byId("components").replaceChildren(...groups.flat());
     const closed = Map.groupBy(components.filter((component) => !isOpen(component)), pagesOf);
@@ -83,13 +85,14 @@ export function showComponents(state: State, colors: Colors, openPages: Page[]):
   // The group, or nothing when it has no components.
   function groupElement(label: string, components: Component[]): HTMLElement[] {
     if (components.length === 0) return [];
-    const buttons = components.map((component) => {
-      const isSelected = component.label === state.selected;
-      const button = element("button", { textContent: component.label, ariaPressed: String(isSelected) });
-      button.onclick = () => state.show({ selected: isSelected ? undefined : component.label });
-      return button;
-    });
-    return [element("div", { className: "group" }, element("h3", { textContent: label }), ...buttons)];
+    const ofGroup = components.map((component) => buttons.get(component)!);
+    return [element("div", { className: "group" }, element("h3", { textContent: label }), ...ofGroup)];
+  }
+
+  // A click on the button of the component which is selected lets go of it.
+  function componentButton({ label }: Component): HTMLElement {
+    const onclick = () => state.show({ selected: state.selected === label ? undefined : label });
+    return element("button", { textContent: label, onclick });
   }
 
   function showContrast(): void {

@@ -5,9 +5,9 @@ import type { Mode } from "../../lib/color-modes.ts";
 import type { Page } from "../../lib/components.ts";
 import { isTerminalColor, isTerminalFontSize, terminalDefaults } from "../../lib/terminal-values.ts";
 import type { CatalogueToken, Place } from "../catalogue.ts";
-import { changeFor, givenValue, offeredModes } from "../values.ts";
+import { changeFor, givenValue, leavesTriplet, offeredModes, valueProblem } from "../values.ts";
 import { hexOf, textOf, type Colors, type Resolved } from "./colors.ts";
-import { element } from "./elements.ts";
+import { element, setChildren } from "./elements.ts";
 import { readMix } from "./mix.ts";
 import type { State } from "./state.ts";
 
@@ -36,10 +36,7 @@ export function tokenEditor(state: State, colors: Colors, token: CatalogueToken)
     for (const mode of modes) {
       if (!editors.has(mode)) editors.set(mode, valueEditor(state, colors, token, mode));
     }
-    for (const [mode, editor] of editors) {
-      if (!modes.includes(mode)) editor.element.remove();
-    }
-    made.append(...modes.map((mode) => editors.get(mode)!.element), elsewhere);
+    setChildren(made, [name, ...modes.map((mode) => editors.get(mode)!.element), elsewhere]);
     for (const mode of modes) editors.get(mode)!.update();
     const change = state.changes.tokens[token.name];
     made.classList.toggle("changed", change !== undefined);
@@ -78,15 +75,27 @@ function valueEditor(state: State, colors: Colors, token: CatalogueToken, mode: 
   const undo = element("button", { textContent: "Undo", title: "Undo the change" });
   const opacity = slider("Opacity", named("Opacity"));
   const share = slider("", named("Share of the first colour"));
+  const refusal = element("p", { className: "problem", role: "alert" });
   const notes = element("ul", { className: "note" });
   const line = element("div", { className: "line" }, element("span", { textContent: label }), swatch, text, undo);
-  const made = element("div", { className: "value" }, line, opacity.element, share.element, notes);
+  const made = element("div", { className: "value" }, line, refusal, opacity.element, share.element, notes);
 
-  const change = (value: string | undefined) => state.change(token, mode, value);
+  // The text in the field while it can't be a value, and the value it didn't
+  // replace.
+  let refused: { text: string; kept: string } | undefined;
+  const change = (value: string | undefined) => {
+    refused = undefined;
+    state.change(token, mode, value);
+  };
   let color: Resolved["color"];
   let mix: ReturnType<typeof readMix>;
 
-  text.onchange = () => change(text.value.trim() || undefined);
+  text.onchange = () => {
+    const typed = text.value.trim();
+    if (typed === "" || valueProblem(typed) === undefined) return change(typed || undefined);
+    refused = { text: typed, kept: currentValue(state, token, mode).value };
+    update();
+  };
   undo.onclick = () => change(undefined);
   picker.oninput = () => {
     const { channels } = pickedColor(picker.value);
@@ -100,8 +109,13 @@ function valueEditor(state: State, colors: Colors, token: CatalogueToken, mode: 
     const resolved = colors.resolve(token, current.page, mode);
     ({ color } = resolved);
     mix = isColor ? readMix(current.value) : undefined;
-    // What is being typed isn't replaced.
-    if (document.activeElement !== text || text.value.trim() === "") text.value = current.value;
+    if (refused?.kept !== current.value) refused = undefined;
+    const problem = refused && `Not taken, since ${valueProblem(refused.text)}.`;
+    refusal.hidden = !problem;
+    if (refusal.textContent !== (problem ?? "")) refusal.textContent = problem ?? "";
+    text.ariaInvalid = String(refused !== undefined);
+    // What is being typed isn't replaced, nor what can't be taken.
+    if (!refused && (document.activeElement !== text || text.value.trim() === "")) text.value = current.value;
     text.placeholder = "Unset";
     undo.hidden = state.changes.tokens[token.name]?.[mode] === undefined;
     const shown = color ?? terminalDefault(token);
@@ -132,7 +146,15 @@ function currentValue({ catalogue, changes }: State, token: CatalogueToken, mode
 // What there is to say about a value: where it comes from, what the pages make
 // of it, and how the Theme's files differ on it.
 function notesOn(state: State, token: CatalogueToken, mode: Mode, current: CurrentValue, resolved: Resolved): string[] {
+  const { catalogue, changes } = state;
   const notes = [sourceOf(state, token, mode, current.page), useOf(token, current.value, resolved)];
+  if (resolved.color && leavesTriplet(catalogue, changes, token, current.page, mode)) {
+    const kept = catalogue.pages[current.page].values[mode][token.triplet!]?.value;
+    notes.push(
+      `Bootstrap's ${token.triplet} can't follow a colour written this way, and stays at ${kept}. ` +
+        `Write it as ${textOf(resolved.color)} to have both change.`,
+    );
+  }
   const { [mode]: files } = token.disagreement;
   if (files && changeFor(state.catalogue, state.changes, token, current.page, mode) === undefined) {
     const given = files.map(({ stylesheet, value }) => `${value ?? "unset"} in ${stylesheet}`);

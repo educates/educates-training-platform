@@ -138,7 +138,13 @@ function fontSources(sheets: Sheet[], reports: FetchReport[]): Map<string, FontS
       for (const match of (value("src") ?? "").matchAll(/url\(\s*(?:"([^"]*)"|'([^']*)'|([^)\s]*))\s*\)/g)) {
         const url = resolve(match[1] ?? match[2] ?? match[3], sheet.url);
         if (!url) continue;
-        add(family, { kind: "font-face", url, declaredIn: sheet.url, ...(weight && { weight }), ...(style && { style }) });
+        add(family, {
+          kind: "font-face",
+          url,
+          declaredIn: sheet.url,
+          ...(weight && { weight }),
+          ...(style && { style }),
+        });
       }
     }
   }

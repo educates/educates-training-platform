@@ -1,0 +1,26 @@
+<!doctype html>
+<!-- A site of web components, which its server renders into declarative shadow
+     roots. All of its text is in them. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Skyvarrow</title>
+    <link rel="stylesheet" href="/tokens.css" />
+  </head>
+  <body>
+    <sky-navigation role="navigation">
+      <template shadowrootmode="open"><slot></slot></template>
+      <a href="/flights/">Flights</a>
+    </sky-navigation>
+    <sky-hero>
+      <template shadowrootmode="open">
+        <h1>Small aircraft, short hops</h1>
+        <p>
+          Skyvarrow flies post, seedlings and the occasional passenger between islands too small for a ferry. The timetable
+          is chalked up at first light, once the pilots have looked at the sky, and rubbed out again when they disagree.
+        </p>
+      </template>
+    </sky-hero>
+    <template><p>A template which no script has used yet, and no web browser shows.</p></template>
+  </body>
+</html>

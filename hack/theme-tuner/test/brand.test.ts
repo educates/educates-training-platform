@@ -238,7 +238,10 @@ test("a font the site serves itself comes with the files its @font-face rules lo
   assert.equal(headings.count, 3);
   assert.deepEqual(headings.sources, []);
   assert.deepEqual(others, []);
-  assert.deepEqual(site.requests, ["/", "/static/css/dapplewick.min.css", "/static/css/fonts.css"].map((path) => site.origin + path));
+  assert.deepEqual(
+    site.requests,
+    ["/", "/static/css/dapplewick.min.css", "/static/css/fonts.css"].map((path) => site.origin + path),
+  );
 });
 
 test("the corner radii of buttons and cards are listed, each of them one length", async (t) => {
@@ -292,7 +295,10 @@ test("the host the page redirects to counts as its own, and one a stylesheet red
   assert.deepEqual(stylesheets, [
     { url: `${site.origin}/css/main.css`, skipped: `host ${new URL(site.otherOrigin).host} not given` },
   ]);
-  assert.ok(site.requests.every((url) => url.startsWith(site.origin)), site.requests.join(" "));
+  assert.ok(
+    site.requests.every((url) => url.startsWith(site.origin)),
+    site.requests.join(" "),
+  );
 });
 
 test("a stylesheet or a manifest which can't be read is listed with the reason, and the rest is still read", async (t) => {
@@ -306,3 +312,76 @@ test("a stylesheet or a manifest which can't be read is listed with the reason, 
   const { manifest } = await brandOf(`${looping.origin}/`);
   assert.deepEqual(manifest, { url: `${looping.origin}/site.webmanifest`, error: "more than 5 redirects" });
 });
+
+test("a page answered with an error is refused, with its status, and nothing more is read", async (t) => {
+  const site = await serveSite(t, "bot-wall", { statuses: { "/": 403 } });
+  const url = `${site.origin}/`;
+  assert.deepEqual(await brandOf(url), {
+    url,
+    page: { url, status: 403 },
+    refusal: { kind: "refused", reason: "the page answered HTTP 403" },
+    colors: [],
+    fonts: [],
+    radii: [],
+    manifest: null,
+    stylesheets: [],
+  });
+  assert.deepEqual(site.requests, [url]);
+});
+
+test("a page which isn't HTML is refused, with its type", async (t) => {
+  const site = await serveSite(t, "corporate");
+  const { page, refusal } = await brandOf(`${site.origin}/css/main.css`);
+  assert.equal(page.status, 200);
+  assert.deepEqual(refusal, { kind: "refused", reason: "the page is text/css; charset=utf-8, not HTML" });
+});
+
+test("a page which can't be reached is refused, with the reason", async (t) => {
+  const site = await serveSite(t, "bot-wall");
+  await site.stop();
+  const { page, refusal } = await brandOf(`${site.origin}/`);
+  assert.deepEqual(page, { url: `${site.origin}/` });
+  assert.equal(refusal?.kind, "refused");
+  assert.match(refusal.reason, /ECONNREFUSED/);
+});
+
+test("a page whose text a script draws is thin, and what was found is listed all the same", async (t) => {
+  const site = await serveSite(t, "rendered-in-browser");
+  const { page, refusal, colors } = await brandOf(`${site.origin}/`);
+  assert.deepEqual(page, { url: `${site.origin}/`, status: 200, textLength: 0 });
+  assert.equal(refusal?.kind, "thin");
+  assert.match(refusal.reason, /holds 0 characters of text/);
+  assert.deepEqual(roles(colors), ["button #6d28d9 1"]);
+});
+
+test("a page whose styles show no colour of a brand is thin, until the host they are on is given", async (t) => {
+  const site = await serveSite(t, "other-host");
+  const alone = await brandOf(`${site.origin}/`);
+  assert.equal(alone.refusal?.kind, "thin");
+  assert.match(alone.refusal.reason, /no colour/);
+  assert.doesNotMatch(alone.refusal.reason, /characters of text/);
+  const given = await brandOf(`${site.origin}/`, "--host", new URL(site.otherOrigin).host);
+  assert.equal(given.refusal, null);
+});
+
+test("the text which a server renders into web components counts, since a web browser shows it", async (t) => {
+  const site = await serveSite(t, "web-components");
+  const { page, refusal } = await brandOf(`${site.origin}/`);
+  assert.equal(refusal, null);
+  assert.ok(page.textLength! >= 200 && page.textLength! < 300, `${page.textLength}`);
+});
+
+for (const [misuse, args] of [
+  ["no address", []],
+  ["two addresses", ["https://one.example/", "https://two.example/"]],
+  ["an address without its http or https", ["www.example.com"]],
+  ["an address of a file", ["file:///etc/hosts"]],
+  ["a host which is an address", ["https://www.example.com/", "--host", "https://cdn.example.com/"]],
+] as const) {
+  test(`${misuse} is misuse`, async () => {
+    const run = await themeTuner("brand", ...args);
+    assert.equal(run.code, 2);
+    assert.equal(run.stdout, "");
+    assert.match(run.stderr, /^Usage: theme-tuner\.ts brand /m);
+  });
+}

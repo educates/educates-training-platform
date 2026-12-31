@@ -100,9 +100,11 @@ const pieces = new RegExp(
     String.raw`(?<comment>/\*[^]*?(?:\*/|$))`,
     // A byte order mark at the start of the file is read as space.
     String.raw`(?<space>^\xef\xbb\xbf|[ \t\r\n\f]+)`,
-    String.raw`(?<string>"[^"\\\n]*(?:\\[^][^"\\\n]*)*"?|'[^'\\\n]*(?:\\[^][^'\\\n]*)*'?)`,
+    // A line break ends a string, unless a backslash is before it, and CRLF is
+    // one line break.
+    String.raw`(?<string>"[^"\\\n\r\f]*(?:\\(?:\r\n|[^])[^"\\\n\r\f]*)*"?|'[^'\\\n\r\f]*(?:\\(?:\r\n|[^])[^'\\\n\r\f]*)*'?)`,
     String.raw`(?<url>url\([ \t\r\n\f]*(?!["' \t\r\n\f])[^\\)]*(?:\\[^][^\\)]*)*\)?)`,
-    String.raw`(?<word>(?:[-\w\x80-\xff]|\\[^\n])+)`,
+    String.raw`(?<word>(?:[-\w\x80-\xff]|\\[^\n\r\f])+)`,
     String.raw`(?<mark>[^])`,
   ].join("|"),
   "gi",
@@ -355,7 +357,7 @@ function decode(text: string): string {
 
 // A string's or an address's text without its escapes.
 function withoutEscapes(text: string): string {
-  return text.replace(/\\(?:([0-9a-f]{1,6})[ \t\r\n\f]?|\n|([^]))/gi, (_, code?: string, character?: string) =>
+  return text.replace(/\\(?:([0-9a-f]{1,6})[ \t\r\n\f]?|\r\n|[\n\r\f]|([^]))/gi, (_, code?: string, character?: string) =>
     code === undefined ? (character ?? "") : String.fromCodePoint(Math.min(parseInt(code, 16), 0x10ffff)),
   );
 }

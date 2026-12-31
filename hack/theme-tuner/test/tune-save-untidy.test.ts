@@ -183,6 +183,16 @@ const cases: Record<string, { before: string; changes: Changes; after: string }>
     changes: { tokens: { [red]: { light: "#dc322f", dark: "#ff8080" } } },
     after: `:root {\n  ${red}: #dc322f;\n}\n\n[data-bs-theme="dark"] {\n  ${red}: #ff8080;\n}\n`,
   },
+  "a comment ends where it first does, whatever comes later": {
+    before: `:root { --educates-color-modes: light dark; } /* Page. */ .a { color: blue; }\n.card, /* Cards. */\n.panel { color: red; }\n`,
+    changes: light("#dc322f"),
+    after: `:root { --educates-color-modes: light dark; ${red}: #dc322f; }\n\n[data-bs-theme="dark"] {\n  ${red}: ${ownDark};\n}\n\n /* Page. */ .a { color: blue; }\n.card, /* Cards. */\n.panel { color: red; }\n`,
+  },
+  "a string can go on over a line end of CRLF": {
+    before: `:root {\r\n  --educates-color-modes: light dark;\r\n  --mine: "a \\\r\n} c";\r\n}\r\n`,
+    changes: light("#dc322f"),
+    after: `:root {\r\n  --educates-color-modes: light dark;\r\n  --mine: "a \\\r\n} c";\r\n  ${red}: #dc322f;\r\n}\r\n\r\n[data-bs-theme="dark"] {\r\n  ${red}: ${ownDark};\r\n}\r\n`,
+  },
   "tabs are kept, and added": {
     before: `:root {\n\t--educates-color-modes: light dark;\n}\n`,
     changes: light("#dc322f"),

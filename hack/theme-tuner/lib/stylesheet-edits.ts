@@ -14,8 +14,12 @@ export interface NewDeclaration {
 // The selector of a rule made for a mode's values.
 const selectorFor: Record<Mode, string> = { light: ":root", dark: '[data-bs-theme="dark"]' };
 
-// A comment which starts on the line, and the white space around it.
-const restOfLine = String.raw`(?:[ \t]*/\*[^]*?\*/)*[ \t]*(?=\r?\n|$)`;
+// A comment, up to where it first ends.
+const comment = String.raw`/\*[^*]*\*+(?:[^/*][^*]*\*+)*/`;
+
+// The rest of a line when it holds nothing but comments and white space. A
+// comment can end on a later line.
+const restOfLine = String.raw`(?:[ \t]*${comment})*[ \t]*(?=\r?\n|$)`;
 
 // What a new rule or import can't go before: a byte order mark and a @charset,
 // which only count at the start of the file. A comment on the file as a whole,
@@ -24,7 +28,7 @@ const opening = new RegExp(
   [
     String.raw`^(?:\xef\xbb\xbf)?`,
     String.raw`(?:@charset "[^"]*";(?:[ \t]*\r?\n)?)?`,
-    String.raw`(?:\s*/\*[^*]*\*+(?:[^/*][^*]*\*+)*/[ \t]*(?:\r?\n[ \t]*\r?\n|\s*$))*`,
+    String.raw`(?:\s*${comment}[ \t]*(?:\r?\n[ \t]*\r?\n|\s*$))*`,
   ].join(""),
 );
 

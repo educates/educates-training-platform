@@ -284,3 +284,64 @@ test("a Theme sets none of the tokens which Educates mixes from the ones it sets
     ]);
   }
 });
+
+// Header colours beside those brand colours, or none.
+const headerColors = [undefined, "#ffffff", "#facc15", "#777777", "#2e1065"];
+
+for (const [index, color] of brandColors.entries()) {
+  const header = headerColors[index % headerColors.length];
+  test(`a Theme drafted from ${color}, with ${header ?? "no"} header colour, passes the check`, async (t) => {
+    const options = header === undefined ? [] : ["--header-color", header];
+    const run = await themeTuner("check", "--json", await drafted(t, "--brand-color", color, ...options));
+    assert.equal(run.code, 0);
+    const { mistakes, warnings } = JSON.parse(run.stdout);
+    assert.deepEqual(mistakes, []);
+    // Nothing is said of the text whose colour the draft sets.
+    const texts: string[] = warnings.map(({ text }: { text: string }) => text);
+    for (const text of ["--educates-color-on-accent", "--educates-color-on-header", "--educates-color-accent-strong"]) {
+      assert.ok(!texts.includes(text), run.stdout);
+    }
+  });
+}
+
+test("the same values give the same files", async (t) => {
+  const options = ["--brand-color", "#e11d48", "--header-color", "#777777"];
+  const [first, second] = [await drafted(t, ...options), await drafted(t, ...options)];
+  for (const name of themeFiles) {
+    assert.deepEqual(await readFile(join(first, name)), await readFile(join(second, name)), name);
+  }
+});
+
+test("an empty directory takes a draft", async (t) => {
+  const directory = await temporaryDirectory(t, {});
+  const run = await themeTuner("draft", "--brand-color", "#0f766e", directory);
+  assert.equal(run.code, 0, run.stderr);
+  assert.deepEqual((await readdir(directory)).sort(), themeFiles);
+});
+
+for (const held of ["workshop-dashboard.css", ".notes", "drafts/first.css"]) {
+  test(`a directory holding ${held} is refused and left as it was`, async (t) => {
+    const directory = await temporaryDirectory(t, { [held]: "kept" });
+    const run = await themeTuner("draft", "--brand-color", "#0f766e", directory);
+    assert.equal(run.code, 1);
+    assert.equal(run.stdout, "");
+    assert.ok(run.stderr.includes(`${directory} already holds ${held.split("/")[0]}`), run.stderr);
+    assert.deepEqual(await readdir(directory), [held.split("/")[0]]);
+    assert.equal(await readFile(join(directory, held), "utf8"), "kept");
+  });
+}
+
+test("a file in the place of the directory is refused, and left as it was", async (t) => {
+  const file = join(await temporaryDirectory(t, { theme: "kept" }), "theme");
+  const run = await themeTuner("draft", "--brand-color", "#0f766e", file);
+  assert.equal(run.code, 2);
+  assert.match(run.stderr, /theme is not a directory/);
+  assert.equal(await readFile(file, "utf8"), "kept");
+});
+
+test("a directory is made with those it is in", async (t) => {
+  const directory = join(await temporaryDirectory(t, {}), "example", "theme");
+  const run = await themeTuner("draft", "--brand-color", "#0f766e", directory);
+  assert.equal(run.code, 0, run.stderr);
+  assert.deepEqual((await readdir(directory)).sort(), themeFiles);
+});

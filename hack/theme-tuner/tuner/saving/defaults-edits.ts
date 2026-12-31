@@ -86,7 +86,7 @@ function editsOf(catalogue: Catalogue, changes: Changes, token: CatalogueToken, 
   return modes
     .filter((mode) => changed.includes(mode) || (mode === "dark" && values !== undefined))
     .map((mode) => {
-      const value = changedProperties(catalogue, changes, page, mode)[triplet] ?? values.value.split(",").join(", ");
+      const value = changedProperties(catalogue, changes, page, mode)[triplet] ?? asSaved(values.value);
       return { property: triplet, mode, value, after: name };
     });
 }
@@ -102,11 +102,15 @@ function filesOf(sheets: Defaults["sheets"], { name, mix }: CatalogueToken, page
   return files.length > 0 ? files : declaring(otherThan(mode));
 }
 
+// The stylesheet with an edit. A declaration which has the value already keeps
+// its bytes.
 function withEdit(sheet: Stylesheet, edit: Edit): Stylesheet {
   const { mode, value, property, selector } = edit;
   const own = ({ declarations }: Stylesheet) => declarations.filter((declaration) => isOf(edit, mode, declaration));
   if (own(sheet).length > 0) {
-    return own(sheet).reduce((edited, _, index) => withValue(edited, own(edited)[index], value), sheet);
+    return own(sheet).reduce((edited, declared, index) => {
+      return asSaved(declared.value) === value ? edited : withValue(edited, own(edited)[index], value);
+    }, sheet);
   }
 
   const added = { name: property, value, important: false };
@@ -171,7 +175,7 @@ function requireShown(catalogue: Catalogue, changes: Changes, after: Catalogue):
     for (const mode of modes) {
       const wanted = propertiesOf(catalogue, changes, page, mode);
       for (const [name, { value, file, line }] of Object.entries(after.pages[page].values[mode])) {
-        if (withoutSpaces(value) === withoutSpaces(wanted(name) ?? "")) continue;
+        if (asSaved(value) === asSaved(wanted(name) ?? "")) continue;
         const reason = `${file}:${line} would still set it to ${value}. Change that by hand first`;
         throw new Refused(`${name} can't be saved as ${wanted(name)} in ${mode} mode, since ${reason}.`);
       }
@@ -179,9 +183,10 @@ function requireShown(catalogue: Catalogue, changes: Changes, after: Catalogue):
   }
 }
 
-// Bootstrap writes its triplets without the spaces they are saved with.
-function withoutSpaces(value: string): string {
-  return value.replace(/\s+/g, "");
+// A value as a save writes it. A triplet which is there already, such as
+// Bootstrap's, can have other spaces.
+function asSaved(value: string): string {
+  return /^[\d.]+(?:\s*,\s*[\d.]+){2}$/.test(value) ? value.split(/\s*,\s*/).join(", ") : value;
 }
 
 async function requireInPlace(checkout: string, file: string): Promise<void> {

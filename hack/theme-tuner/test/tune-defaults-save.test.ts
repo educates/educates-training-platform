@@ -83,6 +83,44 @@ test("a dark accent alone is written for dark mode alone, and then changed where
   for (const file of roleStylesheets) assert.equal(again[file], after[file].replace("96, 144, 255", "0, 0, 255"));
 });
 
+for (const [written, light, dark] of [
+  ["as the tuner writes it", "160, 82, 45", "210, 135, 95"],
+  ["without spaces", "160,82,45", "210,135,95"],
+]) {
+  test(`a triplet which is there, ${written}, keeps its bytes until its value changes`, async (t) => {
+    const css = await stylesheetsIn(await copiedCheckout(t));
+    for (const [name, triplet] of [[accent, "--bs-primary-rgb"], [strongAccent, "--bs-link-color-rgb"]]) {
+      const files = Object.fromEntries(
+        roleStylesheets.map((file) => {
+          const withLight = withLineAfter(css[file], name, "light", `${triplet}: ${light};`);
+          return [file, withLineAfter(withLight, name, "dark", `${triplet}: ${dark};`)];
+        }),
+      );
+      for (const [change, mode, value] of [
+        // The other mode's value isn't changed.
+        [{ light: "#8b4513" }, "light", "139, 69, 19"],
+        [{ dark: "#e0a585" }, "dark", "224, 165, 133"],
+        // One of the two is what the stylesheets have already.
+        [{ light: "#8b4513", dark: "#d2875f" }, "light", "139, 69, 19"],
+        [{ light: "#a0522d", dark: "#e0a585" }, "dark", "224, 165, 133"],
+      ] as const) {
+        const { before, after } = await saveDefaults(t, { tokens: { [name]: change } }, files);
+        assert.deepEqual(changedIn(before, after), roleStylesheets);
+        for (const file of roleStylesheets) assert.equal(after[file], withValue(before[file], triplet, mode, value));
+      }
+    }
+  });
+}
+
+test("a value which differs in the spaces of a text in it is saved", async (t) => {
+  const font = "--educates-font-heading";
+  const names = ['"Example Sans", serif', '"ExampleSans", serif'];
+  const css = await stylesheetsIn(await copiedCheckout(t));
+  const files = Object.fromEntries(roleStylesheets.map((file) => [file, withValue(css[file], font, "light", names[0])]));
+  const { before, after } = await saveDefaults(t, { tokens: { [font]: { light: names[1] } } }, files);
+  for (const file of roleStylesheets) assert.equal(after[file], withValue(before[file], font, "light", names[1]));
+});
+
 test("an accent can follow another token which changes with it", async (t) => {
   const changes = { tokens: { [accent]: { light: "var(--educates-color-ink)" }, "--educates-color-ink": { light: "#102030" } } };
   const { after } = await saveDefaults(t, changes);

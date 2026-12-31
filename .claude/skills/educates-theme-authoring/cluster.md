@@ -34,8 +34,9 @@ These read, and change nothing:
    `--local-config`.
 2. The secret, in the namespace `themes`, and the test portal, both named for
    the Theme, such as `example-theme` and `example-theme-test`. See with
-   `kubectl get` that neither name is taken by something else, and whether the
-   namespace is there or the plan creates it.
+   `kubectl get -o name` that neither name is taken by something else, and
+   whether the namespace is there or the plan creates it. Without `-o name`,
+   the table of training portals shows the password of each.
 3. The configuration as it is and as it would be. In a directory of your own,
    `<work>`, which `mktemp -d` makes, write what
    `educates local config view --raw --local-cluster=<name>` prints to
@@ -66,8 +67,9 @@ changes needs another.
    which the CLI prints as it loads it.
 5. Open the portal, and give the user the list of what to look at from the
    themes page, in each mode the Theme offers. The CLI opens it already logged
-   in, so for the login page give them the portal's address to open in a private
-   window, and `educates cluster portal password` for its password. **Stop.**
+   in, so for the login page give them the portal's address, which `educates
+   cluster portal list` shows, to open in a private window, and the command
+   `educates cluster portal password` for its password. **Stop.**
 
 When they want a change, go back to the tuner, check the Theme, and create the
 secret again, which this yes covers. A new session shows the change, and the
@@ -79,7 +81,9 @@ When they are done, offer to take everything back, in this order:
 2. The `Workshop` of the name you kept, with `kubectl delete`, since the CLI
    leaves it on the cluster.
 3. The entry in the configuration. Write `before.yaml` again from the
-   configuration as it is now, and take out of `after.yaml` only what you added.
+   configuration as it is now, copy it to `after.yaml`, take out there only what
+   you added, and put it in place. The `after.yaml` of the plan lacks what the
+   user changed since.
 4. A deploy, and see that the `SessionManager` no longer lists the Theme.
 5. The secret, and the namespace when you created it.
 

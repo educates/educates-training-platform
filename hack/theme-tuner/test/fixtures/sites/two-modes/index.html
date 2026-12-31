@@ -1,0 +1,31 @@
+<!doctype html>
+<!-- A site with a dark mode of its own beside its light one, by the web
+     browser's preference and by a menu's choice, and with some of its styles
+     in the page: a style element, a style attribute and a mask icon. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Marrowmere Tides</title>
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#1d4ed8" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#010101" />
+    <link rel="mask-icon" href="/mask.svg" color="#1d4ed8" />
+    <link rel="stylesheet" href="styles/site.css" />
+    <link rel="alternate stylesheet" title="High contrast" href="styles/high-contrast.css" />
+    <style>
+      nav {
+        background: light-dark(#e0e7ff, #020202);
+      }
+    </style>
+  </head>
+  <body>
+    <nav><a href="/tables/">Tide tables</a></nav>
+    <main>
+      <h1>When the water comes in</h1>
+      <p>
+        Marrowmere Tides prints the time and the height of every tide on this coast, a year ahead, and says how sure it
+        is of each. Skippers, swimmers and people with wet cellars have read it every morning since the first storm.
+      </p>
+      <button style="background-color: var(--brand)">Print this week</button>
+    </main>
+  </body>
+</html>

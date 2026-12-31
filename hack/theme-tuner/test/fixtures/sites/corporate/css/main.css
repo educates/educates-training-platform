@@ -1,0 +1,76 @@
+/* The colours are custom properties on :root, which the rest uses. */
+:root {
+  --ov-teal-700: #0f766e;
+  --ov-teal-900: #134e4a;
+  --ov-sand-50: #fafaf9;
+  --ov-ink: rgb(28, 25, 23);
+  --ov-unused: hsl(0 100% 50%);
+  --font-body: "Helvetica Neue", Arial, sans-serif;
+  --radius: 6px;
+}
+
+html {
+  background-color: var(--ov-sand-50);
+}
+
+body {
+  margin: 0;
+  color: var(--ov-ink);
+  background: var(--ov-sand-50);
+  font-family: var(--font-body);
+}
+
+h1,
+h2,
+h3 {
+  font-family: Georgia, "Times New Roman", serif;
+  font-weight: 700;
+}
+
+a {
+  color: var(--ov-teal-700);
+}
+
+a:hover {
+  color: var(--ov-teal-900);
+}
+
+.site-header {
+  background-color: #ffffff;
+  border-bottom: 1px solid #e7e5e4;
+}
+
+.btn {
+  border-radius: var(--radius);
+  padding: 0.5rem 1rem;
+}
+
+.btn-primary {
+  background-color: var(--ov-teal-700);
+  border: 1px solid var(--ov-teal-700);
+  color: #fff;
+}
+
+.btn-primary:hover {
+  background-color: var(--ov-teal-900) !important;
+}
+
+.btn-secondary {
+  background: transparent;
+  color: var(--ov-teal-700);
+}
+
+.card {
+  border-radius: 12px;
+}
+
+.card-header {
+  background: #f5f5f4;
+  border-radius: 12px 12px 0 0;
+}
+
+@media (prefers-color-scheme: dark) {
+  body {
+    background: #0c0a09;
+  }
+}

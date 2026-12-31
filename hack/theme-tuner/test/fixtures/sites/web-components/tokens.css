@@ -1,0 +1,11 @@
+:root {
+  --sky-color-brand: #c2410c;
+}
+
+sky-navigation {
+  background-color: #ffffff;
+}
+
+a {
+  color: var(--sky-color-brand);
+}

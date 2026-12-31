@@ -1,0 +1,6 @@
+{
+  "name": "Orvelund Cloud",
+  "theme_color": "#0f766e",
+  "background_color": "#fafaf9",
+  "icons": [{ "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" }]
+}

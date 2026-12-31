@@ -6,7 +6,8 @@ training portal, the workshop dashboard and the workshop instructions. It has a
 command line and a page in the web browser to edit the theme on. You can run it
 from a checkout of Educates, on a theme kept in a directory of its own, as
 "Providing a theme" on the workshop themes page of the main Educates
-documentation describes.
+documentation describes. If you maintain Educates, you can also use it to change
+the values that Educates itself gives the pages.
 
 Running the theme tuner
 -----------------------
@@ -353,6 +354,8 @@ hack/theme-tuner/theme-tuner.ts tune <directory>
 
 Its options are:
 
+* `--defaults` - Edit Educates' own defaults, in place of a theme, as "Tuning
+  Educates' own defaults" below describes.
 * `--preview <name>` - A preview to open. You can give it more than once. By
   default, every preview is open. They are `dashboard` for the workshop
   dashboard, `instructions` for the workshop instructions and `portal` for the
@@ -514,6 +517,92 @@ No file is written then, and your changes are kept. All of the files are looked
 at before the first one is written, and each is replaced in one step with the
 permissions it had. Be aware that the disk can still fail between two files. The
 tuner then names those it wrote, and a new diff shows what is left.
+
+Tuning Educates' own defaults
+-----------------------------
+
+If you maintain Educates, you can edit the values it gives the theme tokens in
+the same way as a theme. To open the tuner on them, you can run:
+
+```
+make theme-tuner DEFAULTS=true
+```
+
+or `tune --defaults` when you run the command itself. The tuner never opens them
+because the directory of a theme was left out. `PREVIEWS` and `PORT` work as
+they do for a theme.
+
+Be aware that a save then changes the stylesheets of your checkout, which every
+install of Educates takes its colours, fonts and corner radii from. The tuner
+says so at the top of the editor. To leave your checkout alone, give the
+directory of another one with `--checkout`.
+
+The files it edits are:
+
+* The stylesheets of the workshop dashboard, the workshop instructions and the
+  training portal. They give the theme tokens their values.
+* The stylesheets of Educates' default theme, in the chart of the session
+  manager. They colour the terminals. The previews wear this theme.
+
+Each token shows its light and its dark value, with every stylesheet that sets
+it. You can also edit the colour mixes that Educates has in custom properties
+which aren't theme tokens, such as the hover shades of the primary buttons. They
+come after the tokens, and are listed with the component they are of too. Note
+that a mix which is the value of an ordinary property, such as `color`, isn't
+among them, nor is one that you replaced by a reference to a token.
+
+A value you change is saved in every stylesheet that sets it for that mode, so
+that they keep the same values. When none of them has a dark value yet, it is
+added to those that have the light one. For a mix in a rule such as
+`.btn-primary`, this is a rule for dark mode after it. A token that no
+stylesheet sets, as is the case for the font size of the terminals, can't be
+edited.
+
+The accent and the strong accent are saved as Bootstrap's `--bs-primary-rgb` and
+`--bs-link-color-rgb` alone, since the tokens take their value from these. They
+therefore have to be opaque, and written in a way the tuner can read. When you
+only change the light one, the dark one is written out beside it, as the light
+one would otherwise replace it.
+
+As well as for the reasons above, the tuner refuses to save a value that another
+rule of a stylesheet would keep from showing, and one which refers to a theme
+token there isn't.
+
+Updating what repeats the defaults
+----------------------------------
+
+Other files repeat the values of the defaults, and the tuner doesn't write them.
+After a save it lists what is left to do in two of them, for every value that
+has changed since you opened it:
+
+* `project-docs/installation-guides/workshop-themes.md` gives the light and dark
+  values of the theme tokens. The tuner names each line which gives an old value
+  or a colour that follows from one, with the new value. It also names each line
+  which describes a token you changed, for you to read again.
+* `installer/operator/internal/controller/platform/website_theme_test.go` checks
+  the terminal colours of the default theme, such as their contrast. To run it,
+  you can use `make ci-operator`.
+
+The list is made again at each save, so a line you have updated by then is no
+longer in it. It is gone once you reload the page of the tuner, so work through
+it before you do.
+
+You will then need to look at the following yourself, since the tuner doesn't:
+
+* The comments in the stylesheets, which describe some of the colours in words.
+* The files `theme-tokens.mjs` and `color-mode-probes.mjs`, with their tests, in
+  `hack/harnesses/session-acceptance/src/`. They hold the text, the borders and
+  the dark background that a workshop session is expected to show.
+* The tests of the theme tuner, some of which expect the values that Educates
+  has.
+* The release notes, since a new default changes what a user sees.
+
+To check that the stylesheets agree, and to run the tests of the theme tuner,
+you can run:
+
+```
+make ci-workshop-gateway
+```
 
 Checking a theme
 ----------------
@@ -696,6 +785,10 @@ are skipped where Hugo or ytt is missing, and those of the training portal where
 uv is, so care should be taken to run them with all three installed when you
 change those previews. Note that the tests of the training portal need a network
 the first time, as uv then downloads its packages.
+
+The tests of tuning Educates' own defaults save on a copy of the stylesheets.
+Never open the tuner with `--defaults` on the checkout itself in a test, as
+`copiedCheckout` in `test/defaults.ts` makes a copy to use.
 
 The web sites that `brand` is tested on are in `test/fixtures/sites/`, and are
 served from the loopback address. The companies and their fonts are made up.

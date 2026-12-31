@@ -158,6 +158,48 @@ function mixed(color: string, share: number, into: string): string {
   return `#${channel(1)}${channel(3)}${channel(5)}`;
 }
 
+// Educates' own text of a note, which mixes the accent into the page's text.
+const noteInk = "--educates-admonition-note-ink";
+const ownNoteInk = "color-mix(in srgb, var(--educates-color-accent) 60%, var(--educates-color-ink))";
+
+// The colours are those another implementation of OKLCH gives.
+for (const { color, note } of [
+  { color: "#facc15", note: "#866e00" },
+  { color: "#00ffff", note: "#007e7f" },
+  { color: "#ffffff", note: "#767676" },
+]) {
+  test(`the text of a note is ${note} in light mode for a brand colour of ${color}, only as far as it has to move`, async (t) => {
+    const { light, dark } = await draftedValues(t, "--brand-color", color);
+    assert.equal(light[noteInk], note);
+    const reads = contrast(note, mixed(color, 0.2, backgrounds.light.page));
+    assert.ok(reads >= 4.5 && reads < 4.55, `${reads}`);
+    // Educates' own reads well in dark mode, and without it dark mode would
+    // have the light one.
+    assert.equal(dark[noteInk], ownNoteInk);
+  });
+}
+
+for (const color of ["#0f766e", "#1a1f36", "#f97316"]) {
+  test(`the text of a note is left to Educates for a brand colour of ${color}, with which it reads well`, async (t) => {
+    const values = await draftedValues(t, "--brand-color", color);
+    for (const mode of modes) assert.equal(values[mode][noteInk], undefined, mode);
+  });
+}
+
+test("the text of a note is set for both modes when Educates' own is hard to read in dark mode alone", async (t) => {
+  const darkText = (css: string) => css.replace("--educates-color-ink: #f5f5f5", "--educates-color-ink: #444444");
+  const other = await temporaryCheckout(t, { instructions: darkText });
+  const { light, dark } = await draftedValues(t, "--brand-color", "#0f766e", "--checkout", other);
+  assert.equal(light[noteInk], ownNoteInk);
+  const own = mixed(dark["--educates-color-accent"], 0.6, "#444444");
+  const [mix, used] = [own, dark[noteInk]].map(oklch);
+  const background = mixed(dark["--educates-color-accent"], 0.2, backgrounds.dark.page);
+  assert.ok(contrast(own, background) < 4.5);
+  assert.ok(contrast(dark[noteInk], background) >= 4.48 && contrast(dark[noteInk], background) < 4.6);
+  assert.ok(used.lightness > mix.lightness);
+  assert.ok(Math.abs(used.hue - mix.hue) < 2, `${used.hue} against ${mix.hue}`);
+});
+
 // Light, dark, bright and neutral.
 const brandColors = [
   "#0f766e", "#1a1f36", "#6b46c1", "#a0522d", "#f97316", "#facc15", "#ffff00", "#00ffff", "#00ff00", "#ff0000",
@@ -269,7 +311,7 @@ test("only the dashboard's stylesheet has the terminals' colours, and the three 
   }
 });
 
-test("a Theme sets none of the tokens which Educates mixes from the ones it sets", async (t) => {
+test("where they read well, a Theme sets none of the tokens which Educates mixes from the ones it sets", async (t) => {
   const values = await draftedValues(t, "--brand-color", "#0f766e", "--header-color", "#facc15");
   for (const mode of modes) {
     const names = Object.keys(values[mode]).filter((name) => !name.startsWith("--educates-terminal-"));
@@ -299,17 +341,23 @@ for (const [index, color] of brandColors.entries()) {
     assert.deepEqual(mistakes, []);
     // Nothing is said of the text whose colour the draft sets.
     const texts: string[] = warnings.map(({ text }: { text: string }) => text);
-    for (const text of ["--educates-color-on-accent", "--educates-color-on-header", "--educates-color-accent-strong"]) {
-      assert.ok(!texts.includes(text), run.stdout);
+    for (const text of ["on-accent", "on-header", "accent-strong"]) {
+      assert.ok(!texts.includes(`--educates-color-${text}`), run.stdout);
     }
+    // Nor of the text of a note, whether the draft sets it or Educates does.
+    assert.ok(!texts.includes(noteInk), run.stdout);
   });
 }
 
 test("the same values give the same files", async (t) => {
-  const options = ["--brand-color", "#e11d48", "--header-color", "#777777"];
-  const [first, second] = [await drafted(t, ...options), await drafted(t, ...options)];
-  for (const name of themeFiles) {
-    assert.deepEqual(await readFile(join(first, name)), await readFile(join(second, name)), name);
+  // The draft leaves the text of a note to Educates for the first, and sets it
+  // for the second.
+  for (const color of ["#e11d48", "#facc15"]) {
+    const options = ["--brand-color", color, "--header-color", "#777777"];
+    const [first, second] = [await drafted(t, ...options), await drafted(t, ...options)];
+    for (const name of themeFiles) {
+      assert.deepEqual(await readFile(join(first, name)), await readFile(join(second, name)), name);
+    }
   }
 });
 

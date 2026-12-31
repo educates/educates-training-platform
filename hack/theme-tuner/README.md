@@ -239,10 +239,17 @@ The accent and the strong accent are set together with Bootstrap's
 colours of Educates' default theme in both modes.
 
 The tokens which Educates mixes from the accent, such as the headers of
-clickable actions and the notes, are left unset and follow it. Be aware that
-with a pale or very bright brand colour, such as a yellow, the text of the notes
-can be hard to read in light mode. The `check` command warns when it is, and you
-can then set `--educates-admonition-note-ink` yourself, for each of the modes.
+clickable actions and the notes, are left unset and follow it. The exception is
+the text of the notes, `--educates-admonition-note-ink`. With a pale or very
+bright brand colour, such as a yellow, Educates' own mix is hard to read in
+light mode. The draft then sets the token to that mix made darker, until it has
+a contrast of 4.5:1 on the background of the notes. It also writes out Educates'
+own mix for dark mode, where that reads well. This is because dark mode would
+otherwise keep the light value.
+
+Note that a text which the draft set for the notes no longer follows the accent.
+If you change the accent in the tuner afterwards, select "Back to Educates' own"
+for the token, and look at whether its contrast is still low.
 
 A draft takes two more options:
 

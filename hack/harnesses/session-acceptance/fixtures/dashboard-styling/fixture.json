@@ -1,0 +1,57 @@
+{
+  "summary": "clickable actions of every kind on pages of its own, checking which have the copy icon, what it copies, and that the copy, run and section icons do what their tooltips say, a long page, checking the workshop's and page's titles in the instructions' bar, the dashboard's light, dark and system modes, carried over to another session, the portal's, carried to the dashboard and back, the menu of actions in the dashboard's bar closing, and the bar's tooltips opening below their buttons, under the pointer and on the Tab key",
+  "since": "4.0",
+  "expectActionResults": {
+    "01-action-icons": {
+      "Terminal: Execute command in terminal 1": "success",
+      "Terminal: Execute command in terminal 2": "success",
+      "Terminal: Execute command in all terminals": "success",
+      "Workshop: Copy text to paste buffer": "success"
+    },
+    "02-legacy-fences": {
+      "Terminal: Execute command in terminal 1": "success",
+      "Terminal: Execute command in terminal 2": "success",
+      "Terminal: Execute command in all terminals": "success",
+      "Workshop: Copy text to paste buffer": "success"
+    }
+  },
+  "actionIcons": {
+    "01-action-icons": {
+      "copy": {
+        "Terminal: Execute command in terminal 1": "echo dashboard-styling-terminal-1",
+        "Terminal: Execute command in all terminals": "echo dashboard-styling-all-terminals"
+      },
+      "tooltips": {
+        "Terminal: Execute command in terminal 2": "Run the action",
+        "Terminal: Input text with newline into terminal 1": "Run the action",
+        "Editor: Append lines to file \"~/dashboard-styling.txt\"": "Run the action",
+        "Workshop: Copy text to paste buffer": "Copy to the clipboard"
+      },
+      "sections": [
+        "Section: More commands"
+      ],
+      "run": [
+        "Terminal: Execute command in terminal 1"
+      ]
+    },
+    "02-legacy-fences": {
+      "copy": {
+        "Terminal: Execute command in terminal 1": "echo dashboard-styling-legacy-1",
+        "Terminal: Execute command in terminal 2": "echo dashboard-styling-legacy-2",
+        "Terminal: Execute command in all terminals": "echo dashboard-styling-legacy-all"
+      },
+      "tooltips": {
+        "Workshop: Copy text to paste buffer": "Copy to the clipboard"
+      }
+    }
+  },
+  "colorModes": "01-action-icons",
+  "actionsMenu": true,
+  "barTooltips": true,
+  "headerTitles": {
+    "03-long-page": {
+      "workshop": "Dashboard Styling Test",
+      "page": "Reading Deep into a Long Page, Well Past the Heading at Its Top"
+    }
+  }
+}

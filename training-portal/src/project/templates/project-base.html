@@ -14,6 +14,8 @@
     {% block head_styles %}
     {% endblock %}
     <link rel="stylesheet" href="{% static "workshops/theme/training-portal.css" %}" crossorigin="anonymous">
+    {# Sets the page's colour mode before its first paint. It comes after the Theme's stylesheet, whose declaration of its modes it reads. #}
+    <script src="{% static "scripts/educates-color-mode.js" %}" crossorigin="anonymous"></script>
     {% if google_tracking_id %}
     <script async src="https://www.googletagmanager.com/gtag/js?id={{ google_tracking_id }}" nonce={{ request.csp_nonce }}></script>
     <script nonce={{ request.csp_nonce }}>
@@ -60,15 +62,21 @@
     {{ portal_head_html|safe }}
     {% endif %}
   </head>
-  <body>
+  <body data-ingress-domain="{{ ingress_domain }}">
     {% block navbar %}
-    <nav class="navbar navbar-fixed-top navbar-light bg-dark">
+    <nav class="navbar sticky-top navbar-light bg-dark">
     {% if portal_logo %}
     <a href="{% url 'index' %}"><img id="logo" class="portal-logo navbar-brand" src="{{ portal_logo | escape }}"></img></a>
     {% else %}
     <a href="{% url 'index' %}"><img id="logo" class="portal-logo navbar-brand" src="{% static "images/logo.png" %}"></img></a>
     {% endif %}
-    <div class="text-white"><div>{{ portal_title | escape }}</div></div>
+    <div class="text-white ms-auto"><div>{{ portal_title | escape }}</div></div>
+    {% comment %}
+      The placeholder of the menu choosing the colour mode, the workshop
+      dashboard's own, which the colour mode script builds into it and shows
+      for a Theme declaring both light and dark modes.
+    {% endcomment %}
+    <span class="btn-group d-none ms-2" id="color-mode-menu"></span>
     </nav>
     {% endblock %}
 

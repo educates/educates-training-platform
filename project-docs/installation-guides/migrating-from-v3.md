@@ -93,6 +93,16 @@ The version 3 ``trainingPortal.credentials`` and ``trainingPortal.clients`` sett
 
 Anything a scenario kind cannot express can be set through ``EducatesConfig``, which carries the four custom resource specs as they are. While declaring your configuration again, it helps to keep your version 3 ``values.yaml`` open beside the [configuration settings](configuration-settings) reference. The JSON schemas give completion and validation in your editor as you go.
 
+(migrating-from-v3-themes)=
+Migrating a theme
+-----------------
+
+A theme carries over as the secret holding its files. The version 3 ``websiteStyling.themeDataRefs`` and ``websiteStyling.defaultTheme`` settings keep their names in the scenario kinds, and in ``EducatesConfig`` become ``themes`` and ``defaultTheme`` of the ``SessionManager``, as [Providing a theme](overriding-styling-of-the-workshop) describes. The laptop migration carries both settings over.
+
+The inline styling of version 3, under ``websiteStyling.workshopDashboard``, ``workshopInstructions``, ``workshopStarted``, ``workshopFinished`` and ``trainingPortal``, has no equivalent in a configuration of the CLI or in the ``SessionManager`` custom resource. To keep it, put its content in the files of a theme secret and make that theme the default.
+
+Note that a theme written for version 3 can need updating, since the markup of the workshop instructions has changed. Its rules and scripts for the clickable actions stop matching, and it leaves the new bar at the bottom of the instructions unstyled. To update it, see [Migrating a theme from version 3](migrating-a-theme-from-v3), and for writing a theme to the theme tokens and the light and dark modes of version 4, see [Workshop themes](workshop-themes).
+
 (laptop-installs-migrate-automatically)=
 Laptop installs migrate automatically
 -------------------------------------

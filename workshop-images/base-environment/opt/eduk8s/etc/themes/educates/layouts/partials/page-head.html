@@ -13,6 +13,14 @@
 <link rel="stylesheet" href='{{ $assets_path }}/styles/educates.css'>
 <link rel="stylesheet" href='{{ $assets_path }}/theme/workshop-instructions.css'>
 
+{{/* The colour mode of the instructions, set before their first paint from
+     the declaration of the Theme's stylesheet above. The session's gateway
+     serves the script, so instructions rendered outside a session, which
+     have no session namespace, load none and stay light. */}}
+{{ if .Param "session_namespace" }}
+<script src="/static/scripts/educates-color-mode.min.js"></script>
+{{ end }}
+
 <link rel="shortcut icon" href='{{ $assets_path }}/images/favicon.ico'>
 
 {{ if .Param "google_tracking_id" }}

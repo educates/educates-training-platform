@@ -53,8 +53,18 @@ export function launchBrowser({ chrome, cluster, profileDir, headful }) {
   });
 }
 
+// preferLightScheme has a page's system prefer light colours, whatever the
+// host's own preference, so that a website theme declaring light and dark
+// modes shows its light mode while the workshop user chooses none.
+export function preferLightScheme(page) {
+  return page.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }]);
+}
+
 // Requests to the portal's REST API run in a page on the portal's own
-// origin, so the browser's name mapping and certificate handling apply.
+// origin, so the browser's name mapping and certificate handling apply. They
+// send the robot's token and no cookies: the portal takes the user a cookie
+// logs in, such as a session's user once the browser has activated the
+// session, in place of the token's.
 export class PortalClient {
   constructor(page, portalUrl, credentials) {
     this.page = page;
@@ -92,7 +102,7 @@ export class PortalClient {
   async call(url) {
     return this.page.evaluate(
       async (u, token) => {
-        const r = await fetch(u, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
+        const r = await fetch(u, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store", credentials: "omit" });
         return { status: r.status, body: await r.text() };
       },
       url,
@@ -145,7 +155,7 @@ export async function openDashboard(page, portalUrl, details, cluster, log) {
   return dashboardUrl;
 }
 
-async function settledInstructionsFrame(page) {
+export async function settledInstructionsFrame(page) {
   // An action can make the dashboard replace the instructions iframe, so
   // find it again and wait until its document names its current page.
   for (let i = 0; i < 30; i++) {
@@ -159,6 +169,30 @@ async function settledInstructionsFrame(page) {
     await sleep(1000);
   }
   return { frame: null, slug: null };
+}
+
+// loadInstructionPage loads the instruction page slug into the dashboard's
+// instructions, clearing first, when fresh, the state the instructions keep
+// in the browser tab's session storage, and returns its frame once its
+// scripts have run.
+export async function loadInstructionPage(page, slug, { fresh }) {
+  const { frame } = await settledInstructionsFrame(page);
+  if (!frame) throw new Error("the dashboard shows no instructions");
+  await frame.evaluate((clear) => {
+    if (clear) sessionStorage.clear();
+    window.sessionAcceptanceLeaving = true;
+  }, fresh);
+  await page.evaluate((s) => {
+    document.querySelector("#workshop-iframe").src = `/workshop/content/${s}/`;
+  }, slug);
+  for (let i = 0; i < 60; i++) {
+    await sleep(1000);
+    const { frame: loaded, slug: shown } = await settledInstructionsFrame(page);
+    if (!loaded || shown !== slug) continue;
+    const ready = await loaded.evaluate(() => !window.sessionAcceptanceLeaving && document.readyState === "complete").catch(() => false);
+    if (ready) return loaded;
+  }
+  throw new Error(`the instructions did not load ${slug}`);
 }
 
 // terminalLines returns the lines each terminal shows, and where it read

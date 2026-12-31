@@ -1,9 +1,9 @@
 // The Educates platforms a run drives, version 4 and 3.x, each with what the
 // run does differently on it: how it reads the install and takes its
 // version, how the CLI prints its version, the markup the instruction pages
-// render actions in, how the website theme is named to the install, and
-// whether the run can give the install an authenticated mirror. The
-// cluster's CRDs tell which platform it runs.
+// render actions in, how the website theme is named to the install, whether
+// the run can give the install an authenticated mirror, and whether its pages
+// read the theme tokens. The cluster's CRDs tell which platform it runs.
 
 import {
   V3_CONFIG_KEY,
@@ -77,7 +77,10 @@ async function readFromInstallConfig(cluster) {
 // - themeNaming: how the run's website theme is named to the install, of
 //   theme.mjs;
 // - authenticatedMirror: whether the run can give the install an
-//   authenticated registry mirror.
+//   authenticated registry mirror;
+// - themeTokens: whether its training portal, dashboard and instructions
+//   take their colours from the website theme's tokens, the terminals' among
+//   them.
 
 export const VERSION_4 = {
   major: "4",
@@ -94,6 +97,7 @@ export const VERSION_4 = {
   },
   themeNaming: THEMES_IN_SESSION_MANAGER,
   authenticatedMirror: true,
+  themeTokens: true,
   toJSON() {
     return this.major;
   },
@@ -119,6 +123,8 @@ export const VERSION_3 = {
   themeNaming: THEMES_IN_INSTALL_CONFIG,
   // A 3.x install takes its image pull secrets when it is deployed.
   authenticatedMirror: false,
+  // The 3.x style sheets read no theme token.
+  themeTokens: false,
   toJSON() {
     return this.major;
   },

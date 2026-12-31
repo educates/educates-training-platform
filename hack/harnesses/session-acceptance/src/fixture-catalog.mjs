@@ -3,7 +3,10 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import { readActionIconChecks } from "./action-icons.mjs";
 import { readExpectedActionResults } from "./actions.mjs";
+import { readColorModeCheck } from "./color-modes.mjs";
+import { readHeaderTitleChecks } from "./header-titles.mjs";
 import { versionAtLeast } from "./install.mjs";
 import { readProbeDefinitions } from "./probes.mjs";
 import { readExpectedLines } from "./terminal.mjs";
@@ -56,6 +59,21 @@ function readFixture(name, dir) {
     // The result each named action has to show when the walk leaves its
     // page.
     expectActionResults: readExpectedActionResults(meta.expectActionResults),
+    // The pages whose actions' copy and run icons are checked after the
+    // walk, and what each check expects.
+    actionIcons: readActionIconChecks(meta.actionIcons),
+    // The pages whose titles in the bar of the instructions are checked
+    // after the walk, and the titles each shows.
+    headerTitles: readHeaderTitleChecks(meta.headerTitles),
+    // The page whose elements are read in dark mode, once the walk is done,
+    // when the dashboard's colour modes are checked.
+    colorModes: readColorModeCheck(meta.colorModes),
+    // Whether the menu of actions in the dashboard's bar is opened and
+    // closed each way, once the walk is done.
+    actionsMenu: meta.actionsMenu === true,
+    // Whether the tooltips of the dashboard's bar are checked under the
+    // pointer and on keyboard focus, once the walk is done.
+    barTooltips: meta.barTooltips === true,
     // The platform version the fixture needs, such as "4.0".
     since: platformVersion(meta.since),
     // Directories of the fixture's workshop files holding the source of an

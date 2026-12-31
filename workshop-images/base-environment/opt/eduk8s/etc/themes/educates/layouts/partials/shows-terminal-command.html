@@ -1,0 +1,5 @@
+{{- /*
+    Whether a terminal command action, given its arguments, shows the
+    command it runs, and not a description in its place.
+*/ -}}
+{{- return (and (isset . "command") (not (isset . "description"))) -}}

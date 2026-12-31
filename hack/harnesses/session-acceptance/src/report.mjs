@@ -1,12 +1,19 @@
 // The run's report: a table to read at a glance and, per fixture, what was
 // observed, current behaviour included.
 
+import { actionIconLines } from "./action-icons.mjs";
+import { actionsMenuLines } from "./actions-menu.mjs";
+import { barTooltipLines } from "./bar-tooltips.mjs";
 import { describeActionResult } from "./actions.mjs";
 import { SKIPPED_HANDLERS } from "./browser.mjs";
+import { colorModeLines } from "./color-modes.mjs";
 import { CASES, SHORTCUTS, copyPasteCaseCell, describeExpected, describeObserved } from "./copypaste.mjs";
+import { headerTitleLines } from "./header-titles.mjs";
+import { portalColorModeLines } from "./portal-color-modes.mjs";
 import { themeOutcome } from "./theme.mjs";
 import { describeProbeExpected, probeAnswerParts } from "./probes.mjs";
 import { describeExpectedLine, describeTerminalSources } from "./terminal.mjs";
+import { describeTerminalTheme } from "./terminal-theme.mjs";
 import { describeWebsocketExpected, describeWebsocketObserved } from "./websockets.mjs";
 
 function kubectlCell(check) {
@@ -160,6 +167,7 @@ function fixtureSection(r) {
   if (r.theme) {
     for (const where of ["portal", "dashboard"]) out.push(`- Website theme: the ${where} ${themeOutcome(r.theme[where])}`);
   }
+  if (r.terminalTheme) out.push(`- Terminal theme: ${describeTerminalTheme(r.terminalTheme)}`);
   if (r.walk) {
     out.push(
       `- Walk: ${r.walk.completed ? "reached the last page" : "did not finish"}, ${r.walk.pages} pages, ` +
@@ -171,6 +179,12 @@ function fixtureSection(r) {
   for (const a of r.expectedActionResults ?? []) {
     out.push(`- Expected ${a.expected}: ${describeActionResult(a)}, ${a.matches ? "as expected" : "NOT as expected"}`);
   }
+  if (r.actionIcons) out.push(...actionIconLines(r.actionIcons));
+  if (r.headerTitles) out.push(...headerTitleLines(r.headerTitles));
+  if (r.colorModes) out.push(...colorModeLines(r.colorModes));
+  if (r.portalColorModes) out.push(...portalColorModeLines(r.portalColorModes));
+  if (r.actionsMenu) out.push(...actionsMenuLines(r.actionsMenu));
+  if (r.barTooltips) out.push(...barTooltipLines(r.barTooltips));
   if (r.kubectl) {
     out.push(`- Context namespace in the workshop container: ${r.kubectl.contextNamespace}`);
     for (const id of ["getOwnNamespace", "listNamespaces", "listPods"]) {

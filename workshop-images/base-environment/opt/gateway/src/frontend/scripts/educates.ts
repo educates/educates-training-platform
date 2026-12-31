@@ -12,6 +12,16 @@ import * as amplitude from '@amplitude/analytics-browser'
 
 import { CountdownDisplay, SessionCountdown, format_countdown } from "./countdown"
 
+import { TerminalAppearance, terminal_appearance } from "./terminal-theme"
+
+import { ColorMode } from "./color-mode"
+
+import { COLOR_MODE_ATTRIBUTE, set_color_mode } from "./color-mode-page"
+
+import { BAR_TOOLTIP_OPTIONS, hide_tooltip_while_menu_open, show_tooltip_on_keyboard_focus } from "./bar-tooltips"
+
+import { ColorModeMenu } from "./color-mode-menu"
+
 const FontFaceObserver = require("fontfaceobserver")
 
 const _ = require("lodash")
@@ -67,6 +77,19 @@ const KEYBOARD_PLATFORM = keyboard_platform()
 const KEY_CODE_C = 67
 const KEY_CODE_V = 86
 
+// The Theme's stylesheet, which the dashboard and the terminal page link.
+
+const THEME_STYLESHEET = "/static/theme/workshop-dashboard.css"
+
+// The colours and font size the terminal tokens of the Theme's stylesheet
+// give terminals, as the page's root element computes them now.
+
+function theme_terminal_appearance(): TerminalAppearance {
+    let style = getComputedStyle(document.documentElement)
+
+    return terminal_appearance((name) => style.getPropertyValue(name))
+}
+
 function string_to_slug(str: string) {
     str = str.trim()
     str = str.toLowerCase()
@@ -91,6 +114,12 @@ function dashboard_id(name: string): string {
         return "workshop"
 
     return id
+}
+
+// The tooltip an element bears, once Bootstrap has made it.
+
+function tooltip_of(id: string) {
+    return () => bootstrap.Tooltip.getInstance(document.getElementById(id))
 }
 
 function update_refresh_button_tooltip() {
@@ -632,6 +661,7 @@ class TerminalSession {
     private reconnectStartTime: number
     private reconnectDelay: number
     private shutdown: boolean
+    private default_font_size: number
 
     // Reconnection backoff configuration
     private readonly initialReconnectDelay: number = 250      // Start with 250ms delay
@@ -665,10 +695,23 @@ class TerminalSession {
         this.reconnectStartTime = 0
         this.reconnectDelay = this.initialReconnectDelay
 
+        // Text drawn on a cell whose background gives it less than 4.5:1
+        // contrast is darkened or lightened until it has 4.5:1, so that
+        // programs drawing one ANSI colour on another, as ls does for
+        // directories others can write to, stay readable with any palette.
+
         this.terminal = new Terminal({
             cursorBlink: true,
-            fontFamily: "SourceCodePro"
+            fontFamily: "SourceCodePro",
+            minimumContrastRatio: 4.5
         })
+
+        // The terminal takes its colours and font size from the Theme's
+        // terminal tokens, and keeps xterm.js's own for any it doesn't set.
+
+        this.default_font_size = this.terminal.options.fontSize
+
+        this.set_appearance(theme_terminal_appearance())
 
         this.fitter = new FitAddon()
         this.terminal.loadAddon(this.fitter)
@@ -1391,6 +1434,24 @@ class TerminalSession {
     set_theme(value: any) {
         this.terminal.options.theme = value
     }
+
+    // Gives the terminal the colours and font size of an appearance, and
+    // xterm.js's own font size when it has none. A new font size changes how
+    // many rows and columns fit, so an open terminal is fit again and tells
+    // the backend its new size.
+
+    set_appearance(appearance: TerminalAppearance) {
+        this.terminal.options.theme = appearance.theme
+
+        let font_size = appearance.fontSize ?? this.default_font_size
+
+        if (this.terminal.options.fontSize != font_size) {
+            this.terminal.options.fontSize = font_size
+
+            if (this.terminal.element)
+                this.resize_terminal()
+        }
+    }
 }
 
 class Terminals {
@@ -1583,6 +1644,16 @@ class Terminals {
         for (let id in this.sessions) {
             this.sessions[id].set_theme(value)
         }
+    }
+
+    // Gives every terminal the colours and font size the Theme's terminal
+    // tokens set now.
+
+    apply_terminal_tokens() {
+        let appearance = theme_terminal_appearance()
+
+        for (let id in this.sessions)
+            this.sessions[id].set_appearance(appearance)
     }
 }
 
@@ -1834,21 +1905,16 @@ class Dashboard {
         })
 
         // Add a click action for the expand button to enable making full
-        // screen or exiting full screen.
+        // screen or exiting full screen. Going in and out of full screen
+        // leaves the terminals' colours as they are, those a program in a
+        // terminal set included.
 
         if (document.fullscreenEnabled) {
-            $("#fullscreen-button").on("click", (event) => {
+            $("#fullscreen-button").on("click", () => {
                 let $glyph = $("#fullscreen-button>span")
                 if ($glyph.hasClass("fa-expand-arrows-alt")) {
                     if (document.documentElement.requestFullscreen) {
                         document.documentElement.requestFullscreen()
-                        if (event.shiftKey) {
-                            terminals.set_theme_all_terminals({
-                                background: '#fafafa',
-                                foreground: '#000000',
-                                cursor: '#000000'
-                            })
-                        }
                     }
                 }
                 else if ($glyph.hasClass("fa-compress-arrows-alt")) {
@@ -1867,11 +1933,6 @@ class Dashboard {
                 else {
                     $glyph.addClass("fa-expand-arrows-alt")
                     $glyph.removeClass("fa-compress-arrows-alt")
-                    terminals.set_theme_all_terminals({
-                        background: '#000000',
-                        foreground: '#ffffff',
-                        cursor: '#ffffff'
-                    })
                 }
 
                 let fullscreen_button = document.getElementById("fullscreen-button")
@@ -1883,6 +1944,25 @@ class Dashboard {
         }
         else {
             $("#fullscreen-button").hide()
+        }
+
+        // Build the menu choosing the colour mode into its placeholder in the
+        // bar, before the bar's tooltips are made, its button's among them.
+        // The menu shows for a Theme declaring that it has light and dark
+        // modes. The instructions show the dashboard's mode, and take it each
+        // time their frame loads a page.
+
+        let color_mode_menu = document.getElementById("color-mode-menu")
+
+        if (color_mode_menu) {
+            let menu = new ColorModeMenu(color_mode_menu, {
+                button_class: "btn-default btn-transparent ms-1",
+                domain: $("body").data("ingress-domain"),
+                tooltip: tooltip_of("color-mode-tooltip"),
+                shown: (state) => this.show_color_mode_in_instructions(state.mode),
+            })
+
+            $("#workshop-iframe").on("load", () => menu.update())
         }
 
         // Add a click action for the refresh button to enable reloading
@@ -1948,24 +2028,34 @@ class Dashboard {
             window.open($(event.target).data("url"))
         })
 
-        // Enable hover tooltips on the navbar buttons so it is clear what each
-        // one will do. A short show delay stops tooltips flashing as the
-        // pointer sweeps across the row of buttons.
+        // Enable tooltips on the navbar buttons so it is clear what each one
+        // will do, on hover after a short delay, which stops tooltips
+        // flashing as the pointer sweeps across the row of buttons, and when
+        // keyboard focus reaches a button. A button opening a dropdown menu
+        // has its tooltip on a span laid over it, and the colour mode menu
+        // shows its button's on keyboard focus itself.
 
         let tooltip_buttons = [
             "#workshop-panel-toggle-button",
             "#restart-button",
             "#countdown-button",
             "#refresh-button",
+            "#color-mode-tooltip",
             "#fullscreen-button",
-            "#actions-dropdown",
+            "#actions-tooltip",
         ]
 
         tooltip_buttons.forEach((selector) => {
             let element = $(selector).get(0)
             if (element)
-                new bootstrap.Tooltip(element, { trigger: "hover", delay: { show: 500, hide: 0 } })
+                new bootstrap.Tooltip(element, BAR_TOOLTIP_OPTIONS)
         })
+
+        for (let id of ["workshop-panel-toggle-button", "restart-button", "countdown-button", "refresh-button", "fullscreen-button"])
+            show_tooltip_on_keyboard_focus(document.getElementById(id), tooltip_of(id))
+
+        show_tooltip_on_keyboard_focus(document.getElementById("actions-dropdown"), tooltip_of("actions-tooltip"))
+        hide_tooltip_while_menu_open(document.getElementById("actions-dropdown"), tooltip_of("actions-tooltip"))
 
         // Initiate countdown timer if enabled for workshop session. Also
         // add a click action to the button so the workshop session can be
@@ -2054,6 +2144,22 @@ class Dashboard {
 
     session_owner(): string {
         return $("body").data("session-owner")
+    }
+
+    // Shows a mode in the instructions in the dashboard's frame. The
+    // instructions are of another origin when the workshop's instructions
+    // come from a site of their own, and keep their own mode.
+
+    private show_color_mode_in_instructions(mode: ColorMode) {
+        let frame = document.getElementById("workshop-iframe") as HTMLIFrameElement | null
+
+        try {
+            if (frame?.contentDocument?.documentElement)
+                set_color_mode(frame.contentDocument, mode)
+        }
+        catch {
+            // The instructions are of another origin, and keep their own mode.
+        }
     }
 
     finished_workshop() {
@@ -2570,6 +2676,26 @@ function initialize_dashboard() {
     console.log("Initializing terminals")
 
     terminals = new Terminals()
+
+    // The Theme's stylesheet has normally loaded before the terminals are
+    // built. One that loads after, or loads again, gives them its terminal
+    // tokens once it has loaded.
+
+    $(`link[href="${THEME_STYLESHEET}"]`).on("load", () => terminals.apply_terminal_tokens())
+
+    // The terminals take the Theme's terminal tokens again whenever the
+    // page's colour mode changes, replacing any colours a program set.
+
+    let color_mode = document.documentElement.getAttribute(COLOR_MODE_ATTRIBUTE)
+
+    new MutationObserver(() => {
+        let changed = document.documentElement.getAttribute(COLOR_MODE_ATTRIBUTE)
+
+        if (changed != color_mode) {
+            color_mode = changed
+            terminals.apply_terminal_tokens()
+        }
+    }).observe(document.documentElement, { attributes: true, attributeFilter: [COLOR_MODE_ATTRIBUTE] })
 }
 
 $(document).ready(async () => {

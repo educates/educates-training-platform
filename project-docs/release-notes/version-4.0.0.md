@@ -254,10 +254,22 @@ New Features
   images. Its progress is reported on the `ImagesPrePulled` condition. For more
   details see [Pre-pulling workshop images](pre-pulling-workshop-images).
 
+* Added the title of the workshop to the bar at the top of the workshop
+  instructions, right of the home button. Once the heading of a page scrolls
+  out of sight, the bar also shows the title of the page. For more details see
+  [Titles in the bar of the
+  instructions](titles-in-the-bar-of-the-instructions).
+
 * Added a button at the start of the workshop dashboard tabs for collapsing the
   panel holding the workshop instructions out of the way, and for expanding it
   again. For more details see [Workshop instructions
   layout](workshop-instructions-layout).
+
+* Added a copy icon to the banner of each clickable action executing a command
+  in a terminal, which copies the command without executing it. The icon of a
+  clickable action which responds to a click is now a button, whose tooltip
+  says what a click does and whether the action has run. For more details see
+  [Icons of clickable actions](icons-of-clickable-actions).
 
 * The backend of the Docker Desktop extension now logs its version, socket and
   image repository when it starts, each request to deploy or delete a workshop
@@ -295,6 +307,23 @@ New Features
   as HTTPS. For more details see [Copying and pasting in
   terminals](copying-and-pasting-in-terminals).
 
+* It is now possible for a theme to set the colours and font size of the
+  terminals of a workshop session, with `--educates-terminal-*` custom
+  properties in its `workshop-dashboard.css`. A theme which sets none keeps
+  terminals white text on black in light mode, and has Educates' slate blue
+  terminals in dark mode if it offers one. For more details see [Terminal
+  colours and font size](terminal-colours-and-font-size).
+
+* It is now possible for a theme to offer light, dark and system modes, by
+  declaring `--educates-color-modes: light dark` in its `workshop-dashboard.css`
+  and `workshop-instructions.css`, and in its `training-portal.css` for the
+  pages of the training portal. The workshop user chooses a mode from a menu in
+  the bar of the workshop dashboard or of the training portal, and the choice
+  holds in both and in their later workshop sessions. A token the theme sets on
+  `:root` alone, a terminal colour included, holds in dark mode too, unless the
+  theme gives a dark value under `[data-bs-theme="dark"]`. For more details see
+  [Light and dark modes](workshop-theme-color-modes).
+
 * It is now possible to set annotations on the copies a `SecretCopier` or
   `SecretExporter` makes, with `targetSecret.annotations` in its rules, such as
   to mark the copies for Argo CD or a backup tool. For more details see [Adding
@@ -328,6 +357,13 @@ New Features
   the workshop under, or the name of the `Workshop` resource when it has none.
   For more details see [Interpolation of data
   variables](interpolation-of-data-variables).
+
+* It is now possible to restyle the training portal, the workshop dashboard
+  and the workshop instructions by setting theme tokens, such as
+  `--educates-color-accent`, in the `training-portal.css`,
+  `workshop-dashboard.css` and `workshop-instructions.css` files of a theme. A
+  theme which styles the classes of the pages still applies. For more details
+  see [Styling with theme tokens](workshop-theme-tokens).
 
 Features Changed
 ----------------
@@ -412,7 +448,62 @@ Features Changed
   pop-up dialog. A `workshop-instructions.css` file which styled it through the
   Bootstrap modal classes needs updating, as the panel keeps only the
   `table-of-contents` element ID and the `modules`, `page` and `toc-step`
-  classes, and takes its highlight from `--bs-primary-rgb`.
+  classes, and takes its highlight from the `--educates-color-accent` theme
+  token, or else from `--bs-primary-rgb`.
+
+* The workshop instructions now take the light colours of Bootstrap, which the
+  theme tokens default to. Their text and code are darker, and the headers of
+  clickable actions and the notes take the blues of Bootstrap. Code
+  highlighted for its language takes the text colour of its highlighting
+  style. Their page and admonitions have rounded corners. A theme can set a
+  theme token to give an element another colour. For more details see [Styling
+  with theme tokens](workshop-theme-tokens).
+
+* Updated Bootstrap version to 5.3.8 in the training portal.
+
+* Updated Bootstrap version to 5.3.8 in the workshop dashboard.
+
+* The tooltips of the buttons in the bar of the workshop dashboard now also
+  show when the `Tab` key brings keyboard focus to a button, as do those of
+  the icons of clickable actions and of the menu choosing light or dark mode.
+  Moving focus on, or pressing `Escape`, hides them. For more details see
+  [Icons of clickable actions](icons-of-clickable-actions).
+
+* The pages of the training portal now take their light colours from the
+  theme tokens. Their bar is now the blue of the header in place of dark grey,
+  the catalogue shows light grey cards on white in place of white cards on a
+  light grey band, corners are rounder, the borders of cards and fields are
+  lighter and alerts take the colours of Bootstrap 5.3. For more details see
+  [Styling with theme tokens](workshop-theme-tokens).
+
+* The bar at the top of the pages of the training portal now stays in place
+  as a page scrolls, and the content of each page has space above and below
+  it. A theme which sets the position of the bar, or the padding of the
+  `jumbotron` element holding the content, keeps its own.
+
+* The file field of the `files:upload-file` and `files:upload-files`
+  clickable actions in the workshop instructions now has the look of the
+  other fields of a form, with a button to choose the file.
+
+* When the workshop user goes in or out of full screen in the workshop
+  dashboard, the colours of the terminals now stay as they are, so colours
+  which a program in a terminal sets survive it. A Shift click on the full
+  screen button no longer gives the terminals light colours, which a theme now
+  gives with its terminal tokens. For more details see [Terminal colours and
+  font size](terminal-colours-and-font-size).
+
+* The terminals of the workshop dashboard now darken or lighten text which has
+  less than 4.5 to 1 contrast against the background of its cell, until it has
+  4.5 to 1. Text a program draws on a coloured background, as `ls` does for a
+  directory which other users can write to, now stays readable. For more
+  details see [Terminal colours and font size](terminal-colours-and-font-size).
+
+* Educates' default theme, which a training portal uses when neither it nor
+  the install selects a theme, now offers light, dark and system modes, on the
+  pages of the training portal and in the workshop dashboard. Its terminals are
+  now dark text on ivory in light mode, which System gives a workshop user
+  whose operating system is set to light, and slate blue in dark mode. For more
+  details see [Educates' default theme](educates-default-theme).
 
 * The body of the `editor:replace-matching-text` clickable action now shows the
   `match` and `replacement` values as two blocks of preformatted text in place
@@ -621,6 +712,21 @@ Features Changed
   from the classic renderer. The original theme is not included, so a workshop
   cannot select it. For more details see [Instructions
   rendering](instructions-rendering).
+
+* The clickable actions of the workshop instructions are now elements with
+  `clickable-action` classes, in place of the `magic-code-block` classes and
+  `data-action-name` attributes they had before. A theme whose
+  `workshop-instructions.css` or `workshop-instructions.js` file relies on the
+  old markup needs updating to the new classes. For more details see [Styling
+  the classes of the pages](styling-the-classes-of-the-pages).
+
+* The buttons for moving between the pages of the workshop instructions, Back,
+  Continue and the table of contents, are now in a bar at the bottom of each
+  page, and the bar at the top keeps the home button, the titles and the print
+  button of the last page. A theme written for version 3 which darkens the
+  pages with rules of its own leaves the new bar white until it sets the theme
+  tokens the bar follows. For more details see [Navigation in the bottom
+  bar](migrating-theme-navigation).
 
 * The `baseurl` shortcode of the Hugo renderer no longer expands with a trailing
   slash, so the documented `{{<baseurl>}}/path` now gives a URL with a single
@@ -1590,6 +1696,27 @@ Bugs Fixed
 * When a workshop user extended a workshop session by clicking the countdown
   timer, the timer could go back to its earlier time and colour for up to 15
   seconds. It now keeps the extended time.
+
+* When the menu of actions in the bar of the workshop dashboard was open,
+  clicking one of its items or anywhere outside it left it open, and only a
+  second click on its button or the Escape key closed it. Both clicks now close
+  the menu.
+
+* When the pointer rested on a button near the right end of the bar of the
+  workshop dashboard, such as the button of the menu of actions, its tooltip
+  could open to the left of the button and cover the button beside it. The
+  tooltips of the bar's buttons now open below them.
+
+* When an `examiner:execute-test` clickable action set `retries`, it failed
+  once its `timeout` had passed, or after 30 seconds without one, so a test
+  with `retries` of `.INF` or `-1` stopped retrying. The `timeout` now bounds
+  each run of the test alone. For more details see [Clickable actions for the
+  examiner](clickable-actions-for-the-examiner).
+
+* When `educates workshop render` rendered the workshop instructions as static
+  HTML, each page linked `/static/theme/workshop-instructions.css` and
+  `/static/theme/workshop-instructions.js`, which the output lacked, so a web
+  browser reported both as missing. The output now holds both files, empty.
 
 * When using a 4.0.0 alpha release, if a workshop definition set
   `session.namespaces.security.rules.action` to `audit`, requests which broke

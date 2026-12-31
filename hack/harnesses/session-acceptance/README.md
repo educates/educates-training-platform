@@ -22,8 +22,9 @@ What it does for each fixture
 For each fixture workshop, the harness takes these steps in order:
 
 * It requests a session from a test training portal of its own, as the portal's
-  robot client, checks that the portal serves the web site theme and activates
-  the session at once in Chrome.
+  robot client, checks that the portal serves the web site theme and that, on
+  version 4, its catalogue follows the theme's tokens, and activates the session
+  at once in Chrome.
 * It runs `kubectl get ns <session namespace>`, `kubectl get ns` and
   `kubectl get pods` inside the workshop container. It reports each as allowed,
   forbidden, not found or an error, along with the namespace of the container's
@@ -37,7 +38,23 @@ For each fixture workshop, the harness takes these steps in order:
   terminals show, as [the terminal lines](#the-terminal-lines) describes, and
   reports each that looks like an error. It records the result each action
   shows when the walk leaves its page, and checks that the workshop dashboard
-  serves the web site theme.
+  serves the web site theme, and that the dashboard and the instructions
+  follow the theme's tokens, as [the web site theme](#the-web-site-theme)
+  describes.
+* When the fixture asks for it, it loads instruction pages again and uses the
+  icons in the banners of their actions, as [the action
+  icons](#the-action-icons) describes.
+* When the fixture asks for it, it loads instruction pages again and scrolls
+  them past their heading, reading the titles in the bar of the instructions,
+  as [the bar titles](#the-bar-titles) describes.
+* On version 4, it checks that the dashboard's terminals draw with the terminal
+  colours and font size of the web site theme, then takes the dashboard through
+  full screen and back and checks them again, as [the web site
+  theme](#the-web-site-theme) describes.
+* When the fixture asks for it, it chooses each colour mode from the dashboard's
+  menu, and opens another session of the workshop in the same browser. It then
+  chooses colour modes from the portal's navbar, and carries them to the
+  dashboard and back, as [the colour modes](#the-colour-modes) describes.
 * When the fixture asks for it, it sends HTTP probes from this host or from a
   page of the session after an instruction page or at the end of the walk, as
   [the probes](#the-probes) describes, and checks that the terminals showed the
@@ -66,9 +83,11 @@ It then removes the web site theme and the mirror, and puts back what it changed
 in the platform's custom resources for them.
 
 A fixture passes when the portal and the workshop dashboard served the web site
-theme, and its walk reached the last instruction page with every action clicked
-and no terminal errors. Depending on the fixture, it also has to meet these
-conditions:
+theme, the portal's catalogue, the dashboard and the instructions followed its
+tokens, and its walk reached the last instruction page with every action
+clicked and no terminal errors. On version 4, the dashboard's terminals also
+have to draw with the theme's terminal colours and font size, before and after
+full screen. Depending on the fixture, it also has to meet these conditions:
 
 * For the SSH fixture, the tunnel connected.
 * For a fixture with probes, every probe's last answer had the status it
@@ -78,6 +97,14 @@ conditions:
   or while the walk waited after it.
 * For a fixture with expected action results, each action it names showed the
   result it expects when the walk left its page.
+* For a fixture with action icons, each icon it names showed and did what [the
+  action icons](#the-action-icons) says.
+* For a fixture with bar titles, the bar of each page it names showed the
+  titles it names when [the bar titles](#the-bar-titles) says.
+* For a fixture with colour modes, the menu, the pages and the terminals
+  followed each mode, the next session showed the choice, and the portal's menu
+  switched the catalogue and shared the choice with the dashboard both ways, as
+  [the colour modes](#the-colour-modes) says.
 * For a fixture with extension packages, each was published, as [the extension
   packages](#the-extension-packages) describes.
 * For a fixture with the copy and paste step, every shortcut behaved as the key
@@ -572,6 +599,69 @@ copy an earlier run left can't pass. For each fixture the harness fetches
 each holds the marker and that the page applied it, by the property's value on
 its root element.
 
+The theme also sets the tokens through which a theme styles the dashboard and
+the instructions, and styles Educates' own classes, as a theme written for
+those classes does. After the walk, the harness reads the computed colour of an
+element in the dashboard and in its instructions' frame for each, and checks
+it is the one the theme gives:
+
+* The role token `--educates-color-accent`, set in both style sheets, colours
+  the confirm button of the dialog for terminating the session and the step of
+  the current page in the table of contents.
+* The component token `--educates-page-background`, set in
+  `workshop-instructions.css`, colours the instructions' page. The steps of the
+  other pages in the table of contents, which take the surface role token the
+  page's token defaults to, keep their own colour.
+* A rule on `div#terminate-session-dialog` in `workshop-dashboard.css`, and one
+  on `.header.page-navbar.bg-primary` with `!important` in
+  `workshop-instructions.css`, colour the dialog's backdrop and the
+  instructions' bar, which would otherwise take the accent.
+* Rules on classes of the theme's own, in both style sheets, colour an element
+  with the role tokens `--educates-color-ink` and `--educates-color-line`,
+  which the theme leaves unset. The harness adds an element with each class to
+  the dashboard and to the instructions, and checks it shows the value Educates
+  gives the token, `#1c1c1c` or `#dee2e6`.
+
+The theme's style sheet for the portal sets the role token
+`--educates-color-accent` too, styles the portal's bar with a rule on
+`.navbar.bg-dark` with `!important`, and has the same rules on classes of its
+own reading `--educates-color-ink` and `--educates-color-line`. Once the portal
+lists the fixture's environment, the harness opens the portal's catalogue in a
+browser context of its own, where the test portal's anonymous registration signs
+a new user in, and checks the same way that:
+
+* The button starting a workshop takes the accent.
+* The bar takes the colour of the theme's rule, which would otherwise take the
+  header role token.
+* An element with each of the theme's classes shows the value Educates gives
+  the token, the same as in the dashboard and the instructions.
+
+A 3.x install's style sheets read no token, so the harness checks the tokens
+only on version 4.
+
+The dashboard's style sheet also sets some of the `--educates-terminal-*` custom
+properties, the terminal colours and font size of a theme, and leaves the
+others unset. On version 4, after the walk, the harness reads the xterm.js
+theme and font size of each terminal the dashboard's script holds, and the
+background each terminal it has drawn shows. Each has to have exactly the
+colours and font size the properties set, with no other colour.
+
+It then clicks the dashboard's full screen button, waits for the page to enter
+full screen, clicks it again, waits for the page to leave full screen and reads
+the terminals again. Leaving full screen has to give them the same colours and
+font size. Headless Chrome allows full screen, and the dashboard hides the
+button where the browser does not, which fails the check. A 3.x dashboard takes
+no terminal properties, so the harness checks its terminals no further.
+
+The dashboard's and the instructions' style sheets also declare light and dark
+modes, with `--educates-color-modes: light dark`, so that the dashboard offers
+its colour mode menu, and give dark values for some of the tokens they set, as
+[the colour modes](#the-colour-modes) describes. The portal's style sheet
+declares them too, so that the portal offers the same menu in its navbar.
+Every page the harness opens has its system prefer light, whatever this host
+prefers, so that a dashboard in System, as every session starts, shows the
+light colours the checks above read.
+
 Changing `spec.themes` upgrades the session-manager chart, which the operator
 does in a few seconds while the session manager keeps running. At the end the
 harness takes the theme out of `spec.themes`, which removes the chart's
@@ -670,6 +760,20 @@ Each fixture is a directory under `fixtures/` holding the `Workshop` definition,
   `lab-examiner-actions` expects `"Examiner: Verify test fails"` on
   `01-basic-test` to show `failure`. An action still running shows `pending`,
   and one that never ran, `not run`, and neither passes.
+* `actionIcons` - The icons of the actions on the pages it names, checked after
+  the walk, keyed by the page's slug, as [the action icons](#the-action-icons)
+  describes.
+* `headerTitles` - The titles the bar of the instructions shows on the pages it
+  names, checked after the walk, keyed by the page's slug, as [the bar
+  titles](#the-bar-titles) describes.
+* `colorModes` - The slug of an instruction page with clickable actions, on
+  which the dashboard's colour modes are checked after the walk, as [the colour
+  modes](#the-colour-modes) describes.
+* `actionsMenu` - When `true`, checks the menu of actions in the dashboard's
+  bar after the walk, as [the actions menu](#the-actions-menu) describes.
+* `barTooltips` - When `true`, checks the tooltips of the buttons of the
+  dashboard's bar after the walk, as [the bar tooltips](#the-bar-tooltips)
+  describes.
 * `packages` - Directories of the fixture's workshop files, each holding the
   source of an extension package that the harness publishes before it deploys
   the fixture, as [the extension packages](#the-extension-packages) describes.
@@ -846,6 +950,19 @@ A fixture with neither a `sample` nor `files` uses files already published, as
   `<session>-jupyterlab.<domain>`, the hostname form with the ingress name
   after the session's, which is deprecated but which the workshop gateway still
   accepts.
+* `dashboard-styling` - Pages of its own, from no sample, with clickable
+  actions of every kind, such as terminal commands with and without a
+  description, `terminal:input`, an editor action, `workshop:copy`, a section
+  and the original `execute` and `copy` annotations. The terminal and copy
+  actions have to succeed when the walk clicks their banners, and their icons
+  have to show and do what [the action icons](#the-action-icons) says. A
+  pathway lists its pages and gives its long page a title of its own, which
+  the bar has to show once the page scrolls past its heading, as [the bar
+  titles](#the-bar-titles) says. The dashboard's colour modes are checked on
+  its first page, and the portal's after them, as [the colour
+  modes](#the-colour-modes) says, then the menu of actions and the tooltips of
+  the dashboard's bar, as [the actions menu](#the-actions-menu) and [the bar
+  tooltips](#the-bar-tooltips) say. The fixture needs version 4.0.
 
 Most samples turn the session token off, and each fixture built from one turns
 it on, so its session has a service account token, as most workshops do.
@@ -963,13 +1080,20 @@ make image-conda-environment PACKAGE_VERSION=<tag>
 
 Note that the build of `jdk21-environment` can fail in the image's `gradle init`
 step on the `educates-multiarch-builder` buildx builder, since Gradle's client
-can't connect to its daemon there. To build that image with Docker's default
-builder instead and push it, run:
+can't connect to its daemon there. With `PUSH_IMAGES=false`, the build uses the
+current Docker context's own builder instead, `desktop-linux` on Docker Desktop
+and `default` on Linux, and loads the image into the Docker daemon. To build the
+image that way on the base environment image already pushed, and push it, run:
 
 ```
-make image-jdk21-environment PACKAGE_VERSION=<tag> PUSH_IMAGES=false
+make -o image-base-environment image-jdk21-environment PACKAGE_VERSION=<tag> PUSH_IMAGES=false
 docker push localhost:5001/educates-jdk21-environment:<tag>
 ```
+
+This will build the `jdk21-environment` image alone, from the base environment
+image in the registry. Without `-o image-base-environment`, the target first
+rebuilds the base environment image on that builder, which takes about 20 GB of
+the Docker VM's disk.
 
 Then name the images in the cluster's config, which
 `educates local config edit --local-cluster <name>` opens:
@@ -1285,6 +1409,187 @@ session's hostname. Both have to refuse it with HTTP 401.
 Note that the requests without a login are sent from this host because a browser
 hides the status of a refused upgrade.
 
+The action icons
+----------------
+
+A fixture whose `fixture.json` sets `actionIcons` has the icons in the banners
+of the actions on the pages it names checked after the walk. The harness loads
+each page again in the dashboard's instructions, with the state the
+instructions keep for the browser tab cleared, so that no action shows a
+result. It then uses the icons with the pointer, as a workshop user would.
+`actionIcons` maps each page's slug to these keys, which name each action by
+its title as the page shows it, prefix included:
+
+* `copy` - The title of each action that has the copy icon, and the command the
+  icon copies. No other action on the page may have one.
+* `tooltips` - The title of an action, and the tooltip its icon shows before
+  the action runs.
+* `sections` - The titles of collapsed sections whose chevron is clicked.
+* `run` - The titles of actions whose icon is clicked to run them.
+
+Every icon has to be a button whose label for screen readers is the text of its
+tooltip. A copy icon has to say "Copy to the clipboard" and put its command on
+the clipboard, leaving its action not run. It then has to say "Copied" and show
+a check, and a moment later say "Copy to the clipboard" again.
+
+A section's chevron has to say "Show the section" with `aria-expanded` of
+`false`. Once clicked it has to show the section and say "Hide the section"
+with `aria-expanded` of `true`.
+
+A run icon has to say "Run the action", run its action to success and then say
+"Action executed". It has to say so again once the harness loads the page once
+more and the instructions restore the result.
+
+The harness also brings keyboard focus to each icon under `tooltips`, and to
+each copy icon before its copy, with the Tab key, as [the bar
+tooltips](#the-bar-tooltips) describes for the dashboard's bar. The icon has to
+show its tooltip, and hide it once focus leaves it and on Escape.
+
+The harness reads what a copy icon puts on the clipboard as the instructions
+write it, since the clipboard can't be read over plain HTTP. An observer in the
+instructions' frame notes each text they hand `navigator.clipboard.writeText`,
+with whether the browser took it, and each copy event, for when the
+instructions fall back to `document.execCommand`.
+
+The bar titles
+--------------
+
+A fixture whose `fixture.json` sets `headerTitles` has the titles in the bar of
+the instructions checked on the pages it names after the walk. The harness
+loads each page again in the dashboard's instructions, with the state the
+instructions keep for the browser tab cleared, so that the page opens at its
+top. `headerTitles` maps each page's slug to these keys:
+
+* `workshop` - The title of the workshop, which the bar has to show right of
+  the home button, in the colour of the home icon.
+* `page` - The title of the page, which has to be the name the table of
+  contents gives the page.
+
+The harness reads the bar with the page at its top, then scrolls the
+instructions so that only the last few pixels of the page's heading show,
+then so that none of it shows, and back again. The bar has to show the title
+of the page only while none of the heading shows. Resting the pointer on the
+titles has to show no tooltip.
+
+The page has to be long enough to scroll its heading out of sight. The report
+says how many lines the heading took, since a heading that wraps has to be
+wholly out of sight too.
+
+The colour modes
+----------------
+
+A fixture whose `fixture.json` sets `colorModes` has the colour modes of the
+dashboard checked after the walk, on the walk's dashboard, with its instructions
+on the page the key names. The web site theme declares light and dark modes, and
+the page's system prefers light, so the dashboard starts in System, and light.
+The harness then takes these steps in order:
+
+* It reads the menu. It has to be closed and show between the refresh and full
+  screen buttons, its button with the label "Light or dark mode" and the half
+  filled circle of System, offering Light, Dark and System with the check by
+  System. Resting the pointer on the button has to show the tooltip "Light or
+  dark mode". The dashboard and the instructions have to be light.
+* It chooses Dark from the menu, as the workshop user does. While the menu is
+  open, with the pointer resting on its button past the tooltip's delay, the
+  button's tooltip must not show over the menu. Once Dark is chosen, the menu
+  has to close, the dashboard and the instructions have to be dark, the button
+  has to show the moon and the check has to be by Dark, as it has to be by
+  each mode chosen later. The choice has to be stored in the cookie
+  `educates-color-mode` on the ingress domain, `SameSite=None` and `Secure`
+  over HTTPS and `SameSite=Lax` over plain HTTP.
+* In dark mode, the dashboard's page, a dialog and the menu, and the
+  instructions' page and a clickable action's header and body, have to have a
+  dark background, and those with text a light text colour. The dashboard's page
+  has to take Educates' dark background, which the theme leaves unset, and the
+  instructions' page the theme's own dark value of `--educates-page-background`.
+  The accent the theme sets on `:root` alone has to keep its light value.
+* Each terminal has to take the theme's dark terminal tokens, the light value of
+  each terminal token the theme sets on `:root` alone, and a dark value from
+  Educates for every other colour.
+* It requests another session of the fixture's environment, as the portal's
+  robot client, and opens its dashboard in the same browser context, whose
+  cookies hold the choice. It then opens the session's instructions and its
+  first terminal each in a page of its own, as the dashboard's menu of actions
+  does. Each page has to be dark, with its mode set before its body began, so
+  before its first paint, and the menu has to check Dark. The terminal has to
+  take the theme's dark colours. The harness then ends that session.
+* Back on the fixture's dashboard, it chooses System and has the system prefer
+  dark and then light again. The dashboard, the instructions and the terminals
+  have to follow each.
+* It chooses Light. The dashboard and the instructions have to be light, and the
+  terminals have to have exactly the theme's light colours.
+* It chooses System again, and leaves it chosen.
+
+It then checks the portal's colour modes, from the menu in the portal's navbar,
+in a page of the fixture's browser context, whose cookies hold the session's
+login and the choice of System:
+
+* It opens the portal's catalogue and reads the menu. It has to be closed and
+  show at the right of the navbar, after the portal's title, with the same
+  label, tooltip, icon, items and check as the dashboard's at the start, and
+  the portal has to draw the icon of its button and of each item. The Tab key
+  has to bring up the button's tooltip below it, as [the bar
+  tooltips](#the-bar-tooltips) describes. The catalogue has to be light.
+* It chooses Dark from the portal's menu. The tooltip must not show over the
+  open menu, the menu has to close and check Dark, and the catalogue has to be
+  dark. Its page, a workshop's card and the menu have to have a dark
+  background, and the page and the card a light text colour. The page has to
+  take Educates' dark background, which the theme leaves unset. The choice
+  has to be stored in the cookie on the ingress domain, as the dashboard
+  stores it.
+* It loads the fixture's dashboard again, on the walk's page. The dashboard has
+  to be dark, with its mode set before its first paint, and its menu has to
+  check Dark, so that a mode chosen in the portal holds in the dashboard.
+* It chooses Light from the dashboard's menu, and loads the catalogue again. The
+  catalogue has to be light from its first paint, with its menu checking Light,
+  so that a mode chosen in the dashboard holds back in the portal.
+* It chooses System from the portal's menu and has the system prefer dark and
+  then light again. The catalogue has to follow each. It leaves System chosen.
+
+Each fixture runs in a browser context of its own, which shares no cookies with
+another fixture's, and fixtures run at once. The next session is therefore one
+the harness requests in the fixture's own context, not the session of the next
+fixture.
+
+The actions menu
+----------------
+
+A fixture whose `fixture.json` sets `actionsMenu` to `true` has the menu of
+actions in the dashboard's bar, behind the button with the bars icon, checked
+after the walk, on the walk's dashboard. The button has to have the label "More
+actions", and resting the pointer on it has to show the tooltip "More actions".
+
+The harness then opens the menu with a click on its button three times. It
+closes it the first time by pressing Escape, the second by clicking the
+dashboard's page outside the menu, and the third by clicking the first item of
+the menu that opens a window, such as Open Instructions. The menu has to open
+each time, and close each time within three seconds. While the menu is open,
+with the pointer resting on its button past the tooltip's delay, the button's
+tooltip must not show over the menu.
+
+The page's `window.open` records the address the item gives it in place of
+opening a window, and the item has to give one.
+
+The bar tooltips
+----------------
+
+A fixture whose `fixture.json` sets `barTooltips` to `true` has the tooltips of
+the buttons of the dashboard's bar checked after the walk, on the walk's
+dashboard. For each button that shows, the toggle of the instructions' panel
+and the buttons at the bar's right, the colour mode menu's and the menu of
+actions' among them, resting the pointer on it has to show its tooltip below
+it, over no other button of the bar.
+
+The harness then focuses the button, moves focus back with Shift+Tab and
+forward again with Tab, as a workshop user does with the keyboard. The button
+has to have focus and show the same tooltip, below it, at once. Its tooltip has
+to hide once Shift+Tab moves focus away again, and once Escape is pressed with
+focus brought back by Tab. For a button opening a dropdown menu, the tooltip is
+that of the span laid over the button.
+
+Last, the harness clicks the refresh button and moves the pointer away. The
+button keeps focus, and its tooltip must not stay up.
+
 The report
 ----------
 
@@ -1294,12 +1599,15 @@ The results directory holds the following:
   domain and protocol came from, CLI, profile, robot credentials source, web
   site theme and mirror, the fixtures not applicable to the install and a
   summary table. For each fixture it shows the workshop image and pull secrets
-  with the mirror, whether the portal and the dashboard served the theme, its
-  walk with where it read the terminal lines, each expected terminal line with
+  with the mirror, whether the portal and the dashboard served the theme,
+  whether the terminals drew with it, its walk with where it read the terminal
+  lines, each expected terminal line with
   the line that matched it, each kubectl check with the first lines of its
   output, the console's probes, process and settings, the tunnel, the copy and
-  paste cases, each websocket of the websocket step, its HTTP probes and any
-  problems.
+  paste cases, each websocket of the websocket step, each action icon checked,
+  the titles in the bar of each page checked, the colour modes of the
+  dashboard and of the portal, the actions menu, the bar's tooltips, its HTTP
+  probes and any problems.
 * `report.json` - The same, as data.
 * A directory per fixture - Its `result.json`, which holds every line the
   terminals showed during the walk, `log.jsonl`, the event log of the session,
@@ -1354,10 +1662,20 @@ which has to name the run's web site theme. They also cover the install's
 version, skipping the fixtures whose `since` names a later one, and reading
 robot credentials from a Secret or from the portal's status.
 
+They also cover the terminal colours and font size the web site theme sets,
+and judging what the terminals showed of them before and after full screen.
+They cover the light and dark modes the theme declares, and judging what the
+colour mode menu, the pages and the terminals showed in each mode and in the
+next session, what the portal's menu and catalogue showed and whether the
+choice carried between the portal and the dashboard, and what the menu of
+actions did when opened and closed each way.
+
 They also cover judging the results the walk's actions showed against a
-fixture's expected results, and publishing a fixture's extension packages before
-its workshop files, its further images and its deploy, with a fixture left
-undeployed when any of them fails to publish.
+fixture's expected results, what the action icons showed and did against what
+a fixture expects of them, and what the bar of the instructions showed against
+the titles a fixture expects. They cover publishing a fixture's extension
+packages before its workshop files, its further images and its deploy, with a
+fixture left undeployed when any of them fails to publish.
 
 To run them, with the tests of the modules in [`lib/`](../lib/) that the harness
 shares with the other harnesses, run:

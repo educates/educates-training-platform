@@ -3,10 +3,13 @@ html
         link(rel="stylesheet", href="/static/xterm/css/xterm.css")
         link(rel="stylesheet", href="/static/bootstrap/css/bootstrap.css")
         link(rel="stylesheet", href="/static/styles/educates.css")
+        link(rel="stylesheet", href="/static/theme/workshop-dashboard.css")
+        //- Sets the page's colour mode before its first paint. It comes
+        //- after the Theme's stylesheet, whose declaration of its modes it reads.
+        script(src="/static/scripts/educates-color-mode.min.js")
         link(rel="shortcut icon", href="/static/images/favicon.ico")
 
     body
         div.terminal(data-endpoint-id=`${endpoint_id}` data-session-id=`${session_id}` data-default-terminal="true")
 
         script(src="/static/scripts/educates-bundle.min.js")
-        script(src="/static/scripts/educates-theme.js")

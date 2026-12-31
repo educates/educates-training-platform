@@ -373,11 +373,10 @@ var portalThemeFiles = []string{
 	"workshop-instructions.html",
 }
 
-// fetchPortalTheme downloads the portal theme files from the workshop session
-// at sessionURL into dir. The gateway serves them without authentication. A
-// file the session doesn't have is written empty, and every file is emptied
-// before fetching starts, so that no file from an earlier session remains.
-func fetchPortalTheme(sessionURL string, dir string) error {
+// stageEmptyPortalTheme writes each portal theme file into dir empty, so that
+// the pages, which link them, find them, and no file from an earlier render
+// remains.
+func stageEmptyPortalTheme(dir string) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return errors.Wrapf(err, "unable to create portal theme directory")
 	}
@@ -386,6 +385,18 @@ func fetchPortalTheme(sessionURL string, dir string) error {
 		if err := os.WriteFile(filepath.Join(dir, name), nil, 0o644); err != nil {
 			return errors.Wrapf(err, "unable to write portal theme file %s", name)
 		}
+	}
+
+	return nil
+}
+
+// fetchPortalTheme downloads the portal theme files from the workshop session
+// at sessionURL into dir. The gateway serves them without authentication. A
+// file the session doesn't have is written empty, and every file is emptied
+// before fetching starts, so that no file from an earlier session remains.
+func fetchPortalTheme(sessionURL string, dir string) error {
+	if err := stageEmptyPortalTheme(dir); err != nil {
+		return err
 	}
 
 	// The gateway answers a theme file it doesn't have with a redirect to
@@ -431,6 +442,20 @@ func fetchPortalTheme(sessionURL string, dir string) error {
 	}
 
 	return nil
+}
+
+// GenerateStaticHugoConfiguration writes the Hugo configuration of a static
+// render of workshopDir to hugo.yaml in target. A static render has no
+// workshop session to take the portal theme files from, so they are staged
+// empty in the theme directory of target and mounted as a session's are.
+func GenerateStaticHugoConfiguration(workshopDir string, target string, params map[string]string) error {
+	themeDir := filepath.Join(target, "theme")
+
+	if err := stageEmptyPortalTheme(themeDir); err != nil {
+		return err
+	}
+
+	return GenerateHugoConfiguration(workshopDir, target, params, "", themeDir)
 }
 
 // GenerateHugoConfiguration writes the Hugo configuration for workshopDir to

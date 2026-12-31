@@ -1,0 +1,6 @@
+/* Educates' default theme for the training portal's pages. It offers light,
+   dark and system modes, and keeps Educates' own colours in each. */
+
+:root {
+  --educates-color-modes: light dark;
+}

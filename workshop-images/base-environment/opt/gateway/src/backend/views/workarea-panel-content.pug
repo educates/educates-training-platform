@@ -44,15 +44,25 @@ div#workarea-content
                     button.btn.btn-default.btn-sm.btn-transparent.ms-1#refresh-button(type="button", title="Reload the current tab")
                         span.fa.fa-sync-alt
 
+                //- The placeholder of the colour mode menu, which the
+                //- dashboard's script builds into it and shows for a Theme
+                //- declaring both light and dark modes.
+                span.btn-group.d-none#color-mode-menu
+
                 span
                     button.btn.btn-default.btn-sm.btn-transparent.ms-1#fullscreen-button(type="button", title="Enter full screen")
                         span.fa.fa-expand-arrows-alt
 
                 span.btn-group.ms-1
-                    button.btn.btn-default.btn-sm.btn-transparent.ms-1#actions-dropdown(type="button", title="More actions", data-bs-toggle="dropdown", aria-haspopup="true", aria-expanded="false")
+                    button.btn.btn-default.btn-sm.btn-transparent.ms-1#actions-dropdown(type="button", aria-label="More actions", data-bs-toggle="dropdown", aria-haspopup="true", aria-expanded="false")
                         span.fa.fa-bars
+                        //- The button's tooltip is on a span laid over it, since
+                        //- Bootstrap keeps one component on an element and the
+                        //- button holds the dropdown, as the colour mode
+                        //- menu's button has it.
+                        span.dropdown-button-tooltip#actions-tooltip(title="More actions", aria-hidden="true")
 
-                    div.dropdown-menu.dropdown-menu-right
+                    div.dropdown-menu.dropdown-menu-end
                         if config.enable_workshop
                             a.btn.dropdown-item.open-window(role="menuitem", data-url="/workshop/") Open Instructions
 

@@ -2,6 +2,15 @@ div#notification {
   margin: 0px;
 }
 
+/* The band behind the cards of the workshops is transparent, so that the
+   page's background runs on below the cards. It keeps Bootstrap's bg-light
+   class, which is overridden with !important, so that a theme's rule on the
+   band or on bg-light with !important still wins. */
+
+.jumbotron {
+  background-color: transparent !important;
+}
+
 .green-light {
   height: 25px;
   width: 25px;

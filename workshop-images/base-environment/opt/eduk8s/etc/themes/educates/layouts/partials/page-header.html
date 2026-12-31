@@ -2,13 +2,37 @@
 {{ $current_module := (index $modules (trim (substr (.Page.RelPermalink) (len (relURL ""))) "/")) }}
 
 <div class="header page-navbar sticky-top bg-primary">
-    <div class="row row-no-gutters">
+    <div class="row g-0">
         <div class="col-sm-12">
             <div class="btn-group btn-group-sm" role="group">
                 <form action='{{ relURL "" }}'>
                     <button class="btn btn-transparent" id="header-goto-home" type="submit" aria-label="home"><span
                             class="fas fa-home fa-inverse" aria-hidden="true"></span></button>
                 </form>
+            </div>
+            {{- /* The workshop's title, and the page's title, the name the
+                table of contents gives the page. The page's title starts
+                hidden on a page with a heading, the script showing it once
+                the heading has scrolled out of sight. The home page has no
+                page title. */}}
+            {{ $page_title := "" }}
+            {{ $page_heading := false }}
+            {{ if $current_module }}
+            {{ $page_title = $current_module.title }}
+            {{ if not $page_title }}
+            {{ $page_title = .Page.Title }}
+            {{ end }}
+            {{ if $page_title }}
+            {{ $page_heading = true }}
+            {{ else }}
+            {{ $page_title = $current_module.path }}
+            {{ end }}
+            {{ end }}
+            <div class="header-titles">
+                <span class="header-workshop-title">{{ .Param "workshop_title" }}</span>
+                {{- with $page_title }}
+                <span class="header-page-title"{{ if $page_heading }} hidden{{ end }}><span class="header-title-separator fas fa-chevron-right" aria-hidden="true"></span><span class="header-page-title-text">{{ . }}</span></span>
+                {{- end }}
             </div>
             <div class="btn-toolbar float-end" role="toolbar">
                 <div class="btn-group btn-group-sm" role="group">

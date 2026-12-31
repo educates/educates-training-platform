@@ -1,9 +1,242 @@
+/* Theme tokens. A theme styles the training portal by setting these custom
+   properties on :root in its training-portal.css, which every page of the
+   portal loads after this style sheet.
+
+   They are the role tokens of the workshop dashboard and the workshop
+   instructions, with the same light and dark values, which
+   hack/check-theme-role-tokens.sh checks, so that one theme's palette styles
+   the portal and its workshops alike:
+   --educates-color-background, -surface, -ink, -ink-muted, -line, -accent,
+   -accent-strong, -on-accent, -accent-soft, -header and -on-header,
+   --educates-font-sans and -heading, and --educates-radius-card and
+   -control. A theme setting a role token changes every element reading it,
+   and a theme's own rules can read any of them.
+
+   Educates' light values are in the block below, and its dark values in a
+   block of their own further down. Each role token takes Bootstrap's light
+   value for the variable it sets. The accent is the colour of Bootstrap's
+   --bs-primary-rgb triplet, and the strong accent that of
+   --bs-link-color-rgb, so that a theme setting a triplet, and not the role
+   token, still colours what follows the role. The soft accent mixes the
+   accent into the background, as Bootstrap's subtle primary does, and the
+   header takes the accent, so that a theme setting the accent alone colours
+   them too. */
+
+:root {
+  --educates-color-background: #fff;
+  --educates-color-surface: #f8f9fa;
+  --educates-color-ink: #1c1c1c;
+  --educates-color-ink-muted: rgba(65, 84, 104, 0.81);
+  --educates-color-line: #dee2e6;
+  --educates-color-accent: rgb(var(--bs-primary-rgb));
+  --educates-color-accent-strong: rgb(var(--bs-link-color-rgb));
+  --educates-color-on-accent: #fff;
+  --educates-color-accent-soft: color-mix(in srgb, var(--educates-color-accent) 20%, var(--educates-color-background));
+  --educates-color-header: var(--educates-color-accent);
+  --educates-color-on-header: #fff;
+  --educates-font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", "Noto Sans", "Liberation Sans", Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+  --educates-font-heading: var(--educates-font-sans);
+  --educates-radius-card: 0.5rem;
+  --educates-radius-control: 0.375rem;
+}
+
+/* Bootstrap's own variables, mapped from the role tokens. The hover colour
+   of links is the strong accent mixed with black, and the small radius two
+   thirds of the control radius, as Bootstrap's own are. Bootstrap's triplets,
+   such as --bs-primary-rgb, can't be computed from a token, so --bs-primary
+   takes the accent. */
+
+:root {
+  --bs-body-bg: var(--educates-color-background);
+  --bs-body-color: var(--educates-color-ink);
+  --bs-secondary-color: var(--educates-color-ink-muted);
+  --bs-tertiary-bg: var(--educates-color-surface);
+  --bs-border-color: var(--educates-color-line);
+  --bs-primary: var(--educates-color-accent);
+  --bs-primary-bg-subtle: var(--educates-color-accent-soft);
+  --bs-link-color: var(--educates-color-accent-strong);
+  --bs-link-hover-color: color-mix(in srgb, var(--educates-color-accent-strong) 80%, black);
+  --bs-font-sans-serif: var(--educates-font-sans);
+  --bs-border-radius: var(--educates-radius-control);
+  --bs-border-radius-sm: calc(var(--educates-radius-control) * 2 / 3);
+  --bs-border-radius-lg: var(--educates-radius-card);
+}
+
+/* Educates' dark values, which a page takes in place of the light ones when
+   its data-bs-theme is dark, the same as the workshop dashboard's. The
+   background is a dark navy, and the panels and the text neutral greys.
+   Bootstrap's own dark values give the accent and the strong accent, through
+   the triplets they follow, and the soft accent and the header mix the
+   accent into the background, so that a theme setting the accent alone
+   colours them too. Links lighten on hover.
+
+   A theme's own rules under [data-bs-theme="dark"] come after these and win
+   over them. A theme's rule on :root comes after them too, so a token a
+   theme sets on :root alone keeps its value in dark mode. */
+
+[data-bs-theme="dark"] {
+  --educates-color-background: #0d1117;
+  --educates-color-surface: #1c1c1c;
+  --educates-color-ink: #f5f5f5;
+  --educates-color-ink-muted: #9198a1;
+  --educates-color-line: #30363d;
+  --educates-color-accent: rgb(var(--bs-primary-rgb));
+  --educates-color-accent-strong: rgb(var(--bs-link-color-rgb));
+  --educates-color-on-accent: #fff;
+  --educates-color-accent-soft: color-mix(in srgb, var(--educates-color-accent) 20%, var(--educates-color-background));
+  --educates-color-header: color-mix(in srgb, var(--educates-color-accent) 35%, var(--educates-color-background));
+  --educates-color-on-header: #fff;
+
+  --bs-link-hover-color: color-mix(in srgb, var(--educates-color-accent-strong) 80%, white);
+}
+
+/* Links take the strong accent, and its hover colour. */
+
+a {
+  color: var(--bs-link-color);
+}
+
+a:hover {
+  color: var(--bs-link-hover-color);
+}
+
+h1, h2, h3, h4, h5, h6,
+.h1, .h2, .h3, .h4, .h5, .h6 {
+  font-family: var(--educates-font-heading);
+}
+
+.btn-primary {
+  --bs-btn-color: var(--educates-color-on-accent);
+  --bs-btn-bg: var(--educates-color-accent);
+  --bs-btn-border-color: var(--educates-color-accent);
+  --bs-btn-hover-color: var(--educates-color-on-accent);
+  --bs-btn-hover-bg: color-mix(in srgb, var(--educates-color-accent) 85%, black);
+  --bs-btn-hover-border-color: color-mix(in srgb, var(--educates-color-accent) 80%, black);
+  --bs-btn-active-color: var(--educates-color-on-accent);
+  --bs-btn-active-bg: color-mix(in srgb, var(--educates-color-accent) 80%, black);
+  --bs-btn-active-border-color: color-mix(in srgb, var(--educates-color-accent) 75%, black);
+  --bs-btn-disabled-color: var(--educates-color-on-accent);
+  --bs-btn-disabled-bg: var(--educates-color-accent);
+  --bs-btn-disabled-border-color: var(--educates-color-accent);
+}
+
+/* The dropdown menus' chosen item, as the item of the colour mode menu being
+   chosen, takes the accent, as in the workshop dashboard. */
+
+.dropdown-menu {
+  --bs-dropdown-link-active-color: var(--educates-color-on-accent);
+  --bs-dropdown-link-active-bg: var(--educates-color-accent);
+}
+
+/* The focus ring of the fields of the forms, Bootstrap's mix of the accent
+   with the background for the border and its translucent accent for the
+   ring. */
+
+.form-control:focus {
+  border-color: color-mix(in srgb, var(--educates-color-accent) 50%, var(--educates-color-background));
+  box-shadow: 0 0 0 0.25rem color-mix(in srgb, var(--educates-color-accent) 25%, transparent);
+}
+
+/* The band holding the content of each page, which keeps Bootstrap 4's
+   jumbotron classes that Bootstrap 5 no longer styles, with space above and
+   below the content. The rule is no more specific than the class, so that a
+   theme's rule on the band wins. */
+
+.jumbotron {
+  padding-block: 1.5rem;
+}
+
+/* The cards of the workshops in the catalogue, panels on the page with the
+   surface colour for their background, the line colour for their border and
+   the card radius for their corners. */
+
+.card {
+  --bs-card-bg: var(--educates-color-surface);
+  --bs-card-border-color: var(--educates-color-line);
+  --bs-card-border-radius: var(--educates-radius-card);
+  --bs-card-inner-border-radius: calc(var(--educates-radius-card) - var(--bs-border-width));
+}
+
+/* The bar at the top of the pages takes the header role token, and its
+   title the colour on the header. They keep Bootstrap's bg-dark and
+   text-white classes, and their colours from the tokens are set with
+   !important, in rules as specific as those classes, to override them, so
+   that a theme's rule on the bar or on those classes with !important still
+   wins. */
+
 .navbar {
   height: 50px;
   padding-top: 5px;
   padding-bottom: 5px;
   padding-right: 12px;
   padding-left: 12px;
+  background-color: var(--educates-color-header) !important;
+}
+
+:where(.navbar) .text-white {
+  color: var(--educates-color-on-header) !important;
+}
+
+/* The menu choosing the colour mode, at the right of the bar, the workshop
+   dashboard's own menu. Its button takes the colour on the header, and its
+   tooltip is on a span laid over it, which the button's dropdown leaves free
+   for it. */
+
+#color-mode-button {
+  position: relative;
+  --bs-btn-color: var(--educates-color-on-header);
+  --bs-btn-hover-color: var(--educates-color-on-header);
+  --bs-btn-active-color: var(--educates-color-on-header);
+  --bs-btn-focus-box-shadow: 0 0 0 0.25rem color-mix(in srgb, var(--educates-color-on-header) 50%, transparent);
+}
+
+.dropdown-button-tooltip {
+  position: absolute;
+  inset: 0;
+}
+
+/* The menu's icons are the workshop dashboard's, Font Awesome's sun, moon,
+   half-filled circle and check, which the portal draws from their shapes in
+   the colour of the text around them, under the class names the dashboard
+   gives them. The shapes are those of Font Awesome Free 6.5.1 by
+   @fontawesome, https://fontawesome.com, licensed under CC BY 4.0,
+   https://fontawesome.com/license/free, copyright 2023 Fonticons, Inc. */
+
+#color-mode-menu .fa {
+  display: inline-block;
+  line-height: 1;
+}
+
+#color-mode-menu .fa-fw {
+  width: 1.25em;
+  text-align: center;
+}
+
+#color-mode-menu :is(.fa-sun, .fa-moon, .fa-circle-half-stroke, .fa-check)::before {
+  content: "";
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  vertical-align: -0.125em;
+  background-color: currentColor;
+  -webkit-mask: var(--color-mode-icon) center / contain no-repeat;
+  mask: var(--color-mode-icon) center / contain no-repeat;
+}
+
+#color-mode-menu .fa-sun {
+  --color-mode-icon: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3e%3cpath d='M361.5 1.2c5 2.1 8.6 6.6 9.6 11.9L391 121l107.9 19.8c5.3 1 9.8 4.6 11.9 9.6s1.5 10.7-1.6 15.2L446.9 256l62.3 90.3c3.1 4.5 3.7 10.2 1.6 15.2s-6.6 8.6-11.9 9.6L391 391 371.1 498.9c-1 5.3-4.6 9.8-9.6 11.9s-10.7 1.5-15.2-1.6L256 446.9l-90.3 62.3c-4.5 3.1-10.2 3.7-15.2 1.6s-8.6-6.6-9.6-11.9L121 391 13.1 371.1c-5.3-1-9.8-4.6-11.9-9.6s-1.5-10.7 1.6-15.2L65.1 256 2.8 165.7c-3.1-4.5-3.7-10.2-1.6-15.2s6.6-8.6 11.9-9.6L121 121 140.9 13.1c1-5.3 4.6-9.8 9.6-11.9s10.7-1.5 15.2 1.6L256 65.1 346.3 2.8c4.5-3.1 10.2-3.7 15.2-1.6zM160 256a96 96 0 1 1 192 0 96 96 0 1 1 -192 0zm224 0a128 128 0 1 0 -256 0 128 128 0 1 0 256 0z'/%3e%3c/svg%3e");
+}
+
+#color-mode-menu .fa-moon {
+  --color-mode-icon: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 384 512'%3e%3cpath d='M223.5 32C100 32 0 132.3 0 256S100 480 223.5 480c60.6 0 115.5-24.2 155.8-63.4c5-4.9 6.3-12.5 3.1-18.7s-10.1-9.7-17-8.5c-9.8 1.7-19.8 2.6-30.1 2.6c-96.9 0-175.5-78.8-175.5-176c0-65.8 36-123.1 89.3-153.3c6.1-3.5 9.2-10.5 7.7-17.3s-7.3-11.9-14.3-12.5c-6.3-.5-12.6-.8-19-.8z'/%3e%3c/svg%3e");
+}
+
+#color-mode-menu .fa-circle-half-stroke {
+  --color-mode-icon: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3e%3cpath d='M448 256c0-106-86-192-192-192V448c106 0 192-86 192-192zM0 256a256 256 0 1 1 512 0A256 256 0 1 1 0 256z'/%3e%3c/svg%3e");
+}
+
+#color-mode-menu .fa-check {
+  --color-mode-icon: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 448 512'%3e%3cpath d='M438.6 105.4c12.5 12.5 12.5 32.8 0 45.3l-256 256c-12.5 12.5-32.8 12.5-45.3 0l-128-128c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0L160 338.7 393.4 105.4c12.5-12.5 32.8-12.5 45.3 0z'/%3e%3c/svg%3e");
 }
 
 .navbar img {

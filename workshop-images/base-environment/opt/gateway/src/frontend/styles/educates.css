@@ -40,6 +40,164 @@
 	font-weight: 900;
 }
 
+/* Theme tokens. A theme styles the dashboard by setting these custom
+   properties on :root in its workshop-dashboard.css.
+
+   The role tokens name what a value is for: --educates-color-background,
+   -surface, -ink, -ink-muted, -line, -accent, -accent-strong, -on-accent,
+   -accent-soft, -header and -on-header, --educates-font-sans and -heading,
+   and --educates-radius-card and -control. A theme setting a role token
+   changes every element reading it, and a theme's own rules can read any of
+   them.
+
+   Educates' light values are in the block below. Each role token takes
+   Bootstrap's light value for the variable it sets. The accent is the colour
+   of Bootstrap's --bs-primary-rgb triplet, and the strong accent that of
+   --bs-link-color-rgb, so that a theme setting a triplet, and not the role
+   token, still colours what follows the role. The soft accent mixes the
+   accent into the background, as Bootstrap's subtle primary does, and the
+   header takes the accent, so that a theme setting the accent alone colours
+   them too.
+
+   The workshop dashboard's and the instructions' educates.css and the
+   training portal's project.css give the role tokens the same light and dark
+   values, which hack/check-theme-role-tokens.sh checks, so a value changed
+   here is changed in all three. */
+
+:root {
+	--educates-color-background: #fff;
+	--educates-color-surface: #f8f9fa;
+	--educates-color-ink: #1c1c1c;
+	--educates-color-ink-muted: rgba(65, 84, 104, 0.81);
+	--educates-color-line: #dee2e6;
+	--educates-color-accent: rgb(var(--bs-primary-rgb));
+	--educates-color-accent-strong: rgb(var(--bs-link-color-rgb));
+	--educates-color-on-accent: #fff;
+	--educates-color-accent-soft: color-mix(in srgb, var(--educates-color-accent) 20%, var(--educates-color-background));
+	--educates-color-header: var(--educates-color-accent);
+	--educates-color-on-header: #fff;
+	--educates-font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", "Noto Sans", "Liberation Sans", Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+	--educates-font-heading: var(--educates-font-sans);
+	--educates-radius-card: 0.5rem;
+	--educates-radius-control: 0.375rem;
+}
+
+/* Bootstrap's own variables, mapped from the role tokens. The hover colour
+   of links is the strong accent mixed with black, and the small radius two
+   thirds of the control radius, as Bootstrap's own are. Bootstrap's triplets,
+   such as --bs-primary-rgb, can't be computed from a token, so --bs-primary
+   takes the accent. */
+
+:root {
+	--bs-body-bg: var(--educates-color-background);
+	--bs-body-color: var(--educates-color-ink);
+	--bs-secondary-color: var(--educates-color-ink-muted);
+	--bs-tertiary-bg: var(--educates-color-surface);
+	--bs-border-color: var(--educates-color-line);
+	--bs-primary: var(--educates-color-accent);
+	--bs-primary-bg-subtle: var(--educates-color-accent-soft);
+	--bs-link-color: var(--educates-color-accent-strong);
+	--bs-link-hover-color: color-mix(in srgb, var(--educates-color-accent-strong) 80%, black);
+	--bs-font-sans-serif: var(--educates-font-sans);
+	--bs-border-radius: var(--educates-radius-control);
+	--bs-border-radius-sm: calc(var(--educates-radius-control) * 2 / 3);
+	--bs-border-radius-lg: var(--educates-radius-card);
+}
+
+/* Educates' dark values, which a page takes in place of the light ones when
+   its data-bs-theme is dark. The background is a dark navy, and the panels
+   and the text neutral greys. Bootstrap's own dark values give the accent
+   and the strong accent, through the triplets they follow, and the soft
+   accent and the header mix the accent into the background, so that a theme
+   setting the accent alone colours them too.
+   Links lighten on hover. The terminal tokens take a dark palette on a slate
+   blue a shade lighter than the page, which a page in light mode leaves to
+   xterm.js.
+
+   A theme's own rules under [data-bs-theme="dark"] come after these and win
+   over them. A theme's rule on :root comes after them too, so a token a
+   theme sets on :root alone keeps its value in dark mode. */
+
+[data-bs-theme="dark"] {
+	--educates-color-background: #0d1117;
+	--educates-color-surface: #1c1c1c;
+	--educates-color-ink: #f5f5f5;
+	--educates-color-ink-muted: #9198a1;
+	--educates-color-line: #30363d;
+	--educates-color-accent: rgb(var(--bs-primary-rgb));
+	--educates-color-accent-strong: rgb(var(--bs-link-color-rgb));
+	--educates-color-on-accent: #fff;
+	--educates-color-accent-soft: color-mix(in srgb, var(--educates-color-accent) 20%, var(--educates-color-background));
+	--educates-color-header: color-mix(in srgb, var(--educates-color-accent) 35%, var(--educates-color-background));
+	--educates-color-on-header: #fff;
+
+	--bs-link-hover-color: color-mix(in srgb, var(--educates-color-accent-strong) 80%, white);
+
+	--educates-terminal-background: #202b3c;
+	--educates-terminal-foreground: #e6edf3;
+	--educates-terminal-cursor: #58a6ff;
+	--educates-terminal-cursor-accent: #0d1117;
+	--educates-terminal-selection-background: rgba(56, 139, 253, 0.4);
+	--educates-terminal-black: #6a747f;
+	--educates-terminal-red: #e66b62;
+	--educates-terminal-green: #30ab41;
+	--educates-terminal-yellow: #bb8818;
+	--educates-terminal-blue: #58a6ff;
+	--educates-terminal-magenta: #bc8cff;
+	--educates-terminal-cyan: #39c5cf;
+	--educates-terminal-white: #b1bac4;
+	--educates-terminal-bright-black: #8a929c;
+	--educates-terminal-bright-red: #ffa198;
+	--educates-terminal-bright-green: #56d364;
+	--educates-terminal-bright-yellow: #e3b341;
+	--educates-terminal-bright-blue: #79c0ff;
+	--educates-terminal-bright-magenta: #d2a8ff;
+	--educates-terminal-bright-cyan: #56d4dd;
+	--educates-terminal-bright-white: #ffffff;
+}
+
+/* Links take the strong accent, and its hover colour. */
+
+a {
+	color: var(--bs-link-color);
+}
+
+a:hover {
+	color: var(--bs-link-hover-color);
+}
+
+h1, h2, h3, h4, h5, h6,
+.h1, .h2, .h3, .h4, .h5, .h6 {
+	font-family: var(--educates-font-heading);
+}
+
+.btn-primary {
+	--bs-btn-color: var(--educates-color-on-accent);
+	--bs-btn-bg: var(--educates-color-accent);
+	--bs-btn-border-color: var(--educates-color-accent);
+	--bs-btn-hover-color: var(--educates-color-on-accent);
+	--bs-btn-hover-bg: color-mix(in srgb, var(--educates-color-accent) 85%, black);
+	--bs-btn-hover-border-color: color-mix(in srgb, var(--educates-color-accent) 80%, black);
+	--bs-btn-active-color: var(--educates-color-on-accent);
+	--bs-btn-active-bg: color-mix(in srgb, var(--educates-color-accent) 80%, black);
+	--bs-btn-active-border-color: color-mix(in srgb, var(--educates-color-accent) 75%, black);
+	--bs-btn-disabled-color: var(--educates-color-on-accent);
+	--bs-btn-disabled-bg: var(--educates-color-accent);
+	--bs-btn-disabled-border-color: var(--educates-color-accent);
+}
+
+/* The tabs of the dashboard's bar, and the dropdown menus' chosen item. */
+
+.nav-pills {
+	--bs-nav-pills-link-active-color: var(--educates-color-on-accent);
+	--bs-nav-pills-link-active-bg: var(--educates-color-accent);
+}
+
+.dropdown-menu {
+	--bs-dropdown-link-active-color: var(--educates-color-on-accent);
+	--bs-dropdown-link-active-bg: var(--educates-color-accent);
+}
+
 html {
 	height: 100%;
 	margin: 0;
@@ -141,10 +299,15 @@ li.nav-item>span>button {
 	right: 0;
 }
 
+/* The terminal's number, in the terminal's text colour, which is white when
+   the terminal tokens leave it to xterm.js, so that it shows faintly on any
+   terminal. */
+
 .terminal-overlay:after {
 	font-size: 4em;
 	opacity: .4;
 	font-weight: 900;
+	color: var(--educates-terminal-foreground, #fff);
 }
 
 .terminal-overlay-1:after {
@@ -160,7 +323,7 @@ li.nav-item>span>button {
 }
 
 .xterm {
-	border: 1px solid #E9E9E9
+	border: 1px solid var(--educates-color-line);
 }
 
 .modal-body.preview-image-body {
@@ -231,41 +394,62 @@ div.notify-hijacked:after {
 	content: "HIJACKED"
 }
 
+/* The refresh button turns to the warning colour when a terminal needs
+   redrawing, with Bootstrap's dark colour for its text, which is the same in
+   either colour mode and reads on the warning colour in both. */
+
 .terminal-1-redraw-required {
-	background-color: #ffc107 !important;
-	border-color: #ffc107 !important;
+	color: var(--bs-dark) !important;
+	background-color: var(--bs-warning) !important;
+	border-color: var(--bs-warning) !important;
 }
 
 .terminal-2-redraw-required {
-	background-color: #ffc107 !important;
-	border-color: #ffc107 !important;
+	color: var(--bs-dark) !important;
+	background-color: var(--bs-warning) !important;
+	border-color: var(--bs-warning) !important;
 }
 
 .terminal-3-redraw-required {
-	background-color: #ffc107 !important;
-	border-color: #ffc107 !important;
+	color: var(--bs-dark) !important;
+	background-color: var(--bs-warning) !important;
+	border-color: var(--bs-warning) !important;
 }
 
 .terminal-1-refresh-required {
-	color: #fff;
-	background-color: #dc3545 !important;
-	border-color: #dc3545 !important;
+	color: var(--bs-white);
+	background-color: var(--bs-danger) !important;
+	border-color: var(--bs-danger) !important;
 }
 
 .terminal-2-refresh-required {
-	color: #fff;
-	background-color: #dc3545 !important;
-	border-color: #dc3545 !important;
+	color: var(--bs-white);
+	background-color: var(--bs-danger) !important;
+	border-color: var(--bs-danger) !important;
 }
 
 .terminal-3-refresh-required {
-	color: #fff;
-	background-color: #dc3545 !important;
-	border-color: #dc3545 !important;
+	color: var(--bs-white);
+	background-color: var(--bs-danger) !important;
+	border-color: var(--bs-danger) !important;
 }
 
 .btn-transparent {
 	background: none;
+}
+
+/* The tooltip of a button opening a dropdown menu, the colour mode menu's
+   and the menu of actions', is on a span laid over the button, which the
+   button's dropdown leaves free for it. */
+
+#color-mode-button,
+#actions-dropdown {
+	position: relative;
+}
+
+.dropdown-button-tooltip {
+	position: absolute;
+	inset: 0;
 }
 
 /* Icon of the button collapsing or expanding the workshop panel. It takes the
@@ -285,24 +469,27 @@ div.notify-hijacked:after {
 	box-shadow: none;
 }
 
+/* The backdrops of the dialogs, and the cover shown while the session
+   starts, take the header role token. */
+
 div#started-workshop-dialog {
-    background-color: #007bff;
+    background-color: var(--educates-color-header);
 }
 
 div#finished-workshop-dialog {
-    background-color: #007bff;
+    background-color: var(--educates-color-header);
 }
 
 div#terminate-session-dialog {
-    background-color: #007bff;
+    background-color: var(--educates-color-header);
 }
 
 div#workshop-expired-dialog {
-    background-color: #007bff;
+    background-color: var(--educates-color-header);
 }
 
 div#workshop-failed-dialog {
-    background-color: #007bff;
+    background-color: var(--educates-color-header);
 }
 
 #startup-cover-panel {
@@ -311,7 +498,7 @@ div#workshop-failed-dialog {
 	width: 100%;
 	top: 0;
 	left: 0;
-	background: #007bff;
+	background: var(--educates-color-header);
 	z-index: 9999;
 	background-position: calc(100% - 25px) calc(100% - 25px);
 	background-repeat: no-repeat;
@@ -330,6 +517,10 @@ div#workshop-failed-dialog {
 	position: absolute;
 	left: 20px;
 	bottom: 20px;
+}
+
+#startup-cover-panel-message.text-white {
+	color: var(--educates-color-on-header) !important;
 }
 
 .lds-roller {
@@ -353,7 +544,7 @@ div#workshop-failed-dialog {
 	width: 7px;
 	height: 7px;
 	border-radius: 50%;
-	background: #fff;
+	background: var(--educates-color-on-header);
 	margin: -4px 0 0 -4px;
 }
 

@@ -7,8 +7,11 @@
     <meta http-equiv="X-UA-Compatible", content="IE=edge">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <link rel="stylesheet" href="{% static "styles/bootstrap.min.css" %}" crossorigin="anonymous">
+    <link rel="stylesheet" href="{% static "styles/project.css" %}" crossorigin="anonymous">
     <link rel="stylesheet" href="{% static "workshops/styles/session.css" %}" crossorigin="anonymous">
     <link rel="stylesheet" href="{% static "workshops/theme/training-portal.css" %}" crossorigin="anonymous">
+    {# Sets the page's colour mode before its first paint, which its startup cover follows. It comes after the Theme's stylesheet, whose declaration of its modes it reads. #}
+    <script src="{% static "scripts/educates-color-mode.js" %}" crossorigin="anonymous"></script>
     <link rel="shortcut icon" href="{% static "images/favicon.ico" %}"/>
 
     {% if google_tracking_id %}

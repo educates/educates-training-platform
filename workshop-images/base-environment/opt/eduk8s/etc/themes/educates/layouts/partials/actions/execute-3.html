@@ -5,5 +5,5 @@
 {{- $title := "Execute command in terminal 3" -}}
 {{- $body := .Inner -}}
 {{- $args := dict "command" .Inner "session" "3" -}}
-{{- $context := dict "action" $action "name" $name "glyph" $glyph "prefix" $prefix "title" $title "body" $body "args" $args -}}
+{{- $context := dict "action" $action "name" $name "glyph" $glyph "prefix" $prefix "title" $title "body" $body "args" $args "copy" true -}}
 {{- partial "clickable-action.html" $context -}}

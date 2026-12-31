@@ -3,14 +3,23 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import { actionIconProblems, checkActionIcons } from "./action-icons.mjs";
+import { actionsMenuStep } from "./actions-menu.mjs";
+import { barTooltipsStep } from "./bar-tooltips.mjs";
 import { actionResultProblems, matchActionResults } from "./actions.mjs";
-import { PortalClient, holdConsole, newFixtureLog, openDashboard, screenshot, walkInstructions } from "./browser.mjs";
+import { PortalClient, holdConsole, newFixtureLog, openDashboard, preferLightScheme, screenshot, walkInstructions } from "./browser.mjs";
 import { consoleLog, kubectlChecks, tunnelCheck, waitForSessionPod } from "./checks.mjs";
 import { copyPasteProblems, runCopyPaste } from "./copypaste.mjs";
+import { colorModesStep } from "./color-modes.mjs";
+import { checkHeaderTitles, headerTitleProblems } from "./header-titles.mjs";
+import { portalColorModesStep } from "./portal-color-modes.mjs";
+import { checkPortalTokens } from "./portal-tokens.mjs";
 import { workshopName } from "./portal.mjs";
 import { fixtureProbes, probeChecks, probeProblems, probeSender, sendFromHost, sendFromSession } from "./probes.mjs";
 import { expectedLineChecks, expectedLineProblems } from "./terminal.mjs";
+import { terminalThemeStep } from "./terminal-theme.mjs";
 import { DASHBOARD_STYLESHEET, PORTAL_STYLESHEET, checkTheme, themeOutcome } from "./theme.mjs";
+import { checkThemeTokens, themeTokenProblems } from "./theme-tokens.mjs";
 import { sleep } from "./timing.mjs";
 import { websocketChecks, websocketProblems } from "./websockets.mjs";
 
@@ -40,6 +49,11 @@ export async function runFixture(h, fixture) {
       terminalCopyPaste: fixture.terminalCopyPaste,
       websockets: fixture.websockets,
       probes: fixture.probes.length > 0,
+      actionIcons: fixture.actionIcons.length > 0,
+      headerTitles: fixture.headerTitles.length > 0,
+      colorModes: !!fixture.colorModes,
+      actionsMenu: fixture.actionsMenu,
+      barTooltips: fixture.barTooltips,
       mirror: !!h.mirror,
     },
     problems: [],
@@ -110,6 +124,7 @@ export async function runFixture(h, fixture) {
   const newPage = async () => {
     const p = await context.newPage();
     pages.add(p);
+    await preferLightScheme(p);
     p.on("dialog", async (d) => {
       log("dialog-dismissed", { type: d.type(), message: d.message().slice(0, 120) });
       await d.dismiss().catch(() => {});
@@ -129,6 +144,7 @@ export async function runFixture(h, fixture) {
     log("theme-portal", result.theme.portal);
     const environment = await portal.environmentFor(workshopName(h.portal, fixture));
     result.environment = environment;
+    if (h.cluster.platform.themeTokens) result.problems.push(...themeTokenProblems((result.portalTokens = await checkPortalTokens({ browser: context.browser(), portalUrl: h.portalUrl, log }))));
 
     let request;
     for (let attempt = 1; ; attempt++) {
@@ -190,6 +206,16 @@ export async function runFixture(h, fixture) {
       log("expected-action-results", { results: result.expectedActionResults });
       result.problems.push(...actionResultProblems(result.expectedActionResults));
     }
+    if (result.features.actionIcons) {
+      say("checking the icons of the actions on the pages the fixture names");
+      result.actionIcons = await checkActionIcons(page, fixture.actionIcons, log);
+      result.problems.push(...actionIconProblems(result.actionIcons));
+    }
+    if (result.features.headerTitles) {
+      say("checking the titles in the instructions' bar on the pages the fixture names");
+      result.headerTitles = await checkHeaderTitles(page, fixture.headerTitles, log);
+      result.problems.push(...headerTitleProblems(result.headerTitles));
+    }
 
     if (result.features.probes) {
       say("sending the probes due at the end of the walk");
@@ -199,6 +225,8 @@ export async function runFixture(h, fixture) {
       say(`${passed} of ${result.probes.length} probes answered as expected`);
     }
 
+    await terminalThemeStep({ platform: h.cluster.platform, page, result, log });
+
     // The walk leaves the page on the dashboard, served from the session's
     // environment, whose namespace holds its copy of the theme.
     result.theme.dashboard = await checkTheme(page, DASHBOARD_STYLESHEET, h.theme.marker);
@@ -206,6 +234,11 @@ export async function runFixture(h, fixture) {
     for (const [where, t] of Object.entries(result.theme)) {
       if (!t.served || !t.applied) result.problems.push(`theme: the ${where} ${themeOutcome(t)}`);
     }
+    if (h.cluster.platform.themeTokens) result.problems.push(...themeTokenProblems((result.themeTokens = await checkThemeTokens(page, log))));
+    await colorModesStep({ fixture, page, portal, environment, newPage, h, result, log, say });
+    await actionsMenuStep({ fixture, page, result, log, say });
+    await barTooltipsStep({ fixture, page, result, log, say });
+    await portalColorModesStep({ fixture, page, newPage, h, result, log, say });
 
     if (result.features.websockets) {
       say("connecting websockets through the session's ingresses, with and without the login");

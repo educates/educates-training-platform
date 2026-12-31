@@ -122,6 +122,52 @@ test("the results a fixture expects of actions are read per page and title", () 
   ]);
 });
 
+test("a fixture checks the icons of actions only on the pages it names", () => {
+  const [plain] = loaded({ "terminal-view": { sample: "lab-terminal-actions" } });
+  assert.deepEqual(plain.actionIcons, []);
+  const [f] = loaded({
+    "dashboard-styling": {
+      actionIcons: { "01-action-icons": { copy: { "Terminal: Execute command in terminal 1": "echo one" } } },
+    },
+  });
+  assert.deepEqual(f.actionIcons, [{ page: "01-action-icons", copy: [{ title: "Terminal: Execute command in terminal 1", command: "echo one" }], run: [], tooltips: [], sections: [] }]);
+  assert.throws(() => loaded({ broken: { actionIcons: [] } }), /fixture broken: actionIcons must map page slugs/);
+});
+
+test("a fixture checks the titles in the instructions' bar only on the pages it names", () => {
+  const [plain] = loaded({ "terminal-view": { sample: "lab-terminal-actions" } });
+  assert.deepEqual(plain.headerTitles, []);
+  const [f] = loaded({
+    "dashboard-styling": {
+      headerTitles: { "03-long-page": { workshop: "Dashboard Styling Test", page: "Reading a Long Page" } },
+    },
+  });
+  assert.deepEqual(f.headerTitles, [{ page: "03-long-page", expected: { workshop: "Dashboard Styling Test", page: "Reading a Long Page" } }]);
+  assert.throws(() => loaded({ broken: { headerTitles: [] } }), /fixture broken: headerTitles must map page slugs/);
+});
+
+test("a fixture checks the colour modes only when it names the page to read them on", () => {
+  const [plain] = loaded({ "terminal-view": { sample: "lab-terminal-actions" } });
+  assert.equal(plain.colorModes, null);
+  const [f] = loaded({ "dashboard-styling": { colorModes: "01-action-icons" } });
+  assert.equal(f.colorModes, "01-action-icons");
+  assert.throws(() => loaded({ broken: { colorModes: true } }), /fixture broken: colorModes must be the slug of an instruction page/);
+});
+
+test("a fixture checks the menu of actions in the dashboard's bar only when it asks for it", () => {
+  const [plain] = loaded({ "terminal-view": { sample: "lab-terminal-actions" } });
+  assert.equal(plain.actionsMenu, false);
+  const [f] = loaded({ "dashboard-styling": { actionsMenu: true } });
+  assert.equal(f.actionsMenu, true);
+});
+
+test("a fixture checks the tooltips of the dashboard's bar only when it asks for it", () => {
+  const [plain] = loaded({ "terminal-view": { sample: "lab-terminal-actions" } });
+  assert.equal(plain.barTooltips, false);
+  const [f] = loaded({ "dashboard-styling": { barTooltips: true } });
+  assert.equal(f.barTooltips, true);
+});
+
 test("a fixture.json that is missing or not JSON is refused, naming the fixture", () => {
   assert.throws(() => loaded({ "no-meta": null }), /fixture no-meta: can't read fixture\.json/);
   assert.throws(() => loaded({ broken: "{ summary: " }), /fixture broken: fixture\.json is not valid JSON/);

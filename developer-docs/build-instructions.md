@@ -120,7 +120,7 @@ The build can be changed with these make variables, set in the environment or as
 
 * `TARGET_PLATFORMS` - The image platforms, by default the current host architecture only, for example `linux/arm64` on Apple silicon. A build for several architectures, such as `TARGET_PLATFORMS=linux/amd64,linux/arm64`, has to be asked for and is slow under emulation.
 * `IMAGE_REPOSITORY` and `PACKAGE_VERSION` - The registry and tag for images, by default `localhost:5001` and `latest`.
-* `PUSH_IMAGES` - Set to `false` to load images into the Docker daemon instead of pushing them, which builds for a single platform only.
+* `PUSH_IMAGES` - Set to `false` to load images into the Docker daemon instead of pushing them, which builds for a single platform only. The images are then built with the current Docker context's own builder, such as `desktop-linux` on Docker Desktop, in place of the `educates-multiarch-builder` buildx builder.
 * `CLI_VERSION` and `CLI_IMAGE_REPOSITORY` - The version and image registry compiled into the CLI, by default `PACKAGE_VERSION` and `IMAGE_REPOSITORY`. A semantic version as `CLI_VERSION` makes the binary behave like a release build, with no defaulting of the core platform images to the local registry.
 
 Any single image can be rebuilt with `make image-<name>`, for example `make image-training-portal`. The `make image-operator` target refreshes the embedded subchart tarballs first. To see the full list of targets, you can run `make help`.
@@ -259,7 +259,7 @@ make build-cli CLI_VERSION=4.0.0 CLI_IMAGE_REPOSITORY=ghcr.io/educates
 Running CI checks locally
 -------------------------
 
-The GitHub actions workflows which gate pull requests, [client-programs-ci.yaml](../.github/workflows/client-programs-ci.yaml), [installer-operator-ci.yaml](../.github/workflows/installer-operator-ci.yaml), [lookup-service-ci.yaml](../.github/workflows/lookup-service-ci.yaml) and [secrets-manager-ci.yaml](../.github/workflows/secrets-manager-ci.yaml), run make targets you can also run locally, so you can check exactly what CI checks, with no second copy of the steps to drift out of step.
+The GitHub actions workflows which gate pull requests, [client-programs-ci.yaml](../.github/workflows/client-programs-ci.yaml), [installer-operator-ci.yaml](../.github/workflows/installer-operator-ci.yaml), [lookup-service-ci.yaml](../.github/workflows/lookup-service-ci.yaml), [secrets-manager-ci.yaml](../.github/workflows/secrets-manager-ci.yaml) and [workshop-gateway-ci.yaml](../.github/workflows/workshop-gateway-ci.yaml), run make targets you can also run locally, so you can check exactly what CI checks, with no second copy of the steps to drift out of step.
 
 To run all of the checks, or those of one workflow, you can run from the repository root:
 
@@ -269,9 +269,10 @@ make ci-cli
 make ci-operator
 make ci-lookup-service
 make ci-secrets-manager
+make ci-workshop-gateway
 ```
 
-where `make ci` runs the checks of all four workflows, for the CLI, the operator, the lookup service and the secrets-manager, and each other target the checks of one of them.
+where `make ci` runs the checks of all five workflows, for the CLI, the operator, the lookup service, the secrets-manager and the workshop gateway, and each other target the checks of one of them.
 
 The `make ci-cli` target is what the client-programs workflow runs. It stages the embedded theme files, described below, then runs `go vet`, `go build` and `go test` against `client-programs`, and finally the drift checks of the embedded chart and the CLI schemas, `verify-installer-chart` and `verify-cli-schemas`.
 
@@ -286,6 +287,8 @@ Among the lookup service's test suites is the REST suite, which runs the service
 The `make ci-secrets-manager` target is what the secrets-manager workflow runs. It runs `go vet` and `go build` against `secrets-manager`, the DeepCopy drift check, `make -C secrets-manager generate` followed by a check that `git status` shows no change under `secrets-manager/api`, the test suites with `make -C secrets-manager test` and `golangci-lint` with `make -C secrets-manager lint`.
 
 Among the secrets-manager's test suites is the scenario suite, which runs the secrets-manager in process against envtest with the custom resource definitions of its subchart, so the workflow also runs when those custom resource definitions change.
+
+The `make ci-workshop-gateway` target is what the workshop gateway workflow runs. It runs `make test-workshop-gateway`, which builds the workshop gateway, runs its unit tests, checks that the training portal's committed colour mode bundle matches the fresh build and checks that the role tokens agree across the stylesheets which declare them, as the section on running the workshop gateway unit tests below describes. The workflow sets up Node.js 24, the version the base environment image installs, and runs when the workshop gateway, the training portal's bundle or one of those stylesheets changes.
 
 The Hugo renderer of the CLI embeds theme files with `//go:embed` from `client-programs/pkg/renderer/files/`, but that directory is ignored by git and is populated at build time from the workshop base environment, from `workshop-images/base-environment/opt/eduk8s/etc/themes`. Without it `go vet`, `go build` and `go test` fail with `pattern all:files/*: no matching files found`.
 
@@ -310,9 +313,19 @@ To run the tests without building the image, you can run from the repository roo
 make test-workshop-gateway
 ```
 
-This will install the dependencies of the workshop gateway from its lock file, in `workshop-images/base-environment/opt/gateway`, then run `npm test` there, which compiles the tests into `build-test` and runs them. You need Node.js and npm on your `PATH`.
+This will install the dependencies of the workshop gateway from its lock file, in `workshop-images/base-environment/opt/gateway`, build the workshop gateway with `npm run compile`, then run `npm test` there, which compiles the tests into `build-test` and runs them. You need Node.js and npm on your `PATH`.
 
 The tests are in the `test` directory of the workshop gateway, outside of `src`, so that they are not compiled into the `build` directory the workshop gateway runs from. They test code of the workshop dashboard which does not need a browser, such as the countdown of the time remaining in a workshop session in `src/frontend/scripts/countdown.ts`, which is given the clock, the requests to the training portal and the page as functions that a test can stand in for.
+
+The build of the workshop gateway also bundles the colour mode code of the training portal's pages, from the colour mode sources the workshop dashboard uses, into `build/training-portal/educates-color-mode.js`. The training portal builds its image from `training-portal` alone, so it commits a copy of the bundle as `training-portal/src/project/static/scripts/educates-color-mode.js`. After the tests, `make test-workshop-gateway` fails if the committed copy differs from the bundle it built. The committed copy starts with a comment naming the command which updates it.
+
+If you change the colour mode sources, you can update the committed copy by running:
+
+```
+make update-training-portal-color-mode
+```
+
+The workshop dashboard, the workshop instructions and the training portal's pages each load only their own stylesheet, so Educates' role tokens are declared, with the same light and dark values, in `src/frontend/styles/educates.css` of the workshop gateway, in `static/styles/educates.css` of the `educates` Hugo theme under `workshop-images/base-environment/opt/eduk8s/etc/themes` and in `training-portal/src/project/static/styles/project.css`. Last of all, `make test-workshop-gateway` runs `hack/check-theme-role-tokens.sh`, which fails if one of the three lacks a role token, or gives one another value in light or dark mode than the workshop dashboard's stylesheet does. If you change the value of a role token, change it in all three files.
 
 Cleaning up available storage space
 -----------------------------------

@@ -143,7 +143,7 @@ pathways:
       title: Workshop Summary
 ```
 
-The ``pathways.modules`` section is optional, even when specifying the navigation pathway. Its entries are keyed by the name of a page, and the ``title`` of an entry replaces the title from the front matter of the page in the page heading and in the table of contents. A page of the pathway without an entry in ``pathways.modules`` uses the title in its own front matter.
+The ``pathways.modules`` section is optional, even when specifying the navigation pathway. Its entries are keyed by the name of a page, and the ``title`` of an entry replaces the title from the front matter of the page in the page heading, in the table of contents and in the bar of the instructions. A page of the pathway without an entry in ``pathways.modules`` uses the title in its own front matter.
 
 If you want multiple possible pathways, you can list the steps for each in separate sections under ``pathways.paths``. The ``pathways.default`` value should specify the default pathway. You can override the workshop title in the ``title`` field of a specific pathway.
 

@@ -8,6 +8,20 @@ If using images in pages, and using single files with ``.md`` extension, the ima
 
 If the instructions of a workshop were written for the classic renderer, which Educates no longer supports, they need to be converted as described in [converting a classic workshop to Hugo](converting-a-classic-workshop).
 
+(titles-in-the-bar-of-the-instructions)=
+Titles in the bar of the instructions
+-------------------------------------
+
+The bar at the top of the workshop instructions shows the title of the workshop right of the home button. This is the ``title`` of the workshop definition, or the ``title`` of the selected pathway when it gives one, the same title the table of contents shows.
+
+When the workshop user scrolls down a page until its heading is out of sight under the bar, the title of the page fades in after the title of the workshop. As soon as any of the heading shows again, the title of the page leaves the bar.
+
+The title of the page is the name the table of contents gives it. This is the ``title`` of the entry for the page under ``pathways.modules`` in ``workshop/config.yaml``, or else the ``title`` in the front matter of the page. A page with neither has no heading, so the bar shows its path, as the table of contents does, from the start.
+
+When the instructions are narrow, the title of the page is cut short first, and is not shown when the bar is narrower than 420 pixels. The title of the workshop is then cut short.
+
+A theme can hide either title, as [Styling the classes of the pages](styling-the-classes-of-the-pages) describes.
+
 Annotation of executable commands
 ---------------------------------
 
@@ -216,6 +230,26 @@ text: echo "Text to copy and edit."
 A benefit of using these over the original mechanism is that by using the appropriate YAML syntax, you can control whether a multi line string value is concatenated into one line, or whether line breaks are preserved, along with whether initial or terminating new lines are included. In the original mechanism the string was always trimmed before use.
 
 By using the different forms above when appropriate, the code block when displayed can be annotated with a different message indicating what will happen.
+
+(icons-of-clickable-actions)=
+Icons of clickable actions
+--------------------------
+
+Each clickable action shows an icon at the right of its banner, which is a button doing what a click on the action does. Its tooltip says what that is and follows the state of the action, including a result restored when the page is loaded again.
+
+For an action which runs something, the tooltip says "Run the action", then "Running the action" while it runs, and "Action executed" or "Action failed" once it completes, as the icon turns to a check or a cross. For ``workshop:copy``, ``workshop:copy-and-edit`` and ``files:copy-file``, which copy to the paste buffer, it says "Copy to the clipboard". For ``section:begin``, it says "Show the section" while the section is collapsed and "Hide the section" while it is expanded.
+
+An action executing a command in a terminal also has a copy icon, left of its own icon. This holds for ``terminal:execute`` and ``terminal:execute-all``, and for the original ``execute``, ``execute-1``, ``execute-2``, ``execute-3`` and ``execute-all`` annotations. Clicking on the copy icon copies the command to the paste buffer without executing it, and for a moment its tooltip says "Copied" and the icon shows a check.
+
+An action which sets ``description`` has no copy icon, since the description hides the command. No other action has one, including ``terminal:input``, ``editor:execute-command`` and the editor actions which insert text into a file.
+
+The icons can be reached with the ``Tab`` key and used with the ``Enter`` or ``Space`` key, and screen readers announce each by the text of its tooltip. An icon shows its tooltip when the ``Tab`` key reaches it, as well as when the pointer rests on it, and hides it when the ``Tab`` key moves on or ``Escape`` is pressed.
+
+The end of a section, and an action which takes its input from a form, such as ``examiner:execute-test`` with ``inputs`` or ``files:upload-file``, keep a plain icon, since a click on them does nothing.
+
+A click anywhere else on the action still triggers it, and holding down shift while clicking on the action copies the text the action shows to the paste buffer.
+
+A ``workshop-instructions.css`` file of a theme can style the buttons through the ``clickable-action__copy`` and ``clickable-action__run`` classes, while the icon of the action keeps its ``clickable-action__icon`` class inside the button.
 
 (clickable-actions-for-the-dashboard)=
 Clickable actions for the dashboard
@@ -995,7 +1029,7 @@ exit 0
 
 The current working directory of the executable program when run will be the workshop user home directory. It is however recommended that absolute path names be constructed with reference to ``HOME`` environment variable as necessary.
 
-By default the program for a test will be killed automatically after a timeout of 15 seconds, and the test deemed as failed. If you need to adjust the timeout, you can set the ``timeout`` value. The value is in seconds. A value of 0 will result in the default timeout being applied. It is not possible to disable the killing of the test program if it runs too long.
+By default the program for a test will be killed automatically after a timeout of 30 seconds, and the test deemed as failed. If you need to adjust the timeout, you can set the ``timeout`` value in seconds. It is not possible to disable the killing of the test program if it runs too long.
 
 ~~~
 ```examiner:execute-test
@@ -1021,7 +1055,7 @@ delay: 1
 ```
 ~~~
 
-When retries are being used, the testing will be stopped as soon as the test program returns that it was sucessful.
+When retries are being used, the testing will be stopped as soon as the test program returns that it was sucessful. The ``timeout`` applies to each run of the test program, so the number of retries and the delay between them decide how long the clickable action runs before it fails.
 
 If you want to have retries go on for as long as the page of the workshop instructions is displayed, you can set ``retries`` to the special YAML value of ``.INF`` or to ``-1``.
 
@@ -1117,6 +1151,8 @@ To show you understand ...
 The ``title`` should be set to the text you want included in the banner for the clickable action.
 
 A clickable action will only be shown for the beginning of the section and that for the end will always be hidden. Clicking on the action for the beginning will expand the section. The section can be collapsed again by clicking on the action.
+
+The chevron at the right of the banner points down while the section is collapsed and up while it is expanded. It is a button which expands or collapses the section as a click on the action does, and its tooltip says which it will do.
 
 If desired, it is possible to create nested sections but you should name the action blocks for the beginning and end so they can be correctly matched.
 
@@ -1373,6 +1409,8 @@ description: Description
 The banner of the action block in this case would be displayed as "Prefix: Title", with the body showing "Description".
 
 Note that the description will always be displayed as pre-formatted text style within the rendered page.
+
+Note that setting ``description`` on ``terminal:execute`` or ``terminal:execute-all`` also removes the copy icon of the action. This is because the command is no longer shown.
 
 Escaping of code block content
 ------------------------------

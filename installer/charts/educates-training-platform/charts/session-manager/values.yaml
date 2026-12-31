@@ -276,7 +276,12 @@ workshopAnalytics:
 #   `inline` — HTML/JS/CSS authored directly in values. Each populated leaf
 #     becomes a stringData entry in the `default-website-theme` Secret, which
 #     the runtime uses as the fallback theme. Convenient for small tweaks
-#     without managing a separate Secret.
+#     without managing a separate Secret. That theme's workshop dashboard,
+#     workshop instructions and training portal style sheets start with
+#     Educates' defaults, from the chart's `files/default-website-theme/`,
+#     which offer light, dark and system modes and colour the terminals for
+#     each, and their `style` values follow them, so that CSS set here adds to
+#     the defaults.
 #
 #   `themeDataRefs` — references to external theme Secrets that already hold
 #     the assets. The chart makes them available to the runtime and auto-

@@ -190,7 +190,7 @@ make verify-vendored-charts    # Re-verify SHA256 of tarballs already on disk
 make build-client-programs                    # Build educates CLI binary
 cd client-programs && go mod tidy             # Tidy CLI deps
 cd node-ca-injector && go test ./...          # Run Go tests
-make test-workshop-gateway                    # Workshop gateway unit tests (also run by the base image build)
+make test-workshop-gateway                    # Workshop gateway unit tests (also run by the base image build), portal bundle and role token checks
 make build-project-docs                       # Build Sphinx docs
 make prune-all                                # Clean caches and build artifacts
 ```
@@ -198,11 +198,12 @@ make prune-all                                # Clean caches and build artifacts
 ### CI parity (run the gating workflows locally)
 
 ```bash
-make ci                                       # All CI checks (CLI, operator, Lookup Service, secrets-manager)
+make ci                                       # All CI checks (CLI, operator, Lookup Service, secrets-manager, workshop gateway)
 make ci-cli                                   # client-programs-ci.yaml: vet/build/test + chart/schema drift
 make ci-operator                              # installer-operator-ci.yaml: vet/build + manifest/deepcopy drift + envtest + lint
 make ci-lookup-service                        # lookup-service-ci.yaml: vet/build + deepcopy drift + envtest REST suite + lint
 make ci-secrets-manager                       # secrets-manager-ci.yaml: vet/build + deepcopy drift + envtest scenario suite + lint
+make ci-workshop-gateway                      # workshop-gateway-ci.yaml: gateway unit tests + portal colour mode bundle drift + role token agreement
 make stage-renderer-files                     # Stage the gitignored CLI theme embed dir (also done by build-cli/ci-cli)
 ```
 

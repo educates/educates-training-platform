@@ -9,15 +9,15 @@ import type { Declaration } from "./stylesheet.ts";
 // order the page loads them. A property which is only given a keyword such as
 // `initial`, which leaves it unset, is left out.
 //
-// A rule inside an at-rule applies only at times, so it isn't counted.
+// `unreadDeclarations` gives those which aren't counted.
 export function rootProperties(declarations: Declaration[], mode: Mode): Map<string, Declaration> {
   const taken = new Map<string, { declaration: Declaration; weight: number }>();
   for (const declaration of declarations) {
     const { name, rule, important } = declaration;
     if (!name.startsWith("--") || rule.atRules.length > 0) continue;
-    const specificity = Math.max(...rule.selectors.map((selector) => rootSpecificity(selector, mode)));
-    if (specificity === 0) continue;
-    const weight = specificity + (important ? importantWeight : 0);
+    const matching = rule.selectors.map((selector) => rootSpecificity(selector, mode)).filter(isNumber);
+    if (matching.length === 0) continue;
+    const weight = Math.max(...matching) + (important ? importantWeight : 0);
     if (weight >= (taken.get(name)?.weight ?? 0)) taken.set(name, { declaration, weight });
   }
   return new Map(
@@ -27,17 +27,46 @@ export function rootProperties(declarations: Declaration[], mode: Mode): Map<str
   );
 }
 
+// The declarations of custom properties which `rootProperties` doesn't count,
+// or not everywhere they apply: those in a rule for a part of the page, in one
+// inside an at-rule, which applies only at times, or in one whose selector
+// isn't read here. An element they apply to can have another value than the
+// root element.
+export function unreadDeclarations(declarations: Declaration[]): Declaration[] {
+  return declarations.filter(
+    ({ name, rule }) =>
+      name.startsWith("--") &&
+      (rule.atRules.length > 0 || rule.selectors.some((selector) => rootSpecificity(selector, "light") === undefined)),
+  );
+}
+
 // More than the specificity of any selector for the root element.
 const importantWeight = 1000;
 
-// The specificity of a selector which matches the root element in a mode, or 0
-// for any other. It knows the ways to name the root element: `html`, `:root`
-// and the attribute which holds the mode, alone or together.
-function rootSpecificity(selector: string, mode: Mode): number {
-  const parts = /^(html)?((?::root|\[ ?data-bs-theme ?= ?(["']?)(?:light|dark)\3 ?\])*)$/.exec(selector);
-  if (!parts) return 0;
-  const [, element, others] = parts;
-  const modes = [...others.matchAll(/light|dark/g)].map(([name]) => name);
-  if (modes.some((name) => name !== mode)) return 0;
-  return (element ? 1 : 0) + 10 * (others.match(/:root|\[/g)?.length ?? 0);
+// The attribute which holds the mode, with or without a mode it has to be.
+const modeAttribute = String.raw`\[ ?data-bs-theme(?: ?= ?(?:"(?:light|dark)"|'(?:light|dark)'|light|dark))? ?\]`;
+
+// The ways to name the root element which are read: `html`, `:root` and the
+// attribute, alone or together, and with :not() around the attribute after
+// another of them. On its own, :not() matches the elements inside too.
+const rootSelector = new RegExp(`^(?!$|:not)(html)?((?::root|${modeAttribute}|:not\\( ?${modeAttribute} ?\\))*)$`);
+
+// The specificity with which a selector matches the root element in a mode,
+// false when it is for the root element in the other mode alone, or undefined
+// for one which isn't read, whether it matches the root element or not.
+function rootSpecificity(selector: string, mode: Mode): number | false | undefined {
+  const [, wrapper, wrapped] = /^:(is|where)\( ?([^,]*?) ?\)$/.exec(selector) ?? [];
+  if (wrapper) {
+    const specificity = rootSpecificity(wrapped, mode);
+    return wrapper === "where" && isNumber(specificity) ? 0 : specificity;
+  }
+  const [, element, others] = rootSelector.exec(selector) ?? [];
+  if (others === undefined) return undefined;
+  const conditions = [...others.matchAll(/(:not\( ?)?\[[^\]]*?(light|dark)?["']? ?\]/g)];
+  const applies = conditions.every(([, not, name]) => (name === undefined || name === mode) === (not === undefined));
+  return applies && (element ? 1 : 0) + 10 * [...others.matchAll(/:root|\[/g)].length;
+}
+
+function isNumber(value: unknown): value is number {
+  return typeof value === "number";
 }

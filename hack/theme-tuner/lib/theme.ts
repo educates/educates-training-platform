@@ -89,14 +89,23 @@ function referredFiles(theme: Theme, name: string): string[] {
 // The declarations a page takes from one of the Theme's stylesheets, in the
 // order they apply: those of the stylesheets it imports, and then its own. An
 // import with conditions applies only at times, or in a layer, which yields to
-// Educates' own rules, so it is left out.
+// Educates' own rules, so it counts as an at-rule around what it imports.
 export function pageDeclarations(theme: Theme, name: string, importedBy: string[] = []): Declaration[] {
   const stylesheet = theme.stylesheets.get(name);
   if (!stylesheet || importedBy.includes(name)) return [];
   const imported = stylesheet.imports
-    .filter(({ ignored, conditions }) => !ignored && conditions === "")
-    .flatMap(({ url }) => pageDeclarations(theme, themeFile(url) ?? "", [...importedBy, name]));
+    .filter(({ ignored }) => !ignored)
+    .flatMap(({ url, conditions }) => {
+      const declarations = pageDeclarations(theme, themeFile(url) ?? "", [...importedBy, name]);
+      return conditions === "" ? declarations : declarations.map((each) => inside(`@import ${conditions}`, each));
+    });
   return [...imported, ...stylesheet.declarations];
+}
+
+// The declaration with an at-rule around those its rule is already in.
+function inside(atRule: string, declaration: Declaration): Declaration {
+  const { rule } = declaration;
+  return { ...declaration, rule: { ...rule, atRules: [atRule, ...rule.atRules] } };
 }
 
 // The address the files of a Theme are served under in a workshop session. The

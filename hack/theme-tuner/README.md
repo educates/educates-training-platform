@@ -276,8 +276,22 @@ The colours are resolved as a web browser does. A `var()` takes the value the
 page has for that property, a `color-mix()` in `srgb` is mixed, and a
 transparent colour is laid over what is under it. The accent and the strong
 accent follow Bootstrap's `--bs-primary-rgb` and `--bs-link-color-rgb`, whether
-the theme sets them or not. The rules counted are those for the root element of
-a page, outside of any at-rule.
+the theme sets them or not.
+
+The contrast is judged with the values the root element of a page has, from the
+rules on `:root`, on `html` and on `[data-bs-theme="dark"]`, alone or together.
+When a theme sets a token a pair uses in any other rule, such as one on `.card`
+or one inside `@media`, the command warns that the contrast with that value
+wasn't judged, and gives the file, the line and the rule:
+
+```
+theme/training-portal.css:12: warning: --educates-color-surface is set under .card, which isn't read here, so the contrast with this value wasn't judged (Menus, Catalogue cards)
+```
+
+You will then need to check the text there yourself. Be aware that only the
+stylesheets in the directory of the theme are read, so the command doesn't know
+of a token set by its HTML files, by its scripts or by a stylesheet it imports
+from another host.
 
 When a colour can't be resolved, such as one written with `lch()`, the command
 warns that the contrast can't be told and gives the reason. You will then need
@@ -290,10 +304,15 @@ about them. Care should be taken to set all of the terminal colours when you
 change the background.
 
 With `--json`, each warning has the `rule`, `file`, `line` and `message` of a
-mistake. Its `rule` is `low-contrast`, or `unknown-contrast` when the contrast
-can't be told. It also has the tokens of its `text` and `background`, its
-`mode`, its `ratio`, which is null when it can't be told, and in `components`
-the parts of the pages it is seen in.
+mistake, and in `components` the parts of the pages it is seen in. Its `rule` is
+one of these:
+
+* `low-contrast` - A pair below 4.5:1. The warning also has the tokens of its
+  `text` and `background`, its `mode` and its `ratio`.
+* `unknown-contrast` - A pair whose contrast can't be told. The warning has the
+  same fields, with a `ratio` that is null.
+* `unread-token` - A token set in a rule that isn't read. The warning has its
+  name as `token` in place of the fields above.
 
 Checking the component map
 --------------------------

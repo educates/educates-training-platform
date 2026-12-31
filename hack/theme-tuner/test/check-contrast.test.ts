@@ -283,9 +283,17 @@ test("of several values, the one a web browser takes is checked", async (t) => {
     "on html, for a property of the Theme's own":
       "html { --brand: #999; } :root { --educates-color-accent: var(--brand); }",
     "one of several selectors": ".card, :root { --educates-color-accent: #999; }",
+    "for any mode but dark":
+      ":root { --educates-color-accent: #000; } :root:not([data-bs-theme='dark']) { --educates-color-accent: #999; }",
+    "for any mode": "[data-bs-theme] { --educates-color-accent: #999; }",
+    "in :is()": ":is(:root) { --educates-color-accent: #999; }",
+    "in :where(), for a property of the Theme's own":
+      ":where(:root) { --brand: #999; } :root { --educates-color-accent: var(--brand); }",
   };
   const readable: Record<string, string> = {
     "less specific than Educates' own": "html { --educates-color-accent: #999; }",
+    "in :where(), less specific too": ":where(:root) { --educates-color-accent: #999; }",
+    "for any mode but light": ":root:not([data-bs-theme=light]) { --educates-color-accent: #999; }",
     "for a part of the page": ":root .card { --educates-color-accent: #999; }",
     "for dark mode": "[data-bs-theme='dark'] { --educates-color-accent: #999; }",
     "for print": "@media print { :root { --educates-color-accent: #999; } }",
@@ -341,4 +349,66 @@ test("a terminal colour the terminal can't read fails the check, and its contras
     assert.equal(warning.line, line);
     assert.match(warning.message, /which the terminals can't read/);
   }
+});
+
+// The tokens a warning says are set where they aren't read, each with its file
+// and line.
+function unread(warnings: Warning[]): string[] {
+  return warnings
+    .filter(({ rule }) => rule === "unread-token")
+    .map((warning) => `${(warning as unknown as { token: string }).token} ${warning.file}:${warning.line}`);
+}
+
+test("a token set where the check doesn't read it is named, with its place", async (t) => {
+  const elsewhere: Record<string, string> = {
+    ".card": ".card {\n  --educates-color-accent: #999; }",
+    "body": "body {\n  --educates-color-accent: #999; }",
+    "*": "* {\n  --educates-color-accent: #999; }",
+    ":root .card": ":root .card {\n  --educates-color-accent: #999; }",
+    // It matches every element of a dark page but the root element.
+    ':not([data-bs-theme="dark"])': ':not([data-bs-theme="dark"]) {\n  --educates-color-accent: #999; }',
+    "@media print :root": "@media print { :root {\n  --educates-color-accent: #999; } }",
+    "@supports (color: red) :root": "@supports (color: red) { :root {\n  --educates-color-accent: #999; } }",
+    // The card keeps the first value, and the rest of the page has the second.
+    ".card, :root": ".card, :root {\n  --educates-color-accent: #999; } :root { --educates-color-accent: #000; }",
+  };
+  await Promise.all(
+    Object.entries(elsewhere).map(async ([rule, css]) => {
+      const warnings = await warningsIn(t, { "training-portal.css": css });
+      assert.deepEqual(unread(warnings), ["--educates-color-accent training-portal.css:2"], rule);
+      const { message, components } = warnings.find((warning) => warning.rule === "unread-token")!;
+      assert.ok(message.includes(`--educates-color-accent is set under ${rule},`), message);
+      assert.match(message, /wasn't judged/);
+      assert.ok(components.includes("Primary buttons"), message);
+      // The pair is judged by the value the rest of the page has.
+      assert.deepEqual(await portalWarnings(t, css, "on-accent", "accent"), [], rule);
+    }),
+  );
+});
+
+test("a property a token takes its value from is named too, and so is one in a conditional import", async (t) => {
+  const warnings = await warningsIn(t, {
+    "training-portal.css": `@import "print.css" print;
+:root { --educates-color-accent: var(--brand); --brand: #000; }
+.card { --brand: #999; }
+.navbar { --bs-link-color-rgb: 153, 153, 153; }
+`,
+    "print.css": ":root { --educates-color-on-accent: #999; }\n",
+  });
+  assert.deepEqual(unread(warnings), [
+    "--educates-color-on-accent print.css:1",
+    "--brand training-portal.css:3",
+    "--bs-link-color-rgb training-portal.css:4",
+  ]);
+});
+
+test("a token no pair uses, or whose value the page has anyway, isn't named", async (t) => {
+  const warnings = await warningsIn(t, {
+    "training-portal.css": `:root, .card { --educates-color-accent: #000; }
+.card { --educates-radius-card: 0; --educates-font-sans: serif; --example: #999; }
+[data-bs-theme="dark"], html, :root:not([data-bs-theme="dark"]) { --educates-color-line: #000; }
+[data-bs-theme="dark"] { --educates-color-ink: #fff; }
+`,
+  });
+  assert.deepEqual(unread(warnings), []);
 });

@@ -839,7 +839,7 @@ The check never writes to the checkout or to a theme of yours, as its theme is
 in a temporary directory. When it ends, it stops the tuner and Chrome, and
 removes that directory. It does the same when you interrupt it with Ctrl+C. A
 step which doesn't come to an end is given up, and the whole check stops by
-itself after six minutes.
+itself after about six minutes.
 
 Note that the check can't clean up when it is killed with `kill -9`. The tuner
 then keeps running, and the directory `theme-tuner-check-*` stays in the

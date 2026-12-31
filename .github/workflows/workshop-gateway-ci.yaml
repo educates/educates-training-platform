@@ -8,7 +8,9 @@ on:
       - 'workshop-images/base-environment/opt/eduk8s/etc/themes/educates/static/static/styles/educates.css'
       - 'training-portal/src/project/static/scripts/educates-color-mode.js'
       - 'training-portal/src/project/static/styles/project.css'
+      - 'installer/charts/educates-training-platform/charts/session-manager/files/default-website-theme/**'
       - 'hack/check-theme-role-tokens.sh'
+      - 'hack/theme-tuner/**'
       - 'Makefile'
       - '.github/workflows/workshop-gateway-ci.yaml'
   pull_request:
@@ -17,7 +19,9 @@ on:
       - 'workshop-images/base-environment/opt/eduk8s/etc/themes/educates/static/static/styles/educates.css'
       - 'training-portal/src/project/static/scripts/educates-color-mode.js'
       - 'training-portal/src/project/static/styles/project.css'
+      - 'installer/charts/educates-training-platform/charts/session-manager/files/default-website-theme/**'
       - 'hack/check-theme-role-tokens.sh'
+      - 'hack/theme-tuner/**'
       - 'Makefile'
       - '.github/workflows/workshop-gateway-ci.yaml'
 

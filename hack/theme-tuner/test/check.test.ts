@@ -602,6 +602,13 @@ test("a Theme may hold every file the themes page lists, each of them empty", as
   assert.deepEqual(await mistakesIn(t, Object.fromEntries(listedFiles.map((name) => [name, ""]))), []);
 });
 
+test("an icon of the browser tab isn't stray, whichever format it has", async (t) => {
+  const icons = { "favicon.ico": "", "favicon.png": "", "favicon.svg": "<svg/>" };
+  assert.deepEqual(await mistakesIn(t, { ...soundTheme, ...icons }), []);
+  const mistakes = await mistakesIn(t, { ...soundTheme, "favicon.gif": "" });
+  assert.deepEqual(places(mistakes), ["stray-file favicon.gif:-"]);
+});
+
 test("a Theme may leave out any file when it declares no modes", async (t) => {
   assert.deepEqual(
     await mistakesIn(t, { "workshop-dashboard.css": ":root { --educates-color-header: #2f4f4f; }\n" }),

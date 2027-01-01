@@ -12,7 +12,7 @@
     <link rel="stylesheet" href="{% static "workshops/theme/training-portal.css" %}" crossorigin="anonymous">
     {# Sets the page's colour mode before its first paint, which its startup cover follows. It comes after the Theme's stylesheet, whose declaration of its modes it reads. #}
     <script src="{% static "scripts/educates-color-mode.js" %}" crossorigin="anonymous"></script>
-    <link rel="shortcut icon" href="{% static "images/favicon.ico" %}"/>
+    {% include "page-icons.html" %}
 
     {% if google_tracking_id %}
     <script async src="https://www.googletagmanager.com/gtag/js?id={{ google_tracking_id }}" nonce={{ request.csp_nonce }}></script>

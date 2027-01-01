@@ -27,6 +27,10 @@ export const themeFiles = [
   "workshop-started.html",
 ];
 
+// The icons of the browser tab, which a page links when a Theme holds them, in
+// place of Educates' own.
+export const themeIcons = ["favicon.ico", "favicon.png", "favicon.svg"];
+
 // The most bytes the values of a Secret can hold together, and how a message
 // says so.
 export const secretSize = 1024 * 1024;
@@ -68,7 +72,7 @@ export async function readTheme(directory: string): Promise<Theme> {
 // The names of the files the Theme uses: the ones pages ask for, and those
 // they refer to, directly or through one another.
 export function usedFiles(theme: Theme): Set<string> {
-  const used = new Set<string>(themeFiles);
+  const used = new Set<string>([...themeFiles, ...themeIcons]);
   // A set also visits what is added to it on the way.
   for (const name of used) {
     for (const referred of referredFiles(theme, name)) used.add(referred);

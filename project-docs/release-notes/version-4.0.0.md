@@ -365,6 +365,12 @@ New Features
   theme which styles the classes of the pages still applies. For more details
   see [Styling with theme tokens](workshop-theme-tokens).
 
+* It is now possible for a theme to replace the Educates icon in the tab of the
+  web browser, with a `favicon.ico`, `favicon.png` or `favicon.svg` file. A
+  theme which links an icon of its own from its HTML files should name it so and
+  drop the link, as a web browser could show either icon. For more details see
+  [Setting the icon of the browser tab](workshop-theme-browser-tab-icon).
+
 * Added the theme tuner, a tool which drafts a theme from a company's web site,
   checks a theme for mistakes and edits its theme tokens on the pages of
   Educates, in light and dark mode. It runs from a clone of the Educates

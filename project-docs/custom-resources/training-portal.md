@@ -697,6 +697,8 @@ spec:
 
 The ``logo`` field should be a graphical image provided in embedded data URI format which displays the branding you desire. The image is displayed with a fixed height of "40px".
 
+Note that the logo does not change the icon shown in the tab of the web browser. That icon comes from the theme, as [Setting the icon of the browser tab](workshop-theme-browser-tab-icon) describes.
+
 (selecting-the-user-interface-theme)=
 Selecting the user interface theme
 ----------------------------------

@@ -3,6 +3,7 @@ import * as fs from "fs"
 import * as path from "path"
 
 import { send_analytics_event } from "./session"
+import { theme_icons } from "./theme-icons"
 
 const home_directory = require('os').homedir()
 
@@ -88,6 +89,7 @@ export function setup_dashboard(app: express.Application, oauth2_client: any) {
                 locals["user_context"] = req.session.identity.user
         }
 
+        locals["theme_icons"] = theme_icons()
         locals["workshop_head_html"] = load_head_html()
         locals["workshop_started_html"] = load_started_html()
         locals["workshop_finished_html"] = load_finished_html()

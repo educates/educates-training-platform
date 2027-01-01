@@ -8,6 +8,8 @@ import { v4 as uuidv4 } from "uuid"
 import * as pty from "node-pty"
 import { IPty } from "node-pty"
 
+import { theme_icons } from "./theme-icons"
+
 const BASEDIR = path.dirname(path.dirname(path.dirname(__dirname)))
 
 enum TerminalsPacketType {
@@ -428,6 +430,6 @@ export function setup_terminals(app: express.Application, server: http.Server) {
     app.get("/terminal/session/:session_id", (req, res) => {
         let session_id = req.params.session_id || "1"
 
-        res.render("terminal-page", { session_id: session_id })
+        res.render("terminal-page", { session_id: session_id, theme_icons: theme_icons() })
     })
 }

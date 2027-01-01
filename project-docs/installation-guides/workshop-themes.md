@@ -30,6 +30,8 @@ theme/
 
 A file the theme does not need can be left empty. The pages of the training portal load the ``training-portal`` files, the workshop dashboard and its terminals the ``workshop-dashboard`` files, and the workshop instructions the ``workshop-instructions`` files. Each page adds the HTML file of the theme to its head, and loads the CSS file after its own styles and the JavaScript file after its own scripts.
 
+Note that a terminal opened in a browser window of its own loads only the ``workshop-dashboard.css`` file. The HTML and JavaScript files are left out, since they are written for the workshop dashboard.
+
 To create the secret from the directory, in a namespace of your own, run:
 
 ```
@@ -375,6 +377,22 @@ Note that an ``@import`` rule has to come before the other rules of the file. Th
 An image goes in the same way, referenced from CSS by a relative URL, such as ``url("logo.svg")``. From the HTML or JavaScript files of the theme, refer to a file by its full path, ``/static/workshops/theme/<file>`` on the pages of the training portal and ``/static/theme/<file>`` in a workshop session.
 
 Care should be taken with the size of the theme. A secret holds at most about 1 MiB, so prefer ``woff2`` fonts holding only the characters and weights you use, and compressed images.
+
+(workshop-theme-browser-tab-icon)=
+Setting the icon of the browser tab
+-----------------------------------
+
+The tab of the web browser shows the Educates icon for the pages of the training portal, the workshop dashboard and its terminals, and the workshop instructions. To show an icon of your own, add it to the directory of the theme under one of these names:
+
+* ``favicon.ico`` - An icon in the ICO format.
+* ``favicon.png`` - A PNG image, which should be square.
+* ``favicon.svg`` - An SVG image, which should be square and stays sharp at every size.
+
+The pages then link the icon of the theme in place of the Educates icon, so the HTML files of the theme need no link to it. An icon file which is empty counts as none.
+
+If the theme holds more than one of them, the pages link each and the web browser chooses, so use the same design for all. Note that Safari shows an SVG icon only from version 26 on. To cover older versions, add ``favicon.ico`` or ``favicon.png`` beside ``favicon.svg``.
+
+Be aware that a web browser can keep showing the previous icon for a while after you change the file. This is because it caches icons apart from the pages.
 
 (styling-the-classes-of-the-pages)=
 Styling the classes of the pages

@@ -34,11 +34,15 @@ The form of the URL sub path for requesting the allocation of a workshop environ
 curl -H "Authorization: Bearer <access-token>" https://lab-markdown-sample-ui.test/workshops/environment/<name>/request/?index_url=https://hub.test/
 ```
 
-A query string parameter ``index_url`` can be supplied. When the workshop session is restarted from the workshop environment web interface, the session will be deleted, and the user will then be redirected to the supplied URL. This URL would be that for your front end web application which has requested the workshop session, allowing them to select a different workshop.
+A query string parameter ``index_url`` must be supplied. When the workshop session is restarted from the workshop environment web interface, the session will be deleted, and the user will then be redirected to the supplied URL. This URL would be that for your front end web application which has requested the workshop session, allowing them to select a different workshop.
 
-Note that the value of the ``index_url`` will not be available if session cookies are cleared, or a session URL is shared with another user. In this case a user would be redirected back to the training portal URL instead. You can override the global default for this case by specifying the index URL as part of the ``TrainingPortal`` configuration.
+Note that the value of the ``index_url`` only applies to the user the workshop session was created for. If a session URL is shared with another user who is logged in to the training portal, they would be redirected back to the training portal URL instead.
+
+You can override the global default for this case by setting ``portal.index`` in the ``TrainingPortal`` configuration. For more details see [Using an external list of workshops](using-an-external-list-of-workshops).
 
 In either case, if the training portal or workshop dashboards are embedded within an iframe of a larger site, the URL supplied by ``index_url`` must map to a URL handler which uses Javascript to force a redirection of the whole browser to a desired page by setting ``window.top.location``, ``window.parent.location``, or equivalent for an appropriate frame context. If this is not done only the contents of the iframe will be redirected, resulting in the target being embedded within the larger site, possibly resulting in undesirable nesting of site pages.
+
+If the session cookies of a user are cleared, they are not redirected to either URL, and are shown a page saying that the workshop session has expired.
 
 In order to track progress for a workshop session, a webhook callback URL can optionally be supplied using the ``analytics_url`` query string parameter for receiving analytics events for that specific workshop session. It is recommended that the front end using the REST API should include as part of this URL its own unique identifier if it needs to distinguish events for different workshop sessions, rather than relying on details returned in the response for the REST API call as the latter are not guaranteed to be unique over time.
 

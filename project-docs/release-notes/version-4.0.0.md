@@ -1779,3 +1779,9 @@ Bugs Fixed
   training portal, is now ignored, and users see the training portal's own list
   of workshops. For more details see [Using an external list of
   workshops](using-an-external-list-of-workshops).
+
+* When a workshop session was requested via the REST API without `index_url`,
+  the request was rejected, while the documentation said `index_url` was
+  optional when `portal.index` was set. The documentation now says it must be
+  supplied. For more details see [Using an external list of
+  workshops](using-an-external-list-of-workshops).

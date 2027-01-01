@@ -2,10 +2,9 @@
 // once a save changed them: the themes page of the user docs, and the operator's
 // test of the default Theme.
 
-import { hexOf } from "../../brand/color.ts";
 import { defaultThemeStylesheets, operatorThemeTest, themesPage } from "../../lib/checkout.ts";
 import { modes, type Mode } from "../../lib/color-modes.ts";
-import { readColor, type Color } from "../../lib/colors.ts";
+import { colorText, readColor, type Color } from "../../lib/colors.ts";
 import { tokenColor } from "../../lib/contrast.ts";
 import { comparable, type Catalogue, type CatalogueToken } from "../catalogue.ts";
 
@@ -105,7 +104,5 @@ function gives(text: string, value: Value): boolean {
 }
 
 function textOf({ text, color }: Value): string {
-  if (!color) return text;
-  if (color.alpha === 1) return hexOf(color.channels.map((channel) => channel / 255));
-  return `rgba(${color.channels.map(Math.round).join(", ")}, ${Number(color.alpha.toFixed(3))})`;
+  return color ? colorText(color) : text;
 }

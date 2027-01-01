@@ -4,6 +4,7 @@
 // default, with no error, for a value it can't read.
 
 import { namedColors } from "../brand/color-names.ts";
+import { hexColor } from "./colors.ts";
 
 // The colours of xterm.js itself, which the terminals keep for each token left
 // unset or blank, as version 5.5 has them in its ThemeService.ts.
@@ -33,17 +34,17 @@ export const terminalDefaults: ReadonlyMap<string, string> = new Map(
   }).map(([name, color]) => [`--educates-terminal-${name}`, color]),
 );
 
-// The colours xterm.js reads by itself, transparent ones included.
-const hexColor = /^#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i;
+// The colours which xterm.js reads by itself, beside those in hexadecimal
+// notation. They can be transparent.
 const rgbColor = /^rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*(?:,\s*(?:0|1|\d?\.\d+)\s*)?\)$/;
 
 // The font size as the dashboard reads it.
 const pixels = /^(\d*\.?\d+)px$/i;
 
 // Whether the terminals can use a colour, given with every reference in it
-// replaced. xterm.js leaves any colour but the ones above to the browser, and
-// takes it only when it is opaque. Whether it takes a mix depends on the
-// browser, so a mix isn't one they can use.
+// replaced. xterm.js leaves any colour but those it reads by itself to the
+// browser, and takes it only when it is opaque. Whether it takes a mix depends
+// on the browser, so a mix isn't one they can use.
 export function isTerminalColor(value: string): boolean {
   return hexColor.test(value) || rgbColor.test(value) || isOpaqueColor(value.toLowerCase());
 }

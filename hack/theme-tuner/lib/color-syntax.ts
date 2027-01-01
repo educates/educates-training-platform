@@ -6,6 +6,7 @@
 
 import { namedColors } from "../brand/color-names.ts";
 import { unsettingKeywords } from "./cascade.ts";
+import { hexColor } from "./colors.ts";
 
 // A part of a value, which is a function with what is in its brackets, or a
 // number, a word or a mark by itself, in lower case.
@@ -83,7 +84,7 @@ function holdsReplaced(parts: Part[]): boolean {
 }
 
 function isColor({ text, args }: Part): boolean {
-  if (!args) return words.has(text) || /^#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/.test(text);
+  if (!args) return words.has(text) || hexColor.test(text);
   if (text === "color-mix") return isMix(splitAt(",", args));
   if (text === "light-dark") return isListOfColors(splitAt(",", args), 2);
   // Earlier drafts have a word after the colour.

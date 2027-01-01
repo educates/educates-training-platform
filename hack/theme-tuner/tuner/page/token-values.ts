@@ -1,12 +1,14 @@
 // The editor of one token: its value in each mode, where it comes from, and
 // the ways to change it.
 
+import { hexOf } from "../../brand/color.ts";
 import { modes, type Mode } from "../../lib/color-modes.ts";
+import { colorText } from "../../lib/colors.ts";
 import type { Page } from "../../lib/components.ts";
 import { isTerminalColor, isTerminalFontSize, terminalDefaults } from "../../lib/terminal-values.ts";
 import type { CatalogueToken, Place } from "../catalogue.ts";
 import { changeFor, darkFollowsLight, givenValue, leavesTriplet, offeredModes, tokenValueProblem } from "../values.ts";
-import { hexOf, textOf, type Colors, type Resolved } from "./colors.ts";
+import type { Colors, Resolved } from "./colors.ts";
 import { defaultsDisagreement, defaultsSource, pageNames } from "./defaults-notes.ts";
 import { element, setChildren } from "./elements.ts";
 import { readMix } from "./mix.ts";
@@ -107,9 +109,9 @@ function valueEditor(state: State, colors: Colors, token: CatalogueToken, mode: 
   undo.onclick = () => change(undefined);
   picker.oninput = () => {
     const { channels } = pickedColor(picker.value);
-    change(textOf({ channels, alpha: hasOpacity ? (color?.alpha ?? 1) : 1 }));
+    change(colorText({ channels, alpha: hasOpacity ? (color?.alpha ?? 1) : 1 }));
   };
-  opacity.listen((percent) => color && change(textOf({ ...color, alpha: percent / 100 })));
+  opacity.listen((percent) => color && change(colorText({ ...color, alpha: percent / 100 })));
   share.listen((percent) => mix && change(mix.withShare(percent)));
 
   const update = () => {
@@ -127,8 +129,8 @@ function valueEditor(state: State, colors: Colors, token: CatalogueToken, mode: 
     text.placeholder = "Unset";
     undo.hidden = state.changes.tokens[token.name]?.[mode] === undefined;
     const shown = color ?? terminalDefault(token);
-    swatch.style.setProperty("--color", shown ? textOf(shown) : "transparent");
-    if (shown) picker.value = hexOf(shown);
+    swatch.style.setProperty("--color", shown ? colorText(shown) : "transparent");
+    if (shown) picker.value = hexOf(shown.channels);
     opacity.show(hasOpacity && !mix && color ? color.alpha * 100 : undefined);
     share.show(mix?.share, mix && `${shortened(mix.first)} in ${shortened(mix.second)}`);
     notes.replaceChildren(...notesOn(state, token, mode, current, resolved).map((note) => item(note)));
@@ -161,7 +163,7 @@ function notesOn(state: State, token: CatalogueToken, mode: Mode, current: Curre
     const kept = catalogue.pages[current.page].values[mode][token.triplet!]?.value;
     notes.push(
       `Bootstrap's ${token.triplet} can't follow a colour written this way, and stays at ${kept}. ` +
-        `Write it as ${textOf(resolved.color)} to have both change.`,
+        `Write it as ${colorText(resolved.color)} to have both change.`,
     );
   }
   const { [mode]: files } = token.disagreement;
@@ -177,7 +179,7 @@ function defaultsNotesOn(state: State, token: CatalogueToken, mode: Mode, curren
   const { catalogue, changes } = state;
   const notes = [defaultsSource(state, token, mode), useOf(token, current.value, resolved)];
   if (leavesTriplet(catalogue, changes, token, current.page, mode)) {
-    const instead = resolved.color ? ` Write it as ${hexOf(resolved.color)}.` : "";
+    const instead = resolved.color ? ` Write it as ${hexOf(resolved.color.channels)}.` : "";
     notes.push(`It can't be saved, since ${token.triplet} takes an opaque colour which the tuner can read.${instead}`);
   }
   if (changeFor(catalogue, changes, token, current.page, mode) === undefined) {
@@ -217,13 +219,13 @@ function useOf({ name, kind, holds }: CatalogueToken, value: string, { value: re
   if (kind !== "terminal") {
     if (holds !== "color") return "";
     if (!color) return "This isn't a colour, so what follows the token has none.";
-    return /var\(|color-mix\(/i.test(value) ? `It shows as ${textOf(color)}.` : "";
+    return /var\(|color-mix\(/i.test(value) ? `It shows as ${colorText(color)}.` : "";
   }
   const isColor = holds === "color";
   const kept = `the terminals keep their own ${isColor ? terminalDefaults.get(name) : "size, 15px"}`;
   if (value === "") return `Unset, so ${kept}.`;
   if (isColor ? !color : !isTerminalFontSize(read)) return `The terminals can't read this, so it counts as unset and ${kept}.`;
-  const taken = `The terminals take ${isColor ? textOf(color!) : read} from this`;
+  const taken = `The terminals take ${isColor ? colorText(color!) : read} from this`;
   // The check judges what the value resolves to too, but takes no mix.
   if (isColor && !isTerminalColor(read)) {
     return `${taken}, but the check fails it. Write it out, as #fdf6e3 or rgba(9, 105, 218, 0.2) is.`;

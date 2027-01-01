@@ -3,7 +3,7 @@
 
 import { css as xterm } from "@xterm/xterm/src/common/Color";
 import { colorModesProperty, modes, type Mode } from "../../lib/color-modes.ts";
-import { readColor, type Color } from "../../lib/colors.ts";
+import { colorText, readColor, type Color } from "../../lib/colors.ts";
 import type { Page } from "../../lib/components.ts";
 import type { Properties } from "../../lib/contrast.ts";
 import type { CatalogueToken } from "../catalogue.ts";
@@ -63,7 +63,7 @@ export class Colors {
       const token = this.#state.token(name);
       if (token?.holds !== "color") return written(name);
       const { color } = this.resolve(token, page, mode);
-      return color && textOf(color);
+      return color && colorText(color);
     };
     return {
       written: (name) => (this.#state.token(name)?.kind === "terminal" ? shown(name) : written(name)),
@@ -115,16 +115,4 @@ function colorOf(computed: string): Color {
   context.fillRect(0, 0, 1, 1);
   const [red, green, blue, alpha] = context.getImageData(0, 0, 1, 1).data;
   return { channels: [red, green, blue], alpha: alpha / 255 };
-}
-
-// A colour as the pages and the terminals both read it.
-export function textOf({ channels, alpha }: Color): string {
-  const [red, green, blue] = channels.map(Math.round);
-  if (alpha < 1) return `rgba(${red}, ${green}, ${blue}, ${Number(alpha.toFixed(3))})`;
-  return hexOf({ channels, alpha });
-}
-
-// A colour without its transparency, as a colour picker takes it.
-export function hexOf({ channels }: Color): string {
-  return `#${channels.map((channel) => Math.round(channel).toString(16).padStart(2, "0")).join("")}`;
 }

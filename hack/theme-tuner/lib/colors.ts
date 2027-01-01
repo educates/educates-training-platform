@@ -1,7 +1,7 @@
 // Colours, read from their values as a web browser reads them, and the contrast
 // between two of them. It uses nothing of Node's, so a page can load it too.
 
-import { parseColor } from "../brand/color.ts";
+import { hexOf, parseColor } from "../brand/color.ts";
 import { namedColors } from "../brand/color-names.ts";
 import { contrastRatio as ratioOf, type Rgb } from "../brand/contrast.ts";
 
@@ -11,6 +11,9 @@ export interface Color {
   alpha: number;
 }
 
+// A colour in hexadecimal notation, in either case.
+export const hexColor = /^#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i;
+
 // The colour a value gives, or undefined for one which isn't a colour or is
 // written in a way not read here. It reads hexadecimal values, names, rgb(),
 // hsl(), color-mix() in sRGB, and opaque hwb(), oklab() and oklch(), with any
@@ -18,14 +21,20 @@ export interface Color {
 export function readColor(value: string): Color | undefined {
   const text = value.trim().replace(/\s+/g, " ").toLowerCase();
   if (text === "transparent") return { channels: [0, 0, 0], alpha: 0 };
-  const hex = /^#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/.exec(namedColors.get(text) ?? text)?.[0].slice(1);
+  const hex = hexColor.exec(namedColors.get(text) ?? text)?.[0].slice(1);
   if (hex) return readHex(hex);
   const [, name, args] = /^([a-z-]+)\((.*)\)$/.exec(text) ?? [];
   if (name === "rgb" || name === "rgba") return readRgb(args);
   if (name === "hsl" || name === "hsla") return readHsl(args);
-  if (name === "color-mix") return readMix(args);
+  if (name === "color-mix") return colorOfMix(args);
   const opaque = name === "hwb" || name === "oklab" || name === "oklch" ? parseColor(text) : undefined;
   return opaque === undefined ? undefined : readHex(opaque.slice(1));
+}
+
+// A colour as the pages and the terminals both read it.
+export function colorText({ channels, alpha }: Color): string {
+  if (alpha < 1) return `rgba(${channels.map(Math.round).join(", ")}, ${Number(alpha.toFixed(3))})`;
+  return hexOf(channels);
 }
 
 // A colour laid over another, as the page shows it.
@@ -91,7 +100,7 @@ function readHsl(args: string): Color | undefined {
 
 // A mix as CSS Color Module Level 5 defines it
 // (https://www.w3.org/TR/css-color-5/#color-mix), in sRGB alone.
-function readMix(args: string): Color | undefined {
+function colorOfMix(args: string): Color | undefined {
   const [space, ...mixed] = splitAtCommas(args);
   if (space !== "in srgb" || mixed.length !== 2) return undefined;
   const [first, second] = mixed.map(readMixed);

@@ -27,7 +27,7 @@ export async function readEducatesLook(checkout: string): Promise<EducatesLook> 
   const ink = colorOf("--educates-color-ink", light);
   return {
     colors: {
-      ink: hexOf(ink.map((channel) => channel / 255)),
+      ink: hexOf(ink),
       light: colorsIn(light),
       dark: colorsIn(dark),
     },

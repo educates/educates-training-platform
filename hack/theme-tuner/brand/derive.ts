@@ -128,7 +128,7 @@ function noteInk(accent: string, toward: "darker" | "lighter", mode: EducatesMod
   const background = mode.noteBackground(accent);
   const passes = (color: string | Rgb) => contrast(color, background) >= textContrast;
   const own = mode.noteInkColor(accent);
-  return passes(own) ? mode.noteInk : shiftLightness(hexOf(own.map((channel) => channel / 255)), toward, passes);
+  return passes(own) ? mode.noteInk : shiftLightness(hexOf(own), toward, passes);
 }
 
 // Bootstrap's classes read the triplet of a colour, which CSS can't compute

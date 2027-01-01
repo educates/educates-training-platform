@@ -56,10 +56,10 @@ export function parseColor(text: string): string | undefined {
     }
   }
   if (!rgb || rgb.some((channel) => Number.isNaN(channel))) return undefined;
-  return hexOf(rgb);
+  return hexOf(rgb.map((channel) => channel * 255));
 }
 
-// The colour of three channels from 0 to 1, as "#rrggbb".
+// The colour of three channels from 0 to 255, as "#rrggbb".
 export function hexOf(channels: number[]): string {
   return `#${channels.map(hexByte).join("")}`;
 }
@@ -104,7 +104,7 @@ function hue(text: string): number {
 }
 
 function hexByte(channel: number): string {
-  return Math.round(Math.min(1, Math.max(0, channel)) * 255)
+  return Math.round(Math.min(255, Math.max(0, channel)))
     .toString(16)
     .padStart(2, "0");
 }
@@ -150,7 +150,7 @@ export function oklabToLinearLight(lightness: number, a: number, b: number): num
 
 // The colour of three channels of sRGB in linear light, as "#rrggbb".
 export function linearLightToHex(channels: number[]): string {
-  return hexOf(channels.map(encoded));
+  return hexOf(channels.map((channel) => encoded(channel) * 255));
 }
 
 // A channel in linear light as sRGB encodes it, after it is clipped to sRGB.

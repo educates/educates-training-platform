@@ -21,8 +21,9 @@ export function rootProperties(declarations: Declaration[], mode: Mode, where?: 
 export function rootDeclarations(declarations: Declaration[], mode: Mode, where?: Rule): Map<string, Declaration> {
   const taken = new Map<string, { declaration: Declaration; weight: number }>();
   for (const declaration of declarations) {
-    const { name, rule, important } = declaration;
-    if (!name.startsWith("--") || rule.atRules.some((atRule, index) => atRule !== where?.atRules[index])) continue;
+    const { name, rule, important, ignored } = declaration;
+    if (!name.startsWith("--") || ignored) continue;
+    if (rule.atRules.some((atRule, index) => atRule !== where?.atRules[index])) continue;
     const specificities = rule.selectors.map((selector) => rootSpecificity(selector, mode));
     const isForPart = specificities.every((specificity) => specificity === undefined);
     if (isForPart && where && String(rule.selectors) === String(where.selectors)) specificities.push(partSpecificity);

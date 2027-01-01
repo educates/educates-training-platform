@@ -42,6 +42,9 @@ export interface Declaration extends Location {
   // collapsed.
   value: string;
   important: boolean;
+  // Whether the browser ignores it, since it is a custom property and its value
+  // can't be read, such as one which ends in a misspelt !important.
+  ignored: boolean;
   // The offsets of the value as it is written, without !important.
   valueStart: number;
   valueEnd: number;
@@ -113,6 +116,9 @@ const pieces = new RegExp(
 
 const closers: Record<string, string> = { "(": ")", "[": "]", "{": "}" };
 
+// A string which ends.
+const wholeString = /^(["'])(?:\\[^]|[^\\])*\1$/;
+
 // The rules around what is being read.
 interface Context {
   selectors: string[];
@@ -173,7 +179,11 @@ export function parseStylesheet(file: string, bytes: Buffer): Stylesheet {
     // Without a block, it is no rule at all.
     if (all[at]?.text !== "{") return;
     importsClosed = true;
-    readBlock(first, { ...context, selectors: nestedSelectors(context.selectors, selectorsOf(first, at)) });
+    // A stray brace before its selectors makes the browser ignore the rule, as it
+    // ignores one for a selector it doesn't know.
+    const hasBrace = all.slice(first, at).some(({ text }) => text === "}");
+    const selectors = hasBrace ? [textOf(first, at)] : selectorsOf(first, at);
+    readBlock(first, { ...context, selectors: nestedSelectors(context.selectors, selectors) });
   }
 
   // Reads the block opening at `at`, of the rule whose first piece is `first`.
@@ -228,11 +238,33 @@ export function parseStylesheet(file: string, bytes: Buffer): Stylesheet {
       name: name.startsWith("--") ? name : name.toLowerCase(),
       value: textOf(valueFrom, valueTo),
       important,
+      ignored: name.startsWith("--") && !isReadable(valueFrom, valueTo),
       valueStart: valueFrom < valueTo ? all[valueFrom].start : all[colon].end,
       valueEnd: valueFrom < valueTo ? all[valueTo - 1].end : all[colon].end,
       ...referencesIn(valueFrom, valueTo),
       rule,
     });
+  }
+
+  // Whether the pieces can be the value of a custom property: each string and
+  // address is whole, each var() names a property, nothing is closed which isn't
+  // open, and a `!` is inside brackets.
+  function isReadable(from: number, to: number): boolean {
+    const open: string[] = [];
+    for (let index = from; index < to; index += 1) {
+      const { kind, text, end } = all[index];
+      if (kind === "string" && !wholeString.test(text) && end < source.length) return false;
+      if (kind === "url" && needsQuotes(text)) return false;
+      if (kind === "word" && text.toLowerCase() === "var" && all[index + 1]?.text === "(") {
+        const named = skipBlank(index + 2);
+        if (!/^--./.test(all[named]?.text ?? "") || !/^[,)]?$/.test(all[skipBlank(named + 1)]?.text ?? "")) return false;
+      }
+      if (kind !== "mark") continue;
+      if (text in closers) open.push(closers[text]);
+      else if (/[)\]}]/.test(text) && open.pop() !== text) return false;
+      else if (text === "!" && open.length === 0) return false;
+    }
+    return true;
   }
 
   function readImport(first: number, end: number, ignored: boolean): void {
@@ -356,6 +388,12 @@ function isBlank(piece: Piece): boolean {
 
 function decode(text: string): string {
   return Buffer.from(text, "latin1").toString("utf8");
+}
+
+// Whether an unquoted url() has something in it which only a string can have.
+function needsQuotes(url: string): boolean {
+  const address = url.replace(/^url\([ \t\r\n\f]*/i, "").replace(/\\(?:[\da-f]{1,6}[ \t\r\n\f]?|[^])/gi, "x");
+  return /["'(]|[ \t\r\n\f]+[^) \t\r\n\f]/.test(address);
 }
 
 // A string's or an address's text without its escapes.

@@ -109,12 +109,12 @@ function* terminalValues(
   const isLoaded = dashboard.some((declaration) => declaration.file === file);
   const page = isLoaded ? dashboard : [...dashboard, ...declarations];
   for (const declaration of page.filter((declaration) => declaration.file === file)) {
-    const { name, value, reads } = declaration;
+    const { name, value, reads, ignored } = declaration;
     const { terminal } = tokens.get(name) ?? {};
     if (!terminal || /^(?:initial|inherit|unset|revert|revert-layer)?$/i.test(value)) continue;
     const { isRead, wanted } = terminalKinds[terminal];
-    if (reads.length === 0) {
-      if (!isRead(value)) yield at(declaration, "terminal-value", `${name} is ${value}, which isn't ${wanted}`);
+    if (reads.length === 0 || ignored) {
+      if (ignored || !isRead(value)) yield at(declaration, "terminal-value", `${name} is ${value}, which isn't ${wanted}`);
       continue;
     }
     const failing = Map.groupBy(modes, (mode) => {
@@ -146,7 +146,7 @@ function offeredModes(pages: Page[]): Mode[] {
 function* missingDarkValues(pages: Page[], tokens: Tokens): Generator<Mistake> {
   if (!pages.some(({ declarations }) => declaredModes(declarations)?.modes.length === 2)) return;
   for (const { declarations } of pages) {
-    const colors = declarations.filter(({ name }) => tokens.get(name)?.color);
+    const colors = declarations.filter(({ name, ignored }) => tokens.get(name)?.color && !ignored);
     const dark = new Set(colors.filter(({ rule }) => modeOf(rule) === "dark").map(({ name }) => name));
     const light = new Map(
       colors.filter(({ rule }) => modeOf(rule) === "light").map((declaration) => [declaration.name, declaration]),

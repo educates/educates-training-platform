@@ -678,6 +678,9 @@ of the three stylesheets declares the modes, one that is left out or empty is
 reported as `color-modes`. This is because the pages which load it stay light
 only.
 
+Note that web browsers ignore a value they can't read, such as one that ends in
+a misspelt `!important`, so a dark value like that counts as none.
+
 The terminals read the value of a token once the web browser has replaced each
 `var()` in it. A terminal colour can therefore be a reference which resolves to
 a plain colour in each mode the theme offers, through as many other references

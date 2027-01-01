@@ -35,7 +35,7 @@ export class ThemePage {
   // stylesheets it imports included.
   given(name: string): Declaration[] {
     return pageDeclarations(this.#theme, this.file).filter(
-      (declaration) => declaration.name === name && modeOf(declaration.rule) !== undefined,
+      (declaration) => declaration.name === name && !declaration.ignored && modeOf(declaration.rule) !== undefined,
     );
   }
 
@@ -103,7 +103,9 @@ export class ThemePage {
 
   *#attempts(name: string, mode: Mode, value: string, important: boolean, after?: string): Generator<Stylesheet> {
     const sheet = this.#sheet;
-    const present = rootDeclarations(this.#own(sheet, name, mode), mode).get(name);
+    const own = this.#own(sheet, name, mode);
+    // A value which the browser ignores is replaced too.
+    const present = rootDeclarations(own, mode).get(name) ?? own.at(-1);
     if (present) {
       yield withValue(sheet, present, value);
       if (important && !present.important) yield withValue(sheet, present, `${value} !important`);

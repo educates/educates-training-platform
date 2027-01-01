@@ -212,7 +212,7 @@ function shownIn(declarations: Part[], name: string, own: Own, mode: Mode): { va
   let taken: { value: string; weight: number; within?: string[] } =
     name in own[mode] ? { value: own[mode][name].value, weight: 10 } : { value: "initial", weight: 0 };
   for (const part of declarations) {
-    if (part.name !== name || part.within.length !== 1) continue;
+    if (part.name !== name || part.within.length !== 1 || part.ignored) continue;
     const matching = selectorsOf(part.within[0]).map((selector) => rootSelectors[selector]?.[mode] || 0);
     const weight = Math.max(...matching) + (part.important ? 1000 : 0);
     if (Math.max(...matching) > 0 && weight >= taken.weight) taken = { value: part.value, weight, within: part.within };

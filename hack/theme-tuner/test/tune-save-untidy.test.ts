@@ -203,6 +203,16 @@ const cases: Record<string, { before: string; changes: Changes; after: string }>
     changes: light("#dc322f"),
     after: `:root {\n\t--educates-color-modes: light dark;\n\t${red}: #dc322f;\n}\n\n[data-bs-theme="dark"] {\n\t${red}: ${ownDark};\n}\n`,
   },
+  "a dark value which web browsers ignore is replaced, since the light one would show": {
+    before: `:root {\n  --educates-color-modes: light dark;\n  ${red}: teal;\n}\n[data-bs-theme="dark"] {\n  ${red}: navy !import;\n}\n`,
+    changes: light("#dc322f"),
+    after: `:root {\n  --educates-color-modes: light dark;\n  ${red}: #dc322f;\n}\n[data-bs-theme="dark"] {\n  ${red}: ${ownDark};\n}\n`,
+  },
+  "a value isn't saved in a rule which web browsers ignore for a stray brace": {
+    before: `}.card, :root {\n  ${red}: teal;\n}\n`,
+    changes: light("#dc322f"),
+    after: `:root {\n  ${red}: #dc322f;\n}\n\n}.card, :root {\n  ${red}: teal;\n}\n`,
+  },
   "a stylesheet whose last rule has no end is changed where the value stands": {
     before: `:root { ${red}: teal`,
     changes: light("#dc322f"),

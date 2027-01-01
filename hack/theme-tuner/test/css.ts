@@ -15,6 +15,8 @@ export interface Part {
   name: string;
   value: string;
   important: boolean;
+  // Whether a browser ignores it, since a value can't be written like this.
+  ignored: boolean;
 }
 
 const space = /[ \t\r\n\f]/;
@@ -68,18 +70,16 @@ export function partsOf(css: string): Part[] {
     let last = from;
     for (let at = from; at < end; at = pieceEnd(css, at)) if (blankEnd(css, at) === at) last = pieceEnd(css, at);
     if (css[end] === ";") last = end;
-    add("declaration", within, start, last, {
-      name,
-      value: (important ? written.slice(0, mark) : written).trim(),
-      important,
-    });
+    const value = (important ? written.slice(0, mark) : written).trim();
+    const isBroken = stopFrom(value, 0, "!)]}") < value.length || /var\((?! ?--[^ ,)])/i.test(value);
+    add("declaration", within, start, last, { name, value, important, ignored: name.startsWith("--") && isBroken });
     for (let at = last; at < end; at = pieceEnd(css, at)) {
       if (css.startsWith("/*", at)) add("comment", within, at, pieceEnd(css, at));
     }
   }
 
   function add(kind: Part["kind"], within: string[], start: number, end: number, declared: Partial<Part> = {}): void {
-    parts.push({ kind, text: css.slice(start, end).trim(), within, name: "", value: "", important: false, ...declared });
+    parts.push({ kind, text: css.slice(start, end).trim(), within, name: "", value: "", important: false, ignored: false, ...declared });
   }
 }
 
@@ -94,8 +94,10 @@ export function plain(css: string): string {
   return made.replace(/ +/g, " ").trim();
 }
 
-// The selectors of a rule, as plain text.
+// The selectors of a rule, as plain text. With a stray brace before them, they
+// are none together, as one alone would be.
 export function selectorsOf(opening: string): string[] {
+  if (stopFrom(opening, 0, "}") < opening.length) return [plain(opening)];
   const selectors: string[] = [];
   for (let at = 0; at <= opening.length; at += 1) {
     const end = stopFrom(opening, at, ",");

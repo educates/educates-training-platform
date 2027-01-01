@@ -416,6 +416,21 @@ function withModes(modes: string | undefined): Record<string, string> {
   );
 }
 
+test("a value which web browsers ignore is a mistake for the terminals, and no dark value of a colour", async (t) => {
+  // The terminals' own, and one of another token, in the rule for dark mode.
+  const broken = ["#a00 !imp", "var(--educates-color-ink) !imp", "var(educates-color-ink)", "#a00)", 'var(--unset, "#a00\n  )'];
+  await Promise.all(
+    broken.map(async (value) => {
+      const light = ["--educates-terminal-red: #a00;", "--educates-color-header: #2f4f4f;"];
+      const ofTerminals = await mistakesIn(t, withDashboardTokens(light, [`--educates-terminal-red: ${value};`, "--educates-color-header: #ddd;"]));
+      assert.deepEqual(places(ofTerminals), ["missing-dark workshop-dashboard.css:7", "terminal-value workshop-dashboard.css:14"], value);
+      assert.match(ofTerminals[1].message, /^--educates-terminal-red is .*, which isn't a colour written as the terminals need it/);
+      const ofOthers = await mistakesIn(t, withDashboardTokens(light, ["--educates-terminal-red: #f99;", `--educates-color-header: ${value};`]));
+      assert.deepEqual(places(ofOthers), ["missing-dark workshop-dashboard.css:8"], value);
+    }),
+  );
+});
+
 const lightOnlyTokens = `
 :root {
   --educates-color-header: #2f4f4f;

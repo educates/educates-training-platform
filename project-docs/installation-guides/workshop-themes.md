@@ -253,7 +253,9 @@ A theme can offer the workshop user a dark mode as well as a light one. To do so
 
 A value of ``light dark`` lets the workshop user choose Light, Dark or System from a menu in the bar of the workshop dashboard, as [Choosing light or dark mode](choosing-light-or-dark-mode) describes, and from the same menu in the bar of the training portal's pages when ``training-portal.css`` declares it. A value of ``dark`` makes the pages always dark, with no menu. A theme which declares nothing, or ``light``, is light only, with no menu.
 
-Note that the declaration has to be in each file, with the same modes, as a page whose file lacks it stays light only. This is because the instructions and the terminal page, when the workshop user opens one in a window of its own, each read it from the one file they load, ``workshop-instructions.css`` or ``workshop-dashboard.css``, as the training portal's pages read it from ``training-portal.css``.
+Note that the declaration has to be in each file, with the same modes. This is because a page takes its modes from the one file it loads, and stays light only when that file lacks the declaration. The training portal's pages load ``training-portal.css``, the workshop dashboard and the terminal page load ``workshop-dashboard.css``, and the instructions load ``workshop-instructions.css``.
+
+Inside the workshop dashboard, the instructions and the terminals take the mode of the dashboard instead. What their own file declares counts when the workshop user opens one of them in a window of its own.
 
 A page in dark mode has its ``data-bs-theme`` attribute set to ``dark``, which Bootstrap's own components follow. A theme gives its dark value for a token under ``[data-bs-theme="dark"]``, beside its light value on ``:root``.
 

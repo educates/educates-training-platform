@@ -56,7 +56,9 @@ A ``div.magic-code-block-title`` header was added above the ``pre``, holding a `
 
 In version 4, the ``educates`` Hugo theme renders each clickable action as a ``div.clickable-action`` element, whose ``data-handler`` attribute names the action. It holds a ``.clickable-action__header`` with the ``.clickable-action__title`` and ``.clickable-action__icon``, and a ``pre.clickable-action__body`` holding the code, with no class naming the action. The state of a run is now in the ``data-action-result`` attribute of the ``div.clickable-action``, with the same values, ``pending``, ``success`` and ``failure``.
 
-Note that the body of an ``editor:replace-matching-text`` action is a ``div.clickable-action__body``, holding a label and a ``pre.clickable-action__text`` for each of its sections. A rule on ``pre.clickable-action__body`` therefore needs ``div.clickable-action__body`` in its selector too. A rule on every ``pre`` of the page, such as one for a border, now reaches the text of each section.
+Note that the body of an ``editor:replace-matching-text`` action which sets no ``description`` is a ``div.clickable-action__body``, holding a label and a ``pre.clickable-action__text`` for each of its sections. With a ``description``, its body is a ``pre.clickable-action__body`` like that of the other actions.
+
+A rule on ``pre.clickable-action__body`` therefore needs ``div.clickable-action__body`` in its selector too. A rule on every ``pre`` of the page, such as one for a border, now reaches the text of each section.
 
 The selectors of version 3 map to these of version 4:
 

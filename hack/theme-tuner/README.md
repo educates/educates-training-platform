@@ -474,8 +474,12 @@ versions the training portal uses, so the pages take longer to show then and
 need a network. When they can't be rendered, the reason is shown in place of the
 page.
 
-The preview adds `training-portal.html` to the pages the training portal adds it
-to. Note that the training portal only lets a page use styles, scripts and fonts
+The catalogue and the cover of a session hold what is in `training-portal.html`,
+as they do in the training portal. The login, registration and finished pages
+are shown without it, since the training portal leaves it out of them. Look at
+the catalogue or the cover for what you put in that file.
+
+Note that the training portal only lets a page use styles, scripts and fonts
 which it serves itself. A `<style>` element in `training-portal.html`, or a font
 from another web site, therefore has no effect in the preview either.
 
@@ -647,8 +651,8 @@ Most of these mistakes show no error in the web browser. Each has a name, which
 
 A theme can leave out any of its files, or leave them empty. Note that once one
 of the three stylesheets declares the modes, one that is left out or empty is
-reported as `color-modes`. This is because the pages which load it stay light
-only.
+reported as `color-modes`. This is because a page opened in a window of its own
+takes its modes from the stylesheet it loads, and stays light only without them.
 
 Note that web browsers ignore a value they can't read, such as one that ends in
 a misspelt `!important`, so a dark value like that counts as none.

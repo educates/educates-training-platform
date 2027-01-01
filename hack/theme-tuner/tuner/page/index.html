@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title data-defaults="Theme tuner: Educates' own defaults">Theme tuner</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="/tuner/tuner.css">
+    <script src="/tuner/tuner.js" defer></script>
+  </head>
+  <body>
+    <aside aria-label="Editor">
+      <header>
+        <h1>Theme tuner</h1>
+        <p id="theme"></p>
+        <p id="defaults" class="warning" hidden>
+          This edits Educates itself, and not a Theme. What you save goes to the stylesheets of this checkout, which every
+          install takes its colours, fonts and corner radii from.
+        </p>
+        <fieldset id="modes">
+          <legend>Modes the Theme offers</legend>
+          <label><input type="radio" name="modes" value="light dark">Light and dark</label>
+          <label><input type="radio" name="modes" value="light">Light only</label>
+          <label><input type="radio" name="modes" value="dark">Dark only</label>
+          <p class="note" id="modes-note" hidden></p>
+        </fieldset>
+      </header>
+      <section aria-labelledby="components-title">
+        <h2 id="components-title">Components</h2>
+        <label><input type="checkbox" id="picking" checked>A click in a preview selects its component</label>
+        <div id="components"></div>
+        <details id="closed" hidden>
+          <summary id="closed-title"></summary>
+          <div id="closed-components"></div>
+        </details>
+      </section>
+      <section aria-labelledby="tokens-title">
+        <h2><span id="tokens-title"></span> <button id="all-tokens">Show all tokens</button></h2>
+        <p class="note" id="closed-note" hidden></p>
+        <table id="contrast"></table>
+        <div id="tokens"></div>
+      </section>
+      <section aria-labelledby="changes-title">
+        <h2>
+          <span id="changes-title"></span>
+          <button id="save" data-defaults="Save to Educates' own files">Save to the Theme</button>
+          <button id="discard">Discard them all</button>
+        </h2>
+        <p id="saved" role="status" hidden></p>
+        <div id="follow-ups" class="warning" hidden>
+          <p>Values which changed since the tuner was opened are repeated elsewhere. Left to do by hand:</p>
+          <ul></ul>
+        </div>
+        <p
+          class="note"
+          id="unsaved"
+          data-defaults="Changes are kept in this web browser, and aren't in Educates' own files until you save them."
+        >
+          Changes are kept in this web browser, and aren't in the files of the Theme until you save them.
+        </p>
+        <ul id="changes"></ul>
+      </section>
+    </aside>
+    <main aria-label="Previews">
+      <button id="reload">Reload the previews</button>
+      <pre id="problem" role="alert" hidden></pre>
+      <div id="previews"></div>
+    </main>
+    <dialog id="saving" aria-labelledby="saving-title">
+      <h2 id="saving-title" data-defaults="Save to Educates' own files">Save to the Theme</h2>
+      <p id="saving-problem" class="problem" role="alert"></p>
+      <p id="saving-status" role="status"></p>
+      <ul id="saving-notes"></ul>
+      <div id="saving-diff"></div>
+      <div id="saving-buttons">
+        <button id="saving-write">Write this to the files</button>
+        <button id="saving-again">Show a new diff</button>
+        <button id="saving-close">Close</button>
+      </div>
+    </dialog>
+  </body>
+</html>

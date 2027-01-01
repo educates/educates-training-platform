@@ -78,6 +78,16 @@ If the training portal selects no theme, and the install names no default theme,
 
 A training portal takes its theme when it is created. A training portal created before you make the theme the default, or before you change its ``portal.theme.name``, therefore keeps the theme it had until you delete it and create it again.
 
+(workshop-theme-tuner)=
+Using the theme tuner
+---------------------
+
+The theme tuner is a tool for making a theme, and for changing one you have, without installing it on a cluster each time you want to look at it. It can read the colours, fonts and corner radii of a company's web site, draft a theme from them, add an openly licensed font to a theme and check a theme for the mistakes a web browser doesn't report.
+
+It can also open a theme on the pages of Educates in your web browser, in light and dark mode side by side. There you can change the theme tokens, see the pages follow and save the changes to the files of the theme.
+
+The theme tuner is not part of the ``educates`` CLI, and runs from a clone of the [Educates repository](https://github.com/educates/educates-training-platform). Its [README](https://github.com/educates/educates-training-platform/blob/develop/hack/theme-tuner/README.md), in the ``hack/theme-tuner`` directory of the repository, says what it needs installed and how to use it.
+
 (workshop-theme-tokens)=
 Styling with theme tokens
 -------------------------
@@ -150,7 +160,7 @@ Each component token below defaults to a role token, or to a mix of role tokens,
 * ``--educates-action-failure-background`` - The header of a clickable action which failed, ``orangered``.
 * ``--educates-action-body-ink`` - The text of the body of a clickable action. Defaults to ``--educates-code-block-ink``.
 * ``--educates-action-body-background`` - The background of the body of a clickable action, and of its form. Defaults to ``--educates-code-block-background``.
-* ``--educates-admonition-note-ink`` - The text of a note. Defaults to ``--educates-color-accent`` mixed with 40 percent of ``--educates-color-ink``, ``#1551a8``.
+* ``--educates-admonition-note-ink`` - The text of a note. Defaults to ``--educates-color-accent`` mixed with 40 percent of ``--educates-color-ink``, ``#134da3``.
 * ``--educates-admonition-note-background`` - The background of a note. Defaults to ``--educates-color-accent-soft``.
 * ``--educates-admonition-note-line`` - The border of a note. Defaults to ``--educates-color-accent`` mixed with 60 percent of ``--educates-color-background``, ``#9ec5fe``.
 * ``--educates-admonition-warning-ink`` - The text of a warning, ``#7a6032``.
@@ -221,6 +231,8 @@ Educates darkens or lightens text which has less than 4.5 to 1 contrast against 
 
 Give a colour as a hexadecimal value, such as ``#fdf6e3``, or with ``rgba()`` for one that is partly transparent. A value which xterm.js cannot read as a colour keeps the default. Note that xterm.js draws an opaque selection background at 30 percent opacity, so that the text under it stays readable.
 
+A colour can also be a reference to another token, such as ``var(--educates-color-ink)``, as long as it resolves to a colour written in one of these ways. Be aware that the value of some tokens, such as ``--educates-color-accent-soft``, is a ``color-mix()``. Care should be taken not to refer to one of these, as whether the terminals can read it depends on the web browser.
+
 The ``--educates-terminal-font-size`` property gives the font size in pixels, written with its unit, such as ``14px``. A size in another unit, such as ``1rem``, keeps the default. This is because the value of a custom property is read as it is written, and is not converted to pixels.
 
 The terminal page the workshop user opens with Open Terminal in the menu of the workshop dashboard also loads ``workshop-dashboard.css``, so its terminal takes the same colours and font size. Going in and out of full screen leaves the colours of the terminals as they are, so colours which a program in a terminal sets survive it.
@@ -231,7 +243,7 @@ Note that the font of the terminals is that of Educates, and a theme cannot chan
 Light and dark modes
 --------------------
 
-A theme can offer the workshop user a dark mode as well as a light one. To do so, declare the modes the theme supports with ``--educates-color-modes`` on ``:root`` in both ``workshop-dashboard.css`` and ``workshop-instructions.css``. To offer the modes on the pages of the training portal too, declare them in ``training-portal.css`` as well.
+A theme can offer the workshop user a dark mode as well as a light one. To do so, declare the modes the theme supports with ``--educates-color-modes`` on ``:root`` in each of its three CSS files, ``training-portal.css``, ``workshop-dashboard.css`` and ``workshop-instructions.css``.
 
 ```css
 :root {
@@ -241,7 +253,9 @@ A theme can offer the workshop user a dark mode as well as a light one. To do so
 
 A value of ``light dark`` lets the workshop user choose Light, Dark or System from a menu in the bar of the workshop dashboard, as [Choosing light or dark mode](choosing-light-or-dark-mode) describes, and from the same menu in the bar of the training portal's pages when ``training-portal.css`` declares it. A value of ``dark`` makes the pages always dark, with no menu. A theme which declares nothing, or ``light``, is light only, with no menu.
 
-Note that the declaration has to be in each file. This is because the instructions and the terminal page, when the workshop user opens one in a window of its own, each read it from the one file they load, ``workshop-instructions.css`` or ``workshop-dashboard.css``, as the training portal's pages read it from ``training-portal.css``.
+Note that the declaration has to be in each file, with the same modes. This is because a page takes its modes from the one file it loads, and stays light only when that file lacks the declaration. The training portal's pages load ``training-portal.css``, the workshop dashboard and the terminal page load ``workshop-dashboard.css``, and the instructions load ``workshop-instructions.css``.
+
+Inside the workshop dashboard, the instructions and the terminals take the mode of the dashboard instead. What their own file declares counts when the workshop user opens one of them in a window of its own.
 
 A page in dark mode has its ``data-bs-theme`` attribute set to ``dark``, which Bootstrap's own components follow. A theme gives its dark value for a token under ``[data-bs-theme="dark"]``, beside its light value on ``:root``.
 

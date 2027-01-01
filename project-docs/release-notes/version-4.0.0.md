@@ -365,6 +365,12 @@ New Features
   theme which styles the classes of the pages still applies. For more details
   see [Styling with theme tokens](workshop-theme-tokens).
 
+* Added the theme tuner, a tool which drafts a theme from a company's web site,
+  checks a theme for mistakes and edits its theme tokens on the pages of
+  Educates, in light and dark mode. It runs from a clone of the Educates
+  repository. For more details see [Using the theme
+  tuner](workshop-theme-tuner).
+
 Features Changed
 ----------------
 

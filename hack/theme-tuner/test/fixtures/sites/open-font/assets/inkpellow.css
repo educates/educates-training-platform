@@ -1,0 +1,29 @@
+:root {
+  --ink-brand: oklch(52% 0.16 255);
+  --ink-text: #0b1221;
+  --ink-font: "Inter", system-ui, sans-serif;
+}
+
+body {
+  font: 400 16px/1.5 var(--ink-font);
+  color: var(--ink-text);
+  background: #fff;
+}
+
+h1,
+h2 {
+  font-family: Merriweather, Georgia, serif;
+}
+
+.navbar {
+  background: #ffffff;
+}
+
+.button--primary {
+  background-color: var(--ink-brand);
+  color: white;
+}
+
+a {
+  color: var(--ink-brand);
+}

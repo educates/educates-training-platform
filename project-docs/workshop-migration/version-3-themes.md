@@ -37,6 +37,15 @@ Note that the bar at the top of the pages of the training portal now stays in pl
 
 A theme which declares no colour modes stays light, even when the operating system of the workshop user is set to dark, and the workshop dashboard and the training portal show no menu of modes for it.
 
+Page and code blocks of the instructions
+----------------------------------------
+
+Rules on the ``page-content`` class still match the page of the workshop instructions, its inline code and its code blocks. In version 4 each of these also has component tokens of its own, such as ``--educates-page-background``, ``--educates-code-background`` and ``--educates-code-block-background``, which [Component tokens](workshop-theme-component-tokens) lists.
+
+Be aware that a rule on ``.page-content code`` no longer gives the text of code blocks its background. This is because Educates now sets that background in a rule on ``.page-content pre code``, which is more specific. A theme which makes its code blocks dark with such a rule shows pale bands behind their text, until it sets ``--educates-code-block-background`` and ``--educates-code-block-ink`` instead.
+
+In version 3 the page of the instructions and its admonitions had square corners. In version 4 the corners are rounded, and follow ``--educates-radius-card``. If you want to keep them square, set the token to ``0px`` in ``workshop-instructions.css``.
+
 (migrating-theme-clickable-actions)=
 Markup of clickable actions
 ---------------------------
@@ -46,6 +55,10 @@ In version 3, each clickable action was built in the web browser from the code b
 A ``div.magic-code-block-title`` header was added above the ``pre``, holding a ``span.magic-code-block-glyph`` icon. The header and the ``pre`` both had a ``data-action-name`` attribute naming the action, and the header gave the state of a run in its ``data-action-result`` attribute.
 
 In version 4, the ``educates`` Hugo theme renders each clickable action as a ``div.clickable-action`` element, whose ``data-handler`` attribute names the action. It holds a ``.clickable-action__header`` with the ``.clickable-action__title`` and ``.clickable-action__icon``, and a ``pre.clickable-action__body`` holding the code, with no class naming the action. The state of a run is now in the ``data-action-result`` attribute of the ``div.clickable-action``, with the same values, ``pending``, ``success`` and ``failure``.
+
+Note that the body of an ``editor:replace-matching-text`` action which sets no ``description`` is a ``div.clickable-action__body``, holding a label and a ``pre.clickable-action__text`` for each of its sections. With a ``description``, its body is a ``pre.clickable-action__body`` like that of the other actions.
+
+A rule on ``pre.clickable-action__body`` therefore needs ``div.clickable-action__body`` in its selector too. A rule on every ``pre`` of the page, such as one for a border, now reaches the text of each section.
 
 The selectors of version 3 map to these of version 4:
 
@@ -89,6 +102,8 @@ sets these tokens in version 4:
 
 The tokens of clickable actions, and the colours they default to, are in [Component tokens](workshop-theme-component-tokens). A rule which does more than colour an element, such as change its font or its spacing, moves to the selector of version 4 in the table above. A rule on ``div.magic-code-block-title`` becomes one on ``.clickable-action__header``, and one on ``div.magic-code-block-title[data-action-result="success"]`` becomes one on ``.clickable-action[data-action-result="success"] .clickable-action__header``.
 
+Be aware that the form of a clickable action, such as that of ``files:upload-file``, takes its background from ``--educates-action-body-background``, as the bodies do, but its text from ``--educates-color-ink``. If the theme gives the bodies light text on a dark background, and the page is light, the form then has dark text on a dark background. To avoid this, give ``.clickable-action__form`` a background of its own with a rule.
+
 Scripts finding clickable actions
 ---------------------------------
 
@@ -122,6 +137,10 @@ In version 4, the buttons for moving between the pages are in a bar at the botto
 
 The table of contents is a panel which slides up from the bottom bar, in place of a dialog. It keeps the ``table-of-contents`` element ID and the ``modules`` and ``page`` classes, so a rule on Bootstrap's modal classes for it needs updating.
 
+Be aware that some buttons of version 3 are still in the page, but hidden. These are ``#header-prev-page``, ``#header-goto-toc`` and ``#header-next-page`` in the bar at the top, and ``#next-page`` at the end of the page.
+
+A rule or a script which finds one of these buttons still matches, with no error, but what it changes or adds there doesn't show. To fix this, have it find the button of the bottom bar in its place.
+
 A theme written for version 3 does not style the bottom bar, which takes its background from ``--educates-color-background`` and its border from ``--educates-color-line``. A theme which colours its pages with rules of its own, such as on ``body``, rather than through the tokens, therefore shows a white bar at the bottom of a dark page.
 
 To fix this, set the role tokens of the page to the colours the theme's rules give it. Set them in ``workshop-instructions.css`` for the instructions, and in the other two CSS files for their pages:
@@ -145,8 +164,12 @@ Order of work
 To migrate a theme, work through these steps:
 
 * Move the colours the theme sets with rules of its own, such as for the background, the text, the brand colour and the bars, to the role tokens, in each of ``training-portal.css``, ``workshop-dashboard.css`` and ``workshop-instructions.css``.
+* If the content of your workshops uses Bootstrap's classes, such as ``bg-primary``, set ``--bs-primary-rgb`` to the triplet of the accent as well. This is because these classes don't follow the accent token, as [Role tokens](workshop-theme-role-tokens) describes.
+* Move the colours the theme gives the page of the instructions, inline code, code blocks and admonitions to their component tokens, which [Component tokens](workshop-theme-component-tokens) lists, in ``workshop-instructions.css``.
 * Replace the rules on the ``magic-code-block`` classes with the tokens of clickable actions, or move them to the ``clickable-action`` classes, as [Markup of clickable actions](migrating-theme-clickable-actions) shows.
 * Update each script which finds clickable actions, testing for the ``clickable-action`` class.
+* Update each rule and script which finds a button of the navigation, as [Navigation in the bottom bar](migrating-theme-navigation) describes.
 * Replace each full path under ``/workshop/static/theme/`` with a relative URL or a path under ``/static/theme/``.
+* Check the files of the theme for mistakes with the theme tuner, and look at each page in it, as [Using the theme tuner](workshop-theme-tuner) describes.
 * Create the secret of the theme on a local cluster and select the theme for a training portal, as [Checking a theme on a local cluster](workshop-theme-local-cluster) describes.
 * Open the same workshop on the local cluster and on the live version 3 site side by side to compare each page. Check the pages of the training portal, the workshop dashboard, a clickable action before and after it runs, the bottom bar with its table of contents and the last page of the instructions.

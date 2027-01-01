@@ -292,6 +292,7 @@ ci-secrets-manager: ## CI parity for the secrets-manager (secrets-manager-ci.yam
 	$(MAKE) -C secrets-manager lint
 
 ci-workshop-gateway: test-workshop-gateway ## CI parity for the workshop gateway (workshop-gateway-ci.yaml)
+	$(MAKE) test-theme-tuner verify-theme-tuner-components
 
 # =============================================================================
 # Workshop gateway
@@ -325,6 +326,62 @@ test-workshop-gateway: compile-workshop-gateway ## Run the workshop gateway's un
 
 update-training-portal-color-mode: compile-workshop-gateway ## Rebuild the training portal's colour mode bundle from the gateway's sources
 	cp $(TRAINING_PORTAL_COLOR_MODE_BUILD) $(TRAINING_PORTAL_COLOR_MODE_BUNDLE)
+
+# =============================================================================
+# Theme tuner
+# =============================================================================
+# The theme tuner, in hack/theme-tuner/, makes a Theme for the workshop
+# dashboard, the instructions and the training portal. It reads the theme
+# tokens from their sources, so its tests run in ci-workshop-gateway, and so
+# does the check that each token has its place in the tool's component map.
+# Node runs its TypeScript as it is, from version 24 on. The tuner shows the
+# gateway's own pages with the gateway's packages, so it and the tests need
+# those installed.
+
+# npm writes this file once it has installed the packages of the lock file.
+GATEWAY_PACKAGES := $(GATEWAY_DIR)/node_modules/.package-lock.json
+# The directory of the Theme to open. A shell can leave a ~ after an equals
+# sign as it is.
+THEME ?=
+THEME_DIR = $(patsubst ~/%,$(HOME)/%,$(THEME))
+# Set to true to open Educates' own defaults in place of a Theme, which a save
+# then writes to the stylesheets of this checkout.
+DEFAULTS ?=
+PORT ?=
+# The names of the previews to open, or nothing for them all.
+PREVIEWS ?=
+
+$(GATEWAY_PACKAGES): $(GATEWAY_DIR)/package-lock.json | verify-node
+	cd $(GATEWAY_DIR) && npm ci --ignore-scripts --no-audit --no-fund
+
+verify-node:
+	@command -v npm > /dev/null && node -e 'process.exit(parseInt(process.versions.node) < 24 ? 1 : 0)' \
+		|| { echo "ERROR: Node.js 24 or later is needed, with its npm. Get it from https://nodejs.org."; exit 1; }
+
+# A signal which make alone gets is passed on to the program it runs, and a
+# version manager's node may not pass it further, so this runs the real one.
+theme-tuner: verify-theme-given $(GATEWAY_PACKAGES) ## Open a Theme in the theme tuner (THEME=<directory>, or DEFAULTS=true for Educates' own defaults, PREVIEWS="<name> ..." for some previews alone, PORT=<port> for another port)
+	exec "$$(node -p process.execPath)" hack/theme-tuner/theme-tuner.ts tune $(PREVIEWS:%=--preview %) $(if $(PORT),--port "$(PORT)") $(if $(filter true,$(DEFAULTS)),--defaults,"$(THEME_DIR)")
+
+verify-theme-given:
+ifeq ($(DEFAULTS),true)
+	@[ -z "$(THEME)" ] || { echo "ERROR: give either THEME or DEFAULTS=true, since the tuner opens a Theme or Educates' own defaults."; exit 1; }
+else
+	@[ -n "$(THEME)" ] || { echo "ERROR: give the directory of a Theme, as in 'make theme-tuner THEME=~/themes/sample'. To edit Educates' own defaults, run 'make theme-tuner DEFAULTS=true'."; exit 1; }
+	@[ -d "$(THEME_DIR)" ] || { echo "ERROR: there is no directory $(THEME_DIR)."; exit 1; }
+endif
+
+test-theme-tuner: $(GATEWAY_PACKAGES) ## Run the theme tuner's tests
+	node --test "hack/theme-tuner/test/*.test.ts"
+
+verify-theme-tuner-components: ## Verify the theme tuner's component map against the theme tokens
+	node hack/theme-tuner/theme-tuner.ts check-components
+
+# Not part of ci-workshop-gateway: it needs Chrome, the packages of the session
+# acceptance harness, and the tools of the previews. The command names each one
+# which is missing.
+verify-theme-tuner: $(GATEWAY_PACKAGES) ## Verify the theme tuner in Chrome, by hand (CHROME_PATH=<path> for another Chrome)
+	node hack/theme-tuner/theme-tuner.ts check-tuner
 
 # The always-on localhost:5001 registry must exist before images can be
 # pushed to it. The freshly built CLI deploys it (idempotent, no cluster
@@ -485,6 +542,7 @@ help: ## Show available targets
   build-cli build-client-programs client-programs-educates ensure-local-registry \
   stage-renderer-files ci ci-cli ci-operator ci-lookup-service ci-secrets-manager ci-workshop-gateway \
   compile-workshop-gateway test-workshop-gateway update-training-portal-color-mode \
+  theme-tuner verify-theme-given test-theme-tuner verify-theme-tuner-components verify-theme-tuner verify-node \
   release-prep \
   build-docker-extension install-docker-extension update-docker-extension \
   restart-training-platform deploy-workshop delete-workshop open-workshop \

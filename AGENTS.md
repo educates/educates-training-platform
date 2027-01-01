@@ -191,6 +191,8 @@ make build-client-programs                    # Build educates CLI binary
 cd client-programs && go mod tidy             # Tidy CLI deps
 cd node-ca-injector && go test ./...          # Run Go tests
 make test-workshop-gateway                    # Workshop gateway unit tests (also run by the base image build), portal bundle and role token checks
+make theme-tuner THEME=<directory>            # Edit a Theme on previews of the real pages (DEFAULTS=true: Educates' own token values, in every stylesheet that sets them)
+make verify-theme-tuner                       # Theme tuner in Chrome, not in CI: run after changing the previewed pages, a theme token or the tuner
 make build-project-docs                       # Build Sphinx docs
 make prune-all                                # Clean caches and build artifacts
 ```
@@ -203,7 +205,7 @@ make ci-cli                                   # client-programs-ci.yaml: vet/bui
 make ci-operator                              # installer-operator-ci.yaml: vet/build + manifest/deepcopy drift + envtest + lint
 make ci-lookup-service                        # lookup-service-ci.yaml: vet/build + deepcopy drift + envtest REST suite + lint
 make ci-secrets-manager                       # secrets-manager-ci.yaml: vet/build + deepcopy drift + envtest scenario suite + lint
-make ci-workshop-gateway                      # workshop-gateway-ci.yaml: gateway unit tests + portal colour mode bundle drift + role token agreement
+make ci-workshop-gateway                      # workshop-gateway-ci.yaml: gateway unit tests + portal colour mode bundle drift + role token agreement + theme tuner tests and component map
 make stage-renderer-files                     # Stage the gitignored CLI theme embed dir (also done by build-cli/ci-cli)
 ```
 
@@ -504,6 +506,15 @@ Educates uses domain-specific terms that have precise meanings:
 - **Training Portal** — a deployed instance of the user-facing UI. Multiple
   training portals can exist on one Educates install, each serving
   different workshops.
+- **Theme**: a Secret holding the CSS, HTML and JavaScript files, fonts and
+  images which the training portal, the workshop dashboard and the workshop
+  instructions load after their own, selected by a training portal or as the
+  install's default. It styles them by setting theme tokens, the
+  `--educates-*` CSS custom properties (ADR 0015).
+- **Theme tuner**: the tool in `hack/theme-tuner/` which drafts, checks and
+  edits a Theme, or Educates' own token defaults, on previews of the real
+  pages, light beside dark. It runs from a checkout, and isn't part of the
+  `educates` CLI.
 - **Portal admin credentials**: the username and password of a training
   portal's administrator account. Each portal has its own, unless its
   definition supplies them.

@@ -1,0 +1,26 @@
+<!doctype html>
+<!-- A site whose fonts are its own: its text font served beside the page
+     through @font-face rules, in a stylesheet that its minified stylesheet
+     imports, and its headings' font by another host. The font files are not
+     among the saved ones, since only their addresses are read. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Dapplewick</title>
+    <link rel="stylesheet" href="https://webfonts.example/kit1234.css" />
+    <link rel="stylesheet" href="/static/css/dapplewick.min.css" />
+  </head>
+  <body>
+    <header>
+      <a href="/">Dapplewick</a>
+      <a class="btn--primary" href="/try/">Try a forecast</a>
+    </header>
+    <main>
+      <h1 class="heading-xl">Forecasts that show their working</h1>
+      <p>
+        Dapplewick turns a spreadsheet into a forecast with its guesses in plain sight. Every number links to the one it
+        came from, and a guess which turned out wrong stays on the page, so that the next one is a little better.
+      </p>
+    </main>
+  </body>
+</html>

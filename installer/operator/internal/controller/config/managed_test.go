@@ -2817,7 +2817,7 @@ var _ = Describe("EducatesClusterConfig Managed-mode reconciler", func() {
 	})
 
 	DescribeTable("removes cert-manager's copy of the external account binding key",
-		func(change func(obj *configv1alpha1.EducatesClusterConfig)) {
+		func(change func(obj *configv1alpha1.EducatesClusterConfig) error) {
 			Expect(k8sClient.Create(ctx, makeSecret(testCASecretsNamespace, "acme-eab", map[string][]byte{
 				"secret": []byte(eabHMACKey),
 			}))).To(Succeed())
@@ -2829,9 +2829,14 @@ var _ = Describe("EducatesClusterConfig Managed-mode reconciler", func() {
 			copyName := wildcardIssuerEAB().Key.Name
 			Expect(certManagerSecretData(copyName)).NotTo(BeNil())
 
-			obj := &configv1alpha1.EducatesClusterConfig{}
-			Expect(k8sClient.Get(ctx, types.NamespacedName{Name: "cluster"}, obj)).To(Succeed())
-			change(obj)
+			// The reconciler can still be writing its status.
+			Eventually(func() error {
+				obj := &configv1alpha1.EducatesClusterConfig{}
+				if err := k8sClient.Get(ctx, types.NamespacedName{Name: "cluster"}, obj); err != nil {
+					return err
+				}
+				return change(obj)
+			}, 10*time.Second, 200*time.Millisecond).Should(Succeed())
 
 			Eventually(func() map[string][]byte { return certManagerSecretData(copyName) }, 30*time.Second, 200*time.Millisecond).
 				Should(BeNil())
@@ -2839,17 +2844,17 @@ var _ = Describe("EducatesClusterConfig Managed-mode reconciler", func() {
 			// The Secret the spec named is not the operator's to delete.
 			Expect(k8sClient.Get(ctx, types.NamespacedName{Namespace: testCASecretsNamespace, Name: "acme-eab"}, &corev1.Secret{})).To(Succeed())
 		},
-		Entry("when the spec unsets the binding", func(obj *configv1alpha1.EducatesClusterConfig) {
+		Entry("when the spec unsets the binding", func(obj *configv1alpha1.EducatesClusterConfig) error {
 			obj.Spec.Ingress.Certificates.BundledCertManager.ACME.ExternalAccountBinding = nil
-			Expect(k8sClient.Update(ctx, obj)).To(Succeed())
+			return k8sClient.Update(ctx, obj)
 		}),
-		Entry("when the issuer type changes to CustomCA", func(obj *configv1alpha1.EducatesClusterConfig) {
-			Expect(k8sClient.Create(ctx, makeCustomCASecret())).To(Succeed())
+		Entry("when the issuer type changes to CustomCA", func(obj *configv1alpha1.EducatesClusterConfig) error {
+			Expect(client.IgnoreAlreadyExists(k8sClient.Create(ctx, makeCustomCASecret()))).To(Succeed())
 			obj.Spec.Ingress.Certificates.BundledCertManager = validManagedSpec().Ingress.Certificates.BundledCertManager
-			Expect(k8sClient.Update(ctx, obj)).To(Succeed())
+			return k8sClient.Update(ctx, obj)
 		}),
-		Entry("when the config is deleted", func(obj *configv1alpha1.EducatesClusterConfig) {
-			Expect(k8sClient.Delete(ctx, obj)).To(Succeed())
+		Entry("when the config is deleted", func(obj *configv1alpha1.EducatesClusterConfig) error {
+			return k8sClient.Delete(ctx, obj)
 		}),
 	)
 

@@ -67,8 +67,9 @@ func TestNewRootCA_IsSelfSignedCAWithMatchingKey(t *testing.T) {
 
 func TestNewLeaf_HasRequestedSANsAndValidityAndVerifiesToItsRoot(t *testing.T) {
 	root := testpki.NewRootCA()
-	notBefore := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	notAfter := time.Date(2036, 1, 1, 0, 0, 0, 0, time.UTC)
+	// A certificate holds whole seconds.
+	now := time.Now().UTC().Truncate(time.Second)
+	notBefore, notAfter := now.AddDate(0, 0, -1), now.AddDate(0, 0, 1)
 
 	leaf := root.NewLeaf(
 		testpki.WithDNSNames("*.example.test", "example.test"),
@@ -93,11 +94,7 @@ func TestNewLeaf_HasRequestedSANsAndValidityAndVerifiesToItsRoot(t *testing.T) {
 		t.Errorf("leaf key does not match its certificate: %v", err)
 	}
 
-	_, err := cert.Verify(x509.VerifyOptions{
-		Roots:       poolOf(root),
-		DNSName:     "workshop.example.test",
-		CurrentTime: time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC),
-	})
+	_, err := cert.Verify(x509.VerifyOptions{Roots: poolOf(root), DNSName: "workshop.example.test"})
 	if err != nil {
 		t.Errorf("leaf does not verify against its root: %v", err)
 	}

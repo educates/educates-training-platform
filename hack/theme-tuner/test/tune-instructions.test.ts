@@ -11,13 +11,14 @@ import {
   temporaryDirectory,
   themeTuner,
 } from "./command-line.ts";
-import { openTuner, type Tuner } from "./tuner.ts";
+import { openTuner, skipsWithoutTools, type Tuner } from "./tuner.ts";
 
 const modes = ["light", "dark"];
 
-// The preview's pages are rendered with these, which the CI job doesn't have.
+// The preview's pages are rendered with these.
 const missing = ["hugo", "ytt"].filter((command) => spawnSync(command, ["version"]).status !== 0);
-const skip = missing.length > 0 && `${missing.join(" and ")} missing here, which the instructions are rendered with`;
+const reason = `${missing.join(" and ")} missing here, which the instructions are rendered with`;
+const skip = skipsWithoutTools && missing.length > 0 && reason;
 
 // Asks for the page which the preview shows, in a mode.
 async function askForShown(tuner: Tuner, mode: string) {

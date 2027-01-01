@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createServer } from "node:net";
 import { test } from "node:test";
 import { temporaryDirectory, themeTuner } from "./command-line.ts";
-import { openTuner, openWholeTuner, type Tuner } from "./tuner.ts";
+import { openTuner, openWholeTuner, skipsWithoutTools, type Tuner } from "./tuner.ts";
 
 async function openPreviews(tuner: Tuner): Promise<string[]> {
   const { previews } = JSON.parse((await tuner.ask("/api/previews")).text);
@@ -31,7 +31,7 @@ test("--preview opens the previews it names alone, each once", async (t) => {
 test("without --preview every preview is open, in the order the usage lists them", async (t) => {
   const directory = await temporaryDirectory(t, {});
   const tuner = await openWholeTuner(t, directory).catch((error) => {
-    if (!/this is missing/.test(error.message)) throw error;
+    if (!skipsWithoutTools || !/this is missing/.test(error.message)) throw error;
   });
   if (!tuner) return t.skip("a tool which a preview needs is missing here");
   assert.deepEqual(await openPreviews(tuner), await listedPreviews());

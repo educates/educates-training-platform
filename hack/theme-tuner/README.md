@@ -967,6 +967,11 @@ the workshop instructions are skipped where Hugo or ytt is missing, and those of
 the training portal where uv is, so care should be taken to run them with all
 three installed when you change those previews.
 
+Note that no test is skipped for a missing tool where the `CI` environment
+variable is `true`, as it is in CI. The test then fails, and names the tool. A
+test which can be skipped should follow `skipsWithoutTools` in `test/tuner.ts`
+for this.
+
 The tests use no network other than the loopback address, apart from those of
 the training portal, which need one the first time. This is because uv then
 downloads its packages.
@@ -985,8 +990,8 @@ What CI checks
 --------------
 
 The workshop gateway workflow checks the theme tuner with the checks of the
-workshop gateway. It runs when the theme tuner or a stylesheet that it reads
-changes. To run the same checks, you can run:
+workshop gateway. It runs when the theme tuner changes, or a file of Educates
+that the theme tuner or its tests read. To run the same checks, you can run:
 
 ```
 make ci-workshop-gateway
@@ -994,8 +999,9 @@ make ci-workshop-gateway
 
 The checks which concern the theme tuner are:
 
-* The tests, which `make test-theme-tuner` runs. The CI job has none of Hugo,
-  ytt and uv, so it skips the tests of the previews which need them.
+* The tests, which `make test-theme-tuner` runs. The CI job installs uv, Hugo
+  and ytt with `install-preview-tools.sh`, at the versions in the Dockerfile of
+  the base environment image, so it runs the tests of every preview.
 * The component map, which `make verify-theme-tuner-components` checks by
   running `check-components`.
 * The role tokens, which have to have the same values in the stylesheets of the

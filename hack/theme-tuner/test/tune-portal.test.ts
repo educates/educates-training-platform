@@ -4,12 +4,13 @@ import { chmod, cp, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { checkout, commandLine, linkGatewayPackages, temporaryCheckout, temporaryDirectory } from "./command-line.ts";
-import { openTuner, type Tuner } from "./tuner.ts";
+import { openTuner, skipsWithoutTools, type Tuner } from "./tuner.ts";
 
 // uv gets the packages the first time, so only then do these tests need a
 // network other than the loopback address.
 const uvIsThere = await new Promise<boolean>((resolve) => execFile("uv", ["--version"], (error) => resolve(!error)));
-const needsUv = { skip: uvIsThere ? false : "uv, which renders the training portal's pages, is missing here" };
+const skip = skipsWithoutTools && !uvIsThere && "uv, which renders the training portal's pages, is missing here";
+const needsUv = { skip };
 
 const modes = ["light", "dark"];
 

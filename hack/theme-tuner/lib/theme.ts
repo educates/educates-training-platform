@@ -27,8 +27,10 @@ export const themeFiles = [
   "workshop-started.html",
 ];
 
-// The most bytes the values of a Secret can hold together.
+// The most bytes the values of a Secret can hold together, and how a message
+// says so.
 export const secretSize = 1024 * 1024;
+export const secretLimit = `a Secret holds at most 1 MiB, ${secretSize} bytes`;
 
 export interface Theme {
   // The size in bytes of each file in the directory, by its name.

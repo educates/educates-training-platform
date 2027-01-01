@@ -5,19 +5,17 @@ import { rootProperties, unreadDeclarations } from "./cascade.ts";
 import { declaredModes, type Mode } from "./color-modes.ts";
 import { components, type Page, type Pair } from "./components.ts";
 import { contrastOf, nameOf, readableContrast, tokenOf } from "./contrast.ts";
-import type { Declaration } from "./stylesheet.ts";
+import { byPlace, type Finding } from "./findings.ts";
+import { whereOf, type Declaration } from "./stylesheet.ts";
 import { pageDeclarations, stylesheetOf, type Theme } from "./theme.ts";
 
 export type Warning = ContrastWarning | UnreadWarning;
 
-export interface ContrastWarning {
+// Its place is where the Theme sets one of the two colours, the text's first. It
+// has none where both are Educates' own.
+export interface ContrastWarning extends Finding {
   // Whether the contrast is low, or couldn't be told.
   rule: "low-contrast" | "unknown-contrast";
-  // Where the Theme sets one of the two colours, the text's first, or null
-  // where both are Educates' own.
-  file: string | null;
-  line: number | null;
-  message: string;
   // The pair's tokens, or the mixes of them, the mode, and the ratio, or null
   // when it couldn't be told.
   text: string;
@@ -30,11 +28,8 @@ export interface ContrastWarning {
 
 // A token, or a property one takes its value from, which the Theme sets in a
 // rule that isn't read, so that the contrast isn't judged with that value.
-export interface UnreadWarning {
+export interface UnreadWarning extends Finding {
   rule: "unread-token";
-  file: string;
-  line: number;
-  message: string;
   token: string;
   // The components with a pair which uses it, by their labels.
   components: string[];
@@ -112,13 +107,8 @@ function warningFor(
 }
 
 function unreadWarning({ name, file, line, rule }: Declaration): UnreadWarning {
-  const place = [...rule.atRules, rule.selectors.join(", ")].join(" ").trim();
-  const message = `${name} is set under ${place}, which isn't read here, so the contrast with this value wasn't judged`;
+  const message =
+    `${name} is set under ${whereOf(rule)}, which isn't read here, ` +
+    "so the contrast with this value wasn't judged";
   return { rule: "unread-token", file, line, message, token: name, components: [] };
-}
-
-function byPlace(a: Warning, b: Warning): number {
-  if (a.file === b.file) return (a.line ?? 0) - (b.line ?? 0);
-  if (a.file === null || b.file === null) return a.file === null ? 1 : -1;
-  return a.file < b.file ? -1 : 1;
 }

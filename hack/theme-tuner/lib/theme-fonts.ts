@@ -4,7 +4,7 @@
 import { fontFaceOf } from "../brand/font.ts";
 import { parseStylesheet, type Rule, type Stylesheet } from "./stylesheet.ts";
 import { lineEndOf, openingEnd } from "./stylesheet-edits.ts";
-import { secretSize, themeFile, themeStylesheets, type Theme } from "./theme.ts";
+import { secretLimit, secretSize, themeFile, themeStylesheets, type Theme } from "./theme.ts";
 
 // The stylesheet which holds the rules.
 export const fontStylesheet = "fonts.css";
@@ -68,8 +68,7 @@ function refuseTooBig(theme: Theme, changes: Map<string, Buffer>, family: string
   for (const [name, { length }] of changes) sizes.set(name, length);
   const size = [...sizes.values()].reduce((sum, size) => sum + size, 0);
   if (size <= secretSize) return;
-  const most = `a Secret holds at most 1 MiB, ${secretSize} bytes`;
-  throw new Error(`with ${family} the files of the Theme would hold ${size} bytes together, and ${most}`);
+  throw new Error(`with ${family} the files of the Theme would hold ${size} bytes together, and ${secretLimit}`);
 }
 
 // The Theme's stylesheet of that name, or an empty one when it has none.

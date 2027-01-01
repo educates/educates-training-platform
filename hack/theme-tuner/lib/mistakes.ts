@@ -1,22 +1,24 @@
 // The mistakes which break a Theme, each found by a rule of its own.
 
 import { isUnsetting, rootProperties } from "./cascade.ts";
-import { bootstrap, defaultDashboardTheme, stylesheets as ownStylesheets } from "./checkout.ts";
+import { bootstrap, defaultThemeStylesheets, stylesheets as ownStylesheets } from "./checkout.ts";
 import { colorModesProperty, declaredModes, modeOf, modes, type Mode } from "./color-modes.ts";
 import { resolvedValue } from "./contrast.ts";
+import { byPlace, type Finding } from "./findings.ts";
 import type { Declaration, Location, Stylesheet } from "./stylesheet.ts";
 import { isTerminalColor, isTerminalFontSize } from "./terminal-values.ts";
-import { pageDeclarations, secretSize, stylesheetOf, themeStylesheets, usedFiles, type Theme } from "./theme.ts";
+import {
+  pageDeclarations,
+  secretLimit,
+  secretSize,
+  stylesheetOf,
+  themeStylesheets,
+  usedFiles,
+  type Theme,
+} from "./theme.ts";
 import type { Tokens } from "./tokens.ts";
 
-export interface Mistake {
-  rule: string;
-  // The file it is in, by its name in the Theme's directory, and its line, or
-  // null where it has none.
-  file: string | null;
-  line: number | null;
-  message: string;
-}
+export type Mistake = Finding;
 
 // The mistakes in a Theme, in the order of its files and their lines, with
 // those of the Theme as a whole last.
@@ -43,7 +45,7 @@ export function mistakesIn(theme: Theme, tokens: Tokens): Mistake[] {
 // tokens. Each stylesheet is named by its path in the checkout.
 export function valueMistakes(stylesheets: Iterable<Stylesheet>, tokens: Tokens): Mistake[] {
   const sheets = [...stylesheets];
-  const dashboard = [bootstrap, ownStylesheets.dashboard, defaultDashboardTheme].flatMap(
+  const dashboard = [bootstrap, ownStylesheets.dashboard, defaultThemeStylesheets.dashboard].flatMap(
     (path) => sheets.find(({ file }) => file === path)?.declarations ?? [],
   );
   return [
@@ -52,11 +54,6 @@ export function valueMistakes(stylesheets: Iterable<Stylesheet>, tokens: Tokens)
       ...terminalValues(file, dashboard, declarations, [...modes], tokens),
     ]),
   ];
-}
-
-function byPlace(a: Mistake, b: Mistake): number {
-  if (a.file === b.file) return (a.line ?? 0) - (b.line ?? 0);
-  return String(a.file) < String(b.file) ? -1 : 1;
 }
 
 // What a page takes from the Theme's stylesheet it loads.
@@ -214,6 +211,6 @@ function* strayFiles(theme: Theme): Generator<Mistake> {
 function* tooBig(theme: Theme): Generator<Mistake> {
   const size = [...theme.sizes.values()].reduce((sum, size) => sum + size, 0);
   if (size <= secretSize) return;
-  const message = `the files hold ${size} bytes together, and a Secret holds at most 1 MiB, ${secretSize} bytes`;
+  const message = `the files hold ${size} bytes together, and ${secretLimit}`;
   yield { rule: "too-big", file: null, line: null, message };
 }

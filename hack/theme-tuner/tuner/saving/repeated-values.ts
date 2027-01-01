@@ -3,7 +3,7 @@
 // test of the default Theme.
 
 import { hexOf } from "../../brand/color.ts";
-import { defaultDashboardTheme, operatorThemeTest, themesPage } from "../../lib/checkout.ts";
+import { defaultThemeStylesheets, operatorThemeTest, themesPage } from "../../lib/checkout.ts";
 import { modes, type Mode } from "../../lib/color-modes.ts";
 import { readColor, type Color } from "../../lib/colors.ts";
 import { tokenColor } from "../../lib/contrast.ts";
@@ -38,7 +38,7 @@ export function followUpsOf(page: string, before: Catalogue, after: Catalogue): 
     .filter((token) => !entries.some(({ name }) => name === token.name))
     .map(({ name }) => `${themesPage} has no entry for ${name}, but can describe it. See that it still holds.`);
   const isTested = changed.some(({ kind, places }) =>
-    kind === "terminal" && Object.values(places!).flat().some(({ file }) => file === defaultDashboardTheme),
+    kind === "terminal" && Object.values(places!).flat().some(({ file }) => file === defaultThemeStylesheets.dashboard),
   );
   const checks = "checks the terminal colours of the default Theme, such as their contrast";
   return [...lines, ...others, ...(isTested ? [`${operatorThemeTest} ${checks}. Run it with make ci-operator.`] : [])];

@@ -4,11 +4,10 @@
 
 import { join } from "node:path";
 import { rootProperties } from "../lib/cascade.ts";
-import { bootstrap, defaultTheme, stylesheets } from "../lib/checkout.ts";
+import { bootstrap, defaultThemeStylesheets, stylesheets } from "../lib/checkout.ts";
 import { modes, type Mode } from "../lib/color-modes.ts";
 import type { Page } from "../lib/components.ts";
 import { readStylesheet, type Declaration, type Stylesheet } from "../lib/stylesheet.ts";
-import { stylesheetOf } from "../lib/theme.ts";
 import { readTokens, type Token, type Tokens } from "../lib/tokens.ts";
 import {
   byPage,
@@ -30,7 +29,7 @@ const pages = Object.keys(stylesheets) as Page[];
 
 // The stylesheets which are Educates' own, by their paths in the checkout: that
 // of each page, and that of the default Theme for it, which applies after it.
-export const defaultsStylesheets = byPage((page) => [stylesheets[page], `${defaultTheme}/${stylesheetOf[page]}`]);
+export const defaultsStylesheets = byPage((page) => [stylesheets[page], defaultThemeStylesheets[page]]);
 
 export interface Defaults {
   checkout: string;

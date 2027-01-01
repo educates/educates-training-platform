@@ -7,12 +7,11 @@ import { declaredModes, modeOf, modes, type Mode } from "../lib/color-modes.ts";
 import { readColor } from "../lib/colors.ts";
 import type { Page } from "../lib/components.ts";
 import { readPageStyles } from "../lib/page-styles.ts";
-import type { Declaration } from "../lib/stylesheet.ts";
+import { whereOf, type Declaration } from "../lib/stylesheet.ts";
 import { pageDeclarations, readTheme, stylesheetOf, type Theme } from "../lib/theme.ts";
 import { readTokens, type Token, type Tokens } from "../lib/tokens.ts";
 import type { Mix } from "./mixes.ts";
 import type { Sources } from "./previews.ts";
-import { whereOf } from "./saving/notes.ts";
 
 export interface Catalogue {
   // What is edited: a Theme, or Educates' own defaults.

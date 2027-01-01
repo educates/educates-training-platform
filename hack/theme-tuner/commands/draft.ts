@@ -3,7 +3,7 @@
 import { access, mkdir, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { readBrandFile, readBrandValue, type BrandValues } from "../lib/brand-values.ts";
-import { defaultDashboardTheme, ownCheckout, requireCheckout } from "../lib/checkout.ts";
+import { defaultThemeStylesheets, ownCheckout, requireCheckout } from "../lib/checkout.ts";
 import { modes } from "../lib/color-modes.ts";
 import { exitCodes, parseCommandLine, UsageError } from "../lib/command.ts";
 import { draftTheme, type Draft } from "../lib/draft.ts";
@@ -73,7 +73,7 @@ export async function run(args: string[]): Promise<number> {
     throw new UsageError("give the colour of the brand, with --brand-color or as brandColor in the file --from names");
   }
   await refuseInUse(directory);
-  await requireCheckout(values.checkout, defaultDashboardTheme);
+  await requireCheckout(values.checkout, defaultThemeStylesheets.dashboard);
   const brand = { brandColor, ...others };
   const look = await readEducatesLook(values.checkout);
   const { tokens, files } = draftTheme(brand, look);

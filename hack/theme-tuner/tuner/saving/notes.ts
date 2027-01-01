@@ -3,7 +3,7 @@
 
 import { isRootRule, isUnsetting, rootDeclarations, unreadDeclarations } from "../../lib/cascade.ts";
 import { modeOf, type Mode } from "../../lib/color-modes.ts";
-import type { Declaration, Rule } from "../../lib/stylesheet.ts";
+import { whereOf, type Declaration, type Rule } from "../../lib/stylesheet.ts";
 import { pageDeclarations, type Theme } from "../../lib/theme.ts";
 import { asSaved } from "../values.ts";
 
@@ -66,11 +66,6 @@ function sharedNotes(name: string, file: string, before: Theme, after: Theme): s
       const names = new Intl.ListFormat("en-GB").format(others);
       return `${file}:${line} sets ${name} for ${names} too, so what is saved is for ${others.length > 1 ? "them" : "it"} as well.`;
     });
-}
-
-// What a rule is for, with the at-rules around it.
-export function whereOf({ atRules, selectors }: Rule): string {
-  return [...atRules, selectors.join(", ")].filter(Boolean).join(" ");
 }
 
 function isEdited(declaration: Declaration, file: string): boolean {

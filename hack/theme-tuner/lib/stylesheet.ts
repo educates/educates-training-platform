@@ -34,6 +34,11 @@ export interface Rule extends Location {
   bodyEnd: number;
 }
 
+// What a rule is for, with the at-rules around it.
+export function whereOf({ atRules, selectors }: Rule): string {
+  return [...atRules, selectors.join(", ")].filter(Boolean).join(" ");
+}
+
 export interface Declaration extends Location {
   // In lower case, except a custom property's name, which keeps its case. Its
   // `end` is after its semicolon, or where it has none, after its last word.

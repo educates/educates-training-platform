@@ -5,7 +5,7 @@ import { hexOf } from "../brand/color.ts";
 import type { Rgb } from "../brand/contrast.ts";
 import type { Educates, EducatesMode, TokenValues } from "../brand/derive.ts";
 import { rootProperties } from "./cascade.ts";
-import { defaultDashboardTheme } from "./checkout.ts";
+import { defaultThemeStylesheets } from "./checkout.ts";
 import { modes, type Mode } from "./color-modes.ts";
 import { backgroundOf, type Properties } from "./contrast.ts";
 import { readPageStyles } from "./page-styles.ts";
@@ -82,7 +82,8 @@ function propertiesIn(declarations: Declaration[], mode: Mode): Properties {
 }
 
 async function readTerminals(checkout: string): Promise<Record<Mode, TokenValues>> {
-  const { declarations } = await readStylesheet(join(checkout, defaultDashboardTheme), defaultDashboardTheme);
+  const { dashboard } = defaultThemeStylesheets;
+  const { declarations } = await readStylesheet(join(checkout, dashboard), dashboard);
   const valuesIn = (mode: Mode) =>
     Object.fromEntries(
       [...rootProperties(declarations, mode)]

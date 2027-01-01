@@ -68,7 +68,7 @@ export async function run(args: string[]): Promise<number> {
   if (unknown !== undefined) throw new UsageError(`there is no preview ${unknown}, only ${names}`);
   const open = previews.filter(({ name }) => values.preview?.includes(name) ?? true);
   if (!values.defaults) await requireThemeDirectory(directory);
-  await requireCheckout(values.checkout, ...(values.defaults ? defaultThemeStylesheets : []));
+  await requireCheckout(values.checkout, ...(values.defaults ? Object.values(defaultThemeStylesheets) : []));
   await requireTools(values.checkout, open);
 
   const interrupted = Promise.race([once(process, "SIGINT"), once(process, "SIGTERM"), makeGone()]);

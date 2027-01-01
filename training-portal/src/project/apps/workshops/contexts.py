@@ -2,7 +2,25 @@
 
 """
 
+import os
+
 from django.conf import settings
+
+
+def theme_head_html():
+    """Returns the HTML the Theme adds to the head of each page, or an empty
+    string when the Theme has none. It is read each time, since the file changes
+    when the secret of the Theme does.
+
+    """
+
+    try:
+        with open(
+            os.path.join(settings.THEME_DIR, "training-portal.html"), encoding="utf-8"
+        ) as fp:
+            return fp.read()
+    except (OSError, UnicodeError):
+        return ""
 
 
 def portal(request):
@@ -11,6 +29,7 @@ def portal(request):
     context = {}
     context["portal_title"] = settings.PORTAL_TITLE
     context["portal_logo"] = settings.PORTAL_LOGO
+    context["portal_head_html"] = theme_head_html()
     context["google_tracking_id"] = settings.GOOGLE_TRACKING_ID
     context["clarity_tracking_id"] = settings.CLARITY_TRACKING_ID
     context["amplitude_tracking_id"] = settings.AMPLITUDE_TRACKING_ID

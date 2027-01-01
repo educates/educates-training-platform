@@ -12,6 +12,8 @@ import * as amplitude from '@amplitude/analytics-browser'
 
 import { CountdownDisplay, SessionCountdown, format_countdown } from "./countdown"
 
+import { load_terminal_fonts } from "./terminal-fonts"
+
 import { TerminalAppearance, terminal_appearance } from "./terminal-theme"
 
 import { ColorMode } from "./color-mode"
@@ -699,10 +701,13 @@ class TerminalSession {
         // contrast is darkened or lightened until it has 4.5:1, so that
         // programs drawing one ANSI colour on another, as ls does for
         // directories others can write to, stay readable with any palette.
+        //
+        // The browser's own fixed width font stands in for a terminal font
+        // it can't load.
 
         this.terminal = new Terminal({
             cursorBlink: true,
-            fontFamily: "SourceCodePro",
+            fontFamily: "SourceCodePro, monospace",
             minimumContrastRatio: 4.5
         })
 
@@ -2758,29 +2763,15 @@ $(document).ready(async () => {
     // first detects the font is required, this usually results in fonts
     // being wrongly displayed if first time a user is using this. To avoid
     // that we use a font loader to explicitly load the fonts first before
-    // start initializing the terminals.
+    // start initializing the terminals. When a font can't be loaded, the
+    // dashboard starts without it.
 
-    let font_400 = new FontFaceObserver("SourceCodePro", { weight: 400 });
-    let font_700 = new FontFaceObserver("SourceCodePro", { weight: 700 });
+    let loaded = await load_terminal_fonts([
+        new FontFaceObserver("SourceCodePro", { weight: 400 }),
+        new FontFaceObserver("SourceCodePro", { weight: 700 })
+    ])
 
-    let font_400_loader = font_400.load()
-    let font_700_loader = font_700.load()
+    console.log(loaded ? "Loaded fonts okay" : "Failed to load fonts")
 
-    font_400_loader.then(() => {
-        font_700_loader.then(() => {
-            console.log("Loaded fonts okay")
-            initialize_dashboard()
-        }), () => {
-            console.log("Failed to load fonts")
-            initialize_dashboard()
-        }
-    }), () => {
-        font_700_loader.then(() => {
-            console.log("Failed to load fonts")
-            initialize_dashboard()
-        }), () => {
-            console.log("Failed to load fonts")
-            initialize_dashboard()
-        }
-    }
+    initialize_dashboard()
 })

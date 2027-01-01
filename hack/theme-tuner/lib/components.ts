@@ -202,8 +202,8 @@ export const componentGroups: ComponentGroup[] = [
         ],
         selectors: { instructions: [".toc-sheet"] },
         // The step numbers and the row under the pointer have the surface's
-        // colour, and the current page's number the accent's. Its title and its
-        // row are mixed from that.
+        // colour, and the current page's number the accent's. Its row is mixed
+        // from that.
         pairs: [
           inkOnPage,
           mutedOnPage,
@@ -211,7 +211,7 @@ export const componentGroups: ComponentGroup[] = [
           { text: "--educates-color-ink-muted", background: ["--educates-color-surface", page] },
           onAccent,
           {
-            text: { token: "--educates-color-accent", percent: 80, rest: "--bs-emphasis-color" },
+            text: "--educates-color-ink",
             background: [{ token: "--educates-color-accent", percent: 10, rest: "transparent" }, page],
           },
         ],
@@ -236,11 +236,7 @@ export const componentGroups: ComponentGroup[] = [
         label: "Titles in the instructions' bar",
         tokens: ["--educates-color-on-header", "--educates-color-header"],
         selectors: { instructions: [".header-titles"] },
-        // The page's title lets some of the header show through.
-        pairs: [
-          onHeader,
-          { ...onHeader, text: { token: "--educates-color-on-header", percent: 85, rest: "transparent" } },
-        ],
+        pairs: [onHeader],
       },
       {
         label: "Instructions' bar",

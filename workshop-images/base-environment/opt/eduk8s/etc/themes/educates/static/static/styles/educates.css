@@ -233,7 +233,7 @@ button#header-goto-home {
     align-items: center;
     justify-content: center;
     align-self: center;
-    color: color-mix(in srgb, var(--educates-color-on-header) 85%, transparent);
+    color: var(--educates-color-on-header);
     font-size: 0.7em;
     font-weight: 600;
     letter-spacing: 0.05em;
@@ -269,7 +269,9 @@ button#header-goto-home {
 
 /* The titles in the bar, right of the home button: the workshop's title, and
    the page's title, which fades in once the page's heading has scrolled out
-   of sight. They take the header's text colour. As the bar narrows, the
+   of sight. Both take the header's text colour at full strength, and the
+   page's title is the lighter in weight, so that each is as easy to read as
+   the theme makes the text on the header. As the bar narrows, the
    page's title is cut first, and the workshop's title only once the page's
    is gone. The page's title goes when the bar is narrower than 420 pixels. */
 
@@ -298,7 +300,6 @@ button#header-goto-home {
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
-    color: color-mix(in srgb, var(--educates-color-on-header) 85%, transparent);
     font-weight: 400;
     animation: header-page-title-in 0.2s ease-out;
 }
@@ -425,9 +426,12 @@ button#header-next-page {
     text-decoration: none;
 }
 
+/* The row and the number of the current page have the accent. Its title has the
+   colour of the text instead, since an accent can be too light to read there. */
+
 .menu .page.active a {
     font-weight: 500;
-    color: color-mix(in srgb, var(--bs-primary) 80%, var(--bs-emphasis-color));
+    color: var(--bs-body-color);
 }
 
 .main-content {

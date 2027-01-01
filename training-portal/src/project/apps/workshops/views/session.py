@@ -104,12 +104,6 @@ def session(request, name):
     )
     context["startup_timeout"] = instance.environment.overdue.total_seconds()
 
-    try:
-        with open("/opt/app-root/static/theme/training-portal.html") as fp:
-            context["portal_head_html"] = fp.read()
-    except Exception:
-        context["portal_head_html"] = ""
-
     response = render(request, "workshops/session.html", context)
 
     # This is abusing django-csp decorators in order to set a dynamic value

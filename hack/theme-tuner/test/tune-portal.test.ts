@@ -72,18 +72,14 @@ test("the portal's pages are served in each mode, from its own templates", needs
   assert.equal((await tuner.ask("/preview/light/portal/elsewhere/")).status, 404);
 });
 
-test("the Theme's HTML is rendered into the pages whose view gives it, as it is now", needsUv, async (t) => {
+test("the Theme's HTML is in the head of each page, as it is now", needsUv, async (t) => {
   const before = `<meta name="theme" content="before & {{ after }}">\n`;
   const directory = await temporaryDirectory(t, { "training-portal.html": before });
   const tuner = await openPortal(t, directory);
   for (const mode of modes) {
-    for (const path of ["catalogue/", "session/"]) {
+    for (const { path } of (await listed(tuner)).views) {
       const { text } = await tuner.ask(`/preview/${mode}/portal/${path}`);
-      assert.ok(text.slice(0, text.indexOf("</head>")).includes(before), text);
-    }
-    // The views of these pages leave it out.
-    for (const path of ["login/", "registration/", "finished/"]) {
-      assert.ok(!(await tuner.ask(`/preview/${mode}/portal/${path}`)).text.includes(`name="theme"`), path);
+      assert.ok(text.slice(0, text.indexOf("</head>")).includes(before), `${path}: ${text}`);
     }
   }
   await writeFile(join(directory, "training-portal.html"), `<meta name="theme" content="after">\n`);

@@ -158,7 +158,7 @@ function isMixOf(component: Component, { selector, reads }: MixedProperty): bool
 const pagesOf = ({ selectors }: Component) =>
   (Object.keys(selectors) as PageKind[]).map((page) => pageNames[page]).join(", ");
 
-// A colour of a pair in few words, such as "on-header at 85%".
+// A colour of a pair in few words, such as "accent at 10%".
 function shortName(color: PairColor): string {
   if (typeof color === "string") return shortened(color);
   const rest = color.rest === "transparent" ? "" : ` with ${color.rest}`;

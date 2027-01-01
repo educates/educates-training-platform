@@ -30,7 +30,7 @@ function pairs(warnings: Warning[]): string[] {
   );
 }
 
-test("Educates' own palette is below 4.5:1 in seven places", async () => {
+test("Educates' own palette is below 4.5:1 in six places", async () => {
   const run = await themeTuner("check", "--json", defaultTheme);
   assert.equal(run.stderr, "");
   assert.equal(run.code, 0);
@@ -43,10 +43,9 @@ test("Educates' own palette is below 4.5:1 in seven places", async () => {
     "color-accent-strong on admonition-note-background, light: 3.42",
     "color-accent-strong on admonition-warning-background, light: 4.3",
     "color-accent-strong on admonition-danger-background, light: 3.7",
-    "color-mix(in srgb, var(color-on-header) 85%, transparent) on color-header, light: 3.67",
     "color-ink-muted on action-body-background, dark: 4.15",
   ]);
-  const [black, links, inNote, inWarning, inDanger, title, labels] = warnings as Warning[];
+  const [black, links, inNote, inWarning, inDanger, labels] = warnings as Warning[];
   assert.equal(black.rule, "low-contrast");
   assert.equal(black.file, "workshop-dashboard.css");
   assert.equal(black.line, 41);
@@ -59,7 +58,6 @@ test("Educates' own palette is below 4.5:1 in seven places", async () => {
     [inNote, inWarning, inDanger].map(({ components }) => components),
     [["Note"], ["Warning"], ["Danger"]],
   );
-  assert.deepEqual(title.components, ["Titles in the instructions' bar"]);
   assert.deepEqual(labels.components, ["Action body and form"]);
 });
 
@@ -87,7 +85,7 @@ async function portalWarnings(t: TestContext, css: string, text: string, backgro
 test("the warnings print as text, a line each with its file and line, and their number", async () => {
   const run = await themeTuner("check", defaultTheme);
   assert.equal(run.code, 0);
-  const [black, links, inNote, inWarning, inDanger, title, labels, summary, ...rest] = run.stdout.trimEnd().split("\n");
+  const [black, links, inNote, inWarning, inDanger, labels, summary, ...rest] = run.stdout.trimEnd().split("\n");
   assert.ok(black.startsWith(`${join(defaultTheme, "workshop-dashboard.css")}:41: warning: `), black);
   assert.match(black, /--educates-terminal-black on --educates-terminal-background\b.* 3\.00:1 in dark mode\b/);
   assert.ok(links.startsWith(`${defaultTheme}: warning: `), links);
@@ -95,9 +93,8 @@ test("the warnings print as text, a line each with its file and line, and their 
   assert.match(inNote, /--educates-admonition-note-background\b.* 3\.42:1 in light mode\b.*\(Note\)$/);
   assert.match(inWarning, /--educates-admonition-warning-background\b.* 4\.30:1 in light mode\b.*\(Warning\)$/);
   assert.match(inDanger, /--educates-admonition-danger-background\b.* 3\.70:1 in light mode\b.*\(Danger\)$/);
-  assert.match(title, / 85%, transparent\) on --educates-color-header\b.* 3\.67:1 in light mode\b.*\(Titles in the instructions' bar\)$/);
   assert.ok(labels.startsWith(`${defaultTheme}: warning: `), labels);
-  assert.equal(summary, "No mistakes found, and 7 warnings.");
+  assert.equal(summary, "No mistakes found, and 6 warnings.");
   assert.deepEqual(rest, []);
 });
 
@@ -120,40 +117,55 @@ test("a Theme whose text is readable has no warnings", async (t) => {
   assert.equal(run.code, 0);
 });
 
+// The row of the current page in the table of contents, which has some of the
+// accent, over the page's background.
+const currentRow = "color-mix(in srgb, var(--educates-color-accent) 10%, transparent)";
+
 // Each ratio is worked out from the rule of the instructions' stylesheet for the
-// text, on the colours the Theme gives.
-test("text which a stylesheet mixes from a token is judged as it is shown", async (t) => {
-  const mixed = async (component: string, light: string, dark: string) => {
-    const warnings = await warningsIn(t, {
-      "workshop-instructions.css": `:root {\n  --educates-color-modes: light dark;\n  ${light};\n}
-[data-bs-theme="dark"] {\n  ${dark};\n}
+// row, on the colours the Theme gives.
+test("a background which a stylesheet mixes from a token is judged as it is shown", async (t) => {
+  const warnings = await warningsIn(t, {
+    "workshop-instructions.css": `:root {
+  --educates-color-modes: light dark;
+  --educates-color-accent: #ffd400;
+  --educates-color-ink: #808080;
+}
+[data-bs-theme="dark"] {
+  --educates-color-accent: #ffd400;
+  --educates-color-ink: #808080;
+}
 `,
-      "workshop-dashboard.css": ":root { --educates-color-modes: light dark; }",
-      "training-portal.css": ":root { --educates-color-modes: light dark; }",
-    });
-    return warnings.filter(({ text, components }) => text.startsWith("color-mix(") && components.join() === component);
-  };
-  // The current page in the table of contents, whose row has some of the accent
-  // too.
+    "workshop-dashboard.css": ":root { --educates-color-modes: light dark; }",
+    "training-portal.css": ":root { --educates-color-modes: light dark; }",
+  });
+  const current = warnings.filter(({ background }) => background === currentRow);
   const row = "color-mix(in srgb, var(color-accent) 10%, transparent)";
-  const current = `color-mix(in srgb, var(color-accent) 80%, var(--bs-emphasis-color)) on ${row}`;
-  const accent = (color: string) => `--educates-color-accent: ${color}`;
-  const pages = await mixed("Table of contents", accent("#ffd400"), accent("#505050"));
-  assert.deepEqual(pages.map(({ line }) => line), [3, 6]);
-  assert.deepEqual(pairs(pages), [`${current}, light: 2.17`, `${current}, dark: 3.78`]);
-  // The header passes with the text as it is, at 4.54:1.
-  const header = "--educates-color-header: #767676";
-  const title = "color-mix(in srgb, var(color-on-header) 85%, transparent) on color-header";
-  const titles = await mixed("Titles in the instructions' bar", header, header);
-  assert.deepEqual(pairs(titles), [`${title}, light: 3.79`, `${title}, dark: 3.79`]);
+  assert.deepEqual(pairs(current), [`color-ink on ${row}, light: 3.79`, `color-ink on ${row}, dark: 3.94`]);
+  assert.deepEqual(current.map(({ line }) => line), [4, 8]);
+  assert.deepEqual(current.map(({ components }) => components), [["Table of contents"], ["Table of contents"]]);
 });
 
-test("a text mixed from a colour which can't be read has the reason of that colour", async (t) => {
+test("a background mixed from a colour which can't be read has the reason of that colour", async (t) => {
   const css = ":root { --educates-color-accent: lch(50% 20 250); }";
   const warnings = await warningsIn(t, { "workshop-instructions.css": css });
-  const mixed = warnings.find(({ text }) => text.startsWith("color-mix("));
+  const mixed = warnings.find(({ background }) => background === currentRow);
   assert.equal(mixed?.rule, "unknown-contrast");
   assert.match(mixed.message, /, since --educates-color-accent is lch\(50% 20 250\), which isn't a colour the theme tuner can read \(/);
+});
+
+test("a light accent leaves the current page and the titles in the instructions' bar readable", async (t) => {
+  await Promise.all(
+    ["#ffd400", "#32a852"].map(async (accent) => {
+      const warnings = await warningsIn(t, {
+        "workshop-instructions.css": `:root { --educates-color-accent: ${accent}; --educates-color-on-header: #1c1c1c; }`,
+      });
+      const low = warnings.filter(
+        ({ background, components }) =>
+          background === currentRow || components.includes("Titles in the instructions' bar"),
+      );
+      assert.deepEqual(pairs(low), [], accent);
+    }),
+  );
 });
 
 // White text on #999999 has a contrast of 2.85:1.

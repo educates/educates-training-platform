@@ -43,7 +43,7 @@ Promise.allSettled([400, 700].map((weight) => document.fonts.load(`${weight} 15p
     // The options of the gateway's own terminals, apart from the cursor, which
     // stands still and looks as it does in a terminal being typed in.
     const terminal = new Terminal({
-      fontFamily: "SourceCodePro",
+      fontFamily: "SourceCodePro, monospace",
       minimumContrastRatio: 4.5,
       cursorInactiveStyle: "block",
     });

@@ -4,7 +4,7 @@
 import { isUnsetting } from "./cascade.ts";
 import { colorProblem } from "./color-syntax.ts";
 import { contrastRatio, over, readColor, splitAtCommas, type Color } from "./colors.ts";
-import type { Pair } from "./components.ts";
+import type { Pair, PairColor } from "./components.ts";
 import { isTerminalColor, terminalDefaults } from "./terminal-values.ts";
 
 // The least contrast at which text of any size is readable, as the Web Content
@@ -18,6 +18,17 @@ export type Properties = (name: string) => string | undefined;
 
 // The ratio, or why it can't be told, such as "--example isn't set".
 export type Contrast = { ratio: number } | { unknown: string };
+
+// The token which a colour of a pair is, or is mixed from.
+export const tokenOf = (color: PairColor): string => (typeof color === "string" ? color : color.token);
+
+// What a colour of a pair is called: its token, or the mix as it is written in a
+// stylesheet.
+export function nameOf(color: PairColor): string {
+  if (typeof color === "string") return color;
+  const rest = color.rest.startsWith("--") ? `var(${color.rest})` : color.rest;
+  return `color-mix(in srgb, var(${color.token}) ${color.percent}%, ${rest})`;
+}
 
 // Text and backgrounds which are transparent in part are laid over what is
 // under them.
@@ -69,25 +80,33 @@ class Circular extends UnknownColor {
 
 // The colour of the first of these backgrounds, laid over the next where it is
 // transparent, and so on. It throws when it can't be told.
-export function backgroundOf([token, ...under]: string[], properties: Properties): Color {
-  const color = colorOf(token, properties);
+export function backgroundOf([first, ...under]: PairColor[], properties: Properties): Color {
+  const color = colorOf(first, properties);
   if (color.alpha === 1) return color;
-  if (under.length === 0) throw new UnknownColor(`${token} is transparent, and what is under it isn't the page's`);
+  if (under.length === 0) throw new UnknownColor(`${nameOf(first)} is transparent, and what is under it isn't the page's`);
   return over(color, backgroundOf(under, properties));
 }
 
-function colorOf(token: string, properties: Properties): Color {
-  const terminalDefault = terminalDefaults.get(token);
-  const value = terminalDefault
-    ? terminalValue(token, terminalDefault, properties)
-    : withoutReferences(`var(${token})`, properties);
+function colorOf(color: PairColor, properties: Properties): Color {
+  if (typeof color === "string") return readable(color, tokenValue(color, properties));
+  // A token which can't be read is the reason that its mix can't.
+  colorOf(color.token, properties);
+  return readable(nameOf(color), withoutReferences(nameOf(color), properties));
+}
+
+// The colour a value gives, where `name` is what has it.
+function readable(name: string, value: string): Color {
   const color = readColor(value);
-  if (!color) {
-    if (value.trim() === "") throw new UnknownColor(`${token} is blank`);
-    const isWritten = colorProblem(value) === undefined;
-    throw new UnknownColor(`${token} is ${value}, which isn't a colour${isWritten ? " the theme tuner can read" : ""}`);
-  }
-  return color;
+  if (color) return color;
+  if (value.trim() === "") throw new UnknownColor(`${name} is blank`);
+  const isWritten = colorProblem(value) === undefined;
+  throw new UnknownColor(`${name} is ${value}, which isn't a colour${isWritten ? " the theme tuner can read" : ""}`);
+}
+
+function tokenValue(token: string, properties: Properties): string {
+  const terminalDefault = terminalDefaults.get(token);
+  if (terminalDefault) return terminalValue(token, terminalDefault, properties);
+  return withoutReferences(`var(${token})`, properties);
 }
 
 // The terminals take a colour as it is written, once its references are

@@ -21,13 +21,24 @@ export interface Component {
 }
 
 export interface Pair {
-  // The token of the text.
-  text: string;
-  // The token of the background, then that of what shows through it where it
-  // is transparent, and so on down to the page's own background.
-  background: string[];
+  // The colour of the text.
+  text: PairColor;
+  // That of the background, then that of what shows through it where it is
+  // transparent, and so on down to the page's own background.
+  background: PairColor[];
   // The page it is on, for a component whose colours differ between pages.
   page?: Page;
+}
+
+// A token, or a colour which the page's stylesheet mixes from one.
+export type PairColor = string | TokenMix;
+
+export interface TokenMix {
+  token: string;
+  // Its share of the mix, in percent.
+  percent: number;
+  // What the rest is: another custom property, or "transparent".
+  rest: string;
 }
 
 export interface ComponentGroup {
@@ -191,13 +202,18 @@ export const componentGroups: ComponentGroup[] = [
         ],
         selectors: { instructions: [".toc-sheet"] },
         // The step numbers and the row under the pointer have the surface's
-        // colour, and the current page's number the accent's.
+        // colour, and the current page's number the accent's. Its title and its
+        // row are mixed from that.
         pairs: [
           inkOnPage,
           mutedOnPage,
           inkOnSurface,
           { text: "--educates-color-ink-muted", background: ["--educates-color-surface", page] },
           onAccent,
+          {
+            text: { token: "--educates-color-accent", percent: 80, rest: "--bs-emphasis-color" },
+            background: [{ token: "--educates-color-accent", percent: 10, rest: "transparent" }, page],
+          },
         ],
       },
       {
@@ -220,7 +236,11 @@ export const componentGroups: ComponentGroup[] = [
         label: "Titles in the instructions' bar",
         tokens: ["--educates-color-on-header", "--educates-color-header"],
         selectors: { instructions: [".header-titles"] },
-        pairs: [onHeader],
+        // The page's title lets some of the header show through.
+        pairs: [
+          onHeader,
+          { ...onHeader, text: { token: "--educates-color-on-header", percent: 85, rest: "transparent" } },
+        ],
       },
       {
         label: "Instructions' bar",

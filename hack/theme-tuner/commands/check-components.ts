@@ -5,6 +5,7 @@
 import { ownCheckout, requireCheckout, terminalTokens } from "../lib/checkout.ts";
 import { exitCodes, parseCommandLine } from "../lib/command.ts";
 import { components } from "../lib/components.ts";
+import { tokenOf } from "../lib/contrast.ts";
 import { readTokens, type Tokens } from "../lib/tokens.ts";
 
 export const usage = `Usage: theme-tuner.ts check-components [options]
@@ -51,7 +52,7 @@ function* tokensWithoutComponent(tokens: Tokens): Generator<string> {
 
 function* componentsWithoutToken(tokens: Tokens): Generator<string> {
   for (const { label, tokens: own, pairs } of components) {
-    const named = new Set([...own, ...pairs.flatMap(({ text, background }) => [text, ...background])]);
+    const named = new Set([...own, ...pairs.flatMap(({ text, background }) => [text, ...background].map(tokenOf))]);
     for (const name of named) {
       if (tokens.has(name)) continue;
       yield `hack/theme-tuner/lib/components.ts: ${label} has ${name}, which isn't a theme token`;

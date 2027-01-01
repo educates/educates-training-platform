@@ -4,7 +4,7 @@
 import { rootProperties, unreadDeclarations } from "./cascade.ts";
 import { declaredModes, type Mode } from "./color-modes.ts";
 import { components, type Page, type Pair } from "./components.ts";
-import { contrastOf, readableContrast } from "./contrast.ts";
+import { contrastOf, nameOf, readableContrast, tokenOf } from "./contrast.ts";
 import type { Declaration } from "./stylesheet.ts";
 import { pageDeclarations, stylesheetOf, type Theme } from "./theme.ts";
 
@@ -18,8 +18,8 @@ export interface ContrastWarning {
   file: string | null;
   line: number | null;
   message: string;
-  // The pair's tokens, the mode, and the ratio, or null when it couldn't be
-  // told.
+  // The pair's tokens, or the mixes of them, the mode, and the ratio, or null
+  // when it couldn't be told.
   text: string;
   background: string;
   mode: Mode;
@@ -61,7 +61,7 @@ export function warningsIn(theme: Theme, styles: Record<Page, Declaration[]>): W
       const properties = rootProperties([...styles[page], ...own], mode);
       for (const { label, pairs } of components.filter(({ selectors }) => page in selectors)) {
         for (const pair of pairs.filter((pair) => (pair.page ?? page) === page)) {
-          const used = new Set([pair.text, pair.background[0]]);
+          const used = new Set([pair.text, pair.background[0]].map(tokenOf));
           const warning = warningFor(pair, mode, fromTheme, (name) => {
             used.add(name);
             return properties.get(name);
@@ -98,9 +98,9 @@ function warningFor(
   });
   if ("ratio" in contrast && contrast.ratio >= readableContrast) return undefined;
   const place = used.find((declaration) => fromTheme.has(declaration));
-  const [background] = pair.background;
-  const names = `${pair.text} on ${background}`;
-  const found = { file: place?.file ?? null, line: place?.line ?? null, text: pair.text, background, mode };
+  const [text, background] = [pair.text, pair.background[0]].map(nameOf);
+  const names = `${text} on ${background}`;
+  const found = { file: place?.file ?? null, line: place?.line ?? null, text, background, mode };
   if ("unknown" in contrast) {
     const message = `the contrast of ${names} in ${mode} mode can't be told, since ${contrast.unknown}`;
     return { rule: "unknown-contrast", ...found, ratio: null, message, components: [] };

@@ -2,7 +2,7 @@
 // contrast of its text, and its tokens. With none selected, it has every token.
 
 import type { Mode } from "../../lib/color-modes.ts";
-import { componentGroups, components, type Component, type Page, type Pair } from "../../lib/components.ts";
+import { componentGroups, components, type Component, type Page, type Pair, type PairColor } from "../../lib/components.ts";
 import { contrastOf, readableContrast, type Contrast } from "../../lib/contrast.ts";
 import type { CatalogueToken } from "../catalogue.ts";
 import type { Mix } from "../mixes.ts";
@@ -120,7 +120,7 @@ export function showComponents(state: State, colors: Colors, openPages: Page[]):
       ({ cells }, index) =>
         onPages.findIndex((other) => other.cells.every((cell, at) => cell.isEqualNode(cells[at]))) === index,
     );
-    const names = `${shortened(pair.text)} on ${shortened(pair.background[0])}`;
+    const names = `${shortName(pair.text)} on ${shortName(pair.background[0])}`;
     return distinct.map(({ page, cells }) => {
       const name = distinct.length > 1 ? `${names}, ${page}` : names;
       return element("tr", {}, element("td", { textContent: name }), ...cells);
@@ -150,5 +150,12 @@ function isMixOf(component: Component, { selector, reads }: Mix): boolean {
 }
 
 const pagesOf = ({ selectors }: Component) => (Object.keys(selectors) as Page[]).map((page) => pageNames[page]).join(", ");
+
+// A colour of a pair in few words, such as "on-header at 85%".
+function shortName(color: PairColor): string {
+  if (typeof color === "string") return shortened(color);
+  const rest = color.rest === "transparent" ? "" : ` with ${color.rest}`;
+  return `${shortened(color.token)} at ${color.percent}%${rest}`;
+}
 
 const shortened = (token: string) => token.replace(/^--educates-(?:color-|terminal-)?/, "");

@@ -1,0 +1,7 @@
+{% load static %}
+{# The icon of the browser tab, the Theme's own in place of Educates'. A page never links both, since browsers differ in which of two icons they show. #}
+{% for icon in theme_icons %}
+    <link rel="icon" href="{% static "workshops/theme/" %}{{ icon.name }}"{% if icon.type %} type="{{ icon.type }}"{% endif %}{% if icon.sizes %} sizes="{{ icon.sizes }}"{% endif %}/>
+{% empty %}
+    <link rel="shortcut icon" href="{% static "images/favicon.ico" %}"/>
+{% endfor %}

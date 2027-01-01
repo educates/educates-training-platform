@@ -6,6 +6,8 @@ import os
 
 from django.conf import settings
 
+from project.theme_icons import theme_icons
+
 
 def theme_head_html():
     """Returns the HTML the Theme adds to the head of each page, or an empty
@@ -30,6 +32,7 @@ def portal(request):
     context["portal_title"] = settings.PORTAL_TITLE
     context["portal_logo"] = settings.PORTAL_LOGO
     context["portal_head_html"] = theme_head_html()
+    context["theme_icons"] = theme_icons(settings.THEME_DIR)
     context["google_tracking_id"] = settings.GOOGLE_TRACKING_ID
     context["clarity_tracking_id"] = settings.CLARITY_TRACKING_ID
     context["amplitude_tracking_id"] = settings.AMPLITUDE_TRACKING_ID

@@ -21,7 +21,7 @@
 <script src="/static/scripts/educates-color-mode.min.js"></script>
 {{ end }}
 
-<link rel="shortcut icon" href='{{ $assets_path }}/images/favicon.ico'>
+{{ partial "page-icons.html" (dict "assets_path" $assets_path) }}
 
 {{ if .Param "google_tracking_id" }}
 <script async="" src='https://www.googletagmanager.com/gtag/js?id={{ .Param "google_tracking_id" }}'></script>

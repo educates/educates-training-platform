@@ -1,0 +1,7 @@
+//- The icon of the browser tab, the Theme's own in place of Educates'. A page
+//- never links both, since browsers differ in which of two icons they show.
+if theme_icons && theme_icons.length
+    each icon in theme_icons
+        link(rel="icon", href="/static/theme/" + icon.name, type=icon.type, sizes=icon.sizes)
+else
+    link(rel="shortcut icon", href="/static/images/favicon.ico")

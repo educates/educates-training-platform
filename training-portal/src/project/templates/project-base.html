@@ -9,7 +9,7 @@
     {% endblock %}
     <link rel="stylesheet" href="{% static "styles/bootstrap.min.css" %}" crossorigin="anonymous">
     <link rel="stylesheet" href="{% static "styles/project.css" %}" crossorigin="anonymous">
-    <link rel="shortcut icon" href="{% static "images/favicon.ico" %}"/>
+    {% include "page-icons.html" %}
     <title>{{ portal_title | escape }}</title>
     {% block head_styles %}
     {% endblock %}

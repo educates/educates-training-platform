@@ -1,0 +1,22 @@
+{{/* The icon of the browser tab, the Theme's own in place of Educates'. A page
+     never links both, since browsers differ in which of two icons they show.
+     An empty file counts as none, since a Theme can leave any of its files
+     empty. The size keeps browsers which would otherwise take an ICO file over
+     an SVG one from doing so. */}}
+{{ $assets_path := .assets_path }}
+{{ $theme_icons := slice }}
+{{ range slice
+  (dict "name" "favicon.ico" "sizes" "32x32")
+  (dict "name" "favicon.png" "type" "image/png")
+  (dict "name" "favicon.svg" "type" "image/svg+xml")
+}}
+  {{ $icon := . }}
+  {{ with resources.Get (printf "/theme/%s" .name) }}
+    {{ if .Content }}{{ $theme_icons = $theme_icons | append $icon }}{{ end }}
+  {{ end }}
+{{ end }}
+{{ range $theme_icons }}
+<link rel="icon" href='{{ $assets_path }}/theme/{{ .name }}'{{ with .type }} type="{{ . }}"{{ end }}{{ with .sizes }} sizes="{{ . }}"{{ end }}>
+{{ else }}
+<link rel="shortcut icon" href='{{ $assets_path }}/images/favicon.ico'>
+{{ end }}

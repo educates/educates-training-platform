@@ -22,6 +22,9 @@ export const themeDashboard = `${defaultTheme}/workshop-dashboard.css`;
 export const themeInstructions = `${defaultTheme}/workshop-instructions.css`;
 export const themePortal = `${defaultTheme}/training-portal.css`;
 
+// Bootstrap's stylesheet, which every page loads first.
+export const bootstrap = `${instructionsStatic}/libraries/bootstrap/css/bootstrap.min.css`;
+
 export const themesPage = "project-docs/installation-guides/workshop-themes.md";
 export const operatorTest = "installer/operator/internal/controller/platform/website_theme_test.go";
 
@@ -35,7 +38,7 @@ const copied = [
   `${gateway}/src`,
   `${gateway}/webfonts`,
   `${gateway}/package.json`,
-  `${instructionsStatic}/libraries/bootstrap/css/bootstrap.min.css`,
+  bootstrap,
   ...stylesheets,
   themesPage,
 ];

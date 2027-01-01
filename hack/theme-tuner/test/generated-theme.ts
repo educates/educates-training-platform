@@ -52,8 +52,8 @@ export const tokens: Record<string, GeneratedToken> = {
 
 export const isColor = (name: string) => tokens[name].holds.endsWith("color");
 
-// Colours, with their channels where the tool can work them out by itself.
-export const channelsOf: Record<string, string> = {
+// Colours, with the triplet of each.
+const channelsOf: Record<string, string> = {
   "#a0522d": "160, 82, 45",
   "#FFF": "255, 255, 255",
   teal: "0, 128, 128",
@@ -62,12 +62,18 @@ export const channelsOf: Record<string, string> = {
   "var(--loop, teal)": "0, 128, 128",
 };
 
-// A colour which isn't the same in both modes, that of a token which no Theme
-// here sets.
-export const reference = "var(--educates-color-ink)";
+// Colours which follow another token or a triplet, the first one a token which no
+// Theme here sets and which isn't the same in both modes.
+const following = [
+  "var(--educates-color-ink)",
+  "color-mix(in srgb, var(--educates-color-ink) 20%, black)",
+  "var(--educates-color-header)",
+  "color-mix(in srgb, var(--educates-color-accent) 80%, black)",
+  "rgb(var(--bs-primary-rgb))",
+];
 
 const values: Record<GeneratedToken["holds"], string[]> = {
-  color: [...Object.keys(channelsOf), reference, "lab(40% 56.6 39)", "color-mix(in srgb, var(--educates-color-ink) 20%, black)"],
+  color: [...Object.keys(channelsOf), ...following, "lab(40% 56.6 39)"],
   "terminal color": ["#dc322f", "#FDF6E3", "rgba(9, 105, 218, 0.2)", "rgb(1, 2, 3)", "var(--loop, teal)", "var(--loop-too, var(--loop, teal))"],
   font: ["system-ui", '"Open Sans", sans-serif', "'A } b; {', serif", '"x /* y */ z"', '"it\\"s", serif', "Ünica"],
   radius: ["0", "4px", "calc(1px + (2px * 3))"],
@@ -140,6 +146,25 @@ function generatedChanges(random: Random, first?: string): Changes {
       ...(isDark && { dark: value() }),
     };
   }
+  return changes;
+}
+
+// Changes to the accents of Educates' own defaults, and to the tokens which they
+// can follow.
+export function generatedDefaultsChanges(random: Random): Changes {
+  const plain = ["#a0522d", "#FFF", "teal", "rgb(1 2 3)"];
+  const ink = ["var(--educates-color-ink)", "color-mix(in srgb, var(--educates-color-ink) 20%, black)"];
+  const accent = [...plain, ...ink, "var(--educates-color-header)"];
+  const strong = [...accent, "color-mix(in srgb, var(--educates-color-accent) 80%, black)", "rgb(var(--bs-primary-rgb))"];
+  const changes: Changes = { tokens: {} };
+  const change = (name: string, share: number, values: string[]) => {
+    const modes = random.of([["light"], ["dark"], ["light", "dark"]]);
+    if (random.chance(share)) changes.tokens![name] = Object.fromEntries(modes.map((mode) => [mode, random.of(values)]));
+  };
+  change("--educates-color-accent", 0.7, accent);
+  change("--educates-color-accent-strong", 0.7, strong);
+  change("--educates-color-header", 0.4, [...plain, ...ink]);
+  change("--educates-color-ink", 0.3, plain);
   return changes;
 }
 

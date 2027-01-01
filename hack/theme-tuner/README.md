@@ -505,11 +505,17 @@ semicolon in it, isn't taken, and the tuner says why beside the field. The same
 goes for text that can't be a colour, such as `#4985ff#9dbcff`. Every colour a
 web browser reads is taken, even when the tuner can't work it out itself.
 
-Editing the accent or the strong accent moves Bootstrap's `--bs-primary-rgb` or
-`--bs-link-color-rgb` with it. The tuner can't work these out for a colour
-written with `lab()` or `color()`, or for a `color-mix()` in another colour
-space than `srgb`. It then leaves them as they are and says so, with a way to
-write the colour that moves both.
+When a change gives the accent or the strong accent another colour, Bootstrap's
+`--bs-primary-rgb` or `--bs-link-color-rgb` moves with it. This is so too where
+the accent refers to the token you changed. The triplet then has the colour of
+the accent in every mode the theme offers, also in one you didn't edit. When a
+theme gives a triplet another colour than its accent, it stays as it is until
+the accent changes.
+
+The tuner can't work out the triplet of a colour written with `lab()` or
+`color()`, or of a `color-mix()` in another colour space than `srgb`. It then
+leaves the triplet as it is and says so, with a way to write the colour that
+moves both.
 
 When you change the light value of a colour in a theme with both modes, and a
 stylesheet has no dark value for it, dark mode is given one there too. This is

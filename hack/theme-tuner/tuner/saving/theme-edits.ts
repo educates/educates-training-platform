@@ -1,8 +1,9 @@
 // What saves the changes to a Theme: which of its three stylesheets have to say
 // what for its pages to get what the previews show.
 
-import { modeOf, type Mode } from "../../lib/color-modes.ts";
+import { inEachMode, modeOf, modes, type Mode } from "../../lib/color-modes.ts";
 import type { Page } from "../../lib/components.ts";
+import { resolvedValue } from "../../lib/contrast.ts";
 import { mistakesIn, type Mistake } from "../../lib/mistakes.ts";
 import { readPageStyles } from "../../lib/page-styles.ts";
 import type { Declaration } from "../../lib/stylesheet.ts";
@@ -11,13 +12,19 @@ import { readTokens, type Tokens } from "../../lib/tokens.ts";
 import { catalogueOf, type Catalogue } from "../catalogue.ts";
 import type { Sources } from "../previews.ts";
 import { Refused } from "../refused.ts";
-import { changedProperties, changeFor, darkFollowsLight, leavesTriplet, offeredModes, type Changes } from "../values.ts";
+import {
+  changedProperties,
+  changeFor,
+  darkFollowsLight,
+  leavesTriplet,
+  offeredModes,
+  propertiesOf,
+  type Changes,
+} from "../values.ts";
 import { notesOn } from "./notes.ts";
 import { requireColors } from "./request.ts";
 import type { Edits } from "./saves.ts";
 import { ThemePage } from "./theme-page.ts";
-
-const modes = ["light", "dark"] as const;
 
 // What is read to work the edits out: the Theme's files, and what Educates
 // gives each page.
@@ -111,6 +118,9 @@ interface Goal {
   darkFollows: boolean;
   // The token, where the property is its triplet.
   after?: string;
+  // Whether the value is only written where the page doesn't have it already, as
+  // for the triplet of an accent which is another colour through another token.
+  ifMissing?: boolean;
 }
 
 function goalsFor(catalogue: Catalogue, changes: Changes, page: Page, themePage: ThemePage): Goal[] {
@@ -123,18 +133,30 @@ function goalsFor(catalogue: Catalogue, changes: Changes, page: Page, themePage:
     return { ...goal, darkFollows: goal.darkFollows && (light === dark || !offersDark) };
   };
   return catalogue.tokens.flatMap((token): Goal[] => {
-    const to = inEachMode((mode) => changeFor(catalogue, changes, token, page, mode));
-    if (to.light === undefined && to.dark === undefined) return [];
     const { name, triplet } = token;
+    const to = inEachMode((mode) => changeFor(catalogue, changes, token, page, mode));
+    const toTriplet = inEachMode((mode) => (triplet && to[mode] !== null ? changed[mode][triplet] : to[mode]));
+    const isChanged = isGiven(to);
+    if (!isChanged && !isGiven(toTriplet)) return [];
     const darkFollows =
       changes.tokens[name]?.dark === undefined && to.dark !== undefined && darkFollowsLight(catalogue, changes, token, page);
     const nowOf = (name: string) => inEachMode((mode) => themePage.value(name, mode));
     const goal = { name, to, now: nowOf(name), darkFollows };
     if (!triplet) return [goalFor(goal)];
-    const toTriplet = inEachMode((mode) => (typeof to[mode] === "string" ? changed[mode][triplet] : to[mode]));
-    return [goalFor(goal), goalFor({ name: triplet, to: toTriplet, now: nowOf(triplet), darkFollows, after: name })];
+    const hasDark = themePage.given(triplet).some(({ rule }) => modeOf(rule) === "dark");
+    const ofTriplet = goalFor({
+      name: triplet,
+      to: toTriplet,
+      now: nowOf(triplet),
+      darkFollows: offersDark ? darkFollows && !hasDark : darkFollows || to.dark === undefined,
+      after: name,
+      ifMissing: !isChanged,
+    });
+    return isChanged ? [goalFor(goal), ofTriplet] : [ofTriplet];
   });
 }
+
+const isGiven = (to: Goal["to"]) => modes.some((mode) => to[mode] !== undefined);
 
 // The value a page is to have for a property in a mode, or undefined for none.
 function wantedBy({ name, to, now }: Goal, catalogue: Catalogue, page: Page, mode: Mode): string | undefined {
@@ -152,7 +174,7 @@ function writtenFor(goal: Goal, catalogue: Catalogue, page: Page, mode: Mode): s
 // Gives a page what it is to have for a property. It returns the modes in which
 // it had to write Educates' own value.
 function reach(goal: Goal, catalogue: Catalogue, page: Page, themePage: ThemePage): Mode[] {
-  const { name, to, darkFollows, after } = goal;
+  const { name, to, darkFollows, after, ifMissing } = goal;
   const writtenOut: Mode[] = [];
   for (const mode of modes) {
     if (mode === "dark" && darkFollows) continue;
@@ -160,22 +182,23 @@ function reach(goal: Goal, catalogue: Catalogue, page: Page, themePage: ThemePag
     // The Theme's light value, or a stylesheet it imports, can give a property
     // which isn't to be changed, or is to be Educates' own, another value than
     // that. It is then written out.
-    if (typeof to[mode] !== "string" && themePage.value(name, mode) === wanted) continue;
+    if ((typeof to[mode] !== "string" || ifMissing) && themePage.value(name, mode) === wanted) continue;
     themePage.set(name, mode, writtenFor(goal, catalogue, page, mode) ?? "initial", after);
     if (to[mode] === null) writtenOut.push(mode);
   }
   return writtenOut;
 }
 
-// The notes on the triplets which can't follow the tokens that are saved.
+// The notes on the triplets which can't follow their accents.
 function leftTriplets(catalogue: Catalogue, changes: Changes, page: Page, offered: Mode[]): string[] {
   return catalogue.tokens.flatMap((token) =>
     offered
       .filter((mode) => leavesTriplet(catalogue, changes, token, page, mode))
       .map((mode) => {
-        const value = changeFor(catalogue, changes, token, page, mode);
+        const resolved = resolvedValue(token.name, propertiesOf(catalogue, changes, page, mode));
+        const problem = "unset" in resolved ? resolved.unset : `${resolved.value} is written in a way the tuner can't read`;
         const kept = catalogue.pages[page].values[mode][token.triplet!]?.value;
-        const reason = `since ${value} is written in a way the tuner can't read, and stays at ${kept}`;
+        const reason = `since ${problem}, and stays at ${kept}`;
         return `Bootstrap's ${token.triplet} can't follow ${token.name} in ${mode} mode, ${reason}.`;
       }),
   );
@@ -241,8 +264,4 @@ function addedMistakes(theme: Theme, edited: Theme, tokens: Tokens): string[] {
     throw new Refused(`With these changes the Theme would no longer pass the check:\n${added.join("\n")}`);
   }
   return added;
-}
-
-function inEachMode<T>(of: (mode: Mode) => T): Record<Mode, T> {
-  return { light: of("light"), dark: of("dark") };
 }

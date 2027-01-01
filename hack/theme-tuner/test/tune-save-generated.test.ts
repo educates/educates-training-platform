@@ -6,16 +6,31 @@
 //   CASES=5000 SEED=1 node --test hack/theme-tuner/test/tune-save-generated.test.ts
 
 import assert from "node:assert/strict";
-import { readdir, rm, writeFile } from "node:fs/promises";
+import { readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 import { inspect } from "node:util";
 import { temporaryDirectory } from "./command-line.ts";
 import { partsOf, plain, selectorsOf, type Part } from "./css.ts";
 import {
-  channelsOf, dashboard, generatedTheme, isColor, randomFrom, reference, rootSelectors, stylesheets, tokens,
+  bootstrap as bootstrapStylesheet,
+  copiedCheckout,
+  openDefaults,
+  roleStylesheets,
+  stylesheetsIn,
+  withLineAfter,
+} from "./defaults.ts";
+import {
+  generatedDefaultsChanges,
+  generatedTheme,
+  isColor,
+  randomFrom,
+  rootSelectors,
+  stylesheets,
+  tokens,
   type GeneratedTheme,
 } from "./generated-theme.ts";
+import { leadsTo, tripletOf } from "./page-colors.ts";
 import { applied, askForDiff, confirm, diffOf, filesIn, type Changes, type Files } from "./saving.ts";
 import { openTuner, type Tuner } from "./tuner.ts";
 
@@ -25,6 +40,8 @@ const cases = Number(process.env.CASES ?? 80);
 type Mode = "light" | "dark";
 const modes = ["light", "dark"] as const;
 const modesProperty = "--educates-color-modes";
+const accent = "--educates-color-accent";
+const strongAccent = "--educates-color-accent-strong";
 
 test(`${cases} saves to generated Themes leave all else as it was, from seed ${firstSeed}`, async (t) => {
   const directory = await temporaryDirectory(t, {});
@@ -45,6 +62,58 @@ test(`${cases} saves to generated Themes leave all else as it was, from seed ${f
   assert.equal(failures.length, 0, `these saves went wrong:\n\n${failures.join("\n\n")}`);
   // Else the Themes would hardly test anything.
   assert.ok(saves > cases * 0.8, `only ${saves} of ${cases} were saved`);
+});
+
+test(`saves to Educates' own defaults give each triplet the colour of its accent, from seed ${firstSeed}`, async (t) => {
+  const copy = await copiedCheckout(t);
+  const tuner = await openDefaults(t, copy);
+  const css = await stylesheetsIn(copy);
+  const triplets = [accent, strongAccent].map((name) => tokens[name].triplet);
+  const bootstrap = declarationsOf({ css: await readFile(join(copy, bootstrapStylesheet), "utf8") }, "css").filter(
+    ({ name }) => triplets.includes(name),
+  );
+  const refused: number[] = [];
+  const count = Math.ceil(cases / 4);
+  for (let seed = firstSeed; seed < firstSeed + count; seed += 1) {
+    const random = randomFrom(seed);
+    // The stylesheets can give the triplets a value already.
+    const before = { ...css };
+    for (const [name, mode] of [[accent, "light"], [accent, "dark"], [strongAccent, "light"], [strongAccent, "dark"]] as const) {
+      if (random.chance(0.6)) continue;
+      const line = `${tokens[name].triplet}: ${random.of(["160, 82, 45", "1,2,3"])};`;
+      for (const file of roleStylesheets) before[file] = withLineAfter(before[file], name, mode, line);
+    }
+    for (const [file, content] of Object.entries(before)) await writeFile(join(copy, file), content);
+    const { tokens: changed = {} } = generatedDefaultsChanges(random);
+
+    const answer = await askForDiff(tuner, { tokens: changed });
+    const where = `SEED=${seed}: ${inspect(changed)}`;
+    const isSaved = answer.status === 200;
+    if (isSaved) assert.equal((await confirm(tuner, JSON.parse(answer.text))).status, 200);
+    else refused.push(seed);
+    const after = await stylesheetsIn(copy);
+    for (const file of roleStylesheets) {
+      const shown = (files: Files, mode: Mode) => (name: string) =>
+        shownIn([...bootstrap, ...declarationsOf(files, file)], name, { light: {}, dark: {} }, mode).value;
+      const unread: string[] = [];
+      for (const mode of modes) {
+        // What the page is to have for a property. An accent which changes takes
+        // its triplet with it.
+        const wanted = (name: string): string | undefined => {
+          const follows = [accent, strongAccent].find((token) => tokens[token].triplet === name && changed[token]?.[mode]);
+          return follows ? tripletOf(follows, wanted) : (changed[name]?.[mode] ?? shown(before, mode)(name));
+        };
+        for (const name of [accent, strongAccent]) {
+          const color = tripletOf(name, wanted);
+          if (color === undefined) unread.push(`${name} in ${mode} mode`);
+          else if (isSaved) assert.equal(tripletOf(name, shown(after, mode)), color, `${name} in ${mode} mode in ${file}, ${where}`);
+        }
+      }
+      // An accent which follows a header that follows it has no colour.
+      assert.equal(unread.length === 0, isSaved, `${unread}: ${answer.text} ${where}`);
+    }
+  }
+  assert.ok(refused.length < count * 0.5, `${refused.length} of ${count} were refused`);
 });
 
 // What the tuner says each page has without the Theme.
@@ -76,20 +145,71 @@ async function saveOne(tuner: Tuner, directory: string, theme: GeneratedTheme, p
   const isHidden = diff.notes.some((note) => note.includes("won't show in"));
   if (!isHidden) assert.deepEqual((await diffOf(tuner, changes)).files, [], "the same changes write something again");
 
+  const followed = requireTriplets(files, after, changes, diff.notes, pages);
   for (const name of Object.keys(after)) {
-    if (stylesheets.includes(name)) requireRestKept(files[name] ?? "", after[name], name, changes);
+    if (stylesheets.includes(name)) requireRestKept(files[name] ?? "", after[name], name, changes, followed[name]);
     else assert.equal(after[name], files[name], `${name} changed`);
   }
-  requireShown(files, after, changes, diff.notes, pages);
+  requireShown(files, after, changes, diff.notes, pages, Object.values(followed).flat());
   const unread = diff.notes.filter((note) => /--educates-terminal-\S+ is var\(--loop(?:-too)?, .*teal\)+, which/.test(note));
   assert.deepEqual(unread, [], "a terminal colour which a browser reads is said to be none");
   return true;
 }
 
+// Requires that the triplet of an accent is the accent's colour in every mode the
+// page offers, or that a note says it can't be, once the save gives one of the two
+// another value in any of them, and that it stays as it was otherwise. It returns
+// the triplets which have to follow, by the stylesheet.
+function requireTriplets(
+  before: Files,
+  after: Files,
+  { modes, tokens: changed = {} }: Changes,
+  notes: string[],
+  pages: Pages,
+): Record<string, string[]> {
+  const hidden = notes.flatMap((note) => /^The value saved for (\S+ won't show in \w+) mode/.exec(note)?.[1] ?? []);
+  return Object.fromEntries(Object.values(pages).map(({ stylesheet: file, own }) => {
+    const [old, made] = [declarationsOf(before, file), declarationsOf(after, file)];
+    const offered = modesOf(made);
+    const followed = Object.entries(tokens).flatMap(([name, { triplet }]) => {
+      if (!triplet) return [];
+      const inMode = (declarations: Part[], mode: Mode) => {
+        const values = (name: string) => shownIn(declarations, name, own, mode).value;
+        // A value which doesn't show, as a note says, can be the one it refers to.
+        const isHidden = hidden.some((what) => {
+          const [other, , , , shownIn] = what.split(" ");
+          return shownIn === mode && (other === name || leadsTo(name, other, values));
+        });
+        const channels = values(triplet)?.split(/ ?, ?/).join(", ");
+        return { value: values(name), color: tripletOf(name, values), triplet: channels, isHidden };
+      };
+      const shown = offered.map((mode) => ({ mode, was: inMode(old, mode), is: inMode(made, mode) }));
+      const isGiven = Object.values(changed[name] ?? {}).some((value) => value !== null);
+      const isMoved = shown.some(({ was, is }) => was.color !== is.color || (!is.color && was.value !== is.value));
+      const isWritten = (name in changed || modes !== undefined) && shown.some(({ was, is }) => was.triplet !== is.triplet);
+      const follows = isGiven || isMoved || isWritten;
+      // A value which doesn't show in one mode can have moved the accent there.
+      const isUnclear = shown.some(({ is }) => is.isHidden);
+      for (const { mode, was, is } of shown) {
+        const where = `${triplet} in ${mode} mode in ${file}`;
+        if (is.isHidden) continue;
+        if (!follows) assert.ok(isUnclear || is.triplet === was.triplet, `${where} changed`);
+        else if (is.color === undefined) assert.equal(is.triplet, was.triplet, `${where} changed for ${is.value}`);
+        else if (!hidden.includes(`${triplet} won't show in ${mode}`)) {
+          assert.equal(is.triplet, is.color, `${where} is ${is.triplet}, and ${name} is ${is.color}`);
+        }
+      }
+      return follows || isUnclear ? [triplet] : [];
+    });
+    return [file, followed];
+  }));
+}
+
 // Requires that a stylesheet has all it had, in the same order, but for the
-// tokens which were changed. A rule for a mode's values can be new.
-function requireRestKept(before: string, after: string, file: string, changes: Changes): void {
-  const asked = new Set(namesOf(changes));
+// tokens which were changed and the triplets which have to follow one. A rule for
+// a mode's values can be new.
+function requireRestKept(before: string, after: string, file: string, changes: Changes, followed: string[]): void {
+  const asked = new Set([...namesOf(changes), ...followed]);
   // Other modes ask for the dark value of other colours too.
   const colors = changes.modes ? Object.keys(tokens).filter((name) => isColor(name) && !(name in changes.tokens!)) : [];
   const added = new Set(colors.flatMap((name) => [name, tokens[name].triplet ?? name]));
@@ -144,7 +264,14 @@ const isForPage = (within: string[]) => selectorsOf(within[0]).every((selector) 
 
 // Requires that the pages show the values which were saved, or that a note says
 // they don't, and that they keep every other value.
-function requireShown(before: Files, after: Files, changes: Changes, notes: string[], pages: Pages): void {
+function requireShown(
+  before: Files,
+  after: Files,
+  changes: Changes,
+  notes: string[],
+  pages: Pages,
+  followed: string[],
+): void {
   const changed = changes.tokens!;
   const hidden = new Set<string>();
   for (const file of stylesheets) {
@@ -179,16 +306,13 @@ function requireShown(before: Files, after: Files, changes: Changes, notes: stri
         }
         const wanted = value ?? [own, ...Object.values(pages).map(({ own }) => own)].find((own) => own[mode][name])?.[mode][name].value;
         if (has !== wanted && !(value === null && has === undefined)) hidden.add(`${name} ${mode} ${file}: ${has}`);
-        const channels = value === reference ? channelsIn(own[mode]["--educates-color-ink"].value) : channelsOf[value ?? ""];
-        const hasTriplet = triplet && shownIn(made, triplet, own, mode).value;
-        if (triplet && channels && hasTriplet !== channels) hidden.add(`${triplet} ${mode} ${file}: ${hasTriplet}`);
       }
     }
   }
   for (const [, name, mode] of notes.map((note) => /^The value saved for (\S+) won't show in (\w+) mode/.exec(note) ?? [])) {
     const asked = Object.entries(changed).find(([token]) => token === name || tokens[token].triplet === name)?.[1];
     const isSaved = asked?.[mode as Mode] !== undefined || (mode === "dark" && (asked?.light !== undefined || changes.modes));
-    assert.ok(!mode || isSaved, `a note speaks of ${name} in ${mode} mode, which wasn't saved`);
+    assert.ok(!mode || isSaved || followed.includes(name), `a note speaks of ${name} in ${mode} mode, which wasn't saved`);
     const isShown = changed[name]?.[mode as Mode] !== undefined && ![...hidden].some((what) => what.startsWith(`${name} ${mode} `));
     assert.ok(!isShown, `the pages show ${name} in ${mode} mode, and a note says they don't`);
   }
@@ -225,12 +349,6 @@ function shownIn(declarations: Part[], name: string, own: Own, mode: Mode): { va
     if (Math.max(...matching) > 0 && weight >= taken.weight) taken = { value: part.value, weight, from: part };
   }
   return { value: taken.value === "initial" ? undefined : taken.value, from: taken.from, within: taken.from?.within };
-}
-
-// The channels of a colour such as "#1c1c1c", as a triplet has them.
-function channelsIn(color: string): string {
-  const [, red, green, blue] = /^#(..)(..)(..)$/.exec(color)!;
-  return [red, green, blue].map((channel) => parseInt(channel, 16)).join(", ");
 }
 
 function modesOf(declarations: Part[]): Mode[] {

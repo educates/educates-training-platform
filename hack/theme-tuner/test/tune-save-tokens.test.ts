@@ -126,6 +126,64 @@ test("a triplet is written after its token, and one that is there is changed", a
   assert.equal(after[portal], sheet(["--bs-primary-rgb: 160, 82, 45", "--educates-color-accent: #a0522d", "--mine: 1px"]));
 });
 
+const accents = ["--educates-color-accent: #0f766e", "--educates-color-accent: #2dd4bf"] as const;
+
+test("an accent which is changed in one mode has the triplet of its colour in the other mode too", async (t) => {
+  const files = everywhere(sheet([both, accents[0]], [accents[1]]));
+  const light = await save(t, files, { tokens: { "--educates-color-accent": { light: "#a0522d" } } });
+  assert.deepEqual(
+    light.after,
+    everywhere(
+      sheet(
+        [both, "--educates-color-accent: #a0522d", "--bs-primary-rgb: 160, 82, 45"],
+        [accents[1], "--bs-primary-rgb: 45, 212, 191"],
+      ),
+    ),
+  );
+  const dark = await save(t, files, { tokens: { "--educates-color-accent": { dark: null } } });
+  assert.deepEqual(
+    dark.after,
+    everywhere(
+      sheet(
+        [both, accents[0], "--bs-primary-rgb: 15, 118, 110"],
+        ["--educates-color-accent: rgb(var(--bs-primary-rgb))", "--bs-primary-rgb: 13,110,253"],
+      ),
+    ),
+  );
+});
+
+test("the triplets follow accents which are another colour through another token", async (t) => {
+  const theme = (header: string[], primary: string[], link: string[]) => {
+    const rule = (mode: 0 | 1) => [
+      `--educates-color-header: ${header[mode]}`,
+      "--educates-color-accent: var(--educates-color-header)",
+      `--bs-primary-rgb: ${primary[mode]}`,
+      "--educates-color-accent-strong: color-mix(in srgb, var(--educates-color-accent) 80%, black)",
+      `--bs-link-color-rgb: ${link[mode]}`,
+    ];
+    return everywhere(sheet([both, ...rule(0)], rule(1)));
+  };
+  const before = theme(["#0f766e", "#2dd4bf"], ["15, 118, 110", "45, 212, 191"], ["12, 94, 88", "36, 170, 153"]);
+  const { after } = await save(t, before, { tokens: { "--educates-color-header": { light: "#a0522d" } } });
+  assert.deepEqual(after, theme(["#a0522d", "#2dd4bf"], ["160, 82, 45", "45, 212, 191"], ["128, 66, 36", "36, 170, 153"]));
+});
+
+test("an accent which takes its colour from the other's triplet follows it", async (t) => {
+  const strong = "--educates-color-accent-strong: rgb(var(--bs-primary-rgb))";
+  const { after } = await save(t, everywhere(sheet([strong])), {
+    tokens: { "--educates-color-accent": { light: "#a0522d" } },
+  });
+  const accent = ["--educates-color-accent: #a0522d", "--bs-primary-rgb: 160, 82, 45"];
+  assert.deepEqual(after, everywhere(sheet([strong, "--bs-link-color-rgb: 160, 82, 45", ...accent])));
+});
+
+test("a triplet which is apart from its accent is left so by a save which changes neither", async (t) => {
+  const files = everywhere(sheet([both, accents[0], "--bs-primary-rgb: 1, 2, 3"], [accents[1]]));
+  const { after } = await save(t, files, { tokens: { "--educates-color-header": { light: "#102030", dark: "#102030" } } });
+  const header = "--educates-color-header: #102030";
+  assert.deepEqual(after, everywhere(sheet([both, accents[0], "--bs-primary-rgb: 1, 2, 3", header], [accents[1], header])));
+});
+
 test("a token put back to Educates' own is taken out, with its triplet", async (t) => {
   const files = everywhere(
     sheet(

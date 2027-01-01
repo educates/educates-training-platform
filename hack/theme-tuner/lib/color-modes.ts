@@ -3,7 +3,12 @@
 
 import type { Declaration, Rule } from "./stylesheet.ts";
 
-export type Mode = "light" | "dark";
+export const modes = ["light", "dark"] as const;
+export type Mode = (typeof modes)[number];
+
+export function inEachMode<T>(of: (mode: Mode) => T): Record<Mode, T> {
+  return { light: of("light"), dark: of("dark") };
+}
 
 // The property a Theme declares its modes with, on :root of each stylesheet.
 export const colorModesProperty = "--educates-color-modes";
@@ -31,6 +36,6 @@ export function declaredModes(declarations: Declaration[]): { modes: Mode[]; dec
   );
   if (!declaration) return undefined;
   const words = declaration.value.toLowerCase().split(/["'\s,]+/);
-  const modes = (["light", "dark"] as const).filter((mode) => words.includes(mode));
-  return { modes: modes.length > 0 ? modes : ["light"], declaration };
+  const declared = modes.filter((mode) => words.includes(mode));
+  return { modes: declared.length > 0 ? declared : ["light"], declaration };
 }

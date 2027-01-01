@@ -128,6 +128,15 @@ test("an accent can follow another token which changes with it", async (t) => {
   for (const file of roleStylesheets) assert.equal(valueIn(after[file], "--bs-primary-rgb", "light"), "16, 32, 48");
 });
 
+test("an accent can follow the other's triplet, which changes with it", async (t) => {
+  const changes = { tokens: { [accent]: { light: "#a0522d", dark: "#d2875f" }, [strongAccent]: { light: "rgb(var(--bs-primary-rgb))" } } };
+  const { after } = await saveDefaults(t, changes);
+  for (const file of roleStylesheets) {
+    assert.equal(valueIn(after[file], "--bs-link-color-rgb", "light"), "160, 82, 45");
+    assert.equal(valueIn(after[file], "--bs-link-color-rgb", "dark"), "110, 168, 254");
+  }
+});
+
 const hover = ".btn-primary { --bs-btn-hover-bg }";
 const hoverBorder = ".btn-primary { --bs-btn-hover-border-color }";
 

@@ -105,6 +105,16 @@ test("a triplet which can't follow its token stays as it is, and is named", asyn
   ]);
 });
 
+test("so is one of the other mode, whose accent isn't changed", async (t) => {
+  const dark = '[data-bs-theme="dark"] {\n  --educates-color-accent: lab(80% -40 5);\n}\n';
+  const before = `:root {\n  --educates-color-modes: light dark;\n  --educates-color-accent: teal;\n}\n${dark}`;
+  const files = { [dashboard]: before, "workshop-instructions.css": before, "training-portal.css": before };
+  const { diff } = await save(t, files, { tokens: { "--educates-color-accent": { light: "#a0522d" } } });
+  assert.deepEqual(diff.notes, [
+    "Bootstrap's --bs-primary-rgb can't follow --educates-color-accent in dark mode, since lab(80% -40 5) is written in a way the tuner can't read, and stays at 13,110,253.",
+  ]);
+});
+
 test("a mode which the Theme doesn't offer has nothing said of it", async (t) => {
   const before = `:root {\n  --educates-color-modes: dark;\n  ${red}: teal;\n}\n[data-bs-theme="light"] { ${red}: olive; }\n`;
   const { diff } = await save(t, { [dashboard]: before }, { tokens: { [red]: { dark: "#ff8080" } } });

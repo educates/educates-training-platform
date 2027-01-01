@@ -2,8 +2,8 @@
 // between two of them. It uses nothing of Node's, so a page can load it too.
 
 import { parseColor } from "../brand/color.ts";
+import { namedColors } from "../brand/color-names.ts";
 import { contrastRatio as ratioOf, type Rgb } from "../brand/contrast.ts";
-import { namedColors } from "./color-names.ts";
 
 export interface Color {
   channels: Rgb;

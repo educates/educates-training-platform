@@ -3,7 +3,7 @@
 // references, which the web browser has replaced by then. xterm.js keeps its own
 // default, with no error, for a value it can't read.
 
-import { namedColors } from "./color-names.ts";
+import { namedColors } from "../brand/color-names.ts";
 
 // The colours of xterm.js itself, which the terminals keep for each token left
 // unset or blank, as version 5.5 has them in its ThemeService.ts.

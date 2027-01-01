@@ -4,7 +4,7 @@
 // many of which lib/colors.ts can't work out the colour of. It uses nothing of
 // Node's, so a page can load it too.
 
-import { namedColors } from "./color-names.ts";
+import { namedColors } from "../brand/color-names.ts";
 
 // A part of a value, which is a function with what is in its brackets, or a
 // number, a word or a mark by itself, in lower case.

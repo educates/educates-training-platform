@@ -4,8 +4,8 @@
 
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { namedColors } from "../brand/color-names.ts";
 import * as checkoutFiles from "./checkout.ts";
-import { namedColors } from "./color-names.ts";
 import { colorModesProperty, modeOf, type Mode } from "./color-modes.ts";
 import type { Page } from "./components.ts";
 import { readPageStyles } from "./page-styles.ts";

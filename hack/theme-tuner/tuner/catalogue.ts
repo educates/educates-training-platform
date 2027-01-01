@@ -4,7 +4,7 @@
 
 import { rootProperties, unreadDeclarations } from "../lib/cascade.ts";
 import { declaredModes, modeOf, modes, type Mode } from "../lib/color-modes.ts";
-import { readColor } from "../lib/colors.ts";
+import { comparableColor, readColor } from "../lib/colors.ts";
 import type { Page } from "../lib/components.ts";
 import { readPageStyles } from "../lib/page-styles.ts";
 import { whereOf, type Declaration } from "../lib/stylesheet.ts";
@@ -197,7 +197,7 @@ function disagreementOn(name: string, triplet: string | undefined, pages: PageCa
 // A value, or the colour it gives, which can be written in several ways.
 export function comparable(value: string | null): string | null {
   const color = value === null ? undefined : readColor(value);
-  return color ? [...color.channels.map(Math.round), color.alpha].join(" ") : value;
+  return color ? comparableColor(color) : value;
 }
 
 export function elsewhere(name: string, declarations: Declaration[]): CatalogueToken["elsewhere"] {

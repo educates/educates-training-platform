@@ -3,7 +3,7 @@
 
 import { colorModesProperty, inEachMode, modes, type Mode } from "../lib/color-modes.ts";
 import { colorProblem } from "../lib/color-syntax.ts";
-import { readColor, type Color } from "../lib/colors.ts";
+import { comparableColor, readColor } from "../lib/colors.ts";
 import type { Page } from "../lib/components.ts";
 import { resolvedValue, tokenColor, type Properties } from "../lib/contrast.ts";
 import type { Catalogue, CatalogueToken, PageValue } from "./catalogue.ts";
@@ -174,7 +174,7 @@ function followAccent(
     // A mode that isn't offered only matters for what the offered one has of it.
     const isUseless = !isGiven(mode) && !offered.includes(mode) && offered.some((other) => left[other].has(name));
     if (!color || isUseless) continue;
-    if (isGiven(mode) || tripletAs(triplet, after[mode]) !== comparable({ ...color, alpha: 1 })) {
+    if (isGiven(mode) || tripletAs(triplet, after[mode]) !== comparableColor({ ...color, alpha: 1 })) {
       properties[mode][triplet] = color.channels.map(Math.round).join(", ");
     }
   }
@@ -184,18 +184,14 @@ function followAccent(
 // where the tool can't read one.
 function shownAs(name: string, properties: Properties): string {
   const color = tokenColor(name, properties);
-  return color ? comparable(color) : JSON.stringify(resolvedValue(name, properties));
+  return color ? comparableColor(color) : JSON.stringify(resolvedValue(name, properties));
 }
 
 // The same for the colour which a triplet has the channels of.
 function tripletAs(triplet: string, properties: Properties): string | undefined {
   const resolved = resolvedValue(triplet, properties);
   const color = "value" in resolved ? readColor(`rgb(${resolved.value})`) : undefined;
-  return color && comparable(color);
-}
-
-function comparable({ channels, alpha }: Color): string {
-  return [...channels.map(Math.round), alpha].join(" ");
+  return color && comparableColor(color);
 }
 
 // A value as a save writes it. A triplet which is there already, such as

@@ -37,6 +37,12 @@ export function colorText({ channels, alpha }: Color): string {
   return hexOf(channels);
 }
 
+// What two colours which look the same have in common, however their values are
+// written.
+export function comparableColor({ channels, alpha }: Color): string {
+  return [...channels.map(Math.round), alpha].join(" ");
+}
+
 // A colour laid over another, as the page shows it.
 export function over(top: Color, under: Color): Color {
   const alpha = top.alpha + under.alpha * (1 - top.alpha);

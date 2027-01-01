@@ -288,7 +288,11 @@ The `make ci-secrets-manager` target is what the secrets-manager workflow runs. 
 
 Among the secrets-manager's test suites is the scenario suite, which runs the secrets-manager in process against envtest with the custom resource definitions of its subchart, so the workflow also runs when those custom resource definitions change.
 
-The `make ci-workshop-gateway` target is what the workshop gateway workflow runs. It runs `make test-workshop-gateway`, which builds the workshop gateway, runs its unit tests, checks that the training portal's committed colour mode bundle matches the fresh build and checks that the role tokens agree across the stylesheets which declare them, as the section on running the workshop gateway unit tests below describes. The workflow sets up Node.js 24, the version the base environment image installs, and runs when the workshop gateway, the training portal's bundle or one of those stylesheets changes.
+The `make ci-workshop-gateway` target is what the workshop gateway workflow runs. It runs `make test-workshop-gateway`, which builds the workshop gateway, runs its unit tests, checks that the training portal's committed colour mode bundle matches the fresh build and checks that the role tokens agree across the stylesheets which declare them, as the section on running the workshop gateway unit tests below describes.
+
+It then runs `make test-theme-tuner`, the tests of the theme tuner, and `make verify-theme-tuner-components`, which checks that the component map of the theme tuner agrees with the theme tokens. The [README](../hack/theme-tuner/README.md) of the theme tuner describes both.
+
+The workflow sets up Node.js 24, the version the base environment image installs. It runs when the workshop gateway, the training portal's bundle, the theme tuner, the default theme in the chart of the session manager or one of the stylesheets which give the theme tokens their values changes.
 
 The Hugo renderer of the CLI embeds theme files with `//go:embed` from `client-programs/pkg/renderer/files/`, but that directory is ignored by git and is populated at build time from the workshop base environment, from `workshop-images/base-environment/opt/eduk8s/etc/themes`. Without it `go vet`, `go build` and `go test` fail with `pattern all:files/*: no matching files found`.
 
@@ -326,6 +330,14 @@ make update-training-portal-color-mode
 ```
 
 The workshop dashboard, the workshop instructions and the training portal's pages each load only their own stylesheet, so Educates' role tokens are declared, with the same light and dark values, in `src/frontend/styles/educates.css` of the workshop gateway, in `static/styles/educates.css` of the `educates` Hugo theme under `workshop-images/base-environment/opt/eduk8s/etc/themes` and in `training-portal/src/project/static/styles/project.css`. Last of all, `make test-workshop-gateway` runs `hack/check-theme-role-tokens.sh`, which fails if one of the three lacks a role token, or gives one another value in light or dark mode than the workshop dashboard's stylesheet does. If you change the value of a role token, change it in all three files.
+
+You can make such a change with the theme tuner, which saves the value in all three files at once. To open it on the values Educates gives the theme tokens, you can run:
+
+```
+make theme-tuner DEFAULTS=true
+```
+
+After a save it also lists the lines of the workshop themes page, in the user documentation, which still give the old value.
 
 Cleaning up available storage space
 -----------------------------------
@@ -388,3 +400,20 @@ The [validation kits](../hack/kits/README.md) under `hack/kits` leave a known se
 The `hack/kits/kit.sh` script applies a kit's states with `apply` and checks with `verify` that the cluster shows each state as the kit describes it, while `break` and `fix` move a scenario between its states and `delete` removes everything the kit made.
 
 A kit needs Bash and `kubectl`, and for a local cluster the `educates` CLI. It runs on a named local cluster of its own made with `local-cluster.sh`, as a harness does, or on any cluster you name by its kube context.
+
+Looking at a theme on the pages of Educates
+-------------------------------------------
+
+The [theme tuner](../hack/theme-tuner/README.md) under `hack/theme-tuner` shows a theme on the pages of the workshop dashboard, the workshop instructions and the training portal, in light and dark mode, without a cluster. It takes the pages from your checkout, so you can also use it to look at a change to their stylesheets. To open it on the directory of a theme, you can run:
+
+```
+make theme-tuner THEME=<directory>
+```
+
+If you change one of those pages, a theme token or the theme tuner, you can check that the theme tuner still works with the change by running:
+
+```
+make verify-theme-tuner
+```
+
+This will drive the theme tuner in headless Chrome. Note that CI doesn't run this check, as it needs Chrome and the tools which render the pages.

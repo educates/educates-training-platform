@@ -1718,6 +1718,11 @@ Bugs Fixed
   never started and kept showing "Loading environment...". It now starts, with
   its terminals in the fixed width font of the web browser.
 
+* When a theme had a `training-portal.html` file, its HTML was missing from the
+  login, registration and finished pages of the training portal. They now have
+  it in their head, as the catalogue does. For more details see [Providing a
+  theme](overriding-styling-of-the-workshop).
+
 * When an `examiner:execute-test` clickable action set `retries`, it failed
   once its `timeout` had passed, or after 30 seconds without one, so a test
   with `retries` of `.INF` or `-1` stopped retrying. The `timeout` now bounds

@@ -42,6 +42,11 @@ given = json.load(sys.stdin.buffer)
 portal = Path(given["portal"])
 source = portal / "src"
 
+# The Theme's HTML, in a file as the portal reads it. The directory is removed
+# when the script ends.
+theme_directory = TemporaryDirectory()
+Path(theme_directory.name, "training-portal.html").write_text(given["html"], encoding="utf-8")
+
 
 def portal_settings():
     """The portal's own settings, as they are when its deployment sets nothing.
@@ -71,24 +76,14 @@ def portal_settings():
         source / "project/templates",
         source / "project/apps/workshops/templates",
     ]
-    # The portal's own context processors come last, so that theirs is what counts.
-    processors = [f"{__name__}.left_out", *templates["OPTIONS"]["context_processors"]]
-    options = templates["OPTIONS"] | {"context_processors": processors, "debug": True}
+    options = templates["OPTIONS"] | {"debug": True}
     return own | {
         "INSTALLED_APPS": apps,
         "TEMPLATES": [templates | {"DIRS": directories, "OPTIONS": options}],
         "ROOT_URLCONF": __name__,
         "DATABASES": {},
+        "THEME_DIR": theme_directory.name,
     }
-
-
-def left_out(_request):
-    """The values which the templates use and some of the portal's views leave
-    out. Only the pages of the catalogue, of a session and of the access code
-    are given the Theme's HTML.
-    """
-
-    return {"portal_head_html": None}
 
 
 # The nodes of the templates being rendered, the innermost last, and what those
@@ -190,11 +185,7 @@ def catalog(request):
         }
         for number, workshop in enumerate(workshops, 1)
     ]
-    context = {
-        "catalog": entries,
-        "notification": notification,
-        "portal_head_html": given["html"],
-    }
+    context = {"catalog": entries, "notification": notification}
     return render(request, "workshops/catalog.html", context)
 
 
@@ -217,7 +208,6 @@ def session(request, name):
         "session_url": f"{settings.INGRESS_PROTOCOL}://{name}.{settings.INGRESS_DOMAIN}",
         "restart_url": f"{portal_url}/workshops/session/{name}/delete/?notification=startup-timeout",
         "startup_timeout": 120.0,
-        "portal_head_html": given["html"],
     }
     return render(request, "workshops/session.html", context)
 

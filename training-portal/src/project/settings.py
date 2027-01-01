@@ -234,6 +234,10 @@ DEFAULT_AUTO_FIELD = "django.db.models.AutoField"
 
 THEME_NAME = os.environ.get("THEME_NAME", "")
 
+# Where the secret of the Theme is mounted, a file for each of its keys.
+
+THEME_DIR = "/opt/app-root/static/theme"
+
 CORS_ALLOW_ALL_ORIGINS = True
 
 CONTENT_SECURITY_POLICY = {

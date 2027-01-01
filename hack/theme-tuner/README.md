@@ -474,10 +474,8 @@ versions the training portal uses, so the pages take longer to show then and
 need a network. When they can't be rendered, the reason is shown in place of the
 page.
 
-The catalogue and the cover of a session hold what is in `training-portal.html`,
-as they do in the training portal. The login, registration and finished pages
-are shown without it, since the training portal leaves it out of them. Look at
-the catalogue or the cover for what you put in that file.
+The head of each page of the training portal's preview holds what is in
+`training-portal.html`, as it does in the training portal.
 
 Note that the training portal only lets a page use styles, scripts and fonts
 which it serves itself. A `<style>` element in `training-portal.html`, or a font

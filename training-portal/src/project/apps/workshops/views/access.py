@@ -47,10 +47,4 @@ def access(request):
 
     context = {"form": form}
 
-    try:
-        with open("/opt/app-root/static/theme/training-portal.html") as fp:
-            context["portal_head_html"] = fp.read()
-    except Exception:
-        context["portal_head_html"] = ""
-
     return render(request, "workshops/access.html", context)

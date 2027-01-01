@@ -3,7 +3,7 @@
 // as they are at the time.
 
 import { rootProperties, unreadDeclarations } from "../lib/cascade.ts";
-import { declaredModes, modeOf, type Mode } from "../lib/color-modes.ts";
+import { declaredModes, modeOf, modes, type Mode } from "../lib/color-modes.ts";
 import { readColor } from "../lib/colors.ts";
 import type { Page } from "../lib/components.ts";
 import { readPageStyles } from "../lib/page-styles.ts";
@@ -180,7 +180,7 @@ export function placeOf({ value, file, line }: Declaration): Place {
 // from the Theme, in each mode in which that isn't the same.
 function disagreementOn(name: string, triplet: string | undefined, pages: PageCatalogue[]): CatalogueToken["disagreement"] {
   const disagreement: CatalogueToken["disagreement"] = {};
-  for (const mode of ["light", "dark"] as const) {
+  for (const mode of modes) {
     const offering = pages.filter(({ modes }) => modes.includes(mode));
     const given = offering.flatMap(({ stylesheet, values, own }): GivenValue[] => {
       const ofTheme = (name = "") => (values[mode][name]?.by === "theme" ? values[mode][name] : undefined);

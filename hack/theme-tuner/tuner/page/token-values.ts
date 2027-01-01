@@ -1,7 +1,7 @@
 // The editor of one token: its value in each mode, where it comes from, and
 // the ways to change it.
 
-import type { Mode } from "../../lib/color-modes.ts";
+import { modes, type Mode } from "../../lib/color-modes.ts";
 import type { Page } from "../../lib/components.ts";
 import { isTerminalColor, isTerminalFontSize, terminalDefaults } from "../../lib/terminal-values.ts";
 import type { CatalogueToken, Place } from "../catalogue.ts";
@@ -60,16 +60,14 @@ const isDefaults = ({ catalogue }: State) => catalogue.opened === "defaults";
 // where its own defaults are edited.
 function modesOf({ catalogue, changes }: State, token: CatalogueToken): Mode[] {
   if (token.holds === "color") {
-    return (["light", "dark"] as const).filter((mode) =>
-      token.pages.some((page) => offeredModes(catalogue, changes, page).includes(mode)),
-    );
+    return modes.filter((mode) => token.pages.some((page) => offeredModes(catalogue, changes, page).includes(mode)));
   }
   const givesDark = token.pages.some((page) => {
     const given = givenValue(catalogue, token, page, "dark");
     return given && !given.fromLight;
   });
   const hasDark = token.places ? token.places.dark.length > 0 : givesDark;
-  return hasDark ? ["light", "dark"] : ["light"];
+  return hasDark ? [...modes] : ["light"];
 }
 
 function valueEditor(state: State, colors: Colors, token: CatalogueToken, mode: Mode): Editor {

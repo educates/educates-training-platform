@@ -1,7 +1,7 @@
 // The list of the components, and the editor of the one which is selected: the
 // contrast of its text, and its tokens. With none selected, it has every token.
 
-import type { Mode } from "../../lib/color-modes.ts";
+import { modes, type Mode } from "../../lib/color-modes.ts";
 import { componentGroups, components, type Component, type Page, type Pair, type PairColor } from "../../lib/components.ts";
 import { contrastOf, readableContrast, type Contrast } from "../../lib/contrast.ts";
 import type { CatalogueToken } from "../catalogue.ts";
@@ -114,7 +114,7 @@ export function showComponents(state: State, colors: Colors, openPages: Page[]):
   function contrastRows(pair: Pair, selectors: Partial<Record<Page, string[]>>): HTMLElement[] {
     const onPages = (pair.page ? [pair.page] : (Object.keys(selectors) as Page[])).map((page) => ({
       page,
-      cells: (["light", "dark"] as const).map((mode) => contrastCell(pair, page, mode)),
+      cells: modes.map((mode) => contrastCell(pair, page, mode)),
     }));
     const distinct = onPages.filter(
       ({ cells }, index) =>

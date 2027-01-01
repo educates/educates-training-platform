@@ -4,6 +4,7 @@ import { access, mkdir, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { readBrandFile, readBrandValue, type BrandValues } from "../lib/brand-values.ts";
 import { defaultDashboardTheme, ownCheckout, requireCheckout } from "../lib/checkout.ts";
+import { modes } from "../lib/color-modes.ts";
 import { exitCodes, parseCommandLine, UsageError } from "../lib/command.ts";
 import { draftTheme, type Draft } from "../lib/draft.ts";
 import { readEducatesLook, type EducatesLook } from "../lib/educates-look.ts";
@@ -130,14 +131,14 @@ function asText(
 ): string {
   const lines = [`Wrote a Theme with light and dark modes to ${directory}.\n`];
   const report = (label: string, given: string, token: string) => {
-    for (const mode of ["light", "dark"] as const) {
+    for (const mode of modes) {
       lines.push(`${label} in ${mode} mode: ${outcome(given, tokens[mode][token])}\n`);
     }
   };
   report("Accent", brandColor, "--educates-color-accent");
   report("Links", brandColor, "--educates-color-accent-strong");
   if (headerColor !== undefined) report("Header", headerColor, "--educates-color-header");
-  for (const mode of ["light", "dark"] as const) {
+  for (const mode of modes) {
     // A mode where Educates' own reads well can have it written out.
     const noteInk = tokens[mode]["--educates-admonition-note-ink"];
     if (noteInk === undefined || noteInk === educates[mode].noteInk) continue;

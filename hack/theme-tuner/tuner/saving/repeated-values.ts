@@ -4,12 +4,10 @@
 
 import { hexOf } from "../../brand/color.ts";
 import { defaultDashboardTheme, operatorThemeTest, themesPage } from "../../lib/checkout.ts";
-import type { Mode } from "../../lib/color-modes.ts";
+import { modes, type Mode } from "../../lib/color-modes.ts";
 import { readColor, type Color } from "../../lib/colors.ts";
 import { tokenColor } from "../../lib/contrast.ts";
 import { comparable, type Catalogue, type CatalogueToken } from "../catalogue.ts";
-
-const modes = ["light", "dark"] as const;
 
 // The mode which each section of the themes page gives Educates' values for, by
 // its label. The section on the terminals gives those of xterm.js instead.

@@ -5,7 +5,7 @@
 import { join } from "node:path";
 import { rootProperties } from "../lib/cascade.ts";
 import { bootstrap, defaultTheme, stylesheets } from "../lib/checkout.ts";
-import type { Mode } from "../lib/color-modes.ts";
+import { modes, type Mode } from "../lib/color-modes.ts";
 import type { Page } from "../lib/components.ts";
 import { readStylesheet, type Declaration, type Stylesheet } from "../lib/stylesheet.ts";
 import { stylesheetOf } from "../lib/theme.ts";
@@ -61,7 +61,7 @@ export function defaultsCatalogue({ checkout, sheets, tokens }: Defaults): Catal
 }
 
 function pageCatalogue(page: Page, shared: Declaration[], own: Declaration[], mixes: Mix[]): PageCatalogue {
-  const [light, dark] = (["light", "dark"] as const).map((mode) => {
+  const [light, dark] = modes.map((mode) => {
     const properties = rootProperties([...shared, ...own], mode);
     for (const mix of mixes.filter(({ selector }) => selector !== undefined)) {
       const taken = (mode: Mode) => own.findLast((declaration) => isOf(mix, mode, declaration));
@@ -79,7 +79,7 @@ function pageCatalogue(page: Page, shared: Declaration[], own: Declaration[], mi
     })),
   };
   // Both modes have values to tune, whichever the default Theme offers.
-  return { stylesheet: stylesheets[page], modes: ["light", "dark"], modesPlace: null, values, own: values };
+  return { stylesheet: stylesheets[page], modes: [...modes], modesPlace: null, values, own: values };
 }
 
 type ByPage<T> = Record<Page, T>;
@@ -134,7 +134,7 @@ function disagreementOn(
   pages: PageCatalogue[],
 ): CatalogueToken["disagreement"] {
   const disagreement: CatalogueToken["disagreement"] = {};
-  for (const mode of ["light", "dark"] as const) {
+  for (const mode of modes) {
     const given = places[mode].map(({ file, ...place }): GivenValue => ({ stylesheet: file, file, ...place }));
     const triplets = pages.flatMap(({ stylesheet, values }): GivenValue[] => {
       const place = triplet && values[mode][triplet];

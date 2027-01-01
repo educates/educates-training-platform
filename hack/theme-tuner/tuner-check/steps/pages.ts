@@ -1,7 +1,7 @@
 // The previewed pages: that they load, and that the tuner finds the components
 // on them.
 
-import type { Mode } from "../../lib/color-modes.ts";
+import { modes, type Mode } from "../../lib/color-modes.ts";
 import { components, type Page } from "../../lib/components.ts";
 import type { Given, Step } from "../steps.ts";
 import { accent, shared } from "../theme.ts";
@@ -15,8 +15,6 @@ export const pages: Step[] = [
   { name: "A page can be used while a click doesn't select", run: useThePage },
   { name: "Each switch shows a part of a page which is usually hidden", run: showParts },
 ];
-
-const modes = ["light", "dark"] as const;
 
 // Each preview is a page of Educates, held in its mode, with the Theme's values
 // on it. What goes wrong in the web browser is reported with every step.

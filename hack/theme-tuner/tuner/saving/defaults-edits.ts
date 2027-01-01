@@ -5,7 +5,7 @@
 import { readFile, realpath } from "node:fs/promises";
 import { join } from "node:path";
 import { themesPage } from "../../lib/checkout.ts";
-import type { Mode } from "../../lib/color-modes.ts";
+import { modes, type Mode } from "../../lib/color-modes.ts";
 import type { Page } from "../../lib/components.ts";
 import { valueMistakes, type Mistake } from "../../lib/mistakes.ts";
 import type { Declaration, Stylesheet } from "../../lib/stylesheet.ts";
@@ -19,8 +19,6 @@ import { asSaved, changedProperties, leavesTriplet, propertiesOf, type Changes }
 import { followUpsOf } from "./repeated-values.ts";
 import { requireColors } from "./request.ts";
 import type { Edits } from "./saves.ts";
-
-const modes = ["light", "dark"] as const;
 
 // Gives what works out the edits, from the changes to the defaults as they are at
 // the time. What there is left to do by hand is counted from now on, over every

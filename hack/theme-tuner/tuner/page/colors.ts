@@ -2,7 +2,7 @@
 // for the terminals by xterm.js itself.
 
 import { css as xterm } from "@xterm/xterm/src/common/Color";
-import { colorModesProperty, type Mode } from "../../lib/color-modes.ts";
+import { colorModesProperty, modes, type Mode } from "../../lib/color-modes.ts";
 import { readColor, type Color } from "../../lib/colors.ts";
 import type { Page } from "../../lib/components.ts";
 import type { Properties } from "../../lib/contrast.ts";
@@ -33,7 +33,7 @@ export class Colors {
   update(): void {
     const { catalogue, changes } = this.#state;
     for (const page of Object.keys(catalogue.pages) as Page[]) {
-      for (const mode of ["light", "dark"] as const) {
+      for (const mode of modes) {
         const { root } = this.#probe(page, mode);
         root.removeAttribute("style");
         const values = Object.entries(catalogue.pages[page].values[mode]).map(([name, { value }]) => [name, value]);

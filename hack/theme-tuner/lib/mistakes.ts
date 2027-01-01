@@ -2,7 +2,7 @@
 
 import { rootProperties } from "./cascade.ts";
 import { bootstrap, defaultDashboardTheme, stylesheets as ownStylesheets } from "./checkout.ts";
-import { colorModesProperty, declaredModes, modeOf, type Mode } from "./color-modes.ts";
+import { colorModesProperty, declaredModes, modeOf, modes, type Mode } from "./color-modes.ts";
 import { resolvedValue } from "./contrast.ts";
 import type { Declaration, Location, Stylesheet } from "./stylesheet.ts";
 import { isTerminalColor, isTerminalFontSize } from "./terminal-values.ts";
@@ -23,11 +23,11 @@ export interface Mistake {
 export function mistakesIn(theme: Theme, tokens: Tokens): Mistake[] {
   const pages = themeStylesheets.map((file) => ({ file, declarations: pageDeclarations(theme, file) }));
   const dashboard = [...tokens.styles.dashboard, ...pageDeclarations(theme, stylesheetOf.dashboard)];
-  const modes = offeredModes(pages);
+  const offered = offeredModes(pages);
   const found = [
     ...unknownTokens(theme.stylesheets.values(), tokens),
     ...[...theme.stylesheets.keys()].flatMap((file) => [
-      ...terminalValues(file, dashboard, pageDeclarations(theme, file), modes, tokens),
+      ...terminalValues(file, dashboard, pageDeclarations(theme, file), offered, tokens),
     ]),
     ...lateImports(theme),
     ...differingModes(pages),
@@ -49,7 +49,7 @@ export function valueMistakes(stylesheets: Iterable<Stylesheet>, tokens: Tokens)
   return [
     ...unknownTokens(sheets, tokens),
     ...sheets.flatMap(({ file, declarations }) => [
-      ...terminalValues(file, dashboard, declarations, ["light", "dark"], tokens),
+      ...terminalValues(file, dashboard, declarations, [...modes], tokens),
     ]),
   ];
 }
@@ -137,7 +137,7 @@ function* terminalValues(
 // The modes which any page of the Theme offers.
 function offeredModes(pages: Page[]): Mode[] {
   const declared = pages.flatMap(({ declarations }) => declaredModes(declarations)?.modes ?? []);
-  return declared.length === 0 ? ["light"] : (["light", "dark"] as const).filter((mode) => declared.includes(mode));
+  return declared.length === 0 ? ["light"] : modes.filter((mode) => declared.includes(mode));
 }
 
 // A rule of the Theme on :root comes after Educates' dark values, so a colour

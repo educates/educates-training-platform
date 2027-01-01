@@ -2,7 +2,7 @@
 // can come from any program on this machine.
 
 import type { IncomingMessage } from "node:http";
-import type { Mode } from "../../lib/color-modes.ts";
+import { modes, type Mode } from "../../lib/color-modes.ts";
 import { valueOf } from "../../lib/stylesheet.ts";
 import type { Catalogue } from "../catalogue.ts";
 import { Refused } from "../refused.ts";
@@ -37,18 +37,18 @@ export function idIn(body: unknown): string {
 }
 
 export function changesIn(body: unknown): Changes {
-  const { modes, tokens } = fieldsOf(body, ["modes", "tokens"]);
+  const { modes: offered, tokens } = fieldsOf(body, ["modes", "tokens"]);
   const changed = Object.entries(fieldsOf(tokens)).map(([name, values]) => {
-    const { light, dark } = fieldsOf(values, ["light", "dark"]);
+    const { light, dark } = fieldsOf(values, [...modes]);
     const given = [["light", light], ["dark", dark]].filter(([, value]) => value !== undefined);
     return [name, Object.fromEntries(given.map(([mode, value]) => [mode, tokenValue(name, value)]))];
   });
-  return { ...(modes !== undefined && { modes: modesIn(modes) }), tokens: Object.fromEntries(changed) };
+  return { ...(offered !== undefined && { modes: modesIn(offered) }), tokens: Object.fromEntries(changed) };
 }
 
-function modesIn(modes: unknown): Mode[] {
-  const offered = (["light", "dark"] as const).filter((mode) => Array.isArray(modes) && modes.includes(mode));
-  if (offered.length === 0 || (modes as unknown[]).length !== offered.length) throw malformed();
+function modesIn(given: unknown): Mode[] {
+  const offered = modes.filter((mode) => Array.isArray(given) && given.includes(mode));
+  if (offered.length === 0 || (given as unknown[]).length !== offered.length) throw malformed();
   return offered;
 }
 

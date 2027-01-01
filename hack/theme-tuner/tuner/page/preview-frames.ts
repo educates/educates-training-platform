@@ -1,7 +1,7 @@
 // The previews: each page the server offers, in a frame for each mode it
 // offers, light beside dark, and what ties the frames to the tuner.
 
-import type { Mode } from "../../lib/color-modes.ts";
+import { modes, type Mode } from "../../lib/color-modes.ts";
 import type { Page } from "../../lib/components.ts";
 import type { Shown, Told } from "../previews/messages.ts";
 import type { Part, View } from "../previews.ts";
@@ -88,7 +88,7 @@ export function showPreviews(state: State, listed: ListedPreview[]): (listed: Li
   }
 
   function viewElement({ name, page, parts }: ListedPreview, view: View): HTMLElement {
-    const boxes = (["light", "dark"] as const).map((mode) => {
+    const boxes = modes.map((mode) => {
       const size = { width: `${view.width}`, height: `${view.height}` };
       const frame = element("iframe", { title: `${view.label}, ${mode}`, ...size });
       frame.dataset.address = `/preview/${mode}/${name}/${view.path}`;

@@ -6,7 +6,7 @@ import type { Rgb } from "../brand/contrast.ts";
 import type { Educates, EducatesMode, TokenValues } from "../brand/derive.ts";
 import { rootProperties } from "./cascade.ts";
 import { defaultDashboardTheme } from "./checkout.ts";
-import type { Mode } from "./color-modes.ts";
+import { modes, type Mode } from "./color-modes.ts";
 import { backgroundOf, type Properties } from "./contrast.ts";
 import { readPageStyles } from "./page-styles.ts";
 import { readStylesheet, type Declaration } from "./stylesheet.ts";
@@ -23,7 +23,7 @@ export async function readEducatesLook(checkout: string): Promise<EducatesLook> 
   // The instructions' page has every token but the terminals', and the other
   // pages give the ones they share with it the same values.
   const { instructions } = await readPageStyles(checkout);
-  const [light, dark] = (["light", "dark"] as const).map((mode) => propertiesIn(instructions, mode));
+  const [light, dark] = modes.map((mode) => propertiesIn(instructions, mode));
   const ink = colorOf("--educates-color-ink", light);
   return {
     colors: {

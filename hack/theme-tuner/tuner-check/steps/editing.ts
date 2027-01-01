@@ -1,7 +1,7 @@
 // The editor of the tokens: each way to change a value, and what the previews
 // make of it.
 
-import type { Mode } from "../../lib/color-modes.ts";
+import { modes, type Mode } from "../../lib/color-modes.ts";
 import type { Given, Step } from "../steps.ts";
 import {
   accent,
@@ -149,7 +149,7 @@ async function colorTerminals({ tuner }: Given): Promise<void> {
   const background = (mode: Mode) =>
     tuner.styleIn(`Workshop dashboard, ${mode}`, ".xterm-viewport", "background-color");
   const have = async (what: string, read: (mode: Mode) => Promise<string>, colors: Record<Mode, string>) => {
-    for (const mode of ["light", "dark"] as const) {
+    for (const mode of modes) {
       await tuner.until(
         () => read(mode),
         (color) => color === colors[mode],
@@ -196,7 +196,7 @@ async function undoChanges({ tuner }: Given): Promise<void> {
   await areChanges(tuner);
   await previewsHave(tuner, accent, { light: shared.light[accent], dark: shared.dark[accent] });
   // Every change at once, which the tuner asks about.
-  for (const mode of ["light", "dark"] as const) await tuner.type(control("Value", accent, mode), "#333333", "Enter");
+  for (const mode of modes) await tuner.type(control("Value", accent, mode), "#333333", "Enter");
   await areChanges(tuner, `${accent}, light: #333333`, `${accent}, dark: #333333`);
   await tuner.click("#discard");
   await areChanges(tuner);
@@ -212,7 +212,7 @@ async function switchModes({ tuner }: Given): Promise<void> {
     await tuner.until(
       async () => {
         const shown = await tuner.shown();
-        const [light, dark] = ["light", "dark"].map((mode) => shown.filter((each) => each.mode === mode).length);
+        const [light, dark] = modes.map((mode) => shown.filter((each) => each.mode === mode).length);
         return `${light} light and ${dark} dark previews`;
       },
       (shown) => shown === expected,

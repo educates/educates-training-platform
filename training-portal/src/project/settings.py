@@ -3,6 +3,8 @@ import os
 from csp.constants import NONCE, NONE, SELF
 from django.core.management.utils import get_random_secret_key
 
+from .portal_index import external_portal_index
+
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 DATA_DIR = os.path.normpath(os.path.join(BASE_DIR, "../data"))
@@ -199,7 +201,7 @@ PORTAL_HOSTNAME = os.environ.get(
 PORTAL_NAMESPACE = os.environ.get("PORTAL_NAMESPACE", f"{TRAINING_PORTAL}-ui")
 
 PORTAL_PASSWORD = os.environ.get("PORTAL_PASSWORD")
-PORTAL_INDEX = os.environ.get("PORTAL_INDEX")
+PORTAL_INDEX = external_portal_index(os.environ.get("PORTAL_INDEX"), PORTAL_HOSTNAME)
 
 ADMIN_USERNAME = os.environ.get("ADMIN_USERNAME", "educates")
 

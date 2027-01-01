@@ -656,12 +656,13 @@ By default the catalog has visibility set to ``private``. Use ``public`` to expo
 
 Note that this will also make it possible to access the list of available workshops from the catalog, via the REST API, without authenticating against the REST API.
 
+(using-an-external-list-of-workshops)=
 Using an external list of workshops
 -----------------------------------
 
 If you are using the training portal with registration disabled and are using the REST API from a separate web site to control creation of sessions, you can specify an alternate URL for providing the list of workshops.
 
-This helps in the situation where for a session created by the REST API, cookies were deleted, or a session URL was shared with a different user, meaning the value for the ``index_url`` supplied with the REST API request is lost.
+This helps in the situation where a user who is already logged in to the training portal, such as from an earlier workshop session, visits it directly or opens the URL of a workshop session created for a different user, meaning the ``index_url`` supplied with the REST API request does not apply to them.
 
 The property to set the URL for the external site is ``portal.index``.
 
@@ -674,7 +675,9 @@ spec:
       enabled: false
 ```
 
-If the property is supplied, passing the ``index_url`` when creating a workshop session using the REST API is optional, and the value of this property will be used. You may still want to supply ``index_url`` when using the REST API however if you want a user to be redirected back to a sub category for workshops on the site providing the list of workshops. The URL provided here in the training portal definition would then act only as a fallback when the redirect URL becomes unavailable, and would direct back to the top level page for the external list of workshops.
+The value should be the full URL of a site other than the training portal. If it is a path, a hostname without ``https://`` or ``http://`` before it, or a URL with the hostname of the training portal, it is ignored and users will see the training portal's own list of workshops. This is because the training portal redirects users from its list of workshops to this URL, so a URL leading back to the training portal would redirect them endlessly.
+
+Note that you still need to supply ``index_url`` when requesting a workshop session using the REST API. It can be the URL of a sub category for workshops on the site providing the list of workshops, and is where the user is redirected at the end of the workshop session. The URL provided here in the training portal definition then acts only as a fallback, and would direct back to the top level page for the external list of workshops.
 
 Note that if the training portal or workshop dashboards are embedded within an iframe of a larger site, the URL supplied index URL must map to a URL handler which uses Javascript to force a redirection of the whole browser to a desired page by setting ``window.top.location``, ``window.parent.location``, or equivalent for an appropriate frame context. If this is not done only the contents of the iframe will be redirected, resulting in the target being embedded within the larger site, possibly resulting in undesirable nesting of site pages.
 

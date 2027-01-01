@@ -1772,3 +1772,16 @@ Bugs Fixed
   portal with many workshops, Kyverno could fall behind and workshop
   environments failed. One set of the workshop security rules now serves every
   workshop environment.
+
+* When `portal.index` of a `TrainingPortal` led back to the training portal
+  itself, browsers were redirected endlessly and users could not see the list of
+  workshops. A value which is not a full URL, or has the hostname of the
+  training portal, is now ignored, and users see the training portal's own list
+  of workshops. For more details see [Using an external list of
+  workshops](using-an-external-list-of-workshops).
+
+* When a workshop session was requested via the REST API without `index_url`,
+  the request was rejected, while the documentation said `index_url` was
+  optional when `portal.index` was set. The documentation now says it must be
+  supplied. For more details see [Using an external list of
+  workshops](using-an-external-list-of-workshops).

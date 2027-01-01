@@ -64,8 +64,9 @@ func drainCR() {
 		Expect(err).NotTo(HaveOccurred())
 	}
 	obj.Finalizers = nil
-	Expect(k8sClient.Update(ctx, obj)).To(Succeed())
-	Expect(k8sClient.Delete(ctx, obj)).To(Succeed())
+	Expect(client.IgnoreNotFound(k8sClient.Update(ctx, obj))).To(Succeed())
+	// A config which is being deleted goes with its last finalizer.
+	Expect(client.IgnoreNotFound(k8sClient.Delete(ctx, obj))).To(Succeed())
 	Eventually(func() bool {
 		err := k8sClient.Get(ctx, types.NamespacedName{Name: "cluster"}, obj)
 		return apierrors.IsNotFound(err)

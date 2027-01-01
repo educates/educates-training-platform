@@ -33,8 +33,7 @@ export const terminalTokens = `${gateway}/src/frontend/scripts/terminal-theme.ts
 export const defaultTheme =
   "installer/charts/educates-training-platform/charts/session-manager/files/default-website-theme";
 
-// Its stylesheet for each page. The dashboard's colours the terminals, which is
-// all that the default Theme does.
+// Its stylesheet for each page. That of the dashboard colours the terminals too.
 export const defaultThemeStylesheets = {
   dashboard: `${defaultTheme}/workshop-dashboard.css`,
   instructions: `${defaultTheme}/workshop-instructions.css`,

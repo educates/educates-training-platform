@@ -6,7 +6,7 @@ import { colorProblem } from "../lib/color-syntax.ts";
 import { comparableColor, readColor } from "../lib/colors.ts";
 import type { PageKind } from "../lib/components.ts";
 import { resolvedValue, tokenColor, type Properties } from "../lib/contrast.ts";
-import type { Catalogue, CatalogueToken, PageValue } from "./catalogue.ts";
+import type { Catalogue, CatalogueToken, PageCatalogue, PageValue } from "./catalogue.ts";
 
 // The changes made to a Theme which its files don't have yet.
 export interface Changes {
@@ -18,46 +18,178 @@ export interface Changes {
   tokens: Record<string, Partial<Record<Mode, string | null>>>;
 }
 
-export function offeredModes(catalogue: Catalogue, changes: Changes, page: PageKind): Mode[] {
-  return changes.modes ?? catalogue.pages[page].modes;
+// The values which the changes give a page.
+interface ChangedValues {
+  // That of each custom property, in each mode.
+  properties: Record<Mode, Record<string, string>>;
+  // The accents whose triplet has to follow them in a mode, and can't.
+  left: Record<Mode, Set<string>>;
 }
 
-// What the Theme gives a page for a token in a mode, or for the triplet which
-// Educates' own value of the token follows, or undefined when it gives neither.
-export function givenValue(
-  catalogue: Catalogue,
-  { name, triplet }: CatalogueToken,
-  page: PageKind,
-  mode: Mode,
-): PageValue | undefined {
-  const values = catalogue.pages[page].values[mode];
-  return [values[name], triplet && values[triplet]].find((value) => value && value.by === "theme") || undefined;
-}
+// One kind of page, with the changes counted in.
+export class ChangedPage {
+  readonly catalogue: Catalogue;
+  readonly changes: Changes;
+  readonly kind: PageKind;
+  // What the files give the page, without the changes.
+  readonly inFiles: PageCatalogue;
+  #changed?: ChangedValues;
 
-// The value which the changes give a page's token in a mode, null for Educates'
-// own, or undefined when they leave the page as it is.
-export function changeFor(
-  catalogue: Catalogue,
-  changes: Changes,
-  token: CatalogueToken,
-  page: PageKind,
-  mode: Mode,
-): string | null | undefined {
-  if (!token.pages.includes(page)) return undefined;
-  const change = changes.tokens[token.name] ?? {};
-  if (mode === "light" || change.dark !== undefined) return change[mode];
-  if (catalogue.opened === "defaults") return darkFollowsLight(catalogue, changes, token, page) ? change.light : undefined;
-  const given = givenValue(catalogue, token, page, "dark");
-  if (given && !given.fromLight) return undefined;
-  if (darkFollowsLight(catalogue, changes, token, page)) return change.light;
-  const { [token.name]: direct, [token.triplet ?? ""]: triplet } = catalogue.pages[page].values.dark;
-  // Other modes ask for a dark value only where the files have none.
-  const isKept = given?.leftAlone || direct?.hidden !== undefined || triplet?.hidden !== undefined;
-  if (change.light === undefined && (!changes.modes || !given || isKept)) return undefined;
-  const ofOthers = change.light === null ? undefined : givenDark(catalogue, token);
-  const value = ruleValue(direct, triplet) ?? ofOthers;
-  // A save can have written Educates' own value out.
-  return value === undefined || value === catalogue.pages[page].own.dark[token.name]?.value ? null : value;
+  constructor(catalogue: Catalogue, changes: Changes, kind: PageKind) {
+    this.catalogue = catalogue;
+    this.changes = changes;
+    this.kind = kind;
+    this.inFiles = catalogue.pages[kind];
+  }
+
+  get offeredModes(): Mode[] {
+    return this.changes.modes ?? this.inFiles.modes;
+  }
+
+  // What the Theme's files give the page for a token in a mode, or for the
+  // triplet which Educates' own value of the token follows, or undefined when
+  // they give neither.
+  givenValue({ name, triplet }: CatalogueToken, mode: Mode): PageValue | undefined {
+    const values = this.inFiles.values[mode];
+    return [values[name], triplet && values[triplet]].find((value) => value && value.by === "theme") || undefined;
+  }
+
+  // The value which the changes give a token in a mode, null for Educates' own,
+  // or undefined when they leave the page as it is.
+  changeFor(token: CatalogueToken, mode: Mode): string | null | undefined {
+    if (!token.pages.includes(this.kind)) return undefined;
+    const change = this.changes.tokens[token.name] ?? {};
+    if (mode === "light" || change.dark !== undefined) return change[mode];
+    if (this.catalogue.opened === "defaults") return this.darkFollowsLight(token) ? change.light : undefined;
+    const given = this.givenValue(token, "dark");
+    if (given && !given.fromLight) return undefined;
+    if (this.darkFollowsLight(token)) return change.light;
+    const { [token.name]: direct, [token.triplet ?? ""]: triplet } = this.inFiles.values.dark;
+    // Other modes ask for a dark value only where the files have none.
+    const isKept = given?.leftAlone || direct?.hidden !== undefined || triplet?.hidden !== undefined;
+    if (change.light === undefined && (!this.changes.modes || !given || isKept)) return undefined;
+    const ofOthers = change.light === null ? undefined : this.#darkValueOfAny(token);
+    const value = ruleValue(direct, triplet) ?? ofOthers;
+    // A save can have written Educates' own value out.
+    return value === undefined || value === this.inFiles.own.dark[token.name]?.value ? null : value;
+  }
+
+  // Whether the dark mode has the light value of a token which is given no dark
+  // one. It doesn't for a colour of a Theme with both modes, which is given a
+  // dark value beside the light one: that of a rule for dark mode which didn't
+  // show, that of the Theme's other stylesheets, or else Educates' own.
+  // Educates' own defaults have what their stylesheets say.
+  darkFollowsLight(token: CatalogueToken): boolean {
+    if (this.catalogue.opened === "defaults") return this.inFiles.values.dark[token.name]?.fromLight === true;
+    return token.holds !== "color" || this.offeredModes.length === 1;
+  }
+
+  // The value of each custom property which the changes set on the page's root
+  // element in a mode, or "" for one they leave unset. A mix in a rule for part
+  // of the page is among them, by its name.
+  changedProperties(mode: Mode): Readonly<Record<string, string>> {
+    return this.#changedValues().properties[mode];
+  }
+
+  // The custom properties of the page's root element in a mode, with the
+  // changes.
+  properties(mode: Mode): Properties {
+    return this.#propertiesWith(this.changedProperties(mode), mode);
+  }
+
+  // Whether the triplet of an accent stays as it is in a mode although it has to
+  // follow the accent. That is so for a colour the tool can't read itself, such
+  // as lab(), since a triplet is worked out by the tuner's page and its server
+  // alike, and in Educates' own defaults for one which isn't opaque.
+  leavesTriplet({ name, triplet }: CatalogueToken, mode: Mode): boolean {
+    return triplet !== undefined && this.#changedValues().left[mode].has(name);
+  }
+
+  // The dark value which one of the Theme's stylesheets gives a token, and which
+  // another can be given too. One that ends with its stylesheet, inside a
+  // bracket, can't be written elsewhere.
+  #darkValueOfAny(token: CatalogueToken): string | undefined {
+    for (const kind of token.pages) {
+      const page = new ChangedPage(this.catalogue, this.changes, kind);
+      const given = page.givenValue(token, "dark");
+      if (!given || given.fromLight || valueProblem(given.value)) continue;
+      return given === page.inFiles.values.dark[token.name] ? given.value : `rgb(${given.value})`;
+    }
+    return undefined;
+  }
+
+  // A triplet follows its accent, since classes such as `bg-primary` read it.
+  // Once the changes give one of the two another value in a mode, it has to be
+  // the accent's colour in every mode the page offers: a new light triplet holds
+  // in dark mode too, and the files can lack one beside an accent. Where they
+  // change neither, one which is apart from its accent is the author's own.
+  #changedValues(): ChangedValues {
+    if (this.#changed) return this.#changed;
+    const { own } = this.inFiles;
+    const properties = inEachMode((mode) => {
+      const changed: Record<string, string> = {};
+      if (this.changes.modes) changed[colorModesProperty] = this.changes.modes.join(" ");
+      for (const token of this.catalogue.tokens) {
+        const change = this.changeFor(token, mode);
+        if (change === undefined) continue;
+        changed[token.name] = change ?? own[mode][token.name]?.value ?? "";
+        if (token.triplet && change === null) changed[token.triplet] = own[mode][token.triplet]?.value ?? "";
+      }
+      return changed;
+    });
+    this.#changed = { properties, left: inEachMode(() => new Set()) };
+    const accents = this.catalogue.tokens.filter((token) => token.triplet && token.pages.includes(this.kind));
+    // The colour of one accent can come from the triplet of another, so each is
+    // looked at again once the others have theirs.
+    for (const _ of accents) for (const token of accents) this.#followAccent(token, this.#changed);
+    // Educates' own accents take their value from the triplets, so that there
+    // these are all that changes.
+    if (this.catalogue.opened === "defaults") {
+      for (const { name } of accents) for (const mode of modes) delete properties[mode][name];
+    }
+    return this.#changed;
+  }
+
+  // Gives an accent's triplet its colour, in the values changed so far.
+  #followAccent(token: CatalogueToken, { properties, left }: ChangedValues): void {
+    const { name } = token;
+    const triplet = token.triplet!;
+    const to = inEachMode((mode) => this.changeFor(token, mode));
+    const before = inEachMode((mode) => this.#propertiesWith({}, mode));
+    const after = inEachMode((mode) => this.#propertiesWith(properties[mode], mode));
+    const isMoved = inEachMode(
+      (mode) =>
+        typeof to[mode] === "string" ||
+        shownAs(name, before[mode]) !== shownAs(name, after[mode]) ||
+        tripletAs(triplet, before[mode]) !== tripletAs(triplet, after[mode]),
+    );
+    const offered = this.offeredModes;
+    const isGiven = (mode: Mode) => typeof to[mode] === "string";
+    if (!modes.some((mode) => isMoved[mode] && (offered.includes(mode) || isGiven(mode)))) return;
+    // Educates' own value follows the triplet by itself.
+    const following = modes.filter((mode) => to[mode] !== null && (offered.includes(mode) || isMoved[mode]));
+    const colors = inEachMode((mode) => {
+      const color = tokenColor(name, after[mode]);
+      // The defaults have no place for an opacity.
+      return this.catalogue.opened === "defaults" && color && color.alpha < 1 ? undefined : color;
+    });
+    for (const mode of following) if (!colors[mode]) left[mode].add(name);
+    for (const mode of following) {
+      const color = colors[mode];
+      // A mode that isn't offered only matters for what the offered one has of
+      // it.
+      const isUseless = !isGiven(mode) && !offered.includes(mode) && offered.some((other) => left[other].has(name));
+      if (!color || isUseless) continue;
+      if (isGiven(mode) || tripletAs(triplet, after[mode]) !== comparableColor({ ...color, alpha: 1 })) {
+        properties[mode][triplet] = color.channels.map(Math.round).join(", ");
+      }
+    }
+  }
+
+  #propertiesWith(changed: Readonly<Record<string, string>>, mode: Mode): Properties {
+    const { [mode]: values } = this.inFiles.values;
+    return (name) => (name in changed ? changed[name] || undefined : values[name]?.value);
+  }
 }
 
 // The value of a stylesheet's own rules for dark mode, for a token whose light
@@ -66,118 +198,6 @@ function ruleValue(direct?: PageValue, triplet?: PageValue): string | undefined 
   if (direct?.hidden !== undefined) return direct.hidden;
   const channels = triplet?.by === "theme" && !triplet.fromLight ? triplet.value : triplet?.hidden;
   return channels && `rgb(${channels})`;
-}
-
-// The dark value which one of the Theme's stylesheets gives a token, and which
-// another can be given too. One that ends with its stylesheet, inside a bracket,
-// can't be written elsewhere.
-function givenDark(catalogue: Catalogue, token: CatalogueToken): string | undefined {
-  for (const page of token.pages) {
-    const given = givenValue(catalogue, token, page, "dark");
-    if (!given || given.fromLight || valueProblem(given.value)) continue;
-    return given === catalogue.pages[page].values.dark[token.name] ? given.value : `rgb(${given.value})`;
-  }
-  return undefined;
-}
-
-// Whether the dark mode has the light value of a token which is given no dark
-// one. It doesn't for a colour of a Theme with both modes, which is given a dark
-// value beside the light one: that of a rule for dark mode which didn't show,
-// that of the Theme's other stylesheets, or else Educates' own. Educates' own
-// defaults have what their stylesheets say.
-export function darkFollowsLight(catalogue: Catalogue, changes: Changes, token: CatalogueToken, page: PageKind): boolean {
-  if (catalogue.opened === "defaults") return catalogue.pages[page].values.dark[token.name]?.fromLight === true;
-  return token.holds !== "color" || offeredModes(catalogue, changes, page).length === 1;
-}
-
-// The value of each custom property which the changes set on a page's root
-// element in a mode, or "" for one they leave unset. A mix in a rule for part
-// of the page is among them, by its name.
-export function changedProperties(
-  catalogue: Catalogue,
-  changes: Changes,
-  page: PageKind,
-  mode: Mode,
-): Record<string, string> {
-  return changesOn(catalogue, changes, page).properties[mode];
-}
-
-interface PageChanges {
-  properties: Record<Mode, Record<string, string>>;
-  // The accents whose triplet has to follow them in a mode, and can't.
-  left: Record<Mode, Set<string>>;
-}
-
-// A triplet follows its accent, since classes such as `bg-primary` read it. Once
-// the changes give one of the two another value in a mode, it has to be the
-// accent's colour in every mode the page offers: a new light triplet holds in
-// dark mode too, and the files can lack one beside an accent. Where they change
-// neither, one which is apart from its accent is the author's own.
-function changesOn(catalogue: Catalogue, changes: Changes, page: PageKind): PageChanges {
-  const { own } = catalogue.pages[page];
-  const properties = inEachMode((mode) => {
-    const changed: Record<string, string> = {};
-    if (changes.modes) changed[colorModesProperty] = changes.modes.join(" ");
-    for (const token of catalogue.tokens) {
-      const change = changeFor(catalogue, changes, token, page, mode);
-      if (change === undefined) continue;
-      changed[token.name] = change ?? own[mode][token.name]?.value ?? "";
-      if (token.triplet && change === null) changed[token.triplet] = own[mode][token.triplet]?.value ?? "";
-    }
-    return changed;
-  });
-  const made: PageChanges = { properties, left: inEachMode(() => new Set()) };
-  const accents = catalogue.tokens.filter((token) => token.triplet && token.pages.includes(page));
-  // The colour of one accent can come from the triplet of another, so each is
-  // looked at again once the others have theirs.
-  for (const _ of accents) for (const token of accents) followAccent(catalogue, changes, page, token, made);
-  // Educates' own accents take their value from the triplets, so that there these
-  // are all that changes.
-  if (catalogue.opened === "defaults") {
-    for (const { name } of accents) for (const mode of modes) delete properties[mode][name];
-  }
-  return made;
-}
-
-// Gives an accent's triplet its colour, in the changes made to a page.
-function followAccent(
-  catalogue: Catalogue,
-  changes: Changes,
-  page: PageKind,
-  token: CatalogueToken,
-  { properties, left }: PageChanges,
-): void {
-  const { name } = token;
-  const triplet = token.triplet!;
-  const to = inEachMode((mode) => changeFor(catalogue, changes, token, page, mode));
-  const before = inEachMode((mode) => propertiesWith(catalogue, {}, page, mode));
-  const after = inEachMode((mode) => propertiesWith(catalogue, properties[mode], page, mode));
-  const isMoved = inEachMode(
-    (mode) =>
-      typeof to[mode] === "string" ||
-      shownAs(name, before[mode]) !== shownAs(name, after[mode]) ||
-      tripletAs(triplet, before[mode]) !== tripletAs(triplet, after[mode]),
-  );
-  const offered = offeredModes(catalogue, changes, page);
-  const isGiven = (mode: Mode) => typeof to[mode] === "string";
-  if (!modes.some((mode) => isMoved[mode] && (offered.includes(mode) || isGiven(mode)))) return;
-  // Educates' own value follows the triplet by itself.
-  const following = modes.filter((mode) => to[mode] !== null && (offered.includes(mode) || isMoved[mode]));
-  const colors = inEachMode((mode) => {
-    const color = tokenColor(name, after[mode]);
-    // The defaults have no place for an opacity.
-    return catalogue.opened === "defaults" && color && color.alpha < 1 ? undefined : color;
-  });
-  for (const mode of following) if (!colors[mode]) left[mode].add(name);
-  for (const mode of following) {
-    const color = colors[mode];
-    // A mode that isn't offered only matters for what the offered one has of it.
-    const isUseless = !isGiven(mode) && !offered.includes(mode) && offered.some((other) => left[other].has(name));
-    if (!color || isUseless) continue;
-    if (isGiven(mode) || tripletAs(triplet, after[mode]) !== comparableColor({ ...color, alpha: 1 })) {
-      properties[mode][triplet] = color.channels.map(Math.round).join(", ");
-    }
-  }
 }
 
 // What tells a token's colour on a page from another: the colour, or the value
@@ -198,20 +218,6 @@ function tripletAs(triplet: string, properties: Properties): string | undefined 
 // Bootstrap's, can have other spaces.
 export function asSaved(value: string): string {
   return /^[\d.]+(?:\s*,\s*[\d.]+){2}$/.test(value) ? value.split(/\s*,\s*/).join(", ") : value;
-}
-
-// Whether the triplet of an accent stays as it is on a page in a mode although it
-// has to follow the accent. That is so for a colour the tool can't read itself,
-// such as lab(), since a triplet is worked out by the tuner's page and its server
-// alike, and in Educates' own defaults for one which isn't opaque.
-export function leavesTriplet(
-  catalogue: Catalogue,
-  changes: Changes,
-  token: CatalogueToken,
-  page: PageKind,
-  mode: Mode,
-): boolean {
-  return token.triplet !== undefined && changesOn(catalogue, changes, page).left[mode].has(token.name);
 }
 
 const closers: Record<string, string> = { "(": ")", "[": "]", "{": "}" };
@@ -258,14 +264,4 @@ export function valueProblem(value: string): string | undefined {
 // Why a text can't be the value of a token, in the same way.
 export function tokenValueProblem(value: string, holds: CatalogueToken["holds"]): string | undefined {
   return valueProblem(value) ?? (holds === "color" ? colorProblem(value) : undefined);
-}
-
-// The custom properties of a page's root element in a mode, with the changes.
-export function propertiesOf(catalogue: Catalogue, changes: Changes, page: PageKind, mode: Mode): Properties {
-  return propertiesWith(catalogue, changedProperties(catalogue, changes, page, mode), page, mode);
-}
-
-function propertiesWith(catalogue: Catalogue, changed: Record<string, string>, page: PageKind, mode: Mode): Properties {
-  const { [mode]: values } = catalogue.pages[page].values;
-  return (name) => (name in changed ? changed[name] || undefined : values[name]?.value);
 }

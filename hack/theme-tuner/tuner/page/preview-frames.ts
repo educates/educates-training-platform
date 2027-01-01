@@ -5,7 +5,6 @@ import { modes, type Mode } from "../../lib/color-modes.ts";
 import type { PageKind } from "../../lib/components.ts";
 import type { Shown, Told } from "../previews/messages.ts";
 import type { Part, View } from "../previews.ts";
-import { changedProperties, offeredModes } from "../values.ts";
 import { byId, element } from "./elements.ts";
 import type { State } from "./state.ts";
 
@@ -57,8 +56,8 @@ export function showPreviews(state: State, listed: ListedPreview[]): (listed: Li
   return show;
 
   function tell(frame: Window, { preview, page, mode }: Ready): void {
-    const { catalogue, changes, selected, picking, parts } = state;
-    const properties = changedProperties(catalogue, changes, page, mode);
+    const { catalogue, selected, picking, parts } = state;
+    const properties = { ...state.page(page).changedProperties(mode) };
     const rules = catalogue.tokens.flatMap(({ name, mix }) => {
       if (mix?.selector === undefined || !(name in properties)) return [];
       const { [name]: value } = properties;
@@ -125,7 +124,7 @@ export function showPreviews(state: State, listed: ListedPreview[]): (listed: Li
   // first shown.
   function showModes(): void {
     for (const { mode, page, box, frame } of frames) {
-      box.hidden = !offeredModes(state.catalogue, state.changes, page).includes(mode);
+      box.hidden = !state.page(page).offeredModes.includes(mode);
       if (!box.hidden && !frame.src) frame.src = frame.dataset.address!;
     }
     layOut();

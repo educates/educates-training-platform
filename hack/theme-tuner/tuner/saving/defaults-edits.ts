@@ -15,7 +15,7 @@ import { defaultsCatalogue, defaultsStylesheets, readDefaults, type Defaults } f
 import { inDarkMode, isOf, isRuleOf, type ScopedProperty } from "../mixes.ts";
 import type { Sources } from "../previews.ts";
 import { Refused } from "../refused.ts";
-import { asSaved, changedProperties, leavesTriplet, propertiesOf, type Changes } from "../values.ts";
+import { asSaved, ChangedPage, type Changes } from "../values.ts";
 import { followUpsOf } from "./repeated-values.ts";
 import { requireColors } from "./request.ts";
 import type { Edits } from "./saves.ts";
@@ -56,9 +56,9 @@ async function defaultsEdits(checkout: string, opened: Catalogue, changes: Chang
 function editedDefaults(defaults: Defaults, catalogue: Catalogue, changes: Changes): Defaults {
   const sheets = new Map(defaults.sheets);
   for (const token of catalogue.tokens.filter(({ name }) => name in changes.tokens)) {
-    for (const page of token.pages) {
-      for (const edit of editsOf(catalogue, changes, token, page)) {
-        for (const file of filesOf(sheets, token, page, edit.mode)) sheets.set(file, withEdit(sheets.get(file)!, edit));
+    for (const kind of token.pages) {
+      for (const edit of editsOf(token, new ChangedPage(catalogue, changes, kind))) {
+        for (const file of filesOf(sheets, token, kind, edit.mode)) sheets.set(file, withEdit(sheets.get(file)!, edit));
       }
     }
   }
@@ -74,19 +74,19 @@ interface Edit extends ScopedProperty {
 }
 
 // What the changes to a token write for a page.
-function editsOf(catalogue: Catalogue, changes: Changes, token: CatalogueToken, page: PageKind): Edit[] {
-  const changed = modes.filter((mode) => changes.tokens[token.name][mode] !== undefined);
-  const { name, triplet, mix } = token;
+function editsOf({ name, triplet, mix }: CatalogueToken, page: ChangedPage): Edit[] {
+  const { [name]: values } = page.changes.tokens;
+  const changed = modes.filter((mode) => values[mode] !== undefined);
   if (triplet === undefined) {
-    return changed.map((mode) => ({ property: name, ...mix, mode, value: changes.tokens[name][mode]! }));
+    return changed.map((mode) => ({ property: name, ...mix, mode, value: values[mode]! }));
   }
   // A light triplet of Educates' own comes after Bootstrap's dark one, so the
   // dark one is written beside it.
-  const values = catalogue.pages[page].values.dark[triplet];
+  const dark = page.inFiles.values.dark[triplet];
   return modes
-    .filter((mode) => changed.includes(mode) || (mode === "dark" && values !== undefined))
+    .filter((mode) => changed.includes(mode) || (mode === "dark" && dark !== undefined))
     .map((mode) => {
-      const value = changedProperties(catalogue, changes, page, mode)[triplet] ?? asSaved(values.value);
+      const value = page.changedProperties(mode)[triplet] ?? asSaved(dark.value);
       return { property: triplet, mode, value, after: name };
     });
 }
@@ -149,8 +149,9 @@ function requireSavable(catalogue: Catalogue, changes: Changes): void {
     if (Object.values(token.places!).every((places) => places.length === 0)) {
       throw new Refused(`No stylesheet of Educates gives ${name} a value, so there is none to change.`);
     }
-    for (const page of token.pages) {
-      const left = modes.find((mode) => leavesTriplet(catalogue, changes, token, page, mode));
+    for (const kind of token.pages) {
+      const page = new ChangedPage(catalogue, changes, kind);
+      const left = modes.find((mode) => page.leavesTriplet(token, mode));
       if (!left) continue;
       const reason = `it is saved as Bootstrap's ${token.triplet}, which takes an opaque colour the tuner can read`;
       throw new Refused(`${name} can't be ${values[left]} in ${left} mode, since ${reason}.`);
@@ -171,10 +172,11 @@ function requireNoMistakes(before: Defaults, after: Defaults): void {
 // Refuses changes which the pages wouldn't show, as where another rule wins over
 // those which hold the values.
 function requireShown(catalogue: Catalogue, changes: Changes, after: Catalogue): void {
-  for (const page of Object.keys(after.pages) as PageKind[]) {
+  for (const kind of Object.keys(after.pages) as PageKind[]) {
+    const page = new ChangedPage(catalogue, changes, kind);
     for (const mode of modes) {
-      const wanted = propertiesOf(catalogue, changes, page, mode);
-      for (const [name, { value, file, line }] of Object.entries(after.pages[page].values[mode])) {
+      const wanted = page.properties(mode);
+      for (const [name, { value, file, line }] of Object.entries(after.pages[kind].values[mode])) {
         if (asSaved(value) === asSaved(wanted(name) ?? "")) continue;
         const reason = `${file}:${line} would still set it to ${value}. Change that by hand first`;
         throw new Refused(`${name} can't be saved as ${wanted(name)} in ${mode} mode, since ${reason}.`);

@@ -7,7 +7,6 @@ import { colorText, readColor, type Color } from "../../lib/colors.ts";
 import type { PageKind } from "../../lib/components.ts";
 import type { Properties } from "../../lib/contrast.ts";
 import type { CatalogueToken } from "../catalogue.ts";
-import { changedProperties, propertiesOf } from "../values.ts";
 import type { State } from "./state.ts";
 
 // What a page has for a token: its value as its scripts read it, with every
@@ -31,13 +30,13 @@ export class Colors {
 
   // Takes the values as they are now.
   update(): void {
-    const { catalogue, changes } = this.#state;
+    const { catalogue } = this.#state;
     for (const page of Object.keys(catalogue.pages) as PageKind[]) {
       for (const mode of modes) {
         const { root } = this.#probe(page, mode);
         root.removeAttribute("style");
         const values = Object.entries(catalogue.pages[page].values[mode]).map(([name, { value }]) => [name, value]);
-        for (const [name, value] of [...values, ...Object.entries(changedProperties(catalogue, changes, page, mode))]) {
+        for (const [name, value] of [...values, ...Object.entries(this.#state.page(page).changedProperties(mode))]) {
           if (name !== colorModesProperty) root.style.setProperty(propertyFor(name), value || "initial");
         }
       }
@@ -57,8 +56,7 @@ export class Colors {
   // The custom properties of a page, each token's as the page shows it where
   // the tool can't read it itself, and the terminals' as they take them.
   properties(page: PageKind, mode: Mode): { written: Properties; shown: Properties } {
-    const { catalogue, changes } = this.#state;
-    const written = propertiesOf(catalogue, changes, page, mode);
+    const written = this.#state.page(page).properties(mode);
     const shown = (name: string) => {
       const token = this.#state.token(name);
       if (token?.holds !== "color") return written(name);

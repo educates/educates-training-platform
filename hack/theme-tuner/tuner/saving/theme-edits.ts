@@ -10,15 +10,7 @@ import { readTokens, type Tokens } from "../../lib/tokens.ts";
 import { catalogueOf, type Catalogue } from "../catalogue.ts";
 import type { Sources } from "../previews.ts";
 import { Refused } from "../refused.ts";
-import {
-  changedProperties,
-  changeFor,
-  darkFollowsLight,
-  leavesTriplet,
-  offeredModes,
-  propertiesOf,
-  type Changes,
-} from "../values.ts";
+import { ChangedPage, type Changes } from "../values.ts";
 import { notesOn } from "./notes.ts";
 import { requireColors } from "./request.ts";
 import type { Edits } from "./saves.ts";
@@ -70,13 +62,14 @@ function editedTheme(
   const { theme, tokens, catalogue } = sources;
   const { styles } = tokens;
   const edited: Theme = { ...theme, stylesheets: new Map(theme.stylesheets), sizes: new Map(theme.sizes) };
-  const pages = (Object.keys(stylesheetOf) as PageKind[]).map((page) => {
-    const themePage = new ThemePage(edited, stylesheetOf[page], styles[page]);
-    return { page, themePage, goals: goalsFor(catalogue, changes, page, themePage) };
+  const pages = (Object.keys(stylesheetOf) as PageKind[]).map((kind) => {
+    const page = new ChangedPage(catalogue, changes, kind);
+    const themePage = new ThemePage(edited, stylesheetOf[kind], styles[kind]);
+    return { page, themePage, goals: goalsFor(page, themePage) };
   });
   // What goes back to Educates' own is taken out of every stylesheet first,
   // since one can import another.
-  const placeOf = (page: PageKind, name: string, mode: Mode) => `${page} ${name} ${mode}`;
+  const placeOf = ({ kind }: ChangedPage, name: string, mode: Mode) => `${kind} ${name} ${mode}`;
   for (const { page, themePage, goals } of pages) {
     for (const { name, to } of goals) {
       for (const mode of modes) {
@@ -88,24 +81,23 @@ function editedTheme(
   for (const { page, themePage, goals } of pages) {
     if (changes.modes) themePage.declareModes(changes.modes);
     for (const goal of goals) {
-      for (const mode of reach(goal, catalogue, page, themePage)) found.add(placeOf(page, goal.name, mode));
+      for (const mode of reach(goal, page, themePage)) found.add(placeOf(page, goal.name, mode));
     }
-    if (offeredModes(catalogue, changes, page).length === 2) {
-      for (const name of giveDarkValues(catalogue, changes, page, themePage, goals)) found.add(placeOf(page, name, "dark"));
+    if (page.offeredModes.length === 2) {
+      for (const name of giveDarkValues(page, themePage, goals)) found.add(placeOf(page, name, "dark"));
     }
   }
   if (found.size > writtenOut.size) return editedTheme(sources, changes, found);
   const notes = pages.flatMap(({ page, themePage, goals }) => {
-    const offered = offeredModes(catalogue, changes, page);
     const saved = goals.map((goal) => {
-      const savedModes = offered.filter((mode) => goal.to[mode] !== undefined);
+      const savedModes = page.offeredModes.filter((mode) => goal.to[mode] !== undefined);
       return {
         name: goal.name,
-        wanted: Object.fromEntries(savedModes.map((mode) => [mode, wantedBy(goal, catalogue, page, mode)])),
+        wanted: Object.fromEntries(savedModes.map((mode) => [mode, wantedBy(goal, page, mode)])),
       };
     });
-    const hidden = notesOn(saved, themePage.file, styles[page], { before: theme, after: edited });
-    return [...hidden, ...leftTriplets(catalogue, changes, page, offered)];
+    const hidden = notesOn(saved, themePage.file, styles[page.kind], { before: theme, after: edited });
+    return [...hidden, ...leftTriplets(page)];
   });
   return { edited, notes };
 }
@@ -125,23 +117,24 @@ interface Goal {
   ifMissing?: boolean;
 }
 
-function goalsFor(catalogue: Catalogue, changes: Changes, page: PageKind, themePage: ThemePage): Goal[] {
-  const changed = inEachMode((mode) => changedProperties(catalogue, changes, page, mode));
-  const offersDark = offeredModes(catalogue, changes, page).includes("dark");
+function goalsFor(page: ChangedPage, themePage: ThemePage): Goal[] {
+  const { catalogue, changes } = page;
+  const changed = inEachMode((mode) => page.changedProperties(mode));
+  const offersDark = page.offeredModes.includes("dark");
   // One value can't be for both modes where the page is to have two, as for a
   // reference to a token which has two.
   const goalFor = (goal: Goal): Goal => {
-    const [light, dark] = modes.map((mode) => writtenFor(goal, catalogue, page, mode));
+    const [light, dark] = modes.map((mode) => writtenFor(goal, page, mode));
     return { ...goal, darkFollows: goal.darkFollows && (light === dark || !offersDark) };
   };
   return catalogue.tokens.flatMap((token): Goal[] => {
     const { name, triplet } = token;
-    const to = inEachMode((mode) => changeFor(catalogue, changes, token, page, mode));
+    const to = inEachMode((mode) => page.changeFor(token, mode));
     const toTriplet = inEachMode((mode) => (triplet && to[mode] !== null ? changed[mode][triplet] : to[mode]));
     const isChanged = isGiven(to);
     if (!isChanged && !isGiven(toTriplet)) return [];
     const darkFollows =
-      changes.tokens[name]?.dark === undefined && to.dark !== undefined && darkFollowsLight(catalogue, changes, token, page);
+      changes.tokens[name]?.dark === undefined && to.dark !== undefined && page.darkFollowsLight(token);
     const nowOf = (name: string) => inEachMode((mode) => themePage.value(name, mode));
     const goal = { name, to, now: nowOf(name), darkFollows };
     if (!triplet) return [goalFor(goal)];
@@ -161,45 +154,45 @@ function goalsFor(catalogue: Catalogue, changes: Changes, page: PageKind, themeP
 const isGiven = (to: Goal["to"]) => modes.some((mode) => to[mode] !== undefined);
 
 // The value a page is to have for a property in a mode, or undefined for none.
-function wantedBy({ name, to, now }: Goal, catalogue: Catalogue, page: PageKind, mode: Mode): string | undefined {
+function wantedBy({ name, to, now }: Goal, page: ChangedPage, mode: Mode): string | undefined {
   const { [mode]: value } = to;
   if (value === undefined) return now[mode];
-  return value ?? catalogue.pages[page].own[mode][name]?.value;
+  return value ?? page.inFiles.own[mode][name]?.value;
 }
 
 // The same as it is written into a stylesheet. Educates' own value can then be
 // that of another page.
-function writtenFor(goal: Goal, catalogue: Catalogue, page: PageKind, mode: Mode): string | undefined {
-  return goal.to[mode] === null ? ownValue(catalogue, page, goal.name, mode) : wantedBy(goal, catalogue, page, mode);
+function writtenFor(goal: Goal, page: ChangedPage, mode: Mode): string | undefined {
+  return goal.to[mode] === null ? ownValue(page, goal.name, mode) : wantedBy(goal, page, mode);
 }
 
 // Gives a page what it is to have for a property. It returns the modes in which
 // it had to write Educates' own value.
-function reach(goal: Goal, catalogue: Catalogue, page: PageKind, themePage: ThemePage): Mode[] {
+function reach(goal: Goal, page: ChangedPage, themePage: ThemePage): Mode[] {
   const { name, to, darkFollows, after, ifMissing } = goal;
   const writtenOut: Mode[] = [];
   for (const mode of modes) {
     if (mode === "dark" && darkFollows) continue;
-    const wanted = wantedBy(goal, catalogue, page, mode);
+    const wanted = wantedBy(goal, page, mode);
     // The Theme's light value, or a stylesheet it imports, can give a property
     // which isn't to be changed, or is to be Educates' own, another value than
     // that. It is then written out.
     if ((typeof to[mode] !== "string" || ifMissing) && themePage.value(name, mode) === wanted) continue;
-    themePage.set(name, mode, writtenFor(goal, catalogue, page, mode) ?? "initial", after);
+    themePage.set(name, mode, writtenFor(goal, page, mode) ?? "initial", after);
     if (to[mode] === null) writtenOut.push(mode);
   }
   return writtenOut;
 }
 
 // The notes on the triplets which can't follow their accents.
-function leftTriplets(catalogue: Catalogue, changes: Changes, page: PageKind, offered: Mode[]): string[] {
-  return catalogue.tokens.flatMap((token) =>
-    offered
-      .filter((mode) => leavesTriplet(catalogue, changes, token, page, mode))
+function leftTriplets(page: ChangedPage): string[] {
+  return page.catalogue.tokens.flatMap((token) =>
+    page.offeredModes
+      .filter((mode) => page.leavesTriplet(token, mode))
       .map((mode) => {
-        const resolved = resolvedValue(token.name, propertiesOf(catalogue, changes, page, mode));
+        const resolved = resolvedValue(token.name, page.properties(mode));
         const problem = "unset" in resolved ? resolved.unset : `${resolved.value} is written in a way the tuner can't read`;
-        const kept = catalogue.pages[page].values[mode][token.triplet!]?.value;
+        const kept = page.inFiles.values[mode][token.triplet!]?.value;
         const reason = `since ${problem}, and stays at ${kept}`;
         return `Bootstrap's ${token.triplet} can't follow ${token.name} in ${mode} mode, ${reason}.`;
       }),
@@ -209,21 +202,15 @@ function leftTriplets(catalogue: Catalogue, changes: Changes, page: PageKind, of
 // Gives a dark value to each colour that is saved and has a light one alone, or
 // to every such colour when the modes change, and returns their names. The check
 // asks for it, even where it changes nothing or the page doesn't read the token.
-function giveDarkValues(
-  catalogue: Catalogue,
-  changes: Changes,
-  page: PageKind,
-  themePage: ThemePage,
-  goals: Goal[],
-): string[] {
+function giveDarkValues(page: ChangedPage, themePage: ThemePage, goals: Goal[]): string[] {
   const names: string[] = [];
-  for (const { name, pages } of catalogue.tokens.filter(({ holds }) => holds === "color")) {
+  for (const { name, pages } of page.catalogue.tokens.filter(({ holds }) => holds === "color")) {
     const isReached = goals.some((goal) => goal.name === name);
     const given = themePage.given(name).map(({ rule }) => modeOf(rule));
-    if (!(isReached || changes.modes) || !given.includes("light") || given.includes("dark")) continue;
+    if (!(isReached || page.changes.modes) || !given.includes("light") || given.includes("dark")) continue;
     // One which isn't saved keeps what the page has for it.
-    const kept = pages.includes(page) ? catalogue.pages[page].values.dark[name]?.value : undefined;
-    const value = isReached ? themePage.value(name, "dark") : (kept ?? ownValue(catalogue, page, name, "dark"));
+    const kept = pages.includes(page.kind) ? page.inFiles.values.dark[name]?.value : undefined;
+    const value = isReached ? themePage.value(name, "dark") : (kept ?? ownValue(page, name, "dark"));
     themePage.set(name, "dark", value ?? "initial");
     names.push(name);
   }
@@ -232,8 +219,8 @@ function giveDarkValues(
 
 // Educates' own value of a property on a page, or that of the page which reads
 // it.
-function ownValue({ pages }: Catalogue, page: PageKind, name: string, mode: Mode): string | undefined {
-  return [pages[page], ...Object.values(pages)].map(({ own }) => own[mode][name]).find((place) => place)?.value;
+function ownValue({ inFiles, catalogue }: ChangedPage, name: string, mode: Mode): string | undefined {
+  return [inFiles, ...Object.values(catalogue.pages)].map(({ own }) => own[mode][name]).find((place) => place)?.value;
 }
 
 function requireKnown({ tokens: changed }: Changes, tokens: Tokens): void {

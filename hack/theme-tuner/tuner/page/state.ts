@@ -3,8 +3,9 @@
 // storage, apart for each Theme and for Educates' own defaults.
 
 import type { Mode } from "../../lib/color-modes.ts";
+import type { PageKind } from "../../lib/components.ts";
 import type { Catalogue, CatalogueToken } from "../catalogue.ts";
-import { givenValue, type Changes } from "../values.ts";
+import { ChangedPage, type Changes } from "../values.ts";
 
 export class State {
   catalogue: Catalogue;
@@ -30,6 +31,11 @@ export class State {
 
   token(name: string): CatalogueToken | undefined {
     return this.catalogue.tokens.find((token) => token.name === name);
+  }
+
+  // A page with the changes as they are now.
+  page(kind: PageKind): ChangedPage {
+    return new ChangedPage(this.catalogue, this.changes, kind);
   }
 
   // Gives a token a value in a mode, or null for Educates' own, or undefined to
@@ -83,11 +89,12 @@ export class State {
   // own defaults every stylesheet.
   #isGiven(token: CatalogueToken, mode: Mode, value: string | null): boolean {
     if (token.places) return token.places[mode].length > 0 && token.places[mode].every((place) => place.value === value);
-    return token.pages.every((page) => {
-      if (value === null) return !givenValue(this.catalogue, token, page, mode);
-      const { values, own } = this.catalogue.pages[page];
+    return token.pages.every((kind) => {
+      const page = this.page(kind);
+      if (value === null) return !page.givenValue(token, mode);
+      const { values, own } = page.inFiles;
       const has = values[mode][token.name];
-      return has ? has.value === value && !has.fromLight : !(token.name in own[mode]) && page !== token.pages[0];
+      return has ? has.value === value && !has.fromLight : !(token.name in own[mode]) && kind !== token.pages[0];
     });
   }
 

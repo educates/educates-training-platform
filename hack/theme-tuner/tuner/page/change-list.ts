@@ -2,7 +2,6 @@
 
 import { colorModesProperty, type Mode } from "../../lib/color-modes.ts";
 import type { PageKind } from "../../lib/components.ts";
-import { offeredModes } from "../values.ts";
 import { byId, element, setChildren } from "./elements.ts";
 import type { State } from "./state.ts";
 
@@ -51,9 +50,9 @@ export function showChanges(state: State): void {
 
   // Shows the modes every page of the Theme offers, or how they differ.
   function showModes(): void {
-    const { catalogue, changes } = state;
+    const { catalogue } = state;
     const pages = Object.keys(catalogue.pages) as PageKind[];
-    const offered = new Set(pages.map((page) => offeredModes(catalogue, changes, page).join(" ")));
+    const offered = new Set(pages.map((page) => state.page(page).offeredModes.join(" ")));
     for (const input of switches) input.checked = offered.size === 1 && offered.has(input.value);
     const note = byId("modes-note");
     note.hidden = offered.size === 1;

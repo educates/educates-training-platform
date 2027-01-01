@@ -13,7 +13,6 @@ import {
 import { contrastOf, readableContrast, type Contrast } from "../../lib/contrast.ts";
 import type { CatalogueToken } from "../catalogue.ts";
 import type { Mix } from "../mixes.ts";
-import { offeredModes } from "../values.ts";
 import type { Colors } from "./colors.ts";
 import { pageNames } from "./defaults-notes.ts";
 import { byId, element } from "./elements.ts";
@@ -135,7 +134,7 @@ export function showComponents(state: State, colors: Colors, openPages: PageKind
   }
 
   function contrastCell(pair: Pair, page: PageKind, mode: Mode): HTMLElement {
-    if (!offeredModes(state.catalogue, state.changes, page).includes(mode)) return element("td", { textContent: "-" });
+    if (!state.page(page).offeredModes.includes(mode)) return element("td", { textContent: "-" });
     const { written, shown } = colors.properties(page, mode);
     const told = contrastOf(pair, written);
     const contrast: Contrast = "ratio" in told ? told : contrastOf(pair, shown);

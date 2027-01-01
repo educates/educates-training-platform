@@ -4,10 +4,9 @@
 import { hexOf } from "../../brand/color.ts";
 import { modes, type Mode } from "../../lib/color-modes.ts";
 import { colorText } from "../../lib/colors.ts";
-import type { PageKind } from "../../lib/components.ts";
 import { isTerminalColor, isTerminalFontSize, terminalDefaults } from "../../lib/terminal-values.ts";
 import type { CatalogueToken, Place } from "../catalogue.ts";
-import { changeFor, darkFollowsLight, givenValue, leavesTriplet, offeredModes, tokenValueProblem } from "../values.ts";
+import { tokenValueProblem, type ChangedPage } from "../values.ts";
 import type { Colors, Resolved } from "./colors.ts";
 import { defaultsDisagreement, defaultsSource, pageNames } from "./defaults-notes.ts";
 import { element, setChildren } from "./elements.ts";
@@ -48,7 +47,7 @@ export function tokenEditor(state: State, colors: Colors, token: CatalogueToken)
     const canGoBack = modes.some((mode) => {
       const changed = change?.[mode];
       if (changed !== undefined) return changed !== null;
-      return token.pages.some((page) => givenValue(state.catalogue, token, page, mode));
+      return token.pages.some((page) => state.page(page).givenValue(token, mode));
     });
     back.hidden = isDefaults(state) || !canGoBack;
   };
@@ -60,12 +59,12 @@ const isDefaults = ({ catalogue }: State) => catalogue.opened === "defaults";
 // The modes a token has a value to edit in. One which isn't a colour has the
 // same value in both, unless the Theme gives it a dark one, or Educates does
 // where its own defaults are edited.
-function modesOf({ catalogue, changes }: State, token: CatalogueToken): Mode[] {
+function modesOf(state: State, token: CatalogueToken): Mode[] {
   if (token.holds === "color") {
-    return modes.filter((mode) => token.pages.some((page) => offeredModes(catalogue, changes, page).includes(mode)));
+    return modes.filter((mode) => token.pages.some((page) => state.page(page).offeredModes.includes(mode)));
   }
   const givesDark = token.pages.some((page) => {
-    const given = givenValue(catalogue, token, page, "dark");
+    const given = state.page(page).givenValue(token, "dark");
     return given && !given.fromLight;
   });
   const hasDark = token.places ? token.places.dark.length > 0 : givesDark;
@@ -116,7 +115,7 @@ function valueEditor(state: State, colors: Colors, token: CatalogueToken, mode: 
 
   const update = () => {
     const current = currentValue(state, token, mode);
-    const resolved = colors.resolve(token, current.page, mode);
+    const resolved = colors.resolve(token, current.page.kind, mode);
     ({ color } = resolved);
     mix = isColor ? readMix(current.value) : undefined;
     if (refused?.kept !== current.value) refused = undefined;
@@ -141,14 +140,15 @@ function valueEditor(state: State, colors: Colors, token: CatalogueToken, mode: 
 interface CurrentValue {
   value: string;
   // The page it is of, the first of the token's which offers the mode.
-  page: PageKind;
+  page: ChangedPage;
 }
 
 // What a token has now in a mode, on the first of its pages.
-function currentValue({ catalogue, changes }: State, token: CatalogueToken, mode: Mode): CurrentValue {
-  const page = token.pages.find((page) => offeredModes(catalogue, changes, page).includes(mode)) ?? token.pages[0];
-  const change = changeFor(catalogue, changes, token, page, mode);
-  const { values, own } = catalogue.pages[page];
+function currentValue(state: State, token: CatalogueToken, mode: Mode): CurrentValue {
+  const pages = token.pages.map((kind) => state.page(kind));
+  const page = pages.find(({ offeredModes }) => offeredModes.includes(mode)) ?? pages[0];
+  const change = page.changeFor(token, mode);
+  const { values, own } = page.inFiles;
   if (change !== undefined) return { value: change ?? own[mode][token.name]?.value ?? "", page };
   return { value: values[mode][token.name]?.value ?? "", page };
 }
@@ -156,18 +156,17 @@ function currentValue({ catalogue, changes }: State, token: CatalogueToken, mode
 // What there is to say about a value: where it comes from, what the pages make
 // of it, and how the Theme's files differ on it.
 function notesOn(state: State, token: CatalogueToken, mode: Mode, current: CurrentValue, resolved: Resolved): string[] {
-  const { catalogue, changes } = state;
   if (isDefaults(state)) return defaultsNotesOn(state, token, mode, current, resolved);
   const notes = [sourceOf(state, token, mode, current.page), useOf(token, current.value, resolved)];
-  if (resolved.color && leavesTriplet(catalogue, changes, token, current.page, mode)) {
-    const kept = catalogue.pages[current.page].values[mode][token.triplet!]?.value;
+  if (resolved.color && current.page.leavesTriplet(token, mode)) {
+    const kept = current.page.inFiles.values[mode][token.triplet!]?.value;
     notes.push(
       `Bootstrap's ${token.triplet} can't follow a colour written this way, and stays at ${kept}. ` +
         `Write it as ${colorText(resolved.color)} to have both change.`,
     );
   }
   const { [mode]: files } = token.disagreement;
-  if (files && changeFor(state.catalogue, state.changes, token, current.page, mode) === undefined) {
+  if (files && current.page.changeFor(token, mode) === undefined) {
     const given = files.map(({ stylesheet, value }) => `${value ?? "unset"} in ${stylesheet}`);
     notes.push(`The Theme's files differ: ${given.join(", ")}. A change gives them all one value.`);
   }
@@ -176,43 +175,43 @@ function notesOn(state: State, token: CatalogueToken, mode: Mode, current: Curre
 
 // The same for a value of Educates' own defaults.
 function defaultsNotesOn(state: State, token: CatalogueToken, mode: Mode, current: CurrentValue, resolved: Resolved): string[] {
-  const { catalogue, changes } = state;
   const notes = [defaultsSource(state, token, mode), useOf(token, current.value, resolved)];
-  if (leavesTriplet(catalogue, changes, token, current.page, mode)) {
+  if (current.page.leavesTriplet(token, mode)) {
     const instead = resolved.color ? ` Write it as ${hexOf(resolved.color.channels)}.` : "";
     notes.push(`It can't be saved, since ${token.triplet} takes an opaque colour which the tuner can read.${instead}`);
   }
-  if (changeFor(catalogue, changes, token, current.page, mode) === undefined) {
-    notes.push(defaultsDisagreement(catalogue, token, mode));
+  if (current.page.changeFor(token, mode) === undefined) {
+    notes.push(defaultsDisagreement(state.catalogue, token, mode));
   }
   return notes.filter((note) => note !== "");
 }
 
-function sourceOf({ catalogue, changes }: State, token: CatalogueToken, mode: Mode, page: PageKind): string {
-  const { values, own } = catalogue.pages[page];
-  const given = token.pages.flatMap((page) => givenValue(catalogue, token, page, mode) ?? []);
+function sourceOf(state: State, token: CatalogueToken, mode: Mode, page: ChangedPage): string {
+  const { values, own } = page.inFiles;
+  const given = token.pages.flatMap((kind) => state.page(kind).givenValue(token, mode) ?? []);
   const [first] = given;
   // The files which differ from the first one are in a note of their own.
-  const places = given.filter(({ value }) => value === first.value).map(placeText);
-  const inFiles = `in ${[...new Set(places)].join(", ")}`;
-  const before = first ? `The Theme has ${first.value}, ${inFiles}.` : "The Theme leaves it unset.";
-  const change = changeFor(catalogue, changes, token, page, mode);
+  const named = given.filter(({ value }) => value === first.value).map(placeText);
+  const places = `in ${[...new Set(named)].join(", ")}`;
+  const before = first ? `The Theme has ${first.value}, ${places}.` : "The Theme leaves it unset.";
+  const change = page.changeFor(token, mode);
   const dark = given.find(({ fromLight }) => !fromLight);
-  const isEdited = changes.tokens[token.name]?.[mode] !== undefined || darkFollowsLight(catalogue, changes, token, page);
+  const edit = state.changes.tokens[token.name]?.[mode];
+  const isEdited = edit !== undefined || page.darkFollowsLight(token);
   if (typeof change === "string" && dark && !isEdited) {
     return `The Theme's dark value in ${placeText(dark)}, beside the light value, so that dark mode doesn't keep that one.`;
   }
   if (typeof change === "string") return `Changed. ${before}`;
-  if (change === null && changes.tokens[token.name]?.[mode] === null) return `Educates' own again. ${before}`;
+  if (change === null && edit === null) return `Educates' own again. ${before}`;
   if (change === null) return "Educates' own, beside the light value, so that dark mode doesn't keep that one.";
-  const isGiven = givenValue(catalogue, token, page, mode);
-  const offersBoth = offeredModes(catalogue, changes, page).length === 2;
+  const isGiven = page.givenValue(token, mode);
+  const offersBoth = page.offeredModes.length === 2;
   if (isGiven?.fromLight && offersBoth && token.holds === "color") {
-    return `The Theme's light value, ${inFiles}, which dark mode keeps since the Theme has no dark one.`;
+    return `The Theme's light value, ${places}, which dark mode keeps since the Theme has no dark one.`;
   }
-  if (isGiven) return `The Theme's${values[mode][token.name]?.by === "theme" ? "" : ` ${token.triplet}`}, ${inFiles}.`;
+  if (isGiven) return `The Theme's${values[mode][token.name]?.by === "theme" ? "" : ` ${token.triplet}`}, ${places}.`;
   const { [token.name]: place } = own[mode];
-  return place ? `Educates' own, in ${placeText(place)} of the ${pageNames[page]}.` : "";
+  return place ? `Educates' own, in ${placeText(place)} of the ${pageNames[page.kind]}.` : "";
 }
 
 function useOf({ name, kind, holds }: CatalogueToken, value: string, { value: read, color }: Resolved): string {

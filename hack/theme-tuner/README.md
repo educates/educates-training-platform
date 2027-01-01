@@ -1049,8 +1049,8 @@ Each kind of preview is a module in `tuner/previews/`, listed in
 `tuner/previews.ts`. It says which page of Educates it shows, the tools it needs
 and how to get them, the views it has, the parts that can be shown on request
 and how each file is served. The tools are only looked for when the preview is
-opened. A preview should take the page from the sources of
-Educates rather than hold a copy, so that it can't differ from the real one.
+opened. A preview should take the page from the sources of Educates rather than
+hold a copy, so that it can't differ from the real one.
 
 The tuner adds a script to each page, `tuner/previews/frame.ts`, which sets the
 changed tokens and outlines the selected component. A preview whose own script

@@ -584,8 +584,25 @@ test("it says which colours it used, and which of those given it had to move", a
     `Wrote a Theme with light and dark modes to ${directory}.
 Accent in light mode: #767676, moved from #777777 so that it reads well
 Accent in dark mode: #848484, moved from #777777 so that it reads well
+Links in light mode: #656565, moved from #777777 so that it reads well
+Links in dark mode: #8e8e8e, moved from #777777 so that it reads well
 Header in light mode: #facc15, as given
 Header in dark mode: Educates' own, since #facc15 needs dark text
+`,
+  );
+});
+
+test("it says that it moved the text of notes, in the mode where Educates' own is hard to read", async (t) => {
+  const directory = join(await temporaryDirectory(t, {}), "theme");
+  const run = await themeTuner("draft", "--brand-color", "#ffffff", directory);
+  assert.equal(
+    run.stdout,
+    `Wrote a Theme with light and dark modes to ${directory}.
+Accent in light mode: #ffffff, as given
+Accent in dark mode: #ffffff, as given
+Links in light mode: #696969, moved from #ffffff so that it reads well
+Links in dark mode: #ffffff, as given
+Text of notes in light mode: #767676, moved from Educates' own so that it reads well
 `,
   );
 });

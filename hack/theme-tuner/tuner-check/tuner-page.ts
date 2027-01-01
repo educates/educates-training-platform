@@ -4,7 +4,7 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import type { BrowserContext, ElementHandle, Frame, KeyInput, Page as BrowserPage } from "puppeteer-core";
 import type { Mode } from "../lib/color-modes.ts";
-import type { Page } from "../lib/components.ts";
+import type { PageKind } from "../lib/components.ts";
 
 // A previewed page, as it is shown now.
 export interface PreviewedPage {
@@ -12,7 +12,7 @@ export interface PreviewedPage {
   title: string;
   mode: Mode;
   // The kind of page, or undefined for an error in place of one.
-  page: Page | undefined;
+  page: PageKind | undefined;
   frame: Frame;
 }
 
@@ -298,7 +298,7 @@ export class TunerPage {
 
 async function describe(title: string, frame: Frame): Promise<PreviewedPage> {
   const page = await frame.evaluate(() => document.querySelector<HTMLElement>("script[data-page]")?.dataset.page);
-  return { title, mode: title.includes(", light") ? "light" : "dark", page: page as Page | undefined, frame };
+  return { title, mode: title.includes(", light") ? "light" : "dark", page: page as PageKind | undefined, frame };
 }
 
 // Runs in a previewed page. The pointer tells whether a click selects there, and

@@ -2,7 +2,14 @@
 // contrast of its text, and its tokens. With none selected, it has every token.
 
 import { modes, type Mode } from "../../lib/color-modes.ts";
-import { componentGroups, components, type Component, type Page, type Pair, type PairColor } from "../../lib/components.ts";
+import {
+  componentGroups,
+  components,
+  type Component,
+  type PageKind,
+  type Pair,
+  type PairColor,
+} from "../../lib/components.ts";
 import { contrastOf, readableContrast, type Contrast } from "../../lib/contrast.ts";
 import type { CatalogueToken } from "../catalogue.ts";
 import type { Mix } from "../mixes.ts";
@@ -22,7 +29,7 @@ const kinds: Record<CatalogueToken["kind"], string> = {
 
 // Shows the components, with those which are on none of the pages that are
 // open apart from the rest. Their tokens can be edited all the same.
-export function showComponents(state: State, colors: Colors, openPages: Page[]): void {
+export function showComponents(state: State, colors: Colors, openPages: PageKind[]): void {
   let editors: Editor[] = [];
   const selected = () => components.find(({ label }) => label === state.selected);
   byId("all-tokens").onclick = () => state.show({ selected: undefined });
@@ -111,8 +118,8 @@ export function showComponents(state: State, colors: Colors, openPages: Page[]):
   }
 
   // A row for a pair, or one for each page it is on when they differ.
-  function contrastRows(pair: Pair, selectors: Partial<Record<Page, string[]>>): HTMLElement[] {
-    const onPages = (pair.page ? [pair.page] : (Object.keys(selectors) as Page[])).map((page) => ({
+  function contrastRows(pair: Pair, selectors: Partial<Record<PageKind, string[]>>): HTMLElement[] {
+    const onPages = (pair.page ? [pair.page] : (Object.keys(selectors) as PageKind[])).map((page) => ({
       page,
       cells: modes.map((mode) => contrastCell(pair, page, mode)),
     }));
@@ -127,7 +134,7 @@ export function showComponents(state: State, colors: Colors, openPages: Page[]):
     });
   }
 
-  function contrastCell(pair: Pair, page: Page, mode: Mode): HTMLElement {
+  function contrastCell(pair: Pair, page: PageKind, mode: Mode): HTMLElement {
     if (!offeredModes(state.catalogue, state.changes, page).includes(mode)) return element("td", { textContent: "-" });
     const { written, shown } = colors.properties(page, mode);
     const told = contrastOf(pair, written);
@@ -149,7 +156,8 @@ function isMixOf(component: Component, { selector, reads }: Mix): boolean {
   return reads.length > 0 && reads.every((name) => component.tokens.includes(name));
 }
 
-const pagesOf = ({ selectors }: Component) => (Object.keys(selectors) as Page[]).map((page) => pageNames[page]).join(", ");
+const pagesOf = ({ selectors }: Component) =>
+  (Object.keys(selectors) as PageKind[]).map((page) => pageNames[page]).join(", ");
 
 // A colour of a pair in few words, such as "on-header at 85%".
 function shortName(color: PairColor): string {

@@ -5,7 +5,7 @@
 import { rootProperties, unreadDeclarations } from "../lib/cascade.ts";
 import { declaredModes, modeOf, modes, type Mode } from "../lib/color-modes.ts";
 import { comparableColor, readColor } from "../lib/colors.ts";
-import type { Page } from "../lib/components.ts";
+import type { PageKind } from "../lib/components.ts";
 import { whereOf, type Declaration } from "../lib/stylesheet.ts";
 import { pageDeclarations, readTheme, stylesheetOf, type Theme } from "../lib/theme.ts";
 import { readTokens, type Token, type Tokens } from "../lib/tokens.ts";
@@ -19,7 +19,7 @@ export interface Catalogue {
   // own defaults a name which no directory has.
   theme: string;
   tokens: CatalogueToken[];
-  pages: Record<Page, PageCatalogue>;
+  pages: Record<PageKind, PageCatalogue>;
 }
 
 export interface CatalogueToken {
@@ -30,7 +30,7 @@ export interface CatalogueToken {
   kind: "role" | "component" | "terminal" | "mix";
   // The pages whose stylesheets a Theme sets it in, first the one which reads
   // it, for a token that isn't read by all of them.
-  pages: Page[];
+  pages: PageKind[];
   holds: "color" | "other";
   // Bootstrap's triplet which Educates' own value of the token follows, such
   // as --bs-primary-rgb.
@@ -84,7 +84,7 @@ export interface PageValue extends Place {
   leftAlone?: true;
 }
 
-const pages = Object.keys(stylesheetOf) as Page[];
+const pages = Object.keys(stylesheetOf) as PageKind[];
 
 export async function readCatalogue({ checkout, theme: directory }: Sources): Promise<Catalogue> {
   return catalogueOf(directory, await readTheme(directory), await readTokens(checkout));
@@ -97,7 +97,11 @@ export function catalogueOf(directory: string, theme: Theme, educatesTokens: Tok
   const catalogues = byPage((page) => pageCatalogue(page, educatesTokens.styles[page], declarations[page]));
   const tokens = [...educatesTokens.values()].map((token): CatalogueToken => {
     const kind = token.terminal ? "terminal" : isRole(token, catalogues) ? "role" : "component";
-    const ofKind = { role: pages, component: ["instructions", "dashboard"] as Page[], terminal: ["dashboard"] as Page[] };
+    const ofKind: Record<typeof kind, PageKind[]> = {
+      role: pages,
+      component: ["instructions", "dashboard"],
+      terminal: ["dashboard"],
+    };
     const triplet = tripletOf(token);
     return {
       name: token.name,
@@ -117,16 +121,16 @@ export function tripletOf({ declarations }: Token): string | undefined {
   return /^rgb\(var\((--bs-[\w-]+-rgb)\)\)$/.exec(declarations.light[0]?.value ?? "")?.[1];
 }
 
-export function byPage<T>(of: (page: Page) => T): Record<Page, T> {
-  return Object.fromEntries(pages.map((page) => [page, of(page)])) as Record<Page, T>;
+export function byPage<T>(of: (page: PageKind) => T): Record<PageKind, T> {
+  return Object.fromEntries(pages.map((page) => [page, of(page)])) as Record<PageKind, T>;
 }
 
 // Whether every page has the token of its own.
-function isRole({ name }: Token, catalogues: Record<Page, PageCatalogue>): boolean {
+function isRole({ name }: Token, catalogues: Record<PageKind, PageCatalogue>): boolean {
   return pages.every((page) => name in catalogues[page].own.light);
 }
 
-function pageCatalogue(page: Page, styles: Declaration[], theme: Declaration[]): PageCatalogue {
+function pageCatalogue(page: PageKind, styles: Declaration[], theme: Declaration[]): PageCatalogue {
   const fromTheme = new Set(theme);
   const light = rootProperties([...styles, ...theme], "light");
   const dark = rootProperties([...styles, ...theme], "dark");

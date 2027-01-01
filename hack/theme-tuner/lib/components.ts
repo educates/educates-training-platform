@@ -6,7 +6,7 @@
 // taken for it, so the more specific ones come first.
 
 // A kind of page, each of which loads a stylesheet of its own.
-export type Page = "dashboard" | "instructions" | "portal";
+export type PageKind = "dashboard" | "instructions" | "portal";
 
 export interface Component {
   // Its name, which no other component has.
@@ -15,7 +15,7 @@ export interface Component {
   // values from included.
   tokens: string[];
   // The selectors which find it, on each page it is on.
-  selectors: Partial<Record<Page, string[]>>;
+  selectors: Partial<Record<PageKind, string[]>>;
   // What text stands on what background in it.
   pairs: Pair[];
 }
@@ -27,7 +27,7 @@ export interface Pair {
   // transparent, and so on down to the page's own background.
   background: PairColor[];
   // The page it is on, for a component whose colours differ between pages.
-  page?: Page;
+  page?: PageKind;
 }
 
 // A token, or a colour which the page's stylesheet mixes from one.

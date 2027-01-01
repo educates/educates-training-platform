@@ -3,11 +3,11 @@
 import { readdir, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { UsageError } from "./command.ts";
-import type { Page } from "./components.ts";
+import type { PageKind } from "./components.ts";
 import { readStylesheet, type Declaration, type Stylesheet } from "./stylesheet.ts";
 
 // The stylesheet of a Theme which each kind of page loads.
-export const stylesheetOf: Record<Page, string> = {
+export const stylesheetOf: Record<PageKind, string> = {
   dashboard: "workshop-dashboard.css",
   instructions: "workshop-instructions.css",
   portal: "training-portal.css",

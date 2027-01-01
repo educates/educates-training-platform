@@ -4,7 +4,7 @@
 import { css as xterm } from "@xterm/xterm/src/common/Color";
 import { colorModesProperty, modes, type Mode } from "../../lib/color-modes.ts";
 import { colorText, readColor, type Color } from "../../lib/colors.ts";
-import type { Page } from "../../lib/components.ts";
+import type { PageKind } from "../../lib/components.ts";
 import type { Properties } from "../../lib/contrast.ts";
 import type { CatalogueToken } from "../catalogue.ts";
 import { changedProperties, propertiesOf } from "../values.ts";
@@ -32,7 +32,7 @@ export class Colors {
   // Takes the values as they are now.
   update(): void {
     const { catalogue, changes } = this.#state;
-    for (const page of Object.keys(catalogue.pages) as Page[]) {
+    for (const page of Object.keys(catalogue.pages) as PageKind[]) {
       for (const mode of modes) {
         const { root } = this.#probe(page, mode);
         root.removeAttribute("style");
@@ -44,7 +44,7 @@ export class Colors {
     }
   }
 
-  resolve({ name, kind }: Pick<CatalogueToken, "name" | "kind">, page: Page, mode: Mode): Resolved {
+  resolve({ name, kind }: Pick<CatalogueToken, "name" | "kind">, page: PageKind, mode: Mode): Resolved {
     const { root, shown } = this.#probe(page, mode);
     const property = propertyFor(name);
     const value = getComputedStyle(root).getPropertyValue(property).trim();
@@ -56,7 +56,7 @@ export class Colors {
 
   // The custom properties of a page, each token's as the page shows it where
   // the tool can't read it itself, and the terminals' as they take them.
-  properties(page: Page, mode: Mode): { written: Properties; shown: Properties } {
+  properties(page: PageKind, mode: Mode): { written: Properties; shown: Properties } {
     const { catalogue, changes } = this.#state;
     const written = propertiesOf(catalogue, changes, page, mode);
     const shown = (name: string) => {
@@ -71,7 +71,7 @@ export class Colors {
     };
   }
 
-  #probe(page: Page, mode: Mode): { root: HTMLElement; shown: HTMLElement } {
+  #probe(page: PageKind, mode: Mode): { root: HTMLElement; shown: HTMLElement } {
     const key = `${page} ${mode}`;
     let probe = this.#probes.get(key);
     if (!probe) {

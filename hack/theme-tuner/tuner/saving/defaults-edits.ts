@@ -6,7 +6,7 @@ import { readFile, realpath } from "node:fs/promises";
 import { join } from "node:path";
 import { themesPage } from "../../lib/checkout.ts";
 import { modes, type Mode } from "../../lib/color-modes.ts";
-import type { Page } from "../../lib/components.ts";
+import type { PageKind } from "../../lib/components.ts";
 import { valueMistakes, type Mistake } from "../../lib/mistakes.ts";
 import type { Declaration, Stylesheet } from "../../lib/stylesheet.ts";
 import { withDeclaration, withRule, withValue } from "../../lib/stylesheet-edits.ts";
@@ -74,7 +74,7 @@ interface Edit extends ScopedProperty {
 }
 
 // What the changes to a token write for a page.
-function editsOf(catalogue: Catalogue, changes: Changes, token: CatalogueToken, page: Page): Edit[] {
+function editsOf(catalogue: Catalogue, changes: Changes, token: CatalogueToken, page: PageKind): Edit[] {
   const changed = modes.filter((mode) => changes.tokens[token.name][mode] !== undefined);
   const { name, triplet, mix } = token;
   if (triplet === undefined) {
@@ -93,7 +93,7 @@ function editsOf(catalogue: Catalogue, changes: Changes, token: CatalogueToken, 
 
 // The stylesheets of a page to give a token its value in a mode: those which
 // have one for that mode, or else those which have one for the other.
-function filesOf(sheets: Defaults["sheets"], { name, mix }: CatalogueToken, page: Page, mode: Mode): string[] {
+function filesOf(sheets: Defaults["sheets"], { name, mix }: CatalogueToken, page: PageKind, mode: Mode): string[] {
   const declaring = (mode: Mode) =>
     defaultsStylesheets[page].filter((file) =>
       sheets.get(file)!.declarations.some((declaration) => isOf(mix ?? { property: name }, mode, declaration)),
@@ -171,7 +171,7 @@ function requireNoMistakes(before: Defaults, after: Defaults): void {
 // Refuses changes which the pages wouldn't show, as where another rule wins over
 // those which hold the values.
 function requireShown(catalogue: Catalogue, changes: Changes, after: Catalogue): void {
-  for (const page of Object.keys(after.pages) as Page[]) {
+  for (const page of Object.keys(after.pages) as PageKind[]) {
     for (const mode of modes) {
       const wanted = propertiesOf(catalogue, changes, page, mode);
       for (const [name, { value, file, line }] of Object.entries(after.pages[page].values[mode])) {

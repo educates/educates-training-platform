@@ -3,13 +3,13 @@
 // mode, shows what the tuner asks for, and tells it which component is clicked.
 
 import type { Mode } from "../../lib/color-modes.ts";
-import { components, type Component, type Page } from "../../lib/components.ts";
+import { components, type Component, type PageKind } from "../../lib/components.ts";
 import { shownEvent, type Shown, type Told } from "./messages.ts";
 
 const root = document.documentElement;
 const modeAttribute = "data-bs-theme";
 const mode = root.getAttribute(modeAttribute) as Mode;
-const { preview, page } = document.currentScript!.dataset as { preview: string; page: Page };
+const { preview, page } = document.currentScript!.dataset as { preview: string; page: PageKind };
 
 holdMode();
 if (window.top && window.top !== window) join(window.top);

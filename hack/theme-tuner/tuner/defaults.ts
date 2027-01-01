@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { rootProperties } from "../lib/cascade.ts";
 import { bootstrap, defaultThemeStylesheets, stylesheets } from "../lib/checkout.ts";
 import { modes, type Mode } from "../lib/color-modes.ts";
-import type { Page } from "../lib/components.ts";
+import type { PageKind } from "../lib/components.ts";
 import { readStylesheet, type Declaration, type Stylesheet } from "../lib/stylesheet.ts";
 import { readTokens, type Token, type Tokens } from "../lib/tokens.ts";
 import {
@@ -25,7 +25,7 @@ import {
 } from "./catalogue.ts";
 import { isColor, isOf, mixesIn, mixName, type Mix, type ScopedProperty } from "./mixes.ts";
 
-const pages = Object.keys(stylesheets) as Page[];
+const pages = Object.keys(stylesheets) as PageKind[];
 
 // The stylesheets which are Educates' own, by their paths in the checkout: that
 // of each page, and that of the default Theme for it, which applies after it.
@@ -59,7 +59,7 @@ export function defaultsCatalogue({ checkout, sheets, tokens }: Defaults): Catal
   };
 }
 
-function pageCatalogue(page: Page, shared: Declaration[], own: Declaration[], mixes: Mix[]): PageCatalogue {
+function pageCatalogue(page: PageKind, shared: Declaration[], own: Declaration[], mixes: Mix[]): PageCatalogue {
   const [light, dark] = modes.map((mode) => {
     const properties = rootProperties([...shared, ...own], mode);
     for (const mix of mixes.filter(({ selector }) => selector !== undefined)) {
@@ -81,7 +81,7 @@ function pageCatalogue(page: Page, shared: Declaration[], own: Declaration[], mi
   return { stylesheet: stylesheets[page], modes: [...modes], modesPlace: null, values, own: values };
 }
 
-type ByPage<T> = Record<Page, T>;
+type ByPage<T> = Record<PageKind, T>;
 
 function tokenOf(token: Token, own: ByPage<Declaration[]>, catalogues: ByPage<PageCatalogue>): CatalogueToken {
   const { name, terminal, color } = token;
@@ -102,7 +102,7 @@ function tokenOf(token: Token, own: ByPage<Declaration[]>, catalogues: ByPage<Pa
 
 function mixTokenOf(mix: Mix, own: ByPage<Declaration[]>, catalogues: ByPage<PageCatalogue>): CatalogueToken {
   const { declaring, places } = placesOf(own, mix);
-  const isColorOn = (page: Page) => isColor(catalogues[page].values.light[mixName(mix)]?.value ?? "");
+  const isColorOn = (page: PageKind) => isColor(catalogues[page].values.light[mixName(mix)]?.value ?? "");
   return {
     name: mixName(mix),
     kind: "mix",

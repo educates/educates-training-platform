@@ -4,7 +4,7 @@
 import { colorModesProperty, inEachMode, modes, type Mode } from "../lib/color-modes.ts";
 import { colorProblem } from "../lib/color-syntax.ts";
 import { comparableColor, readColor } from "../lib/colors.ts";
-import type { Page } from "../lib/components.ts";
+import type { PageKind } from "../lib/components.ts";
 import { resolvedValue, tokenColor, type Properties } from "../lib/contrast.ts";
 import type { Catalogue, CatalogueToken, PageValue } from "./catalogue.ts";
 
@@ -18,7 +18,7 @@ export interface Changes {
   tokens: Record<string, Partial<Record<Mode, string | null>>>;
 }
 
-export function offeredModes(catalogue: Catalogue, changes: Changes, page: Page): Mode[] {
+export function offeredModes(catalogue: Catalogue, changes: Changes, page: PageKind): Mode[] {
   return changes.modes ?? catalogue.pages[page].modes;
 }
 
@@ -27,7 +27,7 @@ export function offeredModes(catalogue: Catalogue, changes: Changes, page: Page)
 export function givenValue(
   catalogue: Catalogue,
   { name, triplet }: CatalogueToken,
-  page: Page,
+  page: PageKind,
   mode: Mode,
 ): PageValue | undefined {
   const values = catalogue.pages[page].values[mode];
@@ -40,7 +40,7 @@ export function changeFor(
   catalogue: Catalogue,
   changes: Changes,
   token: CatalogueToken,
-  page: Page,
+  page: PageKind,
   mode: Mode,
 ): string | null | undefined {
   if (!token.pages.includes(page)) return undefined;
@@ -85,7 +85,7 @@ function givenDark(catalogue: Catalogue, token: CatalogueToken): string | undefi
 // value beside the light one: that of a rule for dark mode which didn't show,
 // that of the Theme's other stylesheets, or else Educates' own. Educates' own
 // defaults have what their stylesheets say.
-export function darkFollowsLight(catalogue: Catalogue, changes: Changes, token: CatalogueToken, page: Page): boolean {
+export function darkFollowsLight(catalogue: Catalogue, changes: Changes, token: CatalogueToken, page: PageKind): boolean {
   if (catalogue.opened === "defaults") return catalogue.pages[page].values.dark[token.name]?.fromLight === true;
   return token.holds !== "color" || offeredModes(catalogue, changes, page).length === 1;
 }
@@ -96,7 +96,7 @@ export function darkFollowsLight(catalogue: Catalogue, changes: Changes, token: 
 export function changedProperties(
   catalogue: Catalogue,
   changes: Changes,
-  page: Page,
+  page: PageKind,
   mode: Mode,
 ): Record<string, string> {
   return changesOn(catalogue, changes, page).properties[mode];
@@ -113,7 +113,7 @@ interface PageChanges {
 // accent's colour in every mode the page offers: a new light triplet holds in
 // dark mode too, and the files can lack one beside an accent. Where they change
 // neither, one which is apart from its accent is the author's own.
-function changesOn(catalogue: Catalogue, changes: Changes, page: Page): PageChanges {
+function changesOn(catalogue: Catalogue, changes: Changes, page: PageKind): PageChanges {
   const { own } = catalogue.pages[page];
   const properties = inEachMode((mode) => {
     const changed: Record<string, string> = {};
@@ -143,7 +143,7 @@ function changesOn(catalogue: Catalogue, changes: Changes, page: Page): PageChan
 function followAccent(
   catalogue: Catalogue,
   changes: Changes,
-  page: Page,
+  page: PageKind,
   token: CatalogueToken,
   { properties, left }: PageChanges,
 ): void {
@@ -208,7 +208,7 @@ export function leavesTriplet(
   catalogue: Catalogue,
   changes: Changes,
   token: CatalogueToken,
-  page: Page,
+  page: PageKind,
   mode: Mode,
 ): boolean {
   return token.triplet !== undefined && changesOn(catalogue, changes, page).left[mode].has(token.name);
@@ -261,11 +261,11 @@ export function tokenValueProblem(value: string, holds: CatalogueToken["holds"])
 }
 
 // The custom properties of a page's root element in a mode, with the changes.
-export function propertiesOf(catalogue: Catalogue, changes: Changes, page: Page, mode: Mode): Properties {
+export function propertiesOf(catalogue: Catalogue, changes: Changes, page: PageKind, mode: Mode): Properties {
   return propertiesWith(catalogue, changedProperties(catalogue, changes, page, mode), page, mode);
 }
 
-function propertiesWith(catalogue: Catalogue, changed: Record<string, string>, page: Page, mode: Mode): Properties {
+function propertiesWith(catalogue: Catalogue, changed: Record<string, string>, page: PageKind, mode: Mode): Properties {
   const { [mode]: values } = catalogue.pages[page].values;
   return (name) => (name in changed ? changed[name] || undefined : values[name]?.value);
 }

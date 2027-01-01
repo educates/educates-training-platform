@@ -3,7 +3,7 @@
 
 import { rootProperties, unreadDeclarations } from "./cascade.ts";
 import { declaredModes, type Mode } from "./color-modes.ts";
-import { components, type Page, type Pair } from "./components.ts";
+import { components, type PageKind, type Pair } from "./components.ts";
 import { contrastOf, nameOf, readableContrast, tokenOf } from "./contrast.ts";
 import { byPlace, type Finding } from "./findings.ts";
 import { whereOf, type Declaration } from "./stylesheet.ts";
@@ -38,7 +38,7 @@ export interface UnreadWarning extends Finding {
 // The warnings for a Theme, in the order of its files and their lines, with
 // those for Educates' own colours last. `styles` holds what Educates' own
 // stylesheets declare for each page.
-export function warningsIn(theme: Theme, styles: Record<Page, Declaration[]>): Warning[] {
+export function warningsIn(theme: Theme, styles: Record<PageKind, Declaration[]>): Warning[] {
   const warnings = new Map<string, Warning>();
   // The same warning is found for several components, and for several pages
   // when a pair's colours are Educates' own or its stylesheet is shared.
@@ -48,7 +48,7 @@ export function warningsIn(theme: Theme, styles: Record<Page, Declaration[]>): W
     const seenIn = warnings.get(key)!.components;
     if (!seenIn.includes(label)) seenIn.push(label);
   };
-  for (const [page, file] of Object.entries(stylesheetOf) as [Page, string][]) {
+  for (const [page, file] of Object.entries(stylesheetOf) as [PageKind, string][]) {
     const own = pageDeclarations(theme, file);
     const fromTheme = new Set(own);
     const unread = unreadDeclarations(own);

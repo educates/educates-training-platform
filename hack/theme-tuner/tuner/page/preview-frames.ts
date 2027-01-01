@@ -2,7 +2,7 @@
 // offers, light beside dark, and what ties the frames to the tuner.
 
 import { modes, type Mode } from "../../lib/color-modes.ts";
-import type { Page } from "../../lib/components.ts";
+import type { PageKind } from "../../lib/components.ts";
 import type { Shown, Told } from "../previews/messages.ts";
 import type { Part, View } from "../previews.ts";
 import { changedProperties, offeredModes } from "../values.ts";
@@ -12,7 +12,7 @@ import type { State } from "./state.ts";
 // A preview, as the server lists it.
 export interface ListedPreview {
   name: string;
-  page: Page;
+  page: PageKind;
   views: View[];
   parts: Part[];
 }
@@ -21,7 +21,7 @@ type Ready = Extract<Told, { tell: "ready" }>;
 
 interface Frame {
   mode: Mode;
-  page: Page;
+  page: PageKind;
   view: View;
   box: HTMLElement;
   frame: HTMLIFrameElement;

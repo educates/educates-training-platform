@@ -57,7 +57,7 @@ export function valueMistakes(stylesheets: Iterable<Stylesheet>, tokens: Tokens)
 }
 
 // What a page takes from the Theme's stylesheet it loads.
-interface Page {
+interface PageStylesheet {
   file: string;
   declarations: Declaration[];
 }
@@ -132,7 +132,7 @@ function* terminalValues(
 }
 
 // The modes which any page of the Theme offers.
-function offeredModes(pages: Page[]): Mode[] {
+function offeredModes(pages: PageStylesheet[]): Mode[] {
   const declared = pages.flatMap(({ declarations }) => declaredModes(declarations)?.modes ?? []);
   return declared.length === 0 ? ["light"] : modes.filter((mode) => declared.includes(mode));
 }
@@ -140,7 +140,7 @@ function offeredModes(pages: Page[]): Mode[] {
 // A rule of the Theme on :root comes after Educates' dark values, so a colour
 // it sets there alone keeps its light value in dark mode. Each page loads one
 // stylesheet, so the dark value has to be in the same one.
-function* missingDarkValues(pages: Page[], tokens: Tokens): Generator<Mistake> {
+function* missingDarkValues(pages: PageStylesheet[], tokens: Tokens): Generator<Mistake> {
   if (!pages.some(({ declarations }) => declaredModes(declarations)?.modes.length === 2)) return;
   for (const { declarations } of pages) {
     const colors = declarations.filter(({ name, ignored }) => tokens.get(name)?.color && !ignored);
@@ -172,7 +172,7 @@ function* lateImports(theme: Theme): Generator<Mistake> {
 // Each page reads the modes from the stylesheet it loads, so the stylesheets
 // have to declare the same ones. The modes most of them declare are taken for
 // the ones meant.
-function* differingModes(pages: Page[]): Generator<Mistake> {
+function* differingModes(pages: PageStylesheet[]): Generator<Mistake> {
   const declared = pages.flatMap(({ file, declarations }) => {
     const found = declaredModes(declarations);
     return found ? [{ file, modes: found.modes.join(" "), declaration: found.declaration }] : [];

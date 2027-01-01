@@ -2,7 +2,7 @@
 // knows one kind of page of Educates, and has its place in the list below.
 
 import type { Mode } from "../lib/color-modes.ts";
-import type { Page } from "../lib/components.ts";
+import type { PageKind } from "../lib/components.ts";
 import { gatewayPackages } from "./gateway-packages.ts";
 import { dashboard } from "./previews/dashboard.ts";
 import { instructions } from "./previews/instructions.ts";
@@ -30,7 +30,7 @@ export interface Preview {
   name: string;
   // The kind of page it shows, which tells the components that are on it and
   // the stylesheet of the Theme it loads.
-  page: Page;
+  page: PageKind;
   // What it needs beyond a clone of Educates and what the tuner itself needs,
   // which is Node.js and the workshop gateway's packages.
   tools: Tool[];

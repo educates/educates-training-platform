@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { namedColors } from "../brand/color-names.ts";
 import * as checkoutFiles from "./checkout.ts";
 import { colorModesProperty, modeOf, type Mode } from "./color-modes.ts";
-import type { Page } from "./components.ts";
+import type { PageKind } from "./components.ts";
 import { readPageStyles } from "./page-styles.ts";
 import type { Declaration } from "./stylesheet.ts";
 
@@ -25,7 +25,7 @@ export interface Token {
 export interface Tokens extends Map<string, Token> {
   // The declarations each page has before a Theme's, those of Bootstrap that
   // the tokens take their values from included.
-  styles: Record<Page, Declaration[]>;
+  styles: Record<PageKind, Declaration[]>;
 }
 
 export async function readTokens(checkout: string): Promise<Tokens> {

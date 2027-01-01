@@ -4,7 +4,7 @@
 import { hexOf } from "../../brand/color.ts";
 import { modes, type Mode } from "../../lib/color-modes.ts";
 import { colorText } from "../../lib/colors.ts";
-import type { Page } from "../../lib/components.ts";
+import type { PageKind } from "../../lib/components.ts";
 import { isTerminalColor, isTerminalFontSize, terminalDefaults } from "../../lib/terminal-values.ts";
 import type { CatalogueToken, Place } from "../catalogue.ts";
 import { changeFor, darkFollowsLight, givenValue, leavesTriplet, offeredModes, tokenValueProblem } from "../values.ts";
@@ -141,7 +141,7 @@ function valueEditor(state: State, colors: Colors, token: CatalogueToken, mode: 
 interface CurrentValue {
   value: string;
   // The page it is of, the first of the token's which offers the mode.
-  page: Page;
+  page: PageKind;
 }
 
 // What a token has now in a mode, on the first of its pages.
@@ -188,7 +188,7 @@ function defaultsNotesOn(state: State, token: CatalogueToken, mode: Mode, curren
   return notes.filter((note) => note !== "");
 }
 
-function sourceOf({ catalogue, changes }: State, token: CatalogueToken, mode: Mode, page: Page): string {
+function sourceOf({ catalogue, changes }: State, token: CatalogueToken, mode: Mode, page: PageKind): string {
   const { values, own } = catalogue.pages[page];
   const given = token.pages.flatMap((page) => givenValue(catalogue, token, page, mode) ?? []);
   const [first] = given;

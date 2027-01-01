@@ -2,7 +2,7 @@
 // on them.
 
 import { modes, type Mode } from "../../lib/color-modes.ts";
-import { components, type Page } from "../../lib/components.ts";
+import { components, type PageKind } from "../../lib/components.ts";
 import type { Given, Step } from "../steps.ts";
 import { accent, shared } from "../theme.ts";
 import { buttonOf, type TunerPage } from "../tuner-page.ts";
@@ -36,7 +36,7 @@ async function load({ tuner, mistake }: Given): Promise<void> {
     const { [accent]: expected } = shared[mode];
     if (has.accent !== expected) mistake(`${title} has the accent ${has.accent}, not the Theme's ${expected}`);
   }
-  for (const page of new Set(components.flatMap(({ selectors }) => Object.keys(selectors) as Page[]))) {
+  for (const page of new Set(components.flatMap(({ selectors }) => Object.keys(selectors) as PageKind[]))) {
     for (const mode of modes) {
       if (shown.some((each) => each.page === page && each.mode === mode)) continue;
       mistake(`no preview of the ${page} is shown in ${mode} mode`);

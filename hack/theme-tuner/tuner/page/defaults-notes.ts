@@ -2,11 +2,11 @@
 // and where a change of it goes.
 
 import type { Mode } from "../../lib/color-modes.ts";
-import type { Page } from "../../lib/components.ts";
+import type { PageKind } from "../../lib/components.ts";
 import type { Catalogue, CatalogueToken } from "../catalogue.ts";
 import type { State } from "./state.ts";
 
-export const pageNames: Record<Page, string> = {
+export const pageNames: Record<PageKind, string> = {
   dashboard: "dashboard",
   instructions: "instructions",
   portal: "training portal",
@@ -47,6 +47,6 @@ const nameOf = (path: string) => path.split("/").at(-1);
 
 // What a stylesheet is of, since two of them have the same name.
 function ownerOf({ pages }: Catalogue, stylesheet: string): string {
-  const page = (Object.keys(pages) as Page[]).find((page) => pages[page].stylesheet === stylesheet);
+  const page = (Object.keys(pages) as PageKind[]).find((page) => pages[page].stylesheet === stylesheet);
   return `of the ${page ? pageNames[page] : "default Theme"}`;
 }

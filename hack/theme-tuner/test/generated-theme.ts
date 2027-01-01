@@ -105,21 +105,34 @@ export function generatedTheme(random: Random): GeneratedTheme {
   const imported = ["tokens.css", "fonts.css"].filter((name) => Object.values(files).some((css) => css.includes(name)));
   for (const name of imported) files[name] = stylesheet(random).replace(/@import[^;]*;/g, "");
   const isBroken = random.chance(0.15) && files[dashboard] !== undefined;
-  if (isBroken) files[dashboard] = broken(random, files[dashboard]);
-  return { files, changes: generatedChanges(random), isBroken };
+  if (!isBroken) return { files, changes: generatedChanges(random), isBroken };
+  // Where a colour is given in what has no end, it is changed too.
+  const color = random.chance(0.6) ? random.of(Object.keys(tokens).filter(isColor)) : undefined;
+  files[dashboard] = color ? unfinished(random, files[dashboard], color) : broken(random, files[dashboard]);
+  return { files, changes: generatedChanges(random, color), isBroken };
+}
+
+// The stylesheet with a rule for each mode which gives a colour, and which ends
+// somewhere in the last one of them.
+function unfinished(random: Random, css: string, color: string): string {
+  const important = random.chance(0.5) ? " !important" : "";
+  const declared = () => (random.chance(0.8) ? `${color}: ${random.of(values[tokens[color].holds])}` : "--mine: 1px");
+  const rules = [`:root {\n  ${declared()}${important}`, `${random.of(darkSelectors)} {\n  ${declared()}`];
+  const [closed, last] = random.chance(0.5) ? rules : rules.reverse();
+  const end = `${last};\n  --mine: 2px;\n`;
+  return `${css}\n${closed};\n}\n${end.slice(0, end.indexOf("{") + 1 + random.below(end.length - end.indexOf("{")))}`;
 }
 
 function broken(random: Random, css: string): string {
   const cut = css.slice(0, random.below(css.length));
-  const unclosed = css.slice(0, css.lastIndexOf("}"));
-  return random.of([cut, cut, cut, unclosed, unclosed, `${css}}`, `${css}/* open`, `${css}.z { color: red`, `}${css}`, `${css} "`]);
+  return random.of([cut, css.slice(0, css.lastIndexOf("}")), `${css}}`, `${css}/* open`, `${css}.z { color: red`, `}${css}`, `${css} "`]);
 }
 
-function generatedChanges(random: Random): Changes {
+function generatedChanges(random: Random, first?: string): Changes {
   const changes: Changes = { tokens: {} };
   if (random.chance(0.15)) changes.modes = random.of([["light", "dark"], ["light"], ["dark"]]);
   for (let count = 1 + random.below(3); count > 0; count -= 1) {
-    const name = random.of(Object.keys(tokens));
+    const name = (count === 1 && first) || random.of(Object.keys(tokens));
     const value = () => (random.chance(0.2) ? null : random.of(values[tokens[name].holds]));
     const isDark = random.chance(isColor(name) ? 0.45 : 0.1);
     changes.tokens![name] = {

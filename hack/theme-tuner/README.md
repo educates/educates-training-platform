@@ -287,12 +287,6 @@ mode until links have a contrast of at least 4.5:1 on the pages and in the
 notes, warnings and dangers of the instructions. All of this is measured against
 Educates' own backgrounds, read from its stylesheets.
 
-Note that a draft doesn't judge two texts which the instructions mix from these
-colours, the title of the page in the bar and the current page in the open table
-of contents. No token gives either of them a colour of its own, and with some
-brand colours they are hard to read in light mode. To see whether that is so for
-your draft, run the check on it.
-
 The accent and the strong accent are set together with Bootstrap's
 `--bs-primary-rgb` and `--bs-link-color-rgb`, so that classes such as
 `bg-primary` in the content of a workshop follow them. The terminals take the
@@ -710,19 +704,15 @@ The file and line are where the theme sets the text, or else the background. A
 warning that names the directory alone is about two colours the theme leaves
 unset.
 
-Educates' default theme has seven warnings. In light mode they are for links,
+Educates' default theme has six warnings. In light mode they are for links,
 which have 4.27:1 on the instructions' page, 3.42:1 in a note, 4.30:1 in a
-warning and 3.70:1 in a danger, and for the title of the page in the bar of the
-instructions at 3.67:1. In dark mode they are for the black of the terminals at
-3.00:1 and the labels in the body of a clickable action at 4.15:1.
+warning and 3.70:1 in a danger. In dark mode they are for the black of the
+terminals at 3.00:1 and the labels in the body of a clickable action at 4.15:1.
 
-Two texts of the instructions have no token of their own, and are named by how
-their stylesheet mixes them from one. The title of the page in the bar is the
-text on the header at 85%, with the header showing through. The current page in
-the open table of contents is the accent at 80%, mixed with black in light mode
-and with white in dark mode, on a row which has a tenth of the accent. To make
-one of them easier to read, change the token it is mixed from, or for the title
-the header.
+One background of the instructions has no token of its own, and is named by how
+their stylesheet mixes it from one. The row of the current page in the open
+table of contents has a tenth of the accent, with the page showing through. To
+make the title on it easier to read, change the text or the accent.
 
 The colours are resolved as a web browser does. A `var()` takes the value the
 page has for that property, or its fallback when the property has none. One

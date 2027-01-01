@@ -11,9 +11,9 @@ import { bundle } from "./bundles.ts";
 import { readCatalogue } from "./catalogue.ts";
 import { defaultsCatalogue, readDefaults } from "./defaults.ts";
 import { contentTypeOf, readFileBelow, readThemeFile } from "./files.ts";
+import { foreignRequestRefusal } from "./foreign-requests.ts";
 import { frameScript, previewedPage } from "./previewed-page.ts";
 import type { Preview, Sources } from "./previews.ts";
-import { refusalOf } from "./refusals.ts";
 import { Refused } from "./refused.ts";
 import { defaultsEditor } from "./saving/defaults-edits.ts";
 import { changesIn, idIn, readBody } from "./saving/request.ts";
@@ -82,7 +82,7 @@ export async function startServer(port: number, sources: Sources): Promise<Tuner
   return { address, close };
 
   async function answerTo(request: IncomingMessage): Promise<Answer> {
-    const refusal = refusalOf(request.headers, address);
+    const refusal = foreignRequestRefusal(request.headers, address);
     if (refusal !== undefined) return inPlainText(403, refusal);
     const method = request.method === "HEAD" ? "GET" : request.method;
     const path = pathOf(address + request.url);

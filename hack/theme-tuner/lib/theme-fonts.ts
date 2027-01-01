@@ -28,7 +28,7 @@ interface FontRule {
 // The weights of the family `family` the Theme already serves from its own
 // files, each as the lowest and highest one a file covers.
 export function servedWeights(theme: Theme, family: string): [number, number][] {
-  return fontRules(stylesheetOf(theme, fontStylesheet), family)
+  return fontRules(stylesheetNamed(theme, fontStylesheet), family)
     .filter(({ files }) => files.some((file) => theme.sizes.has(file)))
     .map(({ weights }) => weights);
 }
@@ -38,10 +38,10 @@ export function servedWeights(theme: Theme, family: string): [number, number][] 
 // family's is in the way, or a Secret couldn't hold them all.
 export function withFonts(theme: Theme, family: string, fonts: NewFont[]): Map<string, Buffer> {
   const changes = new Map(fonts.map(({ name, contents }) => [name, contents]));
-  const rules = stylesheetOf(theme, fontStylesheet);
+  const rules = stylesheetNamed(theme, fontStylesheet);
   if (fonts.length > 0) changes.set(fontStylesheet, withFontRules(rules, family, fonts));
   for (const name of themeStylesheets) {
-    const stylesheet = stylesheetOf(theme, name);
+    const stylesheet = stylesheetNamed(theme, name);
     if (!importsFonts(stylesheet)) changes.set(name, withFontImport(stylesheet));
   }
 
@@ -72,7 +72,7 @@ function refuseTooBig(theme: Theme, changes: Map<string, Buffer>, family: string
 }
 
 // The Theme's stylesheet of that name, or an empty one when it has none.
-function stylesheetOf(theme: Theme, name: string): Stylesheet {
+function stylesheetNamed(theme: Theme, name: string): Stylesheet {
   return theme.stylesheets.get(name) ?? parseStylesheet(name, Buffer.alloc(0));
 }
 

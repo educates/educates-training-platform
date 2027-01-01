@@ -7,9 +7,9 @@ import { declaredModes, modeOf, modes, type Mode } from "../lib/color-modes.ts";
 import { comparableColor, readColor } from "../lib/colors.ts";
 import type { PageKind } from "../lib/components.ts";
 import { whereOf, type Declaration } from "../lib/stylesheet.ts";
-import { pageDeclarations, readTheme, stylesheetOf, type Theme } from "../lib/theme.ts";
+import { pageDeclarations, readTheme, themeStylesheetOf, type Theme } from "../lib/theme.ts";
 import { readTokens, type Token, type Tokens } from "../lib/tokens.ts";
-import type { Mix } from "./mixes.ts";
+import type { MixedProperty } from "./mixes.ts";
 import type { Sources } from "./previews.ts";
 
 export interface Catalogue {
@@ -45,7 +45,7 @@ export interface CatalogueToken {
   // mode, when their defaults are what is edited.
   places?: Record<Mode, Place[]>;
   // What a mix is of.
-  mix?: Mix;
+  mix?: MixedProperty;
 }
 
 // What a stylesheet of the Theme gives for a token, or null for nothing.
@@ -84,7 +84,7 @@ export interface PageValue extends Place {
   leftAlone?: true;
 }
 
-const pages = Object.keys(stylesheetOf) as PageKind[];
+const pages = Object.keys(themeStylesheetOf) as PageKind[];
 
 export async function readCatalogue({ checkout, theme: directory }: Sources): Promise<Catalogue> {
   return catalogueOf(directory, await readTheme(directory), await readTokens(checkout));
@@ -93,7 +93,7 @@ export async function readCatalogue({ checkout, theme: directory }: Sources): Pr
 // The same, from the files as they were read: the Theme's, and Educates' theme
 // tokens with the styles it gives each page.
 export function catalogueOf(directory: string, theme: Theme, educatesTokens: Tokens): Catalogue {
-  const declarations = byPage((page) => pageDeclarations(theme, stylesheetOf[page]));
+  const declarations = byPage((page) => pageDeclarations(theme, themeStylesheetOf[page]));
   const catalogues = byPage((page) => pageCatalogue(page, educatesTokens.styles[page], declarations[page]));
   const tokens = [...educatesTokens.values()].map((token): CatalogueToken => {
     const kind = token.terminal ? "terminal" : isRole(token, catalogues) ? "role" : "component";
@@ -151,7 +151,7 @@ function pageCatalogue(page: PageKind, styles: Declaration[], theme: Declaration
   };
   const declared = declaredModes(theme);
   return {
-    stylesheet: stylesheetOf[page],
+    stylesheet: themeStylesheetOf[page],
     modes: declared?.modes ?? ["light"],
     modesPlace: declared ? placeOf(declared.declaration) : null,
     values: {

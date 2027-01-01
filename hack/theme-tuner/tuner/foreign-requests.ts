@@ -6,7 +6,7 @@ import type { IncomingHttpHeaders } from "node:http";
 
 // Why a request is refused, or undefined when it isn't. `address` is the one
 // the server is at, such as "http://127.0.0.1:8766".
-export function refusalOf(headers: IncomingHttpHeaders, address: string): string | undefined {
+export function foreignRequestRefusal(headers: IncomingHttpHeaders, address: string): string | undefined {
   // A web site can have a host name of its own lead to this machine.
   if (headers.host !== new URL(address).host) return `The theme tuner answers at ${address}/ alone.`;
   if (headers.origin !== undefined && headers.origin !== address) return otherPage;

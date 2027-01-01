@@ -5,7 +5,7 @@ import { inEachMode, modeOf, modes, type Mode } from "../../lib/color-modes.ts";
 import type { PageKind } from "../../lib/components.ts";
 import { resolvedValue } from "../../lib/contrast.ts";
 import { mistakesIn, type Mistake } from "../../lib/mistakes.ts";
-import { readTheme, stylesheetOf, themeStylesheets, usedFiles, type Theme } from "../../lib/theme.ts";
+import { readTheme, themeStylesheetOf, themeStylesheets, usedFiles, type Theme } from "../../lib/theme.ts";
 import { readTokens, type Tokens } from "../../lib/tokens.ts";
 import { catalogueOf, type Catalogue } from "../catalogue.ts";
 import type { Sources } from "../previews.ts";
@@ -62,9 +62,9 @@ function editedTheme(
   const { theme, tokens, catalogue } = sources;
   const { styles } = tokens;
   const edited: Theme = { ...theme, stylesheets: new Map(theme.stylesheets), sizes: new Map(theme.sizes) };
-  const pages = (Object.keys(stylesheetOf) as PageKind[]).map((kind) => {
+  const pages = (Object.keys(themeStylesheetOf) as PageKind[]).map((kind) => {
     const page = new ChangedPage(catalogue, changes, kind);
-    const themePage = new ThemePage(edited, stylesheetOf[kind], styles[kind]);
+    const themePage = new ThemePage(edited, themeStylesheetOf[kind], styles[kind]);
     return { page, themePage, goals: goalsFor(page, themePage) };
   });
   // What goes back to Educates' own is taken out of every stylesheet first,

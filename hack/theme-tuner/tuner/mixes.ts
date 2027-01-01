@@ -14,7 +14,7 @@ export interface ScopedProperty {
   selector?: string;
 }
 
-export interface Mix extends ScopedProperty {
+export interface MixedProperty extends ScopedProperty {
   // The custom properties it is mixed from.
   reads: string[];
 }
@@ -25,10 +25,10 @@ export function mixName({ property, selector }: ScopedProperty): string {
 }
 
 // The mixes which stylesheets declare, each once.
-export function mixesIn(declarations: Declaration[]): Mix[] {
+export function mixesIn(declarations: Declaration[]): MixedProperty[] {
   const mixes = declarations
     .filter(({ name, value }) => name.startsWith("--") && holdsMix(value))
-    .flatMap(({ name: property, reads, rule }): Mix[] => {
+    .flatMap(({ name: property, reads, rule }): MixedProperty[] => {
       const scope = scopeOf(rule);
       const isToken = scope?.selector === undefined && property.startsWith("--educates-");
       return scope && !isToken ? [{ property, selector: scope.selector, reads: reads.map(({ name }) => name) }] : [];
@@ -54,7 +54,7 @@ export function inDarkMode(selector: string): string {
 
 // Whether a value is a mix alone, or a colour in place of one, rather than a
 // mix in a longer value such as a shadow.
-export function isColor(value: string): boolean {
+export function isColorOrMix(value: string): boolean {
   if (!/^color-mix\(/i.test(value)) return readColor(value) !== undefined;
   let depth = 0;
   const end = [...value].findIndex((character) => {

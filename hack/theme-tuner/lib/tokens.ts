@@ -42,7 +42,7 @@ export async function readTokens(checkout: string): Promise<Tokens> {
     }
   }
   for (const [name, terminal] of await readTerminalTokens(checkout)) token(name).terminal = terminal;
-  for (const token of tokens.values()) token.color = isColor(token, tokens);
+  for (const token of tokens.values()) token.color = holdsColor(token, tokens);
   return tokens;
 }
 
@@ -51,12 +51,12 @@ const colorValue = /^(?:#|(?:rgb|hsl)a?\(|(?:hwb|lab|lch|oklab|oklch|color|color
 
 // Whether a token holds a colour, which Educates' own value for it tells,
 // followed through the tokens it refers to.
-function isColor({ name, terminal, declarations }: Token, tokens: Tokens, seen: string[] = []): boolean {
+function holdsColor({ name, terminal, declarations }: Token, tokens: Tokens, seen: string[] = []): boolean {
   if (terminal) return terminal === "color";
   return [...declarations.light, ...declarations.dark].some(({ value, reads }) => {
     if (colorValue.test(value) || namedColors.has(value.toLowerCase())) return true;
     const next = /^var\(/i.test(value) ? tokens.get(reads[0]?.name ?? "") : undefined;
-    return next !== undefined && !seen.includes(next.name) && isColor(next, tokens, [...seen, name]);
+    return next !== undefined && !seen.includes(next.name) && holdsColor(next, tokens, [...seen, name]);
   });
 }
 

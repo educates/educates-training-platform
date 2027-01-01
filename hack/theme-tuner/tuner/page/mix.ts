@@ -2,7 +2,7 @@
 
 import { splitAtCommas } from "../../lib/colors.ts";
 
-export interface Mix {
+export interface TwoColorMix {
   first: string;
   second: string;
   // In percent.
@@ -11,7 +11,7 @@ export interface Mix {
   withShare(share: number): string;
 }
 
-export function readMix(value: string): Mix | undefined {
+export function readMix(value: string): TwoColorMix | undefined {
   const [, args] = /^color-mix\((.*)\)$/i.exec(value.trim()) ?? [];
   const [space, ...mixed] = splitAtCommas(args ?? "");
   if (!/^in /i.test(space) || mixed.length !== 2) return undefined;

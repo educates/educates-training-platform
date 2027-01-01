@@ -7,7 +7,7 @@ import { components, type PageKind, type Pair } from "./components.ts";
 import { contrastOf, nameOf, readableContrast, tokenOf } from "./contrast.ts";
 import { byPlace, type Finding } from "./findings.ts";
 import { whereOf, type Declaration } from "./stylesheet.ts";
-import { pageDeclarations, stylesheetOf, type Theme } from "./theme.ts";
+import { pageDeclarations, themeStylesheetOf, type Theme } from "./theme.ts";
 
 export type Warning = ContrastWarning | UnreadWarning;
 
@@ -48,7 +48,7 @@ export function warningsIn(theme: Theme, styles: Record<PageKind, Declaration[]>
     const seenIn = warnings.get(key)!.components;
     if (!seenIn.includes(label)) seenIn.push(label);
   };
-  for (const [page, file] of Object.entries(stylesheetOf) as [PageKind, string][]) {
+  for (const [page, file] of Object.entries(themeStylesheetOf) as [PageKind, string][]) {
     const own = pageDeclarations(theme, file);
     const fromTheme = new Set(own);
     const unread = unreadDeclarations(own);

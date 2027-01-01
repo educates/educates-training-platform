@@ -11,7 +11,7 @@ import {
   pageDeclarations,
   secretLimit,
   secretSize,
-  stylesheetOf,
+  themeStylesheetOf,
   themeStylesheets,
   usedFiles,
   type Theme,
@@ -24,7 +24,7 @@ export type Mistake = Finding;
 // those of the Theme as a whole last.
 export function mistakesIn(theme: Theme, tokens: Tokens): Mistake[] {
   const pages = themeStylesheets.map((file) => ({ file, declarations: pageDeclarations(theme, file) }));
-  const dashboard = [...tokens.styles.dashboard, ...pageDeclarations(theme, stylesheetOf.dashboard)];
+  const dashboard = [...tokens.styles.dashboard, ...pageDeclarations(theme, themeStylesheetOf.dashboard)];
   const offered = offeredModes(pages);
   const found = [
     ...unknownTokens(theme.stylesheets.values(), tokens),

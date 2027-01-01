@@ -15,7 +15,7 @@ export interface BrandColors {
 }
 
 // What the colours of a Theme meet on the pages of Educates.
-export interface Educates {
+export interface EducatesColors {
   // The dark text of its light mode, as "#rrggbb".
   ink: string;
   light: EducatesMode;
@@ -53,7 +53,7 @@ const white = "#ffffff";
 const accentToken = "--educates-color-accent";
 const noteInkToken = "--educates-admonition-note-ink";
 
-export function deriveTokens(brand: BrandColors, educates: Educates): { light: TokenValues; dark: TokenValues } {
+export function deriveTokens(brand: BrandColors, educates: EducatesColors): { light: TokenValues; dark: TokenValues } {
   const [light, dark] = [lightTokens(brand, educates), darkTokens(brand, educates)];
   const lightInk = noteInk(light[accentToken], "darker", educates.light);
   const darkInk = noteInk(dark[accentToken], "lighter", educates.dark);
@@ -65,7 +65,7 @@ export function deriveTokens(brand: BrandColors, educates: Educates): { light: T
 
 // In light mode the text on a button is enough to find it by, so the accent
 // doesn't have to stand out from the pages.
-function lightTokens({ brandColor, headerColor }: BrandColors, { ink, light }: Educates): TokenValues {
+function lightTokens({ brandColor, headerColor }: BrandColors, { ink, light }: EducatesColors): TokenValues {
   const accent = readableBackground(brandColor, ink);
   const header = headerColor === undefined ? undefined : readableBackground(headerColor, ink);
   return {
@@ -78,7 +78,7 @@ function lightTokens({ brandColor, headerColor }: BrandColors, { ink, light }: E
 // pages, and then until dark text reads well on it where white doesn't. A
 // header light enough to need dark text would glare, so Educates' own takes its
 // place.
-function darkTokens({ brandColor, headerColor }: BrandColors, { ink, dark }: Educates): TokenValues {
+function darkTokens({ brandColor, headerColor }: BrandColors, { ink, dark }: EducatesColors): TokenValues {
   const visible = shiftLightness(brandColor, "lighter", (color) =>
     dark.pages.every((page) => contrast(color, page) >= shapeContrast),
   );

@@ -3,7 +3,7 @@
 import { join } from "node:path";
 import { hexOf } from "../brand/color.ts";
 import type { Rgb } from "../brand/contrast.ts";
-import type { Educates, EducatesMode, TokenValues } from "../brand/derive.ts";
+import type { EducatesColors, EducatesMode, TokenValues } from "../brand/derive.ts";
 import { rootProperties } from "./cascade.ts";
 import { defaultThemeStylesheets } from "./checkout.ts";
 import { modes, type Mode } from "./color-modes.ts";
@@ -12,7 +12,7 @@ import { readPageStyles } from "./page-styles.ts";
 import { readStylesheet, type Declaration } from "./stylesheet.ts";
 
 export interface EducatesLook {
-  colors: Educates;
+  colors: EducatesColors;
   // The fonts of the text, as a font-family list.
   fonts: string;
   // The values which the default Theme gives the terminal tokens.

@@ -12,7 +12,7 @@ import {
 } from "../../lib/components.ts";
 import { contrastOf, readableContrast, type Contrast } from "../../lib/contrast.ts";
 import type { CatalogueToken } from "../catalogue.ts";
-import type { Mix } from "../mixes.ts";
+import type { MixedProperty } from "../mixes.ts";
 import type { Colors } from "./colors.ts";
 import { pageNames } from "./defaults-notes.ts";
 import { byId, element } from "./elements.ts";
@@ -149,7 +149,7 @@ export function showComponents(state: State, colors: Colors, openPages: PageKind
 
 // Whether a mix is one of a component: it is in the rules for its elements, or,
 // where those rules aren't for a component, mixed from its tokens.
-function isMixOf(component: Component, { selector, reads }: Mix): boolean {
+function isMixOf(component: Component, { selector, reads }: MixedProperty): boolean {
   const holds = ({ selectors }: Component) => Object.values(selectors).flat().some((own) => own === selector);
   if (components.some(holds)) return holds(component);
   return reads.length > 0 && reads.every((name) => component.tokens.includes(name));

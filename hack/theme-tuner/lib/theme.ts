@@ -7,12 +7,12 @@ import type { PageKind } from "./components.ts";
 import { readStylesheet, type Declaration, type Stylesheet } from "./stylesheet.ts";
 
 // The stylesheet of a Theme which each kind of page loads.
-export const stylesheetOf: Record<PageKind, string> = {
+export const themeStylesheetOf: Record<PageKind, string> = {
   dashboard: "workshop-dashboard.css",
   instructions: "workshop-instructions.css",
   portal: "training-portal.css",
 };
-export const themeStylesheets = Object.values(stylesheetOf);
+export const themeStylesheets = Object.values(themeStylesheetOf);
 
 // Every file a page of Educates asks a Theme for.
 export const themeFiles = [

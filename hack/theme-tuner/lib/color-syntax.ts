@@ -61,7 +61,7 @@ export function colorProblem(value: string): string | undefined {
   // An escape can stand for any character of a name.
   if (text.includes("\\")) return undefined;
   const parts = partsOf(text);
-  if (holdsReplaced(parts) || (parts.length === 1 && isColor(parts[0]))) return undefined;
+  if (holdsReplaced(parts) || (parts.length === 1 && isColorPart(parts[0]))) return undefined;
   return parts.length > 1 ? "it is more than one value, and a colour is a single one" : "it isn't a colour";
 }
 
@@ -83,14 +83,14 @@ function holdsReplaced(parts: Part[]): boolean {
   return parts.some(({ text, args }) => args && (replaced.test(text) || holdsReplaced(args)));
 }
 
-function isColor({ text, args }: Part): boolean {
+function isColorPart({ text, args }: Part): boolean {
   if (!args) return words.has(text) || hexColor.test(text);
   if (text === "color-mix") return isMix(splitAt(",", args));
   if (text === "light-dark") return isListOfColors(splitAt(",", args), 2);
   // Earlier drafts have a word after the colour.
-  if (text === "contrast-color") return args.length > 0 && isColor(args[0]) && args.slice(1).every(isWord);
+  if (text === "contrast-color") return args.length > 0 && isColorPart(args[0]) && args.slice(1).every(isWord);
   const isRelative = args[0]?.text === "from";
-  if (isRelative && !(args[1] && isColor(args[1]))) return false;
+  if (isRelative && !(args[1] && isColorPart(args[1]))) return false;
   const rest = isRelative ? args.slice(2) : args;
   if (text === "alpha") return isRelative && rest[0]?.text === "/" && isWithOpacity([[], rest.slice(1)], "", isRelative);
   if (text === "color") return isInSpace(rest, isRelative);
@@ -131,7 +131,7 @@ function isLegacy(items: Part[][], names: string): boolean {
 
 function isChannel({ text, args }: Part, names: string[], isHue = false): boolean {
   // A calculation, or another function which gives a number.
-  if (args) return !isColor({ text, args });
+  if (args) return !isColorPart({ text, args });
   if (text === "none" || names.includes(text)) return true;
   const [, unit] = /^[-+]?(?:\d*\.)?\d+(?:e[-+]?\d+)?(%|[a-z]*)$/.exec(text) ?? [];
   return unit === "" || (isHue ? ["deg", "grad", "rad", "turn"].includes(unit) : unit === "%");
@@ -153,13 +153,13 @@ function isMixSpace([space, way, hue, ...others]: string[]): boolean {
 }
 
 function isMixed(item: Part[]): boolean {
-  const shares = item.filter((part) => !isColor(part));
+  const shares = item.filter((part) => !isColorPart(part));
   const isShare = ({ text, args }: Part) => args !== undefined || (/^\+?[\d.]+%$/.test(text) && parseFloat(text) <= 100);
   return item.length - shares.length === 1 && shares.length <= 1 && shares.every(isShare);
 }
 
 function isListOfColors(items: Part[][], length: number): boolean {
-  return items.length === length && items.every((item) => item.length === 1 && isColor(item[0]));
+  return items.length === length && items.every((item) => item.length === 1 && isColorPart(item[0]));
 }
 
 function isWord({ text, args }: Part): boolean {

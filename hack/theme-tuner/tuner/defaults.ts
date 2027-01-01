@@ -23,7 +23,7 @@ import {
   type PageValue,
   type Place,
 } from "./catalogue.ts";
-import { isColor, isOf, mixesIn, mixName, type Mix, type ScopedProperty } from "./mixes.ts";
+import { isColorOrMix, isOf, mixesIn, mixName, type MixedProperty, type ScopedProperty } from "./mixes.ts";
 
 const pages = Object.keys(stylesheets) as PageKind[];
 
@@ -59,7 +59,12 @@ export function defaultsCatalogue({ checkout, sheets, tokens }: Defaults): Catal
   };
 }
 
-function pageCatalogue(page: PageKind, shared: Declaration[], own: Declaration[], mixes: Mix[]): PageCatalogue {
+function pageCatalogue(
+  page: PageKind,
+  shared: Declaration[],
+  own: Declaration[],
+  mixes: MixedProperty[],
+): PageCatalogue {
   const [light, dark] = modes.map((mode) => {
     const properties = rootProperties([...shared, ...own], mode);
     for (const mix of mixes.filter(({ selector }) => selector !== undefined)) {
@@ -100,9 +105,9 @@ function tokenOf(token: Token, own: ByPage<Declaration[]>, catalogues: ByPage<Pa
   };
 }
 
-function mixTokenOf(mix: Mix, own: ByPage<Declaration[]>, catalogues: ByPage<PageCatalogue>): CatalogueToken {
+function mixTokenOf(mix: MixedProperty, own: ByPage<Declaration[]>, catalogues: ByPage<PageCatalogue>): CatalogueToken {
   const { declaring, places } = placesOf(own, mix);
-  const isColorOn = (page: PageKind) => isColor(catalogues[page].values.light[mixName(mix)]?.value ?? "");
+  const isColorOn = (page: PageKind) => isColorOrMix(catalogues[page].values.light[mixName(mix)]?.value ?? "");
   return {
     name: mixName(mix),
     kind: "mix",

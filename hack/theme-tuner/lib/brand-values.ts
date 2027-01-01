@@ -16,16 +16,16 @@ export interface BrandValues extends BrandColors {
   controlRadius?: string;
 }
 
-interface Kind {
+interface ValueKind {
   // What a value has to be, with an example.
   needs: string;
   // The value as a stylesheet takes it, or undefined when it isn't one.
   read(value: string): string | undefined;
 }
 
-const color: Kind = { needs: 'an opaque colour, such as "#0f766e"', read: parseColor };
+const color: ValueKind = { needs: 'an opaque colour, such as "#0f766e"', read: parseColor };
 
-const font: Kind = {
+const font: ValueKind = {
   needs: 'the name of one font family, such as "Open Sans"',
   read(value) {
     const name = value.trim();
@@ -33,7 +33,7 @@ const font: Kind = {
   },
 };
 
-const radius: Kind = {
+const radius: ValueKind = {
   needs: 'a length, such as "6px" or "0.5rem"',
   read(value) {
     const length = value.trim().toLowerCase();
@@ -44,7 +44,7 @@ const radius: Kind = {
   },
 };
 
-const kinds: Record<keyof BrandValues, Kind> = {
+const kinds: Record<keyof BrandValues, ValueKind> = {
   brandColor: color,
   headerColor: color,
   font,

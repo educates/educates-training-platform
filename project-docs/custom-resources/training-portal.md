@@ -656,6 +656,7 @@ By default the catalog has visibility set to ``private``. Use ``public`` to expo
 
 Note that this will also make it possible to access the list of available workshops from the catalog, via the REST API, without authenticating against the REST API.
 
+(using-an-external-list-of-workshops)=
 Using an external list of workshops
 -----------------------------------
 
@@ -673,6 +674,8 @@ spec:
       type: one-step
       enabled: false
 ```
+
+The value should be the full URL of a site other than the training portal. If it is a path, a hostname without ``https://`` or ``http://`` before it, or a URL with the hostname of the training portal, it is ignored and users will see the training portal's own list of workshops. This is because the training portal redirects users from its list of workshops to this URL, so a URL leading back to the training portal would redirect them endlessly.
 
 If the property is supplied, passing the ``index_url`` when creating a workshop session using the REST API is optional, and the value of this property will be used. You may still want to supply ``index_url`` when using the REST API however if you want a user to be redirected back to a sub category for workshops on the site providing the list of workshops. The URL provided here in the training portal definition would then act only as a fallback when the redirect URL becomes unavailable, and would direct back to the top level page for the external list of workshops.
 

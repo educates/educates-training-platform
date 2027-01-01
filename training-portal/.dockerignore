@@ -4,6 +4,8 @@ data/db.sqlite3
 data/secret-key.txt
 src/static
 testing
+tests
 venv
 .venv
 **/__pycache__
+**/.pytest_cache

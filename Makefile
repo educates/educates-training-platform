@@ -291,7 +291,8 @@ ci-secrets-manager: ## CI parity for the secrets-manager (secrets-manager-ci.yam
 	$(MAKE) -C secrets-manager test
 	$(MAKE) -C secrets-manager lint
 
-ci-workshop-gateway: test-workshop-gateway test-theme-tuner verify-theme-tuner-components ## CI parity for the workshop gateway (workshop-gateway-ci.yaml)
+ci-workshop-gateway: test-workshop-gateway ## CI parity for the workshop gateway (workshop-gateway-ci.yaml)
+	$(MAKE) test-theme-tuner verify-theme-tuner-components
 
 # =============================================================================
 # Workshop gateway
@@ -310,19 +311,11 @@ ci-workshop-gateway: test-workshop-gateway test-theme-tuner verify-theme-tuner-c
 # between the dashboard's, the instructions' and the portal's stylesheets.
 
 GATEWAY_DIR := workshop-images/base-environment/opt/gateway
-# npm writes this file once it has installed the packages of the lock file.
-GATEWAY_PACKAGES := $(GATEWAY_DIR)/node_modules/.package-lock.json
 TRAINING_PORTAL_COLOR_MODE_BUILD := $(GATEWAY_DIR)/build/training-portal/educates-color-mode.js
 TRAINING_PORTAL_COLOR_MODE_BUNDLE := training-portal/src/project/static/scripts/educates-color-mode.js
 
-$(GATEWAY_PACKAGES): $(GATEWAY_DIR)/package-lock.json | verify-node
+compile-workshop-gateway: ## Install the workshop gateway's dependencies from its lock file, and build it
 	cd $(GATEWAY_DIR) && npm ci --ignore-scripts --no-audit --no-fund
-
-verify-node:
-	@command -v npm > /dev/null && node -e 'process.exit(parseInt(process.versions.node) < 24 ? 1 : 0)' \
-		|| { echo "ERROR: Node.js 24 or later is needed, with its npm. Get it from https://nodejs.org."; exit 1; }
-
-compile-workshop-gateway: $(GATEWAY_PACKAGES) ## Install the workshop gateway's dependencies from its lock file, and build it
 	cd $(GATEWAY_DIR) && npm run compile
 
 test-workshop-gateway: compile-workshop-gateway ## Run the workshop gateway's unit tests, and check the portal's colour mode bundle and the role tokens
@@ -341,9 +334,12 @@ update-training-portal-color-mode: compile-workshop-gateway ## Rebuild the train
 # dashboard, the instructions and the training portal. It reads the theme
 # tokens from their sources, so its tests run in ci-workshop-gateway, and so
 # does the check that each token has its place in the tool's component map.
-# Node runs its TypeScript as it is. The tuner shows the gateway's own pages
-# with the gateway's packages, so it and the tests need those installed.
+# Node runs its TypeScript as it is, from version 24 on. The tuner shows the
+# gateway's own pages with the gateway's packages, so it and the tests need
+# those installed.
 
+# npm writes this file once it has installed the packages of the lock file.
+GATEWAY_PACKAGES := $(GATEWAY_DIR)/node_modules/.package-lock.json
 # The directory of the Theme to open. A shell can leave a ~ after an equals
 # sign as it is.
 THEME ?=
@@ -354,6 +350,13 @@ DEFAULTS ?=
 PORT ?=
 # The names of the previews to open, or nothing for them all.
 PREVIEWS ?=
+
+$(GATEWAY_PACKAGES): $(GATEWAY_DIR)/package-lock.json | verify-node
+	cd $(GATEWAY_DIR) && npm ci --ignore-scripts --no-audit --no-fund
+
+verify-node:
+	@command -v npm > /dev/null && node -e 'process.exit(parseInt(process.versions.node) < 24 ? 1 : 0)' \
+		|| { echo "ERROR: Node.js 24 or later is needed, with its npm. Get it from https://nodejs.org."; exit 1; }
 
 # A signal which make alone gets is passed on to the program it runs, and a
 # version manager's node may not pass it further, so this runs the real one.

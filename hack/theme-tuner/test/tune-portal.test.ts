@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { chmod, cp, readFile, symlink, writeFile } from "node:fs/promises";
+import { chmod, cp, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
-import { checkout, commandLine, temporaryCheckout, temporaryDirectory } from "./command-line.ts";
+import { checkout, commandLine, linkGatewayPackages, temporaryCheckout, temporaryDirectory } from "./command-line.ts";
 import { openTuner, type Tuner } from "./tuner.ts";
 
 // uv gets the packages the first time, so only then do these tests need a
@@ -31,8 +31,7 @@ const templates = {
 // changes, given their path in it.
 async function openEditablePortal(t: TestContext) {
   const own = await temporaryCheckout(t, {});
-  const packages = "workshop-images/base-environment/opt/gateway/node_modules";
-  await symlink(join(checkout, packages), join(own, packages));
+  await linkGatewayPackages(own);
   for (const path of ["src/project", "uv.lock", ".python-version"]) {
     await cp(join(checkout, "training-portal", path), join(own, "training-portal", path), { recursive: true });
   }

@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import { writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
-import { temporaryCheckout, temporaryDirectory, themeTuner } from "./command-line.ts";
+import { gateway, linkGatewayPackages, temporaryCheckout, temporaryDirectory, themeTuner } from "./command-line.ts";
 import { openTuner } from "./tuner.ts";
 
 const modes = ["light", "dark"];
@@ -86,6 +86,19 @@ test("a checkout without the gateway's packages is told how to install them, and
   assert.equal(run.stdout, "");
   assert.match(run.stderr, /workshop gateway's packages/);
   assert.match(run.stderr, /npm ci --ignore-scripts/);
+});
+
+test("a checkout with other versions of the gateway's packages than its lock file has is told so", async (t) => {
+  const copy = await temporaryCheckout(t, {});
+  await linkGatewayPackages(copy);
+  const lockFile = join(copy, gateway, "package-lock.json");
+  const lock = JSON.parse(await readFile(lockFile, "utf8"));
+  lock.packages["node_modules/@xterm/xterm"].version = "5.4.0";
+  await writeFile(lockFile, JSON.stringify(lock));
+  const run = await themeTuner("tune", "--checkout", copy, "--port", "0", await temporaryDirectory(t, {}));
+  assert.equal(run.code, 1);
+  assert.equal(run.stdout, "");
+  assert.match(run.stderr, /^ *the workshop gateway's packages, at the versions of its lock file: .*npm ci --ignore-scripts/m);
 });
 
 test("the tuner's page and what it loads are served", async (t) => {

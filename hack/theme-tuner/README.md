@@ -411,6 +411,10 @@ Once the packages are installed you can also run the command itself:
 hack/theme-tuner/theme-tuner.ts tune <directory>
 ```
 
+Note that the command doesn't install the packages. When they are missing, or
+aren't the versions the lock file has, it says how to get them and doesn't
+start.
+
 Its options are:
 
 * `--defaults` - Edit Educates' own defaults, in place of a theme, as "Tuning

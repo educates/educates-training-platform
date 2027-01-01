@@ -2,7 +2,7 @@
 // a script runs it, and makes the directories it runs on.
 
 import { execFile } from "node:child_process";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type { TestContext } from "node:test";
@@ -72,4 +72,14 @@ export async function temporaryCheckout(
     files[path] = changes[name as keyof typeof tokenFiles]?.(text) ?? text;
   }
   return temporaryDirectory(t, files);
+}
+
+// The workshop gateway in a checkout.
+export const gateway = "workshop-images/base-environment/opt/gateway";
+
+// Gives a copy of the checkout the packages of the workshop gateway, which are
+// linked, since the tuner only reads them, and the lock file they come from.
+export async function linkGatewayPackages(copy: string): Promise<void> {
+  await cp(join(checkout, gateway, "package-lock.json"), join(copy, gateway, "package-lock.json"));
+  await symlink(join(checkout, gateway, "node_modules"), join(copy, gateway, "node_modules"));
 }

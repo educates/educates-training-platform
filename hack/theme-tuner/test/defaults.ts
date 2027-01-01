@@ -3,15 +3,14 @@
 
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { cp, mkdir, readFile, symlink, writeFile } from "node:fs/promises";
+import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { TestContext } from "node:test";
 import { promisify } from "node:util";
-import { checkout, temporaryDirectory, themeTuner } from "./command-line.ts";
+import { checkout, gateway, linkGatewayPackages, temporaryDirectory, themeTuner } from "./command-line.ts";
 import { applied, confirm, diffOf, type Changes, type Diff, type Files } from "./saving.ts";
 import { openTuner, type Tuner } from "./tuner.ts";
 
-const gateway = "workshop-images/base-environment/opt/gateway";
 const instructionsStatic = "workshop-images/base-environment/opt/eduk8s/etc/themes/educates/static/static";
 const defaultTheme = "installer/charts/educates-training-platform/charts/session-manager/files/default-website-theme";
 
@@ -44,12 +43,11 @@ const copied = [
 ];
 
 // Copies what the tuner reads into a temporary directory, with `files` added or
-// changed, and returns its path. The gateway's packages are linked, since the
-// tuner only reads them.
+// changed, and returns its path.
 export async function copiedCheckout(t: TestContext, files: Files = {}): Promise<string> {
   const copy = await temporaryDirectory(t, {});
   for (const path of copied) await cp(join(checkout, path), join(copy, path), { recursive: true });
-  await symlink(join(checkout, gateway, "node_modules"), join(copy, gateway, "node_modules"));
+  await linkGatewayPackages(copy);
   for (const [path, content] of Object.entries(files)) {
     await mkdir(dirname(join(copy, path)), { recursive: true });
     await writeFile(join(copy, path), content);

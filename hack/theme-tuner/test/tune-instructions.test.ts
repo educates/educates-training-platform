@@ -1,9 +1,16 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { appendFile, cp, rm, symlink, writeFile } from "node:fs/promises";
+import { appendFile, cp, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
-import { checkout, temporaryCheckout, temporaryDirectory, themeTuner } from "./command-line.ts";
+import {
+  checkout,
+  gateway,
+  linkGatewayPackages,
+  temporaryCheckout,
+  temporaryDirectory,
+  themeTuner,
+} from "./command-line.ts";
 import { openTuner, type Tuner } from "./tuner.ts";
 
 const modes = ["light", "dark"];
@@ -167,10 +174,9 @@ test("the dashboard opens where Hugo and ytt are missing", async (t) => {
 test("the instructions are rendered with the configuration and the Hugo theme of the checkout", { skip }, async (t) => {
   const other = await temporaryCheckout(t, {});
   const renderer = "workshop-images/base-environment/opt/eduk8s/etc";
-  const gateway = "workshop-images/base-environment/opt/gateway";
   await cp(join(checkout, renderer), join(other, renderer), { recursive: true });
   await cp(join(checkout, gateway, "src"), join(other, gateway, "src"), { recursive: true });
-  await symlink(join(checkout, gateway, "node_modules"), join(other, gateway, "node_modules"));
+  await linkGatewayPackages(other);
   await appendFile(join(other, renderer, "templates/hugo-configuration.yaml"), "\ncopyright: From the template\n");
   await appendFile(
     join(other, renderer, "themes/educates/layouts/partials/page-head.html"),

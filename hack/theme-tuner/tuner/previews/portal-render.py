@@ -51,22 +51,29 @@ Path(theme_directory.name, "training-portal.html").write_text(given["html"], enc
 def portal_settings():
     """The portal's own settings, as they are when its deployment sets nothing.
 
-    They are read from a copy, since they write a secret key beside them.
+    They are run from a copy, since they write a secret key beside them, with
+    the modules next to them, which they import from.
     """
 
     with (
         TemporaryDirectory() as directory,
         patch.dict(os.environ, {"TRAINING_PORTAL": "theme-tuner"}, clear=True),
+        patch.object(sys, "path", [str(Path(directory, "src")), *sys.path]),
     ):
-        copy = Path(directory, "src/project/settings.py")
-        copy.parent.mkdir(parents=True)
+        copy = Path(directory, "src/project")
+        copy.mkdir(parents=True)
         Path(directory, "data").mkdir()
-        shutil.copy(source / "project/settings.py", copy)
+        for module in (source / "project").glob("*.py"):
+            shutil.copy(module, copy)
         own = {
             name: value
-            for name, value in runpy.run_path(str(copy)).items()
+            for name, value in runpy.run_module("project.settings").items()
             if name.isupper()
         }
+
+    # What the portal's own modules are imported from next is its sources.
+    for name in [name for name in sys.modules if name.partition(".")[0] == "project"]:
+        del sys.modules[name]
 
     [templates] = own["TEMPLATES"]
     apps = [

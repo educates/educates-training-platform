@@ -28,6 +28,11 @@ export interface Tuner {
   stop(signal?: NodeJS.Signals): Promise<Run>;
 }
 
+// Whether a test of a preview is skipped where a tool the preview needs is
+// missing. The CI job installs them all, so there the test runs, and fails with
+// the tuner naming the tool.
+export const skipsWithoutTools = process.env.CI !== "true";
+
 // Runs `tune` with `args` on a free port, and returns once it has printed its
 // address. It is stopped when the test ends. It opens the dashboard alone,
 // unless `args` name other previews, so that a test needs no other tool.

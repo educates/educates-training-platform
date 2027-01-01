@@ -292,7 +292,21 @@ The `make ci-workshop-gateway` target is what the workshop gateway workflow runs
 
 It then runs `make test-theme-tuner`, the tests of the theme tuner, and `make verify-theme-tuner-components`, which checks that the component map of the theme tuner agrees with the theme tokens. The [README](../hack/theme-tuner/README.md) of the theme tuner describes both.
 
-The workflow sets up Node.js 24, the version the base environment image installs. It runs when the workshop gateway, the training portal's bundle, the theme tuner, the default theme in the chart of the session manager or one of the stylesheets which give the theme tokens their values changes.
+The workflow sets up Node.js 24, the version the base environment image installs, and uv, Hugo and ytt, which the tests of the theme tuner render pages of the training portal and the workshop instructions with. It installs those three with [install-preview-tools.sh](../hack/theme-tuner/install-preview-tools.sh), which reads their versions and checksums from the [Dockerfile](../workshop-images/base-environment/Dockerfile) of the base environment image, so that CI follows an upgrade there.
+
+Note that in CI a test fails when a tool it needs is missing, whereas it is skipped when you run the tests locally. This is because GitHub sets the `CI` environment variable to `true`, which the tests look for. If you want a missing tool to fail the tests locally too, you can run:
+
+```
+CI=true make ci-workshop-gateway
+```
+
+The workflow runs when any of the following changes:
+
+* The workshop gateway, the theme tuner or the default theme in the chart of the session manager.
+* The source code of the training portal in `training-portal/src/project`, its locked packages or its Python version.
+* The Hugo theme and the Hugo configuration of the workshop instructions, or the test workshop that the theme tuner shows them with.
+* The Dockerfile of the base environment image, as it gives the versions of the tools.
+* The page of the user docs on workshop themes, as a test of the theme tuner reads it.
 
 The Hugo renderer of the CLI embeds theme files with `//go:embed` from `client-programs/pkg/renderer/files/`, but that directory is ignored by git and is populated at build time from the workshop base environment, from `workshop-images/base-environment/opt/eduk8s/etc/themes`. Without it `go vet`, `go build` and `go test` fail with `pattern all:files/*: no matching files found`.
 

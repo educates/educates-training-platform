@@ -5,24 +5,32 @@ on:
     branches: [develop, main]
     paths:
       - 'workshop-images/base-environment/opt/gateway/**'
-      - 'workshop-images/base-environment/opt/eduk8s/etc/themes/educates/static/static/libraries/bootstrap/css/bootstrap.min.css'
-      - 'workshop-images/base-environment/opt/eduk8s/etc/themes/educates/static/static/styles/educates.css'
-      - 'training-portal/src/project/static/scripts/educates-color-mode.js'
-      - 'training-portal/src/project/static/styles/project.css'
+      - 'workshop-images/base-environment/opt/eduk8s/etc/templates/hugo-configuration.yaml'
+      - 'workshop-images/base-environment/opt/eduk8s/etc/themes/educates/**'
+      - 'workshop-images/base-environment/Dockerfile'
+      - 'training-portal/src/project/**'
+      - 'training-portal/.python-version'
+      - 'training-portal/uv.lock'
       - 'installer/charts/educates-training-platform/charts/session-manager/files/default-website-theme/**'
+      - 'project-docs/installation-guides/workshop-themes.md'
       - 'hack/check-theme-role-tokens.sh'
+      - 'hack/harnesses/session-acceptance/fixtures/dashboard-styling/files/workshop/**'
       - 'hack/theme-tuner/**'
       - 'Makefile'
       - '.github/workflows/workshop-gateway-ci.yaml'
   pull_request:
     paths:
       - 'workshop-images/base-environment/opt/gateway/**'
-      - 'workshop-images/base-environment/opt/eduk8s/etc/themes/educates/static/static/libraries/bootstrap/css/bootstrap.min.css'
-      - 'workshop-images/base-environment/opt/eduk8s/etc/themes/educates/static/static/styles/educates.css'
-      - 'training-portal/src/project/static/scripts/educates-color-mode.js'
-      - 'training-portal/src/project/static/styles/project.css'
+      - 'workshop-images/base-environment/opt/eduk8s/etc/templates/hugo-configuration.yaml'
+      - 'workshop-images/base-environment/opt/eduk8s/etc/themes/educates/**'
+      - 'workshop-images/base-environment/Dockerfile'
+      - 'training-portal/src/project/**'
+      - 'training-portal/.python-version'
+      - 'training-portal/uv.lock'
       - 'installer/charts/educates-training-platform/charts/session-manager/files/default-website-theme/**'
+      - 'project-docs/installation-guides/workshop-themes.md'
       - 'hack/check-theme-role-tokens.sh'
+      - 'hack/harnesses/session-acceptance/fixtures/dashboard-styling/files/workshop/**'
       - 'hack/theme-tuner/**'
       - 'Makefile'
       - '.github/workflows/workshop-gateway-ci.yaml'
@@ -42,6 +50,15 @@ jobs:
           node-version: '24'
           cache: npm
           cache-dependency-path: workshop-images/base-environment/opt/gateway/package-lock.json
+
+      # The theme tuner's tests render pages with uv, Hugo and ytt, at the
+      # versions the base environment image installs, which the script reads
+      # from its Dockerfile. In CI a test fails when one is missing, rather
+      # than being skipped.
+      - name: Install the tools of the theme tuner's previews
+        run: |
+          hack/theme-tuner/install-preview-tools.sh "$RUNNER_TEMP/preview-tools"
+          echo "$RUNNER_TEMP/preview-tools" >> "$GITHUB_PATH"
 
       # Single source of truth: `make ci-workshop-gateway` runs exactly the
       # checks this job gates: the gateway's build and unit tests, the check

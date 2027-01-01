@@ -30,6 +30,8 @@ theme/
 
 A file the theme does not need can be left empty. The pages of the training portal load the ``training-portal`` files, the workshop dashboard and its terminals the ``workshop-dashboard`` files, and the workshop instructions the ``workshop-instructions`` files. Each page adds the HTML file of the theme to its head, and loads the CSS file after its own styles and the JavaScript file after its own scripts.
 
+Note that a terminal opened in a browser window of its own loads only the ``workshop-dashboard.css`` file. The HTML and JavaScript files are left out, since they are written for the workshop dashboard.
+
 To create the secret from the directory, in a namespace of your own, run:
 
 ```

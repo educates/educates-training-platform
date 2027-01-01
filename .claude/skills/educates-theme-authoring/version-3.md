@@ -22,25 +22,14 @@ The folder has two more things in it:
 ## 1. Take a copy
 
 What the user gave is only ever read. Put the files of the Theme in
-`<folder>/version-3/`:
+`<folder>/version-3/`. `theme-tuner.ts check --json <directory>` lists as a
+`stray-file` each file which isn't the Theme's, such as a README. Copy the
+others, and a stray one which the Theme loads from under
+`/workshop/static/theme/`, a path the check doesn't know.
 
-- **From a directory.** `theme-tuner.ts check --json <directory>` lists as a
-  `stray-file` each file which isn't the Theme's, such as a README. Copy the
-  others, and a stray one which the Theme loads from under
-  `/workshop/static/theme/`, a path the check doesn't know. When a manifest of
-  the Theme lies there too, unpack it to a directory to throw away. If the two
-  differ, ask the user which one is installed. **Stop.**
-- **From a manifest.** A Secret can hold a password beside a Theme's files, so
-  read it with a script of your own, which prints the names of the keys and
-  never a value. It writes out the keys the themes page lists as the files of a
-  Theme, then those which one of these files refers to: a value of `data` as the
-  bytes its base64 stands for, one of `stringData` as it is. Tell the user which
-  keys you left. `ytt`, which the tuner needs too, gives the script a manifest
-  as JSON, one document after another:
-
-  ```bash
-  ytt -f - --file-mark 'stdin.yml:type=yaml-plain' -o json < <manifest> | <script>
-  ```
+When a manifest of the Theme lies there too,
+[take its files out](SKILL.md#a-theme-given-as-a-manifest). If the two differ,
+ask the user which one is installed. **Stop.**
 
 Then copy `version-3/` to `theme/`. From here on you change `theme/` alone.
 
@@ -55,8 +44,12 @@ comment can get wrong. Read those pages from git, at the last release of version
 | Pages | Version 3 | 4.0 |
 |---|---|---|
 | Dashboard | `workshop-images/base-environment/opt/gateway/src/`, in `backend/views/` and `frontend/` | the same |
-| Instructions | `workshop-images/base-environment/opt/renderer/src/`, in `backend/views/` and `frontend/`, whose `scripts/educates.ts` makes the clickable actions | `workshop-images/base-environment/opt/eduk8s/etc/themes/educates/`, in `layouts/` and `static/static/` |
+| Instructions | `workshop-images/base-environment/opt/renderer/src/`, in `backend/views/` and `frontend/`, whose `scripts/educates.ts` makes the clickable actions, and `workshop-images/base-environment/opt/eduk8s/etc/themes/educates/layouts/` | `workshop-images/base-environment/opt/eduk8s/etc/themes/educates/`, in `layouts/` and `static/static/` |
 | Training portal | `training-portal/src/project/`, in `templates/`, `static/` and `apps/workshops/` | the same |
+
+Version 3 had two renderers of the instructions, the classic one and Hugo's
+layouts, with the same scripts and styles. Look for an element in both, as some
+are in one alone, such as those of Hugo's page for printing.
 
 In `migration.md`, write a line for every rule of the stylesheets, and for every
 element which an HTML file or a script of the Theme styles or looks for: which
@@ -101,10 +94,11 @@ names for its kind, where a save of the tuner puts it too. When the Theme gave
 two pages different values, each stylesheet keeps its own.
 
 Done when every line of the ledger says what became of it, the check exits 0,
-and this finds nothing:
+and this finds nothing. It knows the attributes of version 3 as a script spells
+them too, such as `dataset.actionName`:
 
 ```bash
-grep -nE 'magic-code-block|data-action-(name|index)|language-[a-z]+\\*:|/workshop/static/theme' <theme>/*
+grep -niE 'magic-code-block|action-?(name|index|hidden|triggered)|language-[a-z]+\\*:|/workshop/static/theme' <theme>/*
 ```
 
 ## 4. Compare it with the original
@@ -149,7 +143,7 @@ For light only, go on to [Tune the Theme](SKILL.md#tune-the-theme).
 
 ### Adding a dark mode
 
-1. Declare `light dark` in the three stylesheets.
+1. Declare both colour modes in the three stylesheets.
 2. Draft a Theme to throw away from the same accent, with `--header-color` when
    the header isn't the accent:
 
@@ -165,8 +159,8 @@ For light only, go on to [Tune the Theme](SKILL.md#tune-the-theme).
    in. A tint of the brand's takes a dark one of its own hue instead, and a
    colour which was dark already stays.
 4. Give each colour written out in a rule, an HTML file or a script a token, or
-   a rule of its own under `[data-bs-theme="dark"]`, where it doesn't suit both
-   modes.
+   a rule of its own for dark mode, where it doesn't suit both modes. "Light and
+   dark modes" on the themes page has the selector.
 5. Look at every preview in dark mode, as in step 4 above. What had the colour
    of its background in light mode, such as an underline in the bar, can show
    now. Put what you did in the ledger.

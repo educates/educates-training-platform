@@ -143,9 +143,14 @@ colour:
 Wrote a Theme with light and dark modes to theme.
 Accent in light mode: #767676, moved from #777777 so that it reads well
 Accent in dark mode: #848484, moved from #777777 so that it reads well
+Links in light mode: #656565, moved from #777777 so that it reads well
+Links in dark mode: #8e8e8e, moved from #777777 so that it reads well
 Header in light mode: #ffffff, as given
 Header in dark mode: Educates' own, since #ffffff needs dark text
 ```
+
+The text of the notes has a line of its own when the draft had to move that too,
+which it does with a pale or very bright brand colour.
 
 The brand colour is the only value you have to give. The theme offers light and
 dark modes, and the same values always give the same files.
@@ -255,7 +260,8 @@ A draft takes two more options:
 
 * `--json` - Print a JSON object in place of the text. Its `tokens` holds the
   values the draft gave the tokens in `light` and in `dark` mode, except those
-  of the terminals, and `written` the name of every file.
+  of the terminals, and `written` the name of every file. It doesn't say which
+  colours moved.
 * `--checkout <dir>` - Take Educates' own colours and its default theme from
   another checkout of Educates, such as one of the release you install the theme
   on. By default, they come from the checkout the tool is in.

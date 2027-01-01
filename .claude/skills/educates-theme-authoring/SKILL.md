@@ -3,11 +3,12 @@ name: educates-theme-authoring
 description: >
   Makes a Theme for the Educates training portal, workshop dashboard,
   terminals and workshop instructions: drafts one from a company's website or
-  a brand's values, or takes a 4.0 Theme the user has, hands it to the user in
-  the theme tuner, checks it, and tries it on a local cluster. Use when asked
-  to brand, theme or restyle Educates, or to check, fix or improve a Theme.
-  Not for changing the look Educates ships with.
-argument-hint: "<website address, or the directory of a Theme>"
+  a brand's values, takes a 4.0 Theme the user has, or migrates one written for
+  version 3, then hands it to the user in the theme tuner, checks it, and tries
+  it on a local cluster. Use when asked to brand, theme or restyle Educates, or
+  to check, fix, improve or migrate a Theme. Not for changing the look Educates
+  ships with.
+argument-hint: "<website address, or the directory or Secret manifest of a Theme>"
 allowed-tools: "Read, Write, Edit, Glob, Grep, Bash(hack/theme-tuner/theme-tuner.ts *), Bash(make theme-tuner *)"
 ---
 
@@ -48,9 +49,31 @@ from a directory takes every file in it.
 |---|---|
 | A company's website, or a brand's values | [From a brand](#from-a-brand) |
 | A Theme which sets the theme tokens of 4.0 | [From a 4.0 Theme](#from-a-40-theme) |
+| A Theme written for version 3: it sets no theme token, or still styles `magic-code-block` classes | [version-3.md](version-3.md) |
+
+A Theme comes as a directory of its files, or as the manifest of its Secret.
+From a manifest, [take the files out](#a-theme-given-as-a-manifest) first, and
+see from them which of the two starts it is.
 
 Each start ends with a Theme in `<theme>`, its directory, and goes on to
 [Tune the Theme](#tune-the-theme).
+
+### A Theme given as a manifest
+
+A Secret can hold a password beside a Theme's files, so read the manifest with a
+script of your own, which prints the names of the keys and never a value. It
+writes to a new directory, which `mktemp -d` makes, the keys the themes page
+lists as the files of a Theme, then those which one of these files refers to: a
+value of `data` as the bytes its base64 stands for, one of `stringData` as it
+is. Tell the user which keys you left. `ytt`, which the tuner needs too, gives
+the script a manifest as JSON, one document after another:
+
+```bash
+ytt -f - --file-mark 'stdin.yml:type=yaml-plain' -o json < <manifest> | <script>
+```
+
+Go on with that directory as the one the user gave. The manifest itself is only
+ever read, so tell them that they get the Theme back as a directory.
 
 ## From a brand
 
@@ -132,24 +155,21 @@ hack/theme-tuner/theme-tuner.ts font "<family>" <folder>/theme
 ```
 
 Run `font` for each family in `brand.json`: the draft names a font, and only
-`font` has the Theme serve it. Tell the user which colours the draft moved so
-that text reads on them.
+`font` has the Theme serve it. The draft prints what became of each colour: tell
+the user of every one it moved.
 
 A draft is written once, to an empty directory. From here on the values change
 in the tuner.
 
 ## From a 4.0 Theme
 
-Ask for the directory which holds the Theme's files. Work on it where it is,
-unless it is inside a checkout of Educates or holds other things too, such as
-a README or a `.git`. Then copy the Theme's files to `<folder>/theme/`, say so,
-and work there.
+Work on the directory which holds the Theme's files where it is, unless you took
+them out of a manifest, or it is inside a checkout of Educates or holds other
+things too, such as a README or a `.git`. Then copy the Theme's files to
+`<folder>/theme/`, say so, and work there.
 
-Run the check, and tell the user what it found, as
-[Check the Theme](#check-the-theme) says. For each mistake, say how you would
-fix it. Where a fix needs a value, take the one another stylesheet of the Theme
-has, or else Educates' own, and leave the choice of a better one to the tuner.
-**Stop**, and make the fixes they agree to.
+Run the check, and go through what it found with the user, as
+[Check the Theme](#check-the-theme) says.
 
 Done when the check exits 0.
 
@@ -172,8 +192,8 @@ Done when the check exits 0.
    they are done. **Stop.**
 4. When they are, look at whether the files changed since you opened the
    tuner. When they didn't, ask whether the user meant to save. Then stop the
-   tuner, and see that its address no longer answers, since it can outlive the
-   `make` which started it.
+   tuner: end the background task, or send `make` a SIGTERM. A SIGINT or a
+   SIGHUP to `make` alone leaves the tuner running, with its port taken.
 
 Done when the user said the Theme looks as they want it, and it is saved.
 
@@ -184,7 +204,10 @@ hack/theme-tuner/theme-tuner.ts check <theme>
 ```
 
 Exit 1 means mistakes, which break the Theme with no error in the web browser.
-Fix each, showing the user the change.
+Show the user each one and the change which would fix it. Where a fix needs a
+value, take the one another stylesheet of the Theme has, or else Educates' own,
+and leave the choice of a better one to the tuner. **Stop**, and make the
+changes they agree to.
 
 Warnings leave the exit status at 0, and are the user's to accept. Report each
 with its pair, its mode, its ratio and the parts of the pages it is seen in:
@@ -194,8 +217,9 @@ with its pair, its mode, its ratio and the parts of the pages it is seen in:
 - Put those with one cause together, such as a terminal background set without
   the terminal's other colours, and offer to write the values which settle them
   all.
-- A contrast which can't be told can hide a value which isn't a colour, such as
-  a slip made while typing. Look at the value before you pass the warning on.
+- A contrast which can't be told comes with the reason. When that is a value
+  which isn't a colour, treat it as a mistake, though the check exits 0 for it.
+  For any other reason, look at the pair in the tuner with the user.
 
 To change a colour, go back to the tuner.
 

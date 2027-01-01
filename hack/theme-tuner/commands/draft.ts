@@ -6,14 +6,14 @@ import { readBrandFile, readBrandValue, type BrandValues } from "../lib/brand-va
 import { defaultDashboardTheme, ownCheckout, requireCheckout } from "../lib/checkout.ts";
 import { exitCodes, parseCommandLine, UsageError } from "../lib/command.ts";
 import { draftTheme, type Draft } from "../lib/draft.ts";
-import { readEducatesLook } from "../lib/educates-look.ts";
+import { readEducatesLook, type EducatesLook } from "../lib/educates-look.ts";
 
 export const usage = `Usage: theme-tuner.ts draft [options] <directory>
 
 Writes a new Theme for a brand into <directory>, which has to be new or empty.
-The Theme offers light and dark modes. Its accent and its header have the
-colours given, moved in lightness where the text on them wouldn't read well, and
-its terminals have those of Educates' default Theme.
+The Theme offers light and dark modes. Its accent, its links and its header have
+the colours given, moved in lightness where text wouldn't read well, and its
+terminals have those of Educates' default Theme. The result says which moved.
 
 Options:
   --brand-color <color>     The colour of the brand, for the accent. It is the
@@ -74,13 +74,16 @@ export async function run(args: string[]): Promise<number> {
   await refuseInUse(directory);
   await requireCheckout(values.checkout, defaultDashboardTheme);
   const brand = { brandColor, ...others };
-  const { tokens, files } = draftTheme(brand, await readEducatesLook(values.checkout));
+  const look = await readEducatesLook(values.checkout);
+  const { tokens, files } = draftTheme(brand, look);
   await mkdir(directory, { recursive: true });
   for (const [name, content] of files) {
     await writeFile(join(directory, name), content, { flag: "wx" });
   }
   process.stdout.write(
-    values.json ? `${JSON.stringify({ tokens, written: [...files.keys()] }, null, 2)}\n` : asText(directory, brand, tokens),
+    values.json
+      ? `${JSON.stringify({ tokens, written: [...files.keys()] }, null, 2)}\n`
+      : asText(directory, brand, tokens, look.colors),
   );
   return exitCodes.success;
 }
@@ -118,8 +121,13 @@ async function refuseInUse(directory: string): Promise<void> {
   throw new Error(`${directory} already holds ${held.sort()[0]}, so nothing was written: give a new or empty directory`);
 }
 
-// Says what became of each colour given.
-function asText(directory: string, { brandColor, headerColor }: BrandValues, tokens: Draft["tokens"]): string {
+// Says what became of each colour given, and which of Educates' own had to move.
+function asText(
+  directory: string,
+  { brandColor, headerColor }: BrandValues,
+  tokens: Draft["tokens"],
+  educates: EducatesLook["colors"],
+): string {
   const lines = [`Wrote a Theme with light and dark modes to ${directory}.\n`];
   const report = (label: string, given: string, token: string) => {
     for (const mode of ["light", "dark"] as const) {
@@ -127,7 +135,14 @@ function asText(directory: string, { brandColor, headerColor }: BrandValues, tok
     }
   };
   report("Accent", brandColor, "--educates-color-accent");
+  report("Links", brandColor, "--educates-color-accent-strong");
   if (headerColor !== undefined) report("Header", headerColor, "--educates-color-header");
+  for (const mode of ["light", "dark"] as const) {
+    // A mode where Educates' own reads well can have it written out.
+    const noteInk = tokens[mode]["--educates-admonition-note-ink"];
+    if (noteInk === undefined || noteInk === educates[mode].noteInk) continue;
+    lines.push(`Text of notes in ${mode} mode: ${noteInk}, moved from Educates' own so that it reads well\n`);
+  }
   return lines.join("");
 }
 

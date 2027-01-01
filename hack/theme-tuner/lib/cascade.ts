@@ -35,9 +35,13 @@ export function rootDeclarations(declarations: Declaration[], mode: Mode, where?
   return new Map([...taken].map(([name, { declaration }]) => [name, declaration]));
 }
 
-// Whether a value is a keyword which leaves the root element's property unset.
+// The keywords which every property takes, and which leave one of the root
+// element's unset.
+export const unsettingKeywords = ["initial", "inherit", "unset", "revert", "revert-layer"];
+
+// Whether a value is one of these keywords.
 export function isUnsetting(value: string): boolean {
-  return /^(?:initial|inherit|unset|revert|revert-layer)$/i.test(value);
+  return unsettingKeywords.includes(value.toLowerCase());
 }
 
 // The declarations of custom properties which `rootProperties` doesn't count,

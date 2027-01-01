@@ -5,6 +5,7 @@
 // Node's, so a page can load it too.
 
 import { namedColors } from "../brand/color-names.ts";
+import { unsettingKeywords } from "./cascade.ts";
 
 // A part of a value, which is a function with what is in its brackets, or a
 // number, a word or a mark by itself, in lower case.
@@ -20,8 +21,10 @@ const replaced = /^(?:var|env|attr|if|inherit|--.*)$/;
 const words = new Set([
   ...namedColors.keys(),
   ..."transparent currentcolor".split(" "),
-  // The keywords which every property takes.
-  ..."initial inherit unset revert revert-layer revert-rule".split(" "),
+  // The keywords which every property takes: those which leave one unset, and
+  // the one which goes back to the value of the rule before.
+  ...unsettingKeywords,
+  "revert-rule",
   // The colours of the system, those which are deprecated included.
   ...("accentcolor accentcolortext activetext buttonborder buttonface buttontext canvas canvastext field fieldtext " +
     "graytext highlight highlighttext linktext mark marktext selecteditem selecteditemtext visitedtext activeborder " +

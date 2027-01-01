@@ -1,6 +1,6 @@
 // The mistakes which break a Theme, each found by a rule of its own.
 
-import { rootProperties } from "./cascade.ts";
+import { isUnsetting, rootProperties } from "./cascade.ts";
 import { bootstrap, defaultDashboardTheme, stylesheets as ownStylesheets } from "./checkout.ts";
 import { colorModesProperty, declaredModes, modeOf, modes, type Mode } from "./color-modes.ts";
 import { resolvedValue } from "./contrast.ts";
@@ -111,7 +111,7 @@ function* terminalValues(
   for (const declaration of page.filter((declaration) => declaration.file === file)) {
     const { name, value, reads, ignored } = declaration;
     const { terminal } = tokens.get(name) ?? {};
-    if (!terminal || /^(?:initial|inherit|unset|revert|revert-layer)?$/i.test(value)) continue;
+    if (!terminal || value === "" || isUnsetting(value)) continue;
     const { isRead, wanted } = terminalKinds[terminal];
     if (reads.length === 0 || ignored) {
       if (ignored || !isRead(value)) yield at(declaration, "terminal-value", `${name} is ${value}, which isn't ${wanted}`);

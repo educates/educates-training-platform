@@ -1713,6 +1713,11 @@ Bugs Fixed
   could open to the left of the button and cover the button beside it. The
   tooltips of the bar's buttons now open below them.
 
+* When a web browser could not load a font of the terminals of the workshop
+  dashboard, or took longer than 3 seconds to load it, the workshop dashboard
+  never started and kept showing "Loading environment...". It now starts, with
+  its terminals in the fixed width font of the web browser.
+
 * When an `examiner:execute-test` clickable action set `retries`, it failed
   once its `timeout` had passed, or after 30 seconds without one, so a test
   with `retries` of `.INF` or `-1` stopped retrying. The `timeout` now bounds

@@ -6,7 +6,6 @@ import { rootProperties, unreadDeclarations } from "../lib/cascade.ts";
 import { declaredModes, modeOf, modes, type Mode } from "../lib/color-modes.ts";
 import { comparableColor, readColor } from "../lib/colors.ts";
 import type { Page } from "../lib/components.ts";
-import { readPageStyles } from "../lib/page-styles.ts";
 import { whereOf, type Declaration } from "../lib/stylesheet.ts";
 import { pageDeclarations, readTheme, stylesheetOf, type Theme } from "../lib/theme.ts";
 import { readTokens, type Token, type Tokens } from "../lib/tokens.ts";
@@ -88,19 +87,14 @@ export interface PageValue extends Place {
 const pages = Object.keys(stylesheetOf) as Page[];
 
 export async function readCatalogue({ checkout, theme: directory }: Sources): Promise<Catalogue> {
-  return catalogueOf(directory, await readTheme(directory), await readPageStyles(checkout), await readTokens(checkout));
+  return catalogueOf(directory, await readTheme(directory), await readTokens(checkout));
 }
 
-// The same, from the files as they were read: the Theme's, the styles Educates
-// gives each page, and its theme tokens.
-export function catalogueOf(
-  directory: string,
-  theme: Theme,
-  styles: Record<Page, Declaration[]>,
-  educatesTokens: Tokens,
-): Catalogue {
+// The same, from the files as they were read: the Theme's, and Educates' theme
+// tokens with the styles it gives each page.
+export function catalogueOf(directory: string, theme: Theme, educatesTokens: Tokens): Catalogue {
   const declarations = byPage((page) => pageDeclarations(theme, stylesheetOf[page]));
-  const catalogues = byPage((page) => pageCatalogue(page, styles[page], declarations[page]));
+  const catalogues = byPage((page) => pageCatalogue(page, educatesTokens.styles[page], declarations[page]));
   const tokens = [...educatesTokens.values()].map((token): CatalogueToken => {
     const kind = token.terminal ? "terminal" : isRole(token, catalogues) ? "role" : "component";
     const ofKind = { role: pages, component: ["instructions", "dashboard"] as Page[], terminal: ["dashboard"] as Page[] };

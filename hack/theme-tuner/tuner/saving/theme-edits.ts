@@ -5,8 +5,6 @@ import { inEachMode, modeOf, modes, type Mode } from "../../lib/color-modes.ts";
 import type { Page } from "../../lib/components.ts";
 import { resolvedValue } from "../../lib/contrast.ts";
 import { mistakesIn, type Mistake } from "../../lib/mistakes.ts";
-import { readPageStyles } from "../../lib/page-styles.ts";
-import type { Declaration } from "../../lib/stylesheet.ts";
 import { readTheme, stylesheetOf, themeStylesheets, usedFiles, type Theme } from "../../lib/theme.ts";
 import { readTokens, type Tokens } from "../../lib/tokens.ts";
 import { catalogueOf, type Catalogue } from "../catalogue.ts";
@@ -26,21 +24,20 @@ import { requireColors } from "./request.ts";
 import type { Edits } from "./saves.ts";
 import { ThemePage } from "./theme-page.ts";
 
-// What is read to work the edits out: the Theme's files, and what Educates
-// gives each page.
-interface Read {
+// What is read to work the edits out: the Theme's files, and Educates' theme
+// tokens with the styles it gives each page.
+interface ThemeSources {
   theme: Theme;
-  styles: Record<Page, Declaration[]>;
   tokens: Tokens;
   catalogue: Catalogue;
 }
 
 export async function themeEdits({ checkout, theme: directory }: Sources, changes: Changes): Promise<Edits> {
-  const [theme, styles, tokens] = [await readTheme(directory), await readPageStyles(checkout), await readTokens(checkout)];
+  const [theme, tokens] = [await readTheme(directory), await readTokens(checkout)];
   requireKnown(changes, tokens);
-  const read = { theme, styles, tokens, catalogue: catalogueOf(directory, theme, styles, tokens) };
-  requireColors(read.catalogue, changes);
-  const { edited, notes } = editedTheme(read, changes);
+  const catalogue = catalogueOf(directory, theme, tokens);
+  requireColors(catalogue, changes);
+  const { edited, notes } = editedTheme({ theme, tokens, catalogue }, changes);
 
   const written = new Map<string, Buffer>();
   for (const name of themeStylesheets) {
@@ -65,8 +62,13 @@ export async function themeEdits({ checkout, theme: directory }: Sources, change
 // Educates' own value is had by taking the Theme's out, except where the page
 // would then get another. Which those are only shows once all is done, and
 // `writtenOut` names them from then on: they are changed where they stand.
-function editedTheme(read: Read, changes: Changes, writtenOut = new Set<string>()): { edited: Theme; notes: string[] } {
-  const { theme, styles, catalogue } = read;
+function editedTheme(
+  sources: ThemeSources,
+  changes: Changes,
+  writtenOut = new Set<string>(),
+): { edited: Theme; notes: string[] } {
+  const { theme, tokens, catalogue } = sources;
+  const { styles } = tokens;
   const edited: Theme = { ...theme, stylesheets: new Map(theme.stylesheets), sizes: new Map(theme.sizes) };
   const pages = (Object.keys(stylesheetOf) as Page[]).map((page) => {
     const themePage = new ThemePage(edited, stylesheetOf[page], styles[page]);
@@ -92,7 +94,7 @@ function editedTheme(read: Read, changes: Changes, writtenOut = new Set<string>(
       for (const name of giveDarkValues(catalogue, changes, page, themePage, goals)) found.add(placeOf(page, name, "dark"));
     }
   }
-  if (found.size > writtenOut.size) return editedTheme(read, changes, found);
+  if (found.size > writtenOut.size) return editedTheme(sources, changes, found);
   const notes = pages.flatMap(({ page, themePage, goals }) => {
     const offered = offeredModes(catalogue, changes, page);
     const saved = goals.map((goal) => {

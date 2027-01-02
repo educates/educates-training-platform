@@ -2,7 +2,6 @@ name: Feature Request
 description: Use this template when creating a feature request.
 labels:
 - enhancement
-- needs-triage
 
 body:
   - type: markdown

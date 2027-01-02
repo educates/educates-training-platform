@@ -49,9 +49,16 @@ us to make the change than to review it.
 
 ### 2. We triage it
 
-A new issue has the `needs-triage` label until a maintainer has looked at it. We
-will then accept it, suggest a way to do what you need without changing
-Educates, or close it and say why.
+A new issue goes to the `Untriaged` column of our
+[project board](https://github.com/orgs/educates/projects/1), and stays there
+until a maintainer has looked at it. We will then accept it, suggest a way to do
+what you need without changing Educates, or close it and say why.
+
+The column of an accepted issue tells you where it stands:
+
+* `Backlog` - We want it, but haven't scheduled it.
+* `Todo` - It is scheduled, and nobody has started on it.
+* `In Progress` - It is assigned to someone, who is working on it.
 
 ### 3. Ask to take it
 
@@ -61,7 +68,8 @@ like help with, and you can also ask to take an issue you opened.
 
 To take an issue, comment on it and say, in your own words, how you would make
 the change and how you would test it. If we agree, we will assign the issue to
-you. Please wait for that before you start, so that you don't spend time on
+you and move it to `In Progress`. We only do that once the issue has been
+triaged. Please wait for it before you start, so that you don't spend time on
 something we can't accept.
 
 Until you have had a pull request merged, please have only one open at a time.

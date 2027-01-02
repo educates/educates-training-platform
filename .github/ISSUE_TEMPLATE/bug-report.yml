@@ -45,8 +45,8 @@ body:
     id: version
     attributes:
       label: Educates version, and where you run it
-      description: The `educates version` command prints the version of the CLI. If you only take workshops and don't know, say so.
-      placeholder: 3.7.1, on a local cluster created with the educates CLI
+      description: The `educates version` command prints the version of the CLI. For a build from `develop`, add the commit, which `educates version --full` prints. If you only take workshops and don't know, say so.
+      placeholder: 3.8.0, or develop at 1a2b3c4, on a local cluster created with the educates CLI
     validations:
       required: true
 

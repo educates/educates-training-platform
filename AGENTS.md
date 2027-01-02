@@ -132,6 +132,10 @@ How I expect to collaborate:
 - **Always draft a plan or check-list when working with complex tasks.** If you
   envision the task is going to be long, either plan properly if needed, or at
   least create a task-list to track progress.
+- **Open a maintainer's issues with `gh issue create`.** Use the "Describe the
+  bug" and "Additional information" headings of the bug report form, and say
+  how the problem was found. Leave out the questions about how the reporter
+  uses Educates, and never invent an answer to them.
 - **Use `scratch/` for temporary files.** The `scratch/` directory is ignored
   by git (only its `.gitignore` is tracked). It holds temporary working files,
   such as reference material given to an agent, plans or check-lists an agent

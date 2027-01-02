@@ -1,0 +1,43 @@
+name: Pull Request Check
+
+# Close a pull request from someone without write access unless it mentions an
+# issue assigned to its author, as CONTRIBUTING.md describes.
+# hack/check-pull-request.sh holds the rules.
+#
+# To accept one that was closed, triage its issue on the project board, assign
+# it to the author, move it to In Progress, and reopen the pull request. One
+# that a maintainer reopens is not checked again.
+
+on:
+  # This event has a token that can write to the repository, for pull requests
+  # from forks too. Never check out or run anything of the pull request here.
+  pull_request_target:
+    types: [opened, reopened]
+
+permissions: {}
+
+jobs:
+  check:
+    name: Check the issue is assigned to the author
+    if: >-
+      github.repository == 'educates/educates-training-platform' &&
+      (github.event.action == 'opened' || github.event.sender.login == github.event.pull_request.user.login)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: write
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          sparse-checkout: hack
+          persist-credentials: false
+
+      - name: Check the pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: hack/check-pull-request.sh "$NUMBER"

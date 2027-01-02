@@ -97,7 +97,8 @@ the issue, and fill in the template. Keep it to what the issue describes. Answer
 the review comments yourself, since we want to talk to the person who made the
 change.
 
-We close pull requests for issues that aren't assigned to their author. This is
+Mention the issue in the description, as in `Fixes #123`. A pull request which
+doesn't mention an issue assigned to its author is closed automatically. This is
 not a judgement of the change. If it happens to yours, comment on the issue as
 described in step 3, and we will reopen the pull request if we assign the issue
 to you.

@@ -1,6 +1,7 @@
 <!--
 We only review pull requests for issues that a maintainer has assigned to their
-author. If yours isn't assigned to you, comment on the issue first:
+author, and the others are closed automatically. If yours isn't assigned to you,
+comment on the issue first:
 https://github.com/educates/educates-training-platform/blob/develop/CONTRIBUTING.md
 
 Adding your organization to ADOPTERS.md needs no issue, and you can delete this

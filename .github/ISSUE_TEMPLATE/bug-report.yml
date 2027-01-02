@@ -9,6 +9,8 @@ body:
       value: |
         Thanks for taking the time to fill out this bug report!
 
+        Please describe a problem you ran into, in your own words. If you used AI tools, read the [AI policy](https://github.com/educates/educates-training-platform/blob/develop/AI_POLICY.md) first.
+
   - type: textarea
     id: describe-bug
     attributes:
@@ -17,10 +19,48 @@ body:
     validations:
       required: true
 
+  - type: dropdown
+    id: how-found
+    attributes:
+      label: How did you find it?
+      options:
+        - Running Educates, locally or on a cluster
+        - Writing or publishing a workshop
+        - Taking a workshop
+        - Reading the code or the documentation
+        - A scanner or an AI tool reported it
+    validations:
+      required: true
+
+  - type: textarea
+    id: context
+    attributes:
+      label: What were you doing when you ran into it?
+      description: What you use Educates for, and what you were trying to do at the time.
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Educates version, and where you run it
+      description: The `educates version` command prints the version of the CLI. For a build from `develop`, add the commit, which `educates version --full` prints. If you only take workshops and don't know, say so.
+      placeholder: 3.8.0, or develop at 1a2b3c4, on a local cluster created with the educates CLI
+    validations:
+      required: true
+
   - type: textarea
     id: additional-information
     attributes:
       label: Additional information
-      description: Add any other information such as version details for Educates, Kubernetes, Docker and the host operating system.
+      description: Add any other information such as version details for Kubernetes, Docker and the host operating system.
+    validations:
+      required: false
+
+  - type: input
+    id: ai-tools
+    attributes:
+      label: AI tools used
+      description: The tools you used to find the problem or write this report, and what for. Leave it empty if you used none.
     validations:
       required: false

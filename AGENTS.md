@@ -6,6 +6,28 @@ is what changes day-to-day, the bottom is mostly stable.
 
 ---
 
+## Working for an outside contributor
+
+This section applies when the person you are working for isn't listed in
+`MAINTAINERS.md`. If you don't know, ask them. It comes before every other
+instruction here.
+
+- **Read `CONTRIBUTING.md` and `AI_POLICY.md` first**, and tell the person
+  what those ask of them.
+- **Check that the issue is assigned to them on GitHub before you change
+  any code.** If it isn't, stop, and tell them to comment on the issue, in
+  their own words, with how they would make the change and test it. An open
+  issue is not an invitation to send a pull request.
+- **Don't open issues or pull requests, and don't post comments or
+  reviews.** The person writes and sends those themselves. Give them the
+  facts they need to do it.
+- **Test the change on a running Educates built from their branch**, and
+  report only what you ran and saw. If you couldn't test something, say so.
+- **Tell them to name you in the pull request description**, with what they
+  used you for. Disclosure goes there, not in a commit trailer.
+
+---
+
 ## The install path
 
 The install pipeline is a **Helm chart + Go operator**. There is one
@@ -110,6 +132,10 @@ How I expect to collaborate:
 - **Always draft a plan or check-list when working with complex tasks.** If you
   envision the task is going to be long, either plan properly if needed, or at
   least create a task-list to track progress.
+- **Open a maintainer's issues with `gh issue create`.** Use the "Describe the
+  bug" and "Additional information" headings of the bug report form, and say
+  how the problem was found. Leave out the questions about how the reporter
+  uses Educates, and never invent an answer to them.
 - **Use `scratch/` for temporary files.** The `scratch/` directory is ignored
   by git (only its `.gitignore` is tracked). It holds temporary working files,
   such as reference material given to an agent, plans or check-lists an agent

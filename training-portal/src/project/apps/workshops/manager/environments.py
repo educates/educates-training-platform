@@ -25,7 +25,7 @@ from .sessions import (
     setup_workshop_session,
     create_reserved_session,
 )
-from .analytics import report_analytics_event
+from .analytics import build_analytics_spec, report_analytics_event
 from .kubernetes_api import kubernetes_api
 
 from ..models import TrainingPortal, Environment, Workshop
@@ -655,20 +655,9 @@ def process_workshop_environment(portal, workshop, position):
         },
     }
 
-    if settings.GOOGLE_TRACKING_ID is not None:
-        environment_body["spec"]["analytics"] = {
-            "google": {"trackingId": settings.GOOGLE_TRACKING_ID}
-        }
-
-    if settings.CLARITY_TRACKING_ID is not None:
-        environment_body["spec"]["analytics"] = {
-            "clarity": {"trackingId": settings.CLARITY_TRACKING_ID}
-        }
-
-    if settings.AMPLITUDE_TRACKING_ID is not None:
-        environment_body["spec"]["analytics"] = {
-            "amplitude": {"trackingId": settings.AMPLITUDE_TRACKING_ID}
-        }
+    analytics = build_analytics_spec()
+    if analytics:
+        environment_body["spec"]["analytics"] = analytics
 
     # Query back the workshop environment resource so we can retrieve the uid
     # assigned to it by Kubernetes. We will use that to validate events which

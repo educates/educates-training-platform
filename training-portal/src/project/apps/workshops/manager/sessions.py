@@ -22,7 +22,7 @@ from ..models import Session
 
 from .operator import background_task
 from .locking import resources_lock
-from .analytics import report_analytics_event
+from .analytics import build_analytics_spec, report_analytics_event
 from .suffix import get_suffix_codec
 from .kubernetes_api import kubernetes_api
 
@@ -425,23 +425,12 @@ def create_workshop_session(session, secret):
         },
     }
 
-    # If Google or Clarity analytics tracking ID is provided, this needs to be
-    # patched into the resource.
+    # If Google, Clarity, or Amplitude analytics tracking ID is provided, this
+    # needs to be patched into the resource.
 
-    if settings.GOOGLE_TRACKING_ID is not None:
-        session_body["spec"]["analytics"] = {
-            "google": {"trackingId": settings.GOOGLE_TRACKING_ID}
-        }
-
-    if settings.CLARITY_TRACKING_ID is not None:
-        session_body["spec"]["analytics"] = {
-            "clarity": {"trackingId": settings.CLARITY_TRACKING_ID}
-        }
-
-    if settings.AMPLITUDE_TRACKING_ID is not None:
-        session_body["spec"]["analytics"] = {
-            "amplitude": {"trackingId": settings.AMPLITUDE_TRACKING_ID}
-        }
+    analytics = build_analytics_spec()
+    if analytics:
+        session_body["spec"]["analytics"] = analytics
 
     # Create the Kubernetes resource for the workshop session.
 

@@ -2,13 +2,27 @@ name: Feature Request
 description: Use this template when creating a feature request.
 labels:
 - enhancement
+- needs-triage
 
 body:
+  - type: markdown
+    attributes:
+      value: |
+        Please describe a need you have, in your own words. If you used AI tools, read the [AI policy](https://github.com/educates/educates-training-platform/blob/develop/AI_POLICY.md) first.
+
   - type: textarea
     id: describe-problem
     attributes:
       label: Is your feature request related to a problem? Please describe.
       description: A clear and concise description of what the problem is.
+    validations:
+      required: true
+
+  - type: textarea
+    id: context
+    attributes:
+      label: How do you use Educates, and where does this come up?
+      description: What you use Educates for, the version, where you run it, and what you were trying to do when you needed this.
     validations:
       required: true
 
@@ -33,5 +47,13 @@ body:
     attributes:
       label: Additional information
       description: Add any other information relevant to the feature request here.
+    validations:
+      required: false
+
+  - type: input
+    id: ai-tools
+    attributes:
+      label: AI tools used
+      description: The tools you used to write this request, and what for. Leave it empty if you used none.
     validations:
       required: false

@@ -1,63 +1,126 @@
 # Contributing to Educates
 
-We welcome contributions from the community and first want to thank you for taking the time to contribute.
+Thank you for taking the time to contribute to Educates.
 
-Before diving in and trying to make changes to Educates, be aware that the design of the Educates platform is intended to enable many tasks which are not already supported by utilitizing existing capabilities available from a workshop definition in conjunction with distinct custom Kubernetes operators, thereby avoiding the need to add new functionality to the core Educates platform.
+Please read this page before you open a pull request. We only review pull
+requests for issues that we have assigned to their author, and
+[How a change gets in](#how-a-change-gets-in) describes how to get there.
 
-If your intention was to make changes that go beyond a simple typo correction or obvious bug fix, we strongly encourage you to initiate a discussion with us first by raising an issue on GitHub. This enables us to assess proposed changes and evaluate whether a change to the core platform is really needed, or if there's a more effective approach to achieve the desired outcome without making the changes. Our primary goal is to see you leverage Educates and be productive using it, without stumbling on working out how to achieve it.
+## What guides the project
 
-For what could be very minor changes, we acknowledge that it might be more efficient for us to implement the changes, so again feel free to raise a GitHub issue and there's no pressure to create a pull request. 
+* Educates is shaped by the people who run it, write workshops for it and take
+  those workshops. The problems they run into come first.
+* The core platform stays small. Many needs can already be met by a workshop
+  definition, together with a Kubernetes operator of your own where necessary,
+  so we look there before adding to Educates.
+* We agree on a change in an issue before anyone writes it.
+* A contribution should be worth more to the project than the time it takes to
+  review.
+* Whoever sends a change answers for it, whichever tools they used to make it.
 
-## Ways to Contribute
+## Ways to contribute
 
-We welcome many different types of contributions and not all of them need a pull request. Contributions may include:
+Most contributions don't need a pull request. You can:
 
-* New features and proposals
-* Documentation
-* Bug fixes
-* Issue Triage
-* Answering questions and giving feedback
-* Helping to onboard new contributors
-* Other related activities
+* Report a bug you ran into, or a need that Educates doesn't meet.
+* Tell us on an existing issue that you have the same problem, and how it shows
+  up for you.
+* Answer questions from other users in the `#educates` channel of the
+  [Kubernetes community Slack](https://kubernetes.slack.com/).
+* Tell us who uses Educates, by adding your organization to the
+  [list of adopters](ADOPTERS.md).
+* Improve the documentation, fix a bug or add a feature, once we have agreed on
+  it in an issue.
 
-## Code of Conduct
+## How a change gets in
 
-Please familiarize yourself with the [Code of Conduct](CODE_OF_CONDUCT.md) before contributing.
+### 1. Open an issue
 
-## Getting started
+Search the [existing issues](https://github.com/educates/educates-training-platform/issues)
+first, then open a new one with the bug report or feature request form. Describe
+a problem you ran into while using Educates, including the version, where you
+run it and what you were doing.
 
-If your primary objective is to use Educates, check out the [Educates user documentation](https://docs.educates.dev/).
+We may close a report of a problem that nobody has run into, such as one that
+comes only from running a scanner or an AI tool over the code.
 
-If you want to contribute changes to Educates, check out the [Educates developer documentation](developer-docs/README.md).
+For a typo or another very small fix, an issue is all we need. It is quicker for
+us to make the change than to review it.
 
-## Contribution Flow
+### 2. We triage it
 
-This is a rough outline of what a contributor's workflow looks like:
+A new issue has the `needs-triage` label until a maintainer has looked at it. We
+will then accept it, suggest a way to do what you need without changing
+Educates, or close it and say why.
 
-* Make a fork of the repository within your GitHub account
-* Create a topic branch in your fork from where you want to base your work
-* Make commits of logical units
-* Make sure your commit messages are with the proper format, quality and descriptiveness (see below)
-* Build and test Educates to validate your changes if required
-* Push your changes to the topic branch in your fork
-* Create a pull request containing that commit
+### 3. Ask to take it
 
-We follow the GitHub workflow and you can find more details on the [GitHub flow documentation](https://docs.github.com/en/get-started/quickstart/github-flow).
+An open issue is not an invitation to send a pull request. Most of them are the
+maintainers' own list of work. The `help wanted` label marks the ones we would
+like help with, and you can also ask to take an issue you opened.
 
-Before submitting your pull request, we advise you to use the following:
+To take an issue, comment on it and say, in your own words, how you would make
+the change and how you would test it. If we agree, we will assign the issue to
+you. Please wait for that before you start, so that you don't spend time on
+something we can't accept.
 
-### Pull Request Checklist
+Until you have had a pull request merged, please have only one open at a time.
 
-1. Ensure that you have not included any personal or company copyright notices in any changes. This project relies on a single copyright assignment in the [NOTICE](NOTICE) file with attribution to "The Educates Authors".
-2. Ensure your commit messages are descriptive. We aim to follow the conventions on [How to Write a Git Commit Message](http://chris.beams.io/posts/git-commit/). Be sure to include any related GitHub issue references in the commit message. See [GFM syntax](https://guides.github.com/features/mastering-markdown/#GitHub-flavored-markdown) for referencing issues and commits.
-3. Check the commits and commit messages to ensure they are free from typos.
+### 4. Make the change and test it
 
-## Reporting Bugs and Creating Issues
+The [developer documentation](developer-docs/README.md) describes how to set up,
+build and deploy Educates from source. Create your branch from `develop` in your
+own fork, as described in the
+[branching strategy](developer-docs/branching-strategy.md).
 
-For specifics on what to include in your report, please follow the guidelines in the issue and pull request templates when available.
+Test the change on a running Educates which was built from your branch. Unit
+tests are welcome, but are not enough on their own. For a change to the
+documentation, build the documentation, and check what you wrote against
+Educates itself.
 
-## Asking for Help
+If you can't test part of the change, for example because it needs OpenShift or
+a particular cloud provider, say so when you ask to take the issue, so that we
+can agree on how it will be checked.
 
-The best way to reach us with a question when contributing is to ask on:
+### 5. Open the pull request
 
-* The original GitHub issue
+Open the pull request against `develop`, unless we asked for a release branch on
+the issue, and fill in the template. Keep it to what the issue describes. Answer
+the review comments yourself, since we want to talk to the person who made the
+change.
+
+We close pull requests for issues that aren't assigned to their author. This is
+not a judgement of the change. If it happens to yours, comment on the issue as
+described in step 3, and we will reopen the pull request if we assign the issue
+to you.
+
+The one exception is adding your organization to [ADOPTERS.md](ADOPTERS.md),
+which needs no issue.
+
+## Using AI tools
+
+You can use AI tools to contribute, as long as you understand, test and disclose
+what you send. Please read the [AI policy](AI_POLICY.md) first.
+
+## Pull request checklist
+
+1. The issue is assigned to you, and the pull request links to it.
+2. You haven't included any personal or company copyright notices. The project
+   relies on a single copyright assignment in the [NOTICE](NOTICE) file, with
+   attribution to "The Educates Authors".
+3. Your commits are logical units with descriptive messages, which follow
+   [How to Write a Git Commit Message](http://chris.beams.io/posts/git-commit/)
+   and reference the issue.
+4. You have checked the commits and their messages for typos.
+
+## Code of conduct
+
+Please read the [Code of Conduct](CODE_OF_CONDUCT.md) before contributing. It
+applies everywhere the project meets, including issues and pull requests.
+
+## Asking for help
+
+If you have a question about a change you are working on, ask it on the issue.
+For questions about using Educates, see the
+[user documentation](https://docs.educates.dev/) or ask in the `#educates`
+channel of the [Kubernetes community Slack](https://kubernetes.slack.com/).
